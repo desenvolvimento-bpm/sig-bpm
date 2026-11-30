@@ -28,14 +28,15 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
-  // 30/11/2026, pedido do Adão: a Média de Referência do frete por m³ expedido.
+  // 30/11/2026, pedido do Adão: a referência do frete pela expedição (Matriz e Filial) e pela demanda (Serviços).
   {
-    publicada: "2026-11-30T11:00",
+    publicada: "2026-11-30T12:00",
     processo: "Cenários Analíticos",
     tela: "Premissas",
     rota: "/cenarios/analiticos/0/premissas",
     itens: [
-      "Na Matriz e na Filial, a Média de Referência da Receita Bruta de Frete e do Frete e Descarga é o total do período ÷ o m³ expedido, a mesma base do total do mês; na venda sem expedição no período, o m³ produzido. Ela vale ao carregar a referência em Configurações / Referência; para levá-la aos meses, use o Replicar Referências nas linhas do frete.",
+      "A referência da Receita Bruta de Frete e do Frete e Descarga é o total ÷ o m³ expedido na Matriz e na Filial (a mesma base do total do mês) e ÷ a demanda executada da linha em Serviços; sem expedição ou sem demanda executada (como na Fundação), ela fica zerada (—). Vale para a Média de Referência, para o Resultado Realizado mês a mês e para o Exportar Premissas.",
+      "A Média de Referência gravada no cenário muda ao carregar a referência de novo (Configurações / Referência, mantendo os meses); para levá-la aos meses, use o Replicar Referências nas linhas do frete.",
     ],
   },
   // 30/11/2026: o frete pela expedição nos analíticos, o Comparativo e Reajustes sem o aviso da caixa marcada, os cards com o

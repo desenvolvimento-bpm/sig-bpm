@@ -407,10 +407,11 @@ export function PremissasContent() {
               Em Serviços, as linhas de Montagem e Vedação levam à receita de montagem e aos custos da CSM; as demais, à receita complementar (a Fundação, também à
               receita de frete) e à CSC. A
               Média de Referência é a média realizada da referência do cenário (Configurações / Referência / Resultado Realizado): o total do período ÷ o
-              volume da linha — o m³ produzido (na Receita Bruta de Frete e no Frete e Descarga da Matriz e da Filial, o m³ expedido, a mesma base do
-              total do mês; na venda sem expedição no período, o m³ produzido), o m³ montado na Montagem e o kg na Metálica; as linhas de Serviços sem volume nas
+              volume da linha — o m³ produzido, o m³ montado na Montagem e o kg na Metálica; as linhas de Serviços sem volume nas
               listas têm os valores por dia útil e a demanda diária sem Média de Referência (—), para os botões de replicar não a levarem: digite a
-              demanda e os valores dos meses na mesma unidade. A demanda diária é o volume do período ÷ os dias úteis dele, e a Expedição Diária, o m³
+              demanda e os valores dos meses na mesma unidade. No frete (a Receita Bruta de Frete e o Frete e Descarga), a Média de Referência é o total
+              do período ÷ o m³ expedido na Matriz e na Filial (a mesma base do total do mês) e ÷ a demanda executada da linha em Serviços; sem expedição
+              ou sem demanda executada (como na Fundação), ela fica zerada (—), com um aviso ao carregar a referência (Configurações / Referência). A demanda diária é o volume do período ÷ os dias úteis dele, e a Expedição Diária, o m³
               expedido (a lista de expedições) ÷ os mesmos dias úteis; os doze meses começam iguais às médias.
               A mão de obra direta e indireta, os gastos gerais diretos e indiretos e as despesas vêm dos centros de custo; a depreciação, dos investimentos; o imposto de
               renda, a contribuição social e o resultado financeiro, do extra-operacional, como as Assessorias e Consultorias do RN e da Leben.
