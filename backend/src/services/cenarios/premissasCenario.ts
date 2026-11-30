@@ -73,8 +73,10 @@ export const C = {
  * do Frete e Descarga é a Expedição no Mês × o valor unitário, e não a produção × ele, como no realizado (a receita de frete da
  * receita prévia sai da lista de expedições, e o Frete e Descarga se rateia pela expedição). O valor unitário é o digitado ou
  * importado; a Média de Referência dele (30/11/2026, pedido do Adão; `divisorDoFrete` em referenciaAnalitico.ts) é por m³
- * expedido na Matriz e na Filial e pela demanda executada da linha em Serviços, e zerada sem elas. Nas linhas sem a Expedição Diária
- * (as de Serviços) e nos meses sem ela gravada, a expedição é a produção.
+ * expedido na Matriz e na Filial e pela demanda executada da linha em Serviços, e zerada sem elas. Sem expedição, não há frete
+ * (30/11/2026, pedido do Adão): na Matriz e na Filial, o frete do mês é só sobre a Expedição Diária gravada (o mês sem ela e a linha
+ * sem a Expedição Diária ficam sem frete; a expedição do estoque, nesse mês, segue a produção); em Serviços, sobre o volume (a
+ * demanda) da linha (`VOLUME_FRETE`).
  */
 export const CONTAS_PELA_EXPEDICAO: ReadonlySet<string> = new Set([C.RBF, C.FRETE_E_DESCARGA]);
 /** A receita líquida de cada receita bruta. */
@@ -162,8 +164,8 @@ export function contasDaLinha(est: LinhaEstrutura[], l: LinhaDoCadastro) {
 const pistas = (l: LinhaDoCadastro) => l.medida === PISTAS;
 /**
  * As linhas com a Expedição Diária (20/11/2026, pedido do Adão): as de m³ (e de pistas) da Matriz e da Filial, para separar a
- * demanda de produção da de expedição. O Volume de Estoque do mês é a produção menos a expedição, e a Expedição no Mês é a
- * base do frete (CONTAS_PELA_EXPEDICAO, 27/11/2026).
+ * demanda de produção da de expedição. O Volume de Estoque do mês é a produção menos a expedição, e a Expedição Diária gravada é a
+ * base do frete (CONTAS_PELA_EXPEDICAO, 27/11/2026; sem ela gravada no mês, sem frete, 30/11/2026).
  */
 const comExpedicao = (l: LinhaDoCadastro) => l.unidade !== 3 && (l.medida === "m³" || pistas(l));
 /** A unidade dos valores da linha: o m³ nas de pistas; a da linha nas demais. */
@@ -301,14 +303,20 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
     // e o Volume de Estoque (a produção menos a expedição) fica zero.
     let expedicao = volume;
     let estoque: number[] | null = null;
+    // A base do frete (30/11/2026, pedido do Adão: "quando não há expedição, não deve haver receita e custo de frete"): na Matriz e na
+    // Filial, só a Expedição Diária gravada × os dias úteis — o mês sem ela não tem frete (o estoque segue com a produção, acima) —, e
+    // a linha sem a Expedição Diária não tem frete; em Serviços, o volume (a demanda) da linha.
+    let baseDoFrete = l.unidade === 3 ? volume : Array<number>(12).fill(0);
     if (comExpedicao(l)) {
       const k = `EXPEDICAO:${l.codigo}`;
       const diaria = premissa(k, (m) => (dias[m - 1] ? volume[m - 1] / dias[m - 1] : 0));
       expedicao = meses.map((m) => (ler(k, m) === undefined ? volume[m - 1] : diaria[m - 1] * dias[m - 1]));
+      baseDoFrete = meses.map((m) => (ler(k, m) === undefined ? 0 : diaria[m - 1] * dias[m - 1]));
       estoque = volume.map((v, i) => v - expedicao[i]);
       valores.set(`VOLUME_EXPEDICAO:${l.codigo}`, expedicao);
       valores.set(`VOLUME_ESTOQUE:${l.codigo}`, estoque);
     }
+    valores.set(`VOLUME_FRETE:${l.codigo}`, baseDoFrete);
     // A armadura e a metalurgia: o volume × o kg por unidade da linha (14/10/2026; antes, a armadura por dia útil).
     const armadura = LINHAS_COM_ARMADURA.has(l.codigo) ? premissa(`ARMADURA:${l.codigo}`).map((a, k) => a * volume[k]) : Array<number>(12).fill(0);
     if (LINHAS_COM_ARMADURA.has(l.codigo)) valores.set(`VOLUME_ARMADURA:${l.codigo}`, armadura);
@@ -346,8 +354,9 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
     let brutaRef: number | null = null;
     for (const c of contas.receitas) {
       const unitario = premissa(`RB:${l.codigo}:${c}`);
-      // O frete (27/11/2026, pedido do Adão) × a Expedição no Mês; as demais receitas, × o volume produzido.
-      const baseDaReceita = CONTAS_PELA_EXPEDICAO.has(c) ? expedicao : volume;
+      // O frete (27/11/2026, pedido do Adão) × a base do frete (a Expedição Diária gravada × os dias úteis; em Serviços, o volume);
+      // as demais receitas, × o volume produzido.
+      const baseDaReceita = CONTAS_PELA_EXPEDICAO.has(c) ? baseDoFrete : volume;
       for (const m of meses) {
         const bruta = baseDaReceita[m - 1] * unitario[m - 1];
         brutaDoMes[m - 1] += bruta;
@@ -377,8 +386,8 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
       }
       const unitario = premissa(k);
       // A Variação do Estoque (20/11/2026, pedido do Adão): o custo unitário × o Volume de Estoque (a produção menos a
-      // expedição); o Frete e Descarga (27/11/2026), × a Expedição no Mês; as demais contas, × o volume produzido.
-      const baseDoCusto = c.codigo === C.VARIACAO_ESTOQUE && estoque ? estoque : CONTAS_PELA_EXPEDICAO.has(c.codigo) ? expedicao : volume;
+      // expedição); o Frete e Descarga (27/11/2026), × a base do frete; as demais contas, × o volume produzido.
+      const baseDoCusto = c.codigo === C.VARIACAO_ESTOQUE && estoque ? estoque : CONTAS_PELA_EXPEDICAO.has(c.codigo) ? baseDoFrete : volume;
       for (const m of meses) somar(c.codigo, m, baseDoCusto[m - 1] * unitario[m - 1]);
     }
   }

@@ -218,13 +218,13 @@ function verificarUnidades(d: DadosDasVerificacoes): Verificacao[] {
         const alvo = `${nomeDaVenda} · ${nome}`;
         const base = { aba: String(unidade) as AbaDaVerificacao, grupo: null, alvo, venda };
         // Os valores por unidade em meses sem volume: gravados e diferentes de zero, não geram resultado. A Variação do Estoque
-        // multiplica o Volume de Estoque (a produção menos a expedição); o frete (27/11/2026), a Expedição no Mês; as demais, o
-        // volume produzido.
+        // multiplica o Volume de Estoque (a produção menos a expedição); o frete, a base do frete (30/11/2026: na Matriz e na Filial,
+        // só a Expedição Diária gravada; em Serviços, o volume); as demais, o volume produzido.
         const estoque = valores.get(`VOLUME_ESTOQUE:${l.codigo}`);
-        const expedicao = valores.get(`VOLUME_EXPEDICAO:${l.codigo}`);
-        const pelaExpedicao = (k: string) => [...CONTAS_PELA_EXPEDICAO].some((c) => k === `RB:${l.codigo}:${c}` || k === `CUSTO:${l.codigo}:${c}`);
+        const baseDoFrete = valores.get(`VOLUME_FRETE:${l.codigo}`);
+        const doFrete = (k: string) => [...CONTAS_PELA_EXPEDICAO].some((c) => k === `RB:${l.codigo}:${c}` || k === `CUSTO:${l.codigo}:${c}`);
         const baseDa = (k: string, m: number) =>
-          k === `CUSTO:${l.codigo}:${C.VARIACAO_ESTOQUE}` && estoque ? Number(estoque[m - 1] ?? 0) : pelaExpedicao(k) && expedicao ? Number(expedicao[m - 1] ?? 0) : volume[m - 1];
+          k === `CUSTO:${l.codigo}:${C.VARIACAO_ESTOQUE}` && estoque ? Number(estoque[m - 1] ?? 0) : doFrete(k) && baseDoFrete ? Number(baseDoFrete[m - 1] ?? 0) : volume[m - 1];
         const semResultado = (k: string, m: number) => (gravadas.get(`${k}|${m}`) ?? 0) !== 0 && quase(baseDa(k, m), 0, 1e-9);
         const porVolume = daLinha.filter(dependeDoVolume);
         const semVolume = MESES_DO_ANO.filter((m) => porVolume.some((k) => semResultado(k, m)));

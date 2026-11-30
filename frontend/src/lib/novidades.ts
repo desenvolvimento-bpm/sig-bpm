@@ -37,6 +37,7 @@ export const NOVIDADES: Novidade[] = [
     itens: [
       "A referência da Receita Bruta de Frete e do Frete e Descarga é o total ÷ o m³ expedido na Matriz e na Filial (a mesma base do total do mês) e ÷ a demanda executada da linha em Serviços; sem expedição ou sem demanda executada (como na Fundação), ela fica zerada (—). Vale para a Média de Referência, para o Resultado Realizado mês a mês e para o Exportar Premissas.",
       "A Média de Referência gravada no cenário muda ao carregar a referência de novo (Configurações / Referência, mantendo os meses); para levá-la aos meses, use o Replicar Referências nas linhas do frete.",
+      "No cálculo do mês, sem expedição não há frete: na Matriz e na Filial, o mês sem a Expedição Diária digitada fica sem Receita Bruta de Frete e sem Frete e Descarga (o estoque segue com a produção), e a aba Verificações aponta os valores de frete desses meses.",
     ],
   },
   // 30/11/2026: o frete pela expedição nos analíticos, o Comparativo e Reajustes sem o aviso da caixa marcada, os cards com o

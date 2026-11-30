@@ -362,7 +362,7 @@ export function PremissasContent() {
             <li>
               Os cálculos ficam no amarelo claro dos totais das DREs (calculados pelo SIG, não digitados nem importados; também nas outras abas) e não
               se editam: o volume do mês (a demanda × os dias úteis), a Expedição no Mês (a Expedição Diária
-              × os dias úteis; sem ela digitada, igual à produção) e o Volume de Estoque no Mês (a produção menos a expedição), a armadura e a metalurgia do mês (o
+              × os dias úteis; sem ela digitada, igual à produção, mas sem frete no mês) e o Volume de Estoque no Mês (a produção menos a expedição), a armadura e a metalurgia do mês (o
               volume × o kg por unidade), a Receita Líquida Média, a conta das comissões (a soma das Receitas Brutas Médias × as Comissões) e, no fim, o
               Resultado das Premissas em R$ (o que a tabela leva para a DRE).
             </li>
@@ -398,7 +398,9 @@ export function PremissasContent() {
               As premissas do cenário analítico, de onde a DRE dele se calcula: em cada unidade e venda, o volume de cada linha é a demanda diária ×
               os dias úteis (nas linhas de m³ e pistas, as pistas × o volume por pista); cada conta é o volume produzido × o valor unitário (os totais
               consideram só as médias e as demandas, sem ajustes); na Matriz e na Filial, a Receita Bruta de Frete e o Frete e Descarga são a Expedição
-              no Mês × o mesmo valor unitário (como no realizado, em que o frete sai das expedições); a Variação do Estoque é o Volume de Estoque (a produção
+              Diária digitada × os dias úteis × o mesmo valor unitário (como no realizado, em que o frete sai das expedições): sem expedição, não há frete
+              (o mês sem a Expedição Diária digitada fica sem receita e sem custo de frete); em Serviços, o frete é a demanda da linha × o valor unitário;
+              a Variação do Estoque é o Volume de Estoque (a produção
               menos a expedição) × o custo unitário dela; as comissões são as Comissões (%) × a receita bruta da linha no mês; a receita líquida é a bruta × (1 −
               os impostos). As contas de Global e Mercantil somam-se na DRE da unidade, com os volumes (a produção, a
               expedição — a da Expedição Diária, ou a produção quando ela não foi digitada —, a metalurgia consumida pelas linhas da unidade e a montagem), e os totais e o Consolidado saem da Estrutura da DRE.
