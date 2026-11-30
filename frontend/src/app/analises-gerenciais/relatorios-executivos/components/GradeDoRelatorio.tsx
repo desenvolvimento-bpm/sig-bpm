@@ -324,6 +324,28 @@ function nomeDoBloco(b: Bloco) {
   return b.livre ? "Imagem Livre" : "Imagem com Legenda";
 }
 
+/**
+ * O card com os nomes atuais do cadastro (30/11/2026, pedido do Adão), achado pelo ID como o próprio card: o nome, a
+ * abreviação e o quadro do card do Painel de Bordo; o nome do indicador. O bloco guarda os nomes de quando o card entrou;
+ * sem os dados, sem o ID ou com o card fora do cadastro, ficam esses. Vale no Configurar Gráfico e no Copiar.
+ */
+function comNomesAtuais<T extends Bloco>(b: T, dados: DadosDoRelatorio | undefined): T {
+  if (!dados) return b;
+  if (b.tipo === "PAINEL" && b.cardId) {
+    for (const a of dados.painel.abas)
+      for (const q of a.quadros) {
+        const i = q.itens.find((x) => x.id === b.cardId);
+        if (i) return { ...b, titulo: i.titulo, sigla: i.sigla, quadro: q.titulo } as T;
+      }
+    return b;
+  }
+  if (b.tipo === "INDICADOR" && b.indicadorId) {
+    const i = dados.indicadores.indicadores.find((x) => x.id === b.indicadorId);
+    return i ? ({ ...b, nome: i.nome } as T) : b;
+  }
+  return b;
+}
+
 /** O campo de texto de quando nenhum bloco com texto está escolhido (estável, para a barra do texto). */
 const semCampo = () => null;
 
@@ -494,8 +516,10 @@ export function GradeDoRelatorio({
   // botão Copiar do menu copia o bloco sempre.
   const peloBotao = useRef(false);
   const copiarBloco = (e: ClipboardEvent | null, b: Bloco) => {
-    // O texto vai junto (o do bloco; sem ele, o nome do bloco): é o que outro programa recebe.
-    const copia: Copia = { relatorioId, processo: rota, blocos: [b], texto: textoDoBloco(b) || nomeDoBloco(b), em: Date.now() };
+    // O texto vai junto (o do bloco; sem ele, o nome do bloco): é o que outro programa recebe. Os cards, com os nomes atuais
+    // do cadastro (30/11/2026).
+    const atual = comNomesAtuais(b, dados);
+    const copia: Copia = { relatorioId, processo: rota, blocos: [atual], texto: textoDoBloco(atual) || nomeDoBloco(atual), em: Date.now() };
     e?.clipboardData?.setData(TIPO_DA_COPIA, JSON.stringify(copia));
     e?.clipboardData?.setData("text/plain", copia.texto ?? "");
     guardarCopia(copia);
@@ -899,7 +923,7 @@ export function GradeDoRelatorio({
       ) : null}
       {doCard?.tipo === "PAINEL" || doCard?.tipo === "INDICADOR" ? (
         <ConfigurarGraficoDialog
-          b={doCard}
+          b={comNomesAtuais(doCard, dados)}
           tipo={tipo}
           cores={cores}
           onFechar={() => setConfigurando(null)}

@@ -216,7 +216,8 @@ export function ConfiguracoesContent() {
                   Os reajustes entram na DRE pela caixa “Aplicar ao Recalcular”, no destaque dos Índices de Reajuste, antes do “Novo Índice”:
                   marcada, todo “Recalcular” (na tela Resultados) multiplica cada conta com índice, em cada mês, por (1 + Valor) de cada reajuste já
                   iniciado, sobre os valores das premissas; desmarcada, o Recalcular leva as premissas sem os reajustes. Mudar a caixa conta como um
-                  Reajuste no Pendente de Recálculo, e o aviso acima do quadro diz se ela está marcada. Marcada, a barra do cenário mostra a etiqueta
+                  Reajuste no Pendente de Recálculo; desmarcada, o aviso acima do quadro lembra que os reajustes ficam fora da DRE. Marcada, a barra
+                  do cenário mostra a etiqueta
                   Reajustes Aplicados, e gravar um Índice de Reajuste deixa a DRE pendente de recálculo; as Configurações e as Premissas continuam
                   editáveis, e o próximo Recalcular aplica os reajustes sobre os valores novos. O histórico registra cada aplicação e remoção no
                   Recalcular (tela Histórico). As premissas não mudam: o reajuste fica só na DRE. A caixa segue a Edição das Configurações: com ela

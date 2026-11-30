@@ -270,7 +270,7 @@ export function IndicesDeComparacao({ id, podeEditar }: { id: string; podeEditar
 type LinhaDeReajuste = IndiceDosReajustes & { contas: number };
 
 /**
- * Os Índices de Reajuste: o aviso e a caixa Aplicar ao Recalcular (27/11/2026, pedido do Adão: no destaque, antes do “Novo Índice”;
+ * Os Índices de Reajuste: o aviso (só com a caixa desmarcada: os reajustes fora da DRE) e a caixa Aplicar ao Recalcular (27/11/2026, pedido do Adão: no destaque, antes do “Novo Índice”;
  * antes, a caixa Aplicar Reajustes dos Resultados), a tabela (com a coluna Reajustes, do 1º ao 4º numa só), o “Novo Índice” e o
  * Exportar, e o modal de cada índice. Marcada, todo Recalcular aplica os reajustes sobre as premissas na DRE; desmarcada, a DRE fica
  * com as premissas, sem eles. As Configurações e as Premissas continuam editáveis com ela marcada. `motivo` é a dica da caixa
@@ -350,20 +350,12 @@ export function IndicesDeReajuste({ id, podeEditar, motivo }: { id: string; pode
   );
   return (
     <div className="space-y-4">
-      <p className={`rounded-sm border border-l-4 border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-700 ${dados.aplicados ? "border-l-bpm-primary" : "border-l-red-600"}`}>
-        {dados.aplicados ? (
-          <>
-            <span className="font-bold text-gray-900">Aplicar ao Recalcular marcada.</span> Todo “Recalcular”, nos Resultados, aplica os reajustes
-            sobre as premissas na DRE; gravar um Índice de Reajuste deixa a DRE pendente de recálculo. As Configurações e as Premissas continuam
-            editáveis.
-          </>
-        ) : (
-          <>
-            <span className="font-bold text-gray-900">Reajustes fora da DRE.</span> O “Recalcular”, nos Resultados, leva as premissas sem os
-            reajustes. Para aplicá-los, marque “Aplicar ao Recalcular”, abaixo, e clique em “Recalcular”.
-          </>
-        )}
-      </p>
+      {dados.aplicados ? null : (
+        <p className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-2.5 text-sm text-gray-700">
+          <span className="font-bold text-gray-900">Reajustes fora da DRE.</span> O “Recalcular”, nos Resultados, leva as premissas sem os
+          reajustes. Para aplicá-los, marque “Aplicar ao Recalcular”, abaixo, e clique em “Recalcular”.
+        </p>
+      )}
       <TabelaComDestaque
         destaque={destaque}
         larguras={[220, 220, 330, 460, 110]}

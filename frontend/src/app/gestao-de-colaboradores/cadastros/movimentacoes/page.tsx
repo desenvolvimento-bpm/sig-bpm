@@ -28,7 +28,14 @@ export default function MovimentacoesPage() {
                 ou recusá-la.
               </li>
               <li>No menu Ações de cada linha, Editar muda a movimentação e Inativar a tira das listas de escolha; Reativar a devolve.</li>
-              <li>Excluir só vale para a movimentação sem classificações; nas demais, o motivo aparece ao passar o mouse.</li>
+              <li>
+                O nome muda a qualquer momento (sem | [ ou ], que são da escrita das fórmulas): a Metodologia dos indicadores que contam a movimentação
+                (Cadastros Gerais / Analítico / Indicadores) passa a mostrar o nome novo e continua com os mesmos valores.
+              </li>
+              <li>
+                Excluir só vale para a movimentação sem classificações, sem registros no Quadro de Lotação e fora da Metodologia dos indicadores; nas demais, o
+                motivo aparece ao passar o mouse.
+              </li>
               <li>Marque Apenas Ativas para esconder as inativas, e use os filtros nos rótulos das colunas.</li>
             </ul>
           }

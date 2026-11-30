@@ -36,8 +36,9 @@ type Tx = Prisma.TransactionClient;
  *   Comissões (15/10/2026) são um percentual sobre a receita bruta, e a conta das comissões se calcula dele.
  *
  * O valor de cada conta no mês é o volume × o valor unitário (sem ajustes: só as médias e as demandas, 15/10/2026); a
- * Variação do Estoque (20/11/2026), o Volume de Estoque × o custo unitário; a receita líquida, a bruta × (1 − os
- * impostos). As contas das tabelas somam-se na DRE da unidade (as de Global e Mercantil juntas), com os volumes
+ * Receita Bruta de Frete e o Frete e Descarga (27/11/2026), a Expedição no Mês × o valor unitário; a Variação do Estoque
+ * (20/11/2026), o Volume de Estoque × o custo unitário; as comissões, o percentual × a receita bruta da linha; a receita
+ * líquida, a bruta × (1 − os impostos). As contas das tabelas somam-se na DRE da unidade (as de Global e Mercantil juntas), com os volumes
  * (produção, pistas, metalurgia, expedição e montagem), e os totais e o Consolidado se calculam pela Estrutura da DRE.
  * As demais contas (mão de obra, gastos gerais diretos e indiretos, depreciação, despesas e o extra-operacional) virão
  * dos centros de custo, dos investimentos e do extra-operacional (as próximas etapas).
@@ -64,8 +65,17 @@ export const C = {
   MONTAGEM_M3: "S.MONTAGEM_DO_PRE_FABRICADO_M",
   ACOMPANHAMENTO_D: "S.ACOMPANHAMENTO_DE_OBRA_D",
   COMISSOES: "DVV.GGV.COMISSOES_DE_REPRESENTANTES_E_TERCEIROS",
+  FRETE_E_DESCARGA: "DVV.GGV.FRETE_E_DESCARGA",
   VARIACAO_ESTOQUE: "CPP.E.VARIACAO_DO_ESTOQUE",
 } as const;
+/**
+ * As contas do frete (27/11/2026, pedido do Adão): o total do mês da Receita Bruta de Frete (e da líquida dela, pelos impostos) e
+ * do Frete e Descarga é a Expedição no Mês × o valor unitário, e não a produção × ele, como no realizado (a receita de frete da
+ * receita prévia sai da lista de expedições, e o Frete e Descarga se rateia pela expedição). O valor unitário não muda (o digitado
+ * ou importado; a Média de Referência, por m³ produzido). Nas linhas sem a Expedição Diária (as de Serviços) e nos meses sem ela
+ * gravada, a expedição é a produção.
+ */
+export const CONTAS_PELA_EXPEDICAO: ReadonlySet<string> = new Set([C.RBF, C.FRETE_E_DESCARGA]);
 /** A receita líquida de cada receita bruta. */
 export const LIQUIDA_DA_BRUTA: Record<string, string> = {
   [C.RBPF]: "ROL.RLPF.RECEITA_LIQUIDA_DO_PRE_FABRICADO",
@@ -80,7 +90,7 @@ export const LIQUIDA_DA_BRUTA: Record<string, string> = {
  */
 const LINHAS_DE_MONTAGEM = new Set(["MONTAGEM", "VEDAÇÃO"]);
 /** O Frete e Descarga do DVV: em Serviços, só das linhas complementares (24/10/2026). */
-const FRETE_DOS_COMPLEMENTARES = "DVV.GGV.FRETE_E_DESCARGA";
+const FRETE_DOS_COMPLEMENTARES = C.FRETE_E_DESCARGA;
 /**
  * As linhas complementares de Serviços com a receita de frete (20/11/2026, pedido do Adão: a Fundação): a Receita Bruta de
  * Frete, além da complementar, e a Receita Líquida de Frete dela (pelos impostos), com o Frete e Descarga dos complementares.
@@ -151,7 +161,8 @@ export function contasDaLinha(est: LinhaEstrutura[], l: LinhaDoCadastro) {
 const pistas = (l: LinhaDoCadastro) => l.medida === PISTAS;
 /**
  * As linhas com a Expedição Diária (20/11/2026, pedido do Adão): as de m³ (e de pistas) da Matriz e da Filial, para separar a
- * demanda de produção da de expedição. O Volume de Estoque do mês é a produção menos a expedição.
+ * demanda de produção da de expedição. O Volume de Estoque do mês é a produção menos a expedição, e a Expedição no Mês é a
+ * base do frete (CONTAS_PELA_EXPEDICAO, 27/11/2026).
  */
 const comExpedicao = (l: LinhaDoCadastro) => l.unidade !== 3 && (l.medida === "m³" || pistas(l));
 /** A unidade dos valores da linha: o m³ nas de pistas; a da linha nas demais. */
@@ -328,13 +339,17 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
     const impostos = premissa(`IMPOSTOS:${l.codigo}`);
     const liquida = Array<number>(12).fill(0);
     let liquidaRef: number | null = null;
-    // A receita bruta média da linha (todas as contas, com as devoluções), a base das comissões.
+    // A receita bruta média da linha (todas as contas, com as devoluções) e a receita bruta do mês, a base das comissões.
     const brutaMedia = Array<number>(12).fill(0);
+    const brutaDoMes = Array<number>(12).fill(0);
     let brutaRef: number | null = null;
     for (const c of contas.receitas) {
       const unitario = premissa(`RB:${l.codigo}:${c}`);
+      // O frete (27/11/2026, pedido do Adão) × a Expedição no Mês; as demais receitas, × o volume produzido.
+      const baseDaReceita = CONTAS_PELA_EXPEDICAO.has(c) ? expedicao : volume;
       for (const m of meses) {
-        const bruta = volume[m - 1] * unitario[m - 1];
+        const bruta = baseDaReceita[m - 1] * unitario[m - 1];
+        brutaDoMes[m - 1] += bruta;
         somar(c, m, bruta);
         somar(LIQUIDA_DA_BRUTA[c], m, bruta * (1 - impostos[m - 1] / 100));
         liquida[m - 1] += unitario[m - 1] * (1 - impostos[m - 1] / 100);
@@ -348,18 +363,21 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
     referencia.set(`RL:${l.codigo}`, liquidaRef);
     for (const c of [...contas.custos, ...contas.dvv]) {
       const k = `CUSTO:${l.codigo}:${c.codigo}`;
-      let unitario: number[];
       if (c.codigo === C.COMISSOES) {
-        // As comissões: a receita bruta média × o percentual (como o volume sai da demanda); a conta gravada antes fica de fora.
+        // As comissões: o percentual × a receita bruta da linha no mês (com o frete pela expedição, 27/11/2026); na tela, por
+        // unidade, a receita bruta média × o percentual (o unitário não muda). A conta gravada antes fica de fora.
         const pct = premissa(`COMISSOES:${l.codigo}`);
-        unitario = brutaMedia.map((b, i) => (b * pct[i]) / 100);
-        valores.set(k, unitario);
+        const comissao = brutaDoMes.map((b, i) => (b * pct[i]) / 100);
+        valores.set(k, brutaMedia.map((b, i) => (b * pct[i]) / 100));
         const pctRef = referencia.get(`COMISSOES:${l.codigo}`);
         referencia.set(k, pctRef !== null && pctRef !== undefined && brutaRef !== null ? (brutaRef * pctRef) / 100 : null);
-      } else unitario = premissa(k);
+        for (const m of meses) somar(c.codigo, m, comissao[m - 1]);
+        continue;
+      }
+      const unitario = premissa(k);
       // A Variação do Estoque (20/11/2026, pedido do Adão): o custo unitário × o Volume de Estoque (a produção menos a
-      // expedição); as demais contas, × o volume produzido.
-      const baseDoCusto = c.codigo === C.VARIACAO_ESTOQUE && estoque ? estoque : volume;
+      // expedição); o Frete e Descarga (27/11/2026), × a Expedição no Mês; as demais contas, × o volume produzido.
+      const baseDoCusto = c.codigo === C.VARIACAO_ESTOQUE && estoque ? estoque : CONTAS_PELA_EXPEDICAO.has(c.codigo) ? expedicao : volume;
       for (const m of meses) somar(c.codigo, m, baseDoCusto[m - 1] * unitario[m - 1]);
     }
   }

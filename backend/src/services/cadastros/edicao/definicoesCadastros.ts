@@ -13,7 +13,7 @@ import { calculoDoSistema } from "../../relatorios/indicadores.js";
 import { ACAO_RENOMEACAO, carregarNomesDoSistema, idPeloOriginal, NOMES_ORIGINAIS } from "../../relatorios/indicadoresDoSistema.js";
 import { carregarNomesDasUnidades } from "../nomesDasUnidades.js";
 import { exigirNomeLivreNosDados, propagarNomeDoIndicador, textoDoResumo, TrocaDeNomeError } from "../../relatorios/renomearIndicador.js";
-import { comNomesNasFormulas, formulaComIds, indicadoresParaReferencias, mapasDosIndicadores } from "../../relatorios/referenciasDosIndicadores.js";
+import { comNomesNasFormulas, formulaComIds, indicadoresParaReferencias, mapasDosIndicadores, movimentacoesParaReferencias } from "../../relatorios/referenciasDosIndicadores.js";
 import { auditar } from "../../auditoriaService.js";
 import { FORMATOS_DO_PAINEL, indicadoresDaFormula } from "../../relatorios/painelDeBordo.js";
 import { plural } from "../../../utils/plural.js";
@@ -1227,16 +1227,17 @@ const estruturaIndicadores: DefinicaoCadastro = {
   ],
   async listar(db, busca) {
     const gravados = await db.indicadorEstrutura.findMany({ orderBy: { ordem: "asc" } });
-    // As fórmulas gravadas pelo ID (25/11/2026): a tela e o editor as mostram com os nomes atuais.
-    const { nomePorId } = mapasDosIndicadores(gravados);
-    const r = gravados.map((i) => comNomesNasFormulas(i, nomePorId)).filter((i) => contem(busca, i.grupo, i.nome, i.numero));
+    // As fórmulas gravadas pelo ID (25/11/2026; o [MQL], 30/11/2026): a tela e o editor as mostram com os nomes atuais.
+    const { nomePorId, movimentacaoPorId } = mapasDosIndicadores(gravados, await movimentacoesParaReferencias(db));
+    const r = gravados.map((i) => comNomesNasFormulas(i, nomePorId, movimentacaoPorId)).filter((i) => contem(busca, i.grupo, i.nome, i.numero));
     const textos = await formulasPorExtenso(r.map((i) => i.formula));
     return r.map((i, k) => paraATela(i, textos[k]));
   },
   async ler(db, id) {
     const gravado = await db.indicadorEstrutura.findUnique({ where: { id } });
     if (!gravado) return null;
-    const i = comNomesNasFormulas(gravado, (await indicadoresParaReferencias(db)).nomePorId);
+    const { nomePorId, movimentacaoPorId } = await indicadoresParaReferencias(db);
+    const i = comNomesNasFormulas(gravado, nomePorId, movimentacaoPorId);
     return paraATela(i, (await formulasPorExtenso([i.formula]))[0]);
   },
   async preparar(db, v, id) {
@@ -1284,10 +1285,12 @@ const estruturaIndicadores: DefinicaoCadastro = {
         peso = null;
       }
       await exigirSemCiclo(db, id, nome, formula, peso);
-      // As fórmulas gravadas pelo ID dos indicadores (25/11/2026): trocar o nome de um indicador não as muda.
+      // As fórmulas gravadas pelo ID dos indicadores (25/11/2026) e das movimentações do [MQL] (30/11/2026): trocar o nome
+      // de um indicador ou de uma movimentação não as muda.
       const idPorNome = new Map([...cadastrados.filter((i) => i.id !== id).map((i) => [i.nome, i.id] as const), ...(id ? [[nome, id] as const] : [])]);
-      formula = formulaComIds(formula, idPorNome);
-      peso = formulaComIds(peso, idPorNome);
+      const { movimentacaoPorNome } = mapasDosIndicadores([], await movimentacoesParaReferencias(db));
+      formula = formulaComIds(formula, idPorNome, movimentacaoPorNome);
+      peso = formulaComIds(peso, idPorNome, movimentacaoPorNome);
     }
     return {
       ordem: inteiro(v.ordem, "A ordem") ?? undefined,
