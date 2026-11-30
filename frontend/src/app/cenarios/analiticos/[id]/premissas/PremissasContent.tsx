@@ -407,7 +407,8 @@ export function PremissasContent() {
               Em Serviços, as linhas de Montagem e Vedação levam à receita de montagem e aos custos da CSM; as demais, à receita complementar (a Fundação, também à
               receita de frete) e à CSC. A
               Média de Referência é a média realizada da referência do cenário (Configurações / Referência / Resultado Realizado): o total do período ÷ o
-              volume da linha — o m³ produzido (também no frete), o m³ montado na Montagem e o kg na Metálica; as linhas de Serviços sem volume nas
+              volume da linha — o m³ produzido (na Receita Bruta de Frete e no Frete e Descarga da Matriz e da Filial, o m³ expedido, a mesma base do
+              total do mês; na venda sem expedição no período, o m³ produzido), o m³ montado na Montagem e o kg na Metálica; as linhas de Serviços sem volume nas
               listas têm os valores por dia útil e a demanda diária sem Média de Referência (—), para os botões de replicar não a levarem: digite a
               demanda e os valores dos meses na mesma unidade. A demanda diária é o volume do período ÷ os dias úteis dele, e a Expedição Diária, o m³
               expedido (a lista de expedições) ÷ os mesmos dias úteis; os doze meses começam iguais às médias.

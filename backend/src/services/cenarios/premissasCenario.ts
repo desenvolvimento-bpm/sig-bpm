@@ -71,9 +71,9 @@ export const C = {
 /**
  * As contas do frete (27/11/2026, pedido do Adão): o total do mês da Receita Bruta de Frete (e da líquida dela, pelos impostos) e
  * do Frete e Descarga é a Expedição no Mês × o valor unitário, e não a produção × ele, como no realizado (a receita de frete da
- * receita prévia sai da lista de expedições, e o Frete e Descarga se rateia pela expedição). O valor unitário não muda (o digitado
- * ou importado; a Média de Referência, por m³ produzido). Nas linhas sem a Expedição Diária (as de Serviços) e nos meses sem ela
- * gravada, a expedição é a produção.
+ * receita prévia sai da lista de expedições, e o Frete e Descarga se rateia pela expedição). O valor unitário é o digitado ou
+ * importado; a Média de Referência dele, por m³ expedido (30/11/2026, pedido do Adão; `volumeDoFrete` em referenciaAnalitico.ts).
+ * Nas linhas sem a Expedição Diária (as de Serviços) e nos meses sem ela gravada, a expedição é a produção.
  */
 export const CONTAS_PELA_EXPEDICAO: ReadonlySet<string> = new Set([C.RBF, C.FRETE_E_DESCARGA]);
 /** A receita líquida de cada receita bruta. */

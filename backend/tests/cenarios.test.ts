@@ -10,7 +10,7 @@ import { acharAba, lerAbaDRE, lerAbaMetas } from "../src/services/cenarios/leitu
 import { diasUteis, pascoa } from "../src/services/cenarios/calendario.js";
 import { calcularTabela, linhasDaTabela } from "../src/services/cenarios/premissasCenario.js";
 import { alocarCentros, contasDoGrupo, percentuaisDasBases, rateiosSemBase } from "../src/services/cenarios/centrosCenario.js";
-import { dividirPelaAlocacao, dividirPorLinhas, linhaDaTarefa, mediaDoPeriodo, mediaNoPeriodo, vendaDaObra } from "../src/services/cenarios/referenciaAnalitico.js";
+import { dividirPelaAlocacao, dividirPorLinhas, linhaDaTarefa, mediaDoPeriodo, mediaNoPeriodo, vendaDaObra, volumeDoFrete } from "../src/services/cenarios/referenciaAnalitico.js";
 import { quadroDoGrupo, quadrosDeLotacao } from "../src/services/cenarios/lotacaoCenario.js";
 import { basesDosProjetos } from "../src/services/cenarios/projetosCenario.js";
 import { grupoDaLotacao } from "../src/services/listas/lotacaoDosCentros.js";
@@ -694,6 +694,14 @@ describe("referência realizada dos cenários analíticos (14/10/2026)", () => {
     // Sem documentos, pelo volume; sem volume, em partes iguais.
     assert.equal(dividirPorLinhas(800, new Map(), 0, new Map([["a", 3], ["b", 1]])).get("a"), 600);
     assert.equal(dividirPorLinhas(800, new Map(), 0, new Map([["a", 0], ["b", 0]])).get("b"), 400);
+  });
+
+  it("o frete da Média de Referência por m³ expedido; sem expedição, pelo volume produzido (30/11/2026)", () => {
+    // R$ 50.000 de frete com 500 m³ produzidos e 400 expedidos: R$ 125/m³ (antes, 100/m³).
+    assert.equal(50_000 / volumeDoFrete(400, 500), 125);
+    // A venda sem expedição no período (ou a linha sem a Expedição Diária) fica com a produção, como nas premissas.
+    assert.equal(volumeDoFrete(0, 500), 500);
+    assert.equal(volumeDoFrete(0, 0), 0);
   });
 
   it("Serviços pela Alocação nas Linhas (26/11/2026): a tarefa primeiro e o resto pelos dias de acompanhamento", () => {
