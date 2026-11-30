@@ -30,7 +30,7 @@ const DRE = "/competencias/0000-00/dre";
 export const NOVIDADES: Novidade[] = [
   // 27/11/2026, pedido do TI (GLPI #312): a API pelo http://sig.bpm.interno e o endereço de quem chama as APIs.
   {
-    publicada: "2026-11-27T16:00",
+    publicada: "2026-11-30T09:45",
     processo: "Central de Conectividade",
     tela: "APIs",
     rota: "/central-de-conectividade/biblioteca-de-apis",
