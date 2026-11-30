@@ -1480,7 +1480,8 @@ export function ItensDoComoUsar() {
       <li>
         Copiar e colar: com um bloco escolhido, o Ctrl+C (ou o Copiar do menu da edição) o copia, e o Ctrl+X o recorta; o Ctrl+V (ou o Colar) o cola
         na página aberta — {g ? "desta ou de outra aba, ou de outro relatório ou painel de bordo" : "desta ou de outra aba, ou de outro painel ou relatório executivo"} (as imagens e os vídeos vêm junto) —, no lugar livre mais perto de onde ele
-        estava (sem lugar na página, embaixo do último bloco). Num texto em edição, o Ctrl+C copia o trecho selecionado; sem trecho, o bloco. De outro
+        estava (sem lugar na página, embaixo do último bloco). Num texto em edição, o Ctrl+C copia o trecho selecionado; sem trecho, o bloco. Um card
+        copiado leva o nome atual do cadastro (Indicadores ou Painel de Bordo), também no texto que vai para outro programa. De outro
         programa, o Ctrl+V de um texto ou de uma imagem abre o Colar no Slide: o texto entra como Texto Livre ou como Anotação (Positivo, Negativo ou
         Atenção), com a formatação básica (negrito, itálico, sublinhado e listas; sem as fontes, os tamanhos e as cores de lá) ou só o texto; a imagem,
         como Imagem com Legenda, Imagem Livre ou Imagem de Fundo. Com o texto e a imagem juntos (a cópia do Word ou do Excel), as duas escolhas. O link

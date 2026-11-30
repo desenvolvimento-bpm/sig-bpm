@@ -251,7 +251,7 @@ export function PremissasContent() {
               seu recorte (o Gestor, as dos seus departamentos; o recorte por centro, as do Quadro de Lotação e dos Centros de Custo dos grupos com
               um centro seu); com Geral, todos veem todas. As abas com verificações
               pendentes (e a própria Verificações) mostram o sinal de alerta ao lado do nome. As verificações: nas abas Matriz, Filial e Serviços,
-              Valores sem Volume (receitas, impostos, custos ou kg em meses sem volume — na Variação do Estoque, sem Volume de Estoque —, que não geram
+              Valores sem Volume (receitas, impostos, custos ou kg em meses sem volume — no frete, sem expedição; na Variação do Estoque, sem Volume de Estoque —, que não geram
               resultado) e Volume sem Receita (volume sem a Receita Bruta Média); no Quadro de Lotação, Colaboradores sem Salário (uma por centro de
               custo, com as funções das linhas dele com colaboradores e sem salário em algum mês), Salário sem
               Colaboradores, PJ sem Aumento no Ano (o salário da linha PJ não aumenta em nenhum mês com colaboradores) e Salário que Cai (o salário por
@@ -353,7 +353,7 @@ export function PremissasContent() {
               Cada tabela traz, mês a mês: a Jornada (os dias úteis, já calculados pelo calendário — segunda a sexta, menos os feriados nacionais), a
               Demanda Diária de cada linha (na
               unidade de medida dela; nas linhas de m³ e pistas, as pistas por dia e o volume por pista), na Matriz e na Filial a Expedição Diária (em m³ por dia,
-              separada da produção), a Armadura (Interno) Unit. e a Metalúrgica (Interno) Unit. (em kg por
+              separada da produção: a base do frete e do estoque), a Armadura (Interno) Unit. e a Metalúrgica (Interno) Unit. (em kg por
               unidade da linha: kg/m³, kg/kg, kg/m²; só nas linhas que as levam), a Receita Bruta Média (na Matriz e na Filial, também a de Devoluções e
               Inventários, negativa) e os Impostos, os Custos (Mão de Obra Terceirizada, Matérias Primas, Gastos Gerais Variáveis e Estoque, por conta) e
               as Despesas Variáveis de Venda, em R$ por unidade da linha; antes da conta das comissões, as Comissões (em %/ROB, sobre a receita
@@ -396,16 +396,18 @@ export function PremissasContent() {
           <>
             <p>
               As premissas do cenário analítico, de onde a DRE dele se calcula: em cada unidade e venda, o volume de cada linha é a demanda diária ×
-              os dias úteis (nas linhas de m³ e pistas, as pistas × o volume por pista); cada conta é o volume × o valor unitário (os totais
-              consideram só as médias e as demandas, sem ajustes); a Variação do Estoque é o Volume de Estoque (a produção menos a expedição) × o custo
-              unitário dela; a receita líquida é a bruta × (1 − os impostos). As contas de Global e Mercantil somam-se na DRE da unidade, com os volumes (a produção, a
+              os dias úteis (nas linhas de m³ e pistas, as pistas × o volume por pista); cada conta é o volume produzido × o valor unitário (os totais
+              consideram só as médias e as demandas, sem ajustes); na Matriz e na Filial, a Receita Bruta de Frete e o Frete e Descarga são a Expedição
+              no Mês × o mesmo valor unitário (como no realizado, em que o frete sai das expedições); a Variação do Estoque é o Volume de Estoque (a produção
+              menos a expedição) × o custo unitário dela; as comissões são as Comissões (%) × a receita bruta da linha no mês; a receita líquida é a bruta × (1 −
+              os impostos). As contas de Global e Mercantil somam-se na DRE da unidade, com os volumes (a produção, a
               expedição — a da Expedição Diária, ou a produção quando ela não foi digitada —, a metalurgia consumida pelas linhas da unidade e a montagem), e os totais e o Consolidado saem da Estrutura da DRE.
             </p>
             <p>
               Em Serviços, as linhas de Montagem e Vedação levam à receita de montagem e aos custos da CSM; as demais, à receita complementar (a Fundação, também à
               receita de frete) e à CSC. A
               Média de Referência é a média realizada da referência do cenário (Configurações / Referência / Resultado Realizado): o total do período ÷ o
-              volume da linha — o m³ produzido, o m³ montado na Montagem e o kg na Metálica; as linhas de Serviços sem volume nas
+              volume da linha — o m³ produzido (também no frete), o m³ montado na Montagem e o kg na Metálica; as linhas de Serviços sem volume nas
               listas têm os valores por dia útil e a demanda diária sem Média de Referência (—), para os botões de replicar não a levarem: digite a
               demanda e os valores dos meses na mesma unidade. A demanda diária é o volume do período ÷ os dias úteis dele, e a Expedição Diária, o m³
               expedido (a lista de expedições) ÷ os mesmos dias úteis; os doze meses começam iguais às médias.

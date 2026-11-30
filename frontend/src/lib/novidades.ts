@@ -28,6 +28,65 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 30/11/2026: o frete pela expedição nos analíticos, o Comparativo e Reajustes sem o aviso da caixa marcada, os cards com o
+  // nome atual e as movimentações das fórmulas dos indicadores pelo ID.
+  {
+    publicada: "2026-11-30T10:15",
+    processo: "Cenários Analíticos",
+    tela: "Premissas",
+    rota: "/cenarios/analiticos/0/premissas",
+    itens: [
+      "Na Matriz e na Filial, a Receita Bruta de Frete e o Frete e Descarga de cada mês são a Expedição no Mês × o valor unitário, como no realizado; o valor unitário não muda, e as demais contas seguem pelo volume produzido.",
+      "As comissões de cada mês são o percentual das Comissões × a receita bruta da linha no mês, já com o frete pela expedição.",
+      "Na aba Verificações, os Valores sem Volume do frete olham os meses sem expedição.",
+    ],
+  },
+  {
+    publicada: "2026-11-30T10:15",
+    processo: "Cenários Analíticos",
+    tela: "Configurações",
+    rota: "/cenarios/analiticos/0/configuracoes",
+    itens: [
+      "Em Comparativo e Reajustes, com a caixa Aplicar ao Recalcular marcada, nenhum aviso aparece acima dos Índices de Reajuste (a etiqueta Reajustes Aplicados, na barra do cenário, mostra a situação); desmarcada, segue o aviso Reajustes fora da DRE.",
+    ],
+  },
+  {
+    publicada: "2026-11-30T10:15",
+    processo: "Relatórios Executivos",
+    tela: "Relatório Executivo",
+    rota: RE,
+    itens: [
+      "Um card copiado (Ctrl+C, Ctrl+X ou Copiar) leva o nome atual do cadastro (Indicadores ou Painel de Bordo), também no texto colado em outro programa, e o Configurar Gráfico mostra o nome atual do card.",
+    ],
+  },
+  {
+    publicada: "2026-11-30T10:15",
+    processo: "Painéis e Apresentações",
+    tela: "Painel de Bordo",
+    rota: "/analises-gerenciais/paineis-de-bordo",
+    itens: [
+      "Um card copiado (Ctrl+C, Ctrl+X ou Copiar) leva o nome atual do cadastro (Indicadores ou Painel de Bordo), também no texto colado em outro programa, e o Configurar Gráfico mostra o nome atual do card.",
+    ],
+  },
+  {
+    publicada: "2026-11-30T10:15",
+    processo: "Cadastros Auxiliares",
+    tela: "Gestão de Colaboradores",
+    rota: "/gestao-de-colaboradores/cadastros/movimentacoes",
+    itens: [
+      "O nome de uma Movimentação muda a qualquer momento sem mexer na Metodologia dos indicadores que a contam, que passa a mostrar o nome novo; o nome não pode ter | [ ou ].",
+      "Uma Movimentação usada na Metodologia de um indicador não se exclui: a mensagem diz quais indicadores a usam.",
+    ],
+  },
+  {
+    publicada: "2026-11-30T10:15",
+    processo: "Cadastros Gerais",
+    tela: "Analítico",
+    rota: "/cadastros/estrutura-indicadores",
+    itens: [
+      "Na Metodologia dos Indicadores, as movimentações do Quadro de Lotação ficam pelo ID: trocar o nome de uma em Cadastros Auxiliares / Gestão de Colaboradores / Movimentações não muda a fórmula.",
+    ],
+  },
   // 27/11/2026, pedido do TI (GLPI #312): a API pelo http://sig.bpm.interno e o endereço de quem chama as APIs.
   {
     publicada: "2026-11-30T09:45",

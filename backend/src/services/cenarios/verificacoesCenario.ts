@@ -7,7 +7,7 @@ import { linhaSensivel } from "../acesso/recorteDepartamento.js";
 import { percentuaisPelasRegras } from "../volumes/vigenciaDosRateios.js";
 import { regrasDoCenario } from "./regrasDoCenario.js";
 import { alocarCentros, gruposDoCenario, type GrupoDoCenario, type Percentuais } from "./centrosCenario.js";
-import { C, calcularPremissas, calcularTabela, linhasDaTabela, linhasDoCadastro, VENDAS_DA_UNIDADE, type LinhaDoCadastro, type UnidadePremissa } from "./premissasCenario.js";
+import { C, calcularPremissas, calcularTabela, CONTAS_PELA_EXPEDICAO, linhasDaTabela, linhasDoCadastro, VENDAS_DA_UNIDADE, type LinhaDoCadastro, type UnidadePremissa } from "./premissasCenario.js";
 import { basesDosProjetos, ondeEstaoOsProjetos } from "./projetosCenario.js";
 import { gruposDasMedias, marcadoresDasMedias } from "./maoDeObraDasMedias.js";
 import { linhasDoQuadro, quadroDosGrupos } from "./quadroDoCenario.js";
@@ -218,9 +218,13 @@ function verificarUnidades(d: DadosDasVerificacoes): Verificacao[] {
         const alvo = `${nomeDaVenda} · ${nome}`;
         const base = { aba: String(unidade) as AbaDaVerificacao, grupo: null, alvo, venda };
         // Os valores por unidade em meses sem volume: gravados e diferentes de zero, não geram resultado. A Variação do Estoque
-        // multiplica o Volume de Estoque (a produção menos a expedição); as demais, o volume produzido.
+        // multiplica o Volume de Estoque (a produção menos a expedição); o frete (27/11/2026), a Expedição no Mês; as demais, o
+        // volume produzido.
         const estoque = valores.get(`VOLUME_ESTOQUE:${l.codigo}`);
-        const baseDa = (k: string, m: number) => (k === `CUSTO:${l.codigo}:${C.VARIACAO_ESTOQUE}` && estoque ? Number(estoque[m - 1] ?? 0) : volume[m - 1]);
+        const expedicao = valores.get(`VOLUME_EXPEDICAO:${l.codigo}`);
+        const pelaExpedicao = (k: string) => [...CONTAS_PELA_EXPEDICAO].some((c) => k === `RB:${l.codigo}:${c}` || k === `CUSTO:${l.codigo}:${c}`);
+        const baseDa = (k: string, m: number) =>
+          k === `CUSTO:${l.codigo}:${C.VARIACAO_ESTOQUE}` && estoque ? Number(estoque[m - 1] ?? 0) : pelaExpedicao(k) && expedicao ? Number(expedicao[m - 1] ?? 0) : volume[m - 1];
         const semResultado = (k: string, m: number) => (gravadas.get(`${k}|${m}`) ?? 0) !== 0 && quase(baseDa(k, m), 0, 1e-9);
         const porVolume = daLinha.filter(dependeDoVolume);
         const semVolume = MESES_DO_ANO.filter((m) => porVolume.some((k) => semResultado(k, m)));
@@ -232,7 +236,7 @@ function verificarUnidades(d: DadosDasVerificacoes): Verificacao[] {
             chave: `VALORES_SEM_VOLUME|${unidade}|${venda}|${l.codigo}`,
             tipo: "VALORES_SEM_VOLUME",
             meses: semVolume,
-            descricao: `Sem volume em ${nMeses(semVolume.length)} (${textoDosMeses(semVolume)}), mas com valores em ${nomes.slice(0, 4).join("; ")}${nomes.length > 4 ? ` e mais ${nomes.length - 4}` : ""}: eles não geram resultado. Preencha a Demanda Diária (ou a Expedição Diária, na Variação do Estoque) ou tire os valores desses meses.`,
+            descricao: `Sem volume em ${nMeses(semVolume.length)} (${textoDosMeses(semVolume)}), mas com valores em ${nomes.slice(0, 4).join("; ")}${nomes.length > 4 ? ` e mais ${nomes.length - 4}` : ""}: eles não geram resultado. Preencha a Demanda Diária (ou a Expedição Diária, no frete e na Variação do Estoque) ou tire os valores desses meses.`,
             assinatura: assinar([semVolume, chaves.map((k) => semVolume.map((m) => gravadas.get(`${k}|${m}`) ?? 0))]),
             origem: { tipo: "PREMISSAS", unidade, venda, chaves: [`DEMANDA:${l.codigo}`, ...chaves] },
           });

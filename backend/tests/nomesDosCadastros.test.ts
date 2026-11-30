@@ -77,6 +77,24 @@ describe("os nomes dos cadastros que mudam (25/11/2026)", () => {
     assert.deepEqual(card, { formula: "[INDICADOR|Venda: Total]", percentual: "[INDICADOR|Produção (Vol.): Total]", nome: "Card" });
   });
 
+  it("o [MQL] pelo ID do tipo de movimentação: gravado com o ID, lido com o nome atual (30/11/2026)", () => {
+    const V = "11111111-1111-4111-8111-111111111111";
+    const A = "44444444-4444-4444-8444-444444444444";
+    // Um indicador e uma movimentação com o mesmo nome: cada item usa o mapa do tipo dele.
+    const { nomePorId, idPorNome, movimentacaoPorId, movimentacaoPorNome } = mapasDosIndicadores([{ id: V, nome: "Admissão" }], [{ id: A, nome: "Admissão" }]);
+    const comNomes = "[MQL|Admissão] / [IND|Admissão] + [MQL|#POSITIVA] - [MQL|#NEGATIVA] + [MQL|Fora do Cadastro]";
+    const comIds = formulaComIds(comNomes, idPorNome, movimentacaoPorNome);
+    assert.equal(comIds, `[MQL|${A}] / [IND|${V}] + [MQL|#POSITIVA] - [MQL|#NEGATIVA] + [MQL|Fora do Cadastro]`);
+    assert.equal(formulaComNomes(comIds, nomePorId, movimentacaoPorId), comNomes);
+    // O nome novo da movimentação aparece sem mudar a fórmula gravada.
+    assert.equal(formulaComNomes(`[MQL|${A}]`, nomePorId, new Map([[A, "Contratação"]])), "[MQL|Contratação]");
+    // Sem o mapa das movimentações, o [MQL] fica como está (nas duas direções).
+    assert.equal(formulaComIds("[MQL|Admissão]", idPorNome), "[MQL|Admissão]");
+    assert.equal(formulaComNomes(`[MQL|${A}]`, nomePorId), `[MQL|${A}]`);
+    const indicador = comNomesNasFormulas({ formula: `[MQL|${A}]`, peso: `[MQL|${A}] + [IND|${V}]` }, nomePorId, movimentacaoPorId);
+    assert.deepEqual(indicador, { formula: "[MQL|Admissão]", peso: "[MQL|Admissão] + [IND|Admissão]" });
+  });
+
   it("os valores pelo ID do indicador: gravados com o ID, lidos com o nome atual; sem indicador no cadastro, o nome (parte 2b)", () => {
     const V = "11111111-1111-4111-8111-111111111111";
     const r = mapasDosIndicadores([{ id: V, nome: "Venda: Total" }]);

@@ -52,7 +52,9 @@ export default function EstruturaIndicadoresPage() {
                 O Nome se edita a qualquer momento: as fórmulas dos indicadores e dos cards do Painel de Bordo, os cards dos Relatórios
                 Executivos e dos Painéis de Bordo, os valores importados e digitados, as metas e os valores dos cenários (também as
                 justificativas das Premissas) citam o indicador pelo ID e mostram o nome novo sem mudar. O nome não pode ter | [ ou ], nem ser o
-                de outro indicador (nem com diferença só de maiúsculas, acentos ou espaços).
+                de outro indicador (nem com diferença só de maiúsculas, acentos ou espaços). As movimentações do Quadro de Lotação na Metodologia
+                também ficam pelo ID: trocar o nome de uma em Cadastros Auxiliares / Gestão de Colaboradores / Movimentações não muda a fórmula,
+                que passa a mostrar o nome novo.
               </li>
               <li>
                 As importações recusam o nome antigo de um indicador renomeado (as abas Indicadores (Admin.) e Indicadores (Comercial), a aba das

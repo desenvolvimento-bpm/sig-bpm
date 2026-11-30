@@ -387,6 +387,41 @@ describe("premissas dos cenários analíticos (13/10/2026)", () => {
     assert.equal(com.valores.get("RESULTADO:E")![0], 95_000);
   });
 
+  it("o frete pela expedição (27/11/2026): a Receita Bruta de Frete e o Frete e Descarga × a Expedição no Mês; o Pré-Fabricado e as devoluções × a produção; as comissões sobre a receita bruta do mês", () => {
+    const p: Record<string, number> = {
+      "DEMANDA:ALVEOLARES": 4,
+      "M3_PISTA:ALVEOLARES": 17.5,
+      "RB:ALVEOLARES:ROB.RBPF.RECEITA_BRUTA_DO_PRE_FABRICADO": 1700,
+      "RB:ALVEOLARES:ROB.RBF.RECEITA_BRUTA_DE_FRETE": 100,
+      "RB:ALVEOLARES:ROB.RBDI.RECEITA_BRUTA_DE_DEVOLUCOES_E_INVENTARIO": -50,
+      "IMPOSTOS:ALVEOLARES": 25,
+      "CUSTO:ALVEOLARES:CPP.MP.CIMENTO": 300,
+      "CUSTO:ALVEOLARES:DVV.GGV.FRETE_E_DESCARGA": 60,
+      "COMISSOES:ALVEOLARES": 2,
+    };
+    // Janeiro: 700 m³ produzidos (10 dias × 4 pistas × 17,5) e 800 m³ expedidos (80 m³/dia); fevereiro, sem a Expedição Diária.
+    const ler = (chave: string, mes: number) => (mes === 0 ? undefined : chave === "DIAS_UTEIS" && mes === 1 ? 10 : chave === "EXPEDICAO:ALVEOLARES" ? (mes === 1 ? 80 : undefined) : p[chave]);
+    const { valores, dre } = calcularTabela(EST, [ALVEOLARES], 2, 2026, ler);
+    const jan = (codigo: string) => dre.get(codigo)![0];
+    assert.equal(jan("ROB.RBPF.RECEITA_BRUTA_DO_PRE_FABRICADO"), 700 * 1700);
+    assert.equal(jan("ROB.RBDI.RECEITA_BRUTA_DE_DEVOLUCOES_E_INVENTARIO"), 700 * -50);
+    assert.equal(jan("ROB.RBF.RECEITA_BRUTA_DE_FRETE"), 800 * 100);
+    assert.equal(jan("ROL.RLF.RECEITA_LIQUIDA_DE_FRETE"), 800 * 100 * 0.75);
+    assert.equal(jan("DVV.GGV.FRETE_E_DESCARGA"), 800 * 60);
+    assert.equal(Math.round(jan("CPP.MP.CIMENTO")), 700 * 300);
+    // Os valores unitários não mudam: o frete digitado e, nas comissões, a receita bruta média (1.750) × 2% = 35 por m³.
+    assert.equal(valores.get("RB:ALVEOLARES:ROB.RBF.RECEITA_BRUTA_DE_FRETE")![0], 100);
+    assert.equal(valores.get("CUSTO:ALVEOLARES:DVV.GGV.FRETE_E_DESCARGA")![0], 60);
+    assert.equal(valores.get("CUSTO:ALVEOLARES:DVV.GGV.COMISSOES_DE_REPRESENTANTES_E_TERCEIROS")![0], 35);
+    // A conta das comissões: 2% da receita bruta do mês (1.190.000 + 80.000 − 35.000), com o frete pela expedição.
+    const comissao = (700 * 1700 + 800 * 100 - 700 * 50) * 0.02;
+    assert.ok(Math.abs(jan("DVV.GGV.COMISSOES_DE_REPRESENTANTES_E_TERCEIROS") - comissao) < 1e-6);
+    assert.equal(valores.get("RESULTADO:ROB")![0], 700 * 1700 + 800 * 100 - 700 * 50);
+    // Fevereiro, sem a Expedição Diária gravada: o frete sobre a produção (1.400 m³).
+    assert.equal(dre.get("ROB.RBF.RECEITA_BRUTA_DE_FRETE")![1], 1400 * 100);
+    assert.equal(dre.get("DVV.GGV.FRETE_E_DESCARGA")![1], 1400 * 60);
+  });
+
   it("as linhas da tabela: a demanda em pistas e m³ por pista, as receitas (com as devoluções), os impostos, as contas de MP, MOT, GGV e DVV (sem a mão de obra própria)", () => {
     const linhas = linhasDaTabela(EST, [ALVEOLARES], 2);
     const chaves = linhas.map((l) => l.chave);

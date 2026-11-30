@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { getPrismaClient } from "../../config/prisma.js";
-import { comNomesNasFormulas, indicadoresParaReferencias, mapasDosIndicadores } from "../relatorios/referenciasDosIndicadores.js";
+import { comNomesNasFormulas, indicadoresParaReferencias, mapasDosIndicadores, movimentacoesParaReferencias } from "../relatorios/referenciasDosIndicadores.js";
 
 /**
  * A assinatura dos Cadastros Gerais (17/10/2026; antes, só a do Painel de Bordo): uma por cadastro, guardada
@@ -76,8 +76,8 @@ const CADASTROS: Array<{ chave: string; nome: string; dados: () => Promise<unkno
     dados: () => getPrismaClient().indicadorEstrutura.findMany({ omit: { ...sem, nome: true, descricao: true }, orderBy: { id: "asc" } }),
     comONome: async () => {
       const linhas = await getPrismaClient().indicadorEstrutura.findMany({ omit: sem, orderBy: { id: "asc" } });
-      const { nomePorId } = mapasDosIndicadores(linhas);
-      return linhas.map((l) => comNomesNasFormulas(l, nomePorId));
+      const { nomePorId, movimentacaoPorId } = mapasDosIndicadores(linhas, await movimentacoesParaReferencias(getPrismaClient()));
+      return linhas.map((l) => comNomesNasFormulas(l, nomePorId, movimentacaoPorId));
     },
   },
   {

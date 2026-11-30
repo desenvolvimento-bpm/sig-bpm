@@ -129,6 +129,8 @@ const movimentacoes: DefinicaoCadastro = {
   ler: (db, id) => db.colaboradorTipoMovimentacao.findUnique({ where: { id } }),
   async preparar(db, v, id) {
     const nome = exigir(v.nome, "A movimentação");
+    // O nome entra nas fórmulas dos indicadores ([MQL|nome] no editor; gravado pelo ID desde 30/11/2026).
+    if (/[|[\]]/.test(nome)) throw new RegraCadastroError(400, "O nome não pode ter | [ ou ]: eles são da escrita das fórmulas.");
     await nomeLivre(() => db.colaboradorTipoMovimentacao.findFirst({ where: { nome: { equals: nome, mode: "insensitive" } }, select: { id: true, nome: true } }), id, (n) => `Já existe a movimentação ${n}.`);
     const contagem = exigir(v.contagem, "O tipo de contagem");
     const aprovacao = exigir(v.aprovacao, "O modelo de aprovação");
@@ -145,10 +147,29 @@ const movimentacoes: DefinicaoCadastro = {
   async impedimentoExclusao(db, id) {
     const [c, m] = await Promise.all([db.colaboradorClassificacao.count({ where: { tipoMovimentacaoId: id } }), db.colaboradorMovimentacao.count({ where: { tipoMovimentacaoId: id } })]);
     const usos = [c ? `${c} ${plural(c, "classificação", "classificações")}` : "", m ? `${m} ${plural(m, "registro", "registros")} do Quadro de Lotação` : ""].filter(Boolean);
-    return usos.length ? `A movimentação tem ${emLista(usos)}: inative-a em vez de excluir.` : null;
+    if (usos.length) return `A movimentação tem ${emLista(usos)}: inative-a em vez de excluir.`;
+    const indicadores = await indicadoresComAMovimentacao(db, id);
+    return indicadores.length
+      ? `A movimentação está na Metodologia ${plural(indicadores.length, "do indicador", "dos indicadores")} ${emLista(indicadores)} (Cadastros Gerais / Analítico / Indicadores): tire-a da fórmula antes de excluir.`
+      : null;
   },
   remover: async (db, id) => void (await db.colaboradorTipoMovimentacao.delete({ where: { id } })),
 };
+
+/**
+ * Os indicadores com a movimentação nas fórmulas (30/11/2026: o [MQL] pelo ID; o nome, num item que ainda o tenha): a
+ * Metodologia, o Peso da Média e a Fórmula do Acumulado (a coluna do peso).
+ */
+async function indicadoresComAMovimentacao(db: Db, id: string): Promise<string[]> {
+  const t = await db.colaboradorTipoMovimentacao.findUnique({ where: { id }, select: { nome: true } });
+  const itens = [`[MQL|${id}]`, ...(t ? [`[MQL|${t.nome}]`] : [])];
+  const comEla = await db.indicadorEstrutura.findMany({
+    where: { OR: itens.flatMap((item) => [{ formula: { contains: item } }, { peso: { contains: item } }]) },
+    orderBy: { ordem: "asc" },
+    select: { nome: true },
+  });
+  return comEla.map((i) => i.nome);
+}
 
 // ----------------------------------------------------------------------------------------------------- classificações
 const classificacoes: DefinicaoCadastro = {

@@ -6,7 +6,7 @@ import { acumular, calculoDoSistema, type DadosDoMes, type Indicador, type Parte
 import { IndicadoresPeloId } from "./indicadoresDoSistema.js";
 import { acumularMeta } from "./metasOrcamento.js";
 import { nomeDaVisao } from "../cadastros/nomesDasUnidades.js";
-import { comNomesNasFormulas, mapasDosIndicadores } from "./referenciasDosIndicadores.js";
+import { comNomesNasFormulas, mapasDosIndicadores, movimentacoesParaReferencias } from "./referenciasDosIndicadores.js";
 
 /**
  * O catálogo dos indicadores, lido do cadastro Estrutura dos Indicadores (11/10/2026): cada indicador com a fórmula
@@ -218,9 +218,9 @@ export function montarCatalogo(linhas: LinhaEstruturaIndicador[]): Indicador[] {
 /** Os indicadores ativos do cadastro, na ordem da tela (um inativo usado na Metodologia de outro ainda se conta). */
 export async function catalogoDeIndicadores(): Promise<Indicador[]> {
   const gravadas = await getPrismaClient().indicadorEstrutura.findMany({ orderBy: { ordem: "asc" } });
-  // As fórmulas com os nomes atuais (25/11/2026: gravadas pelo ID).
-  const { nomePorId } = mapasDosIndicadores(gravadas);
-  const linhas = gravadas.map((r) => comNomesNasFormulas(r, nomePorId));
+  // As fórmulas com os nomes atuais (25/11/2026: gravadas pelo ID; o [MQL], 30/11/2026).
+  const { nomePorId, movimentacaoPorId } = mapasDosIndicadores(gravadas, await movimentacoesParaReferencias(getPrismaClient()));
+  const linhas = gravadas.map((r) => comNomesNasFormulas(r, nomePorId, movimentacaoPorId));
   const todos = montarCatalogo(linhas);
   return todos.filter((_, k) => linhas[k].ativo);
 }

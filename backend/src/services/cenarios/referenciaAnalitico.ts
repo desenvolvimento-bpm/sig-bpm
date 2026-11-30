@@ -32,7 +32,9 @@ import { C, contasDaLinha, LINHAS_COM_ARMADURA, LINHAS_COM_ESTOQUE, LINHAS_COM_M
  * vai pelo volume das linhas (o m³; nas despesas variáveis de venda, pela receita). Em Serviços (26/11/2026), pela Alocação
  * nas Linhas, como nos Resultados por Linha: cada linha fica com a tarefa dela (só a parte que o valor da conta explica) e o
  * resto vai pelos dias de acompanhamento das linhas da conta (nas despesas variáveis de venda, pela receita) — a Vedação,
- * sem acompanhamentos, fica só com a tarefa. A Variação do Estoque
+ * sem acompanhamentos, fica só com a tarefa. Os valores por unidade são o valor ÷ o volume produzido da linha, também os do
+ * frete (27/11/2026, pedido do Adão: o unitário do frete não muda; só o volume que gera o total do mês, nas premissas, é a
+ * expedição). A Variação do Estoque
  * (20/11/2026, pedido do Adão) vai só para as linhas que movimentam o estoque (as Estacas), e o custo unitário dela é a
  * variação ÷ o Volume de Estoque do período (a produção menos a expedição).
  */
@@ -333,7 +335,6 @@ export async function referenciaDoRealizado(
   // A expedição da linha na venda e o Volume de Estoque do período (20/11/2026): a produção menos a expedição, nas duas vendas.
   const expedicao = (l: LinhaDoCadastro, venda: Venda) => porVenda(expedido, l, venda);
   const volumeDeEstoque = (l: LinhaDoCadastro) => VENDAS_DA_UNIDADE[l.unidade].reduce((s, v) => s + volume(l, v) - expedicao(l, v), 0);
-
   // Os custos e as despesas variáveis de venda: a DRE realizada de cada conta e mês, pelas linhas.
   const reduzidos = new Map(contas.map((c) => [c.reduzido, c.linhaDRE!.codigo]));
   const correspondencias: Correspondencia[] = corr.map((c) => ({ filial: c.filial, tarefa: c.tarefa, unidade: c.linha.unidadeNegocio?.codigo ?? 0, linha: c.linha.codigo }));
