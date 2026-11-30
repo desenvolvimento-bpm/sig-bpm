@@ -10,7 +10,7 @@ import { acharAba, lerAbaDRE, lerAbaMetas } from "../src/services/cenarios/leitu
 import { diasUteis, pascoa } from "../src/services/cenarios/calendario.js";
 import { calcularTabela, linhasDaTabela } from "../src/services/cenarios/premissasCenario.js";
 import { alocarCentros, contasDoGrupo, percentuaisDasBases, rateiosSemBase } from "../src/services/cenarios/centrosCenario.js";
-import { dividirPelaAlocacao, dividirPorLinhas, linhaDaTarefa, mediaDoPeriodo, mediaNoPeriodo, vendaDaObra } from "../src/services/cenarios/referenciaAnalitico.js";
+import { dividirPelaAlocacao, dividirPorLinhas, linhaDaTarefa, mediaDoPeriodo, mediaNoPeriodo, vendaDaObra, divisorDoFrete } from "../src/services/cenarios/referenciaAnalitico.js";
 import { quadroDoGrupo, quadrosDeLotacao } from "../src/services/cenarios/lotacaoCenario.js";
 import { basesDosProjetos } from "../src/services/cenarios/projetosCenario.js";
 import { grupoDaLotacao } from "../src/services/listas/lotacaoDosCentros.js";
@@ -417,9 +417,13 @@ describe("premissas dos cenários analíticos (13/10/2026)", () => {
     const comissao = (700 * 1700 + 800 * 100 - 700 * 50) * 0.02;
     assert.ok(Math.abs(jan("DVV.GGV.COMISSOES_DE_REPRESENTANTES_E_TERCEIROS") - comissao) < 1e-6);
     assert.equal(valores.get("RESULTADO:ROB")![0], 700 * 1700 + 800 * 100 - 700 * 50);
-    // Fevereiro, sem a Expedição Diária gravada: o frete sobre a produção (1.400 m³).
-    assert.equal(dre.get("ROB.RBF.RECEITA_BRUTA_DE_FRETE")![1], 1400 * 100);
-    assert.equal(dre.get("DVV.GGV.FRETE_E_DESCARGA")![1], 1400 * 60);
+    // Fevereiro, sem a Expedição Diária gravada (30/11/2026): sem frete — nem receita nem Frete e Descarga —, embora o estoque siga
+    // com a produção (a Expedição no Mês de 1.400 m³) e o Pré-Fabricado continue.
+    assert.equal(dre.get("ROB.RBF.RECEITA_BRUTA_DE_FRETE")![1], 0);
+    assert.equal(dre.get("DVV.GGV.FRETE_E_DESCARGA")![1], 0);
+    assert.equal(valores.get("VOLUME_EXPEDICAO:ALVEOLARES")![1], 1400);
+    assert.equal(valores.get("VOLUME_FRETE:ALVEOLARES")![1], 0);
+    assert.equal(dre.get("ROB.RBPF.RECEITA_BRUTA_DO_PRE_FABRICADO")![1], 1400 * 1700);
   });
 
   it("as linhas da tabela: a demanda em pistas e m³ por pista, as receitas (com as devoluções), os impostos, as contas de MP, MOT, GGV e DVV (sem a mão de obra própria)", () => {
@@ -527,10 +531,11 @@ describe("premissas dos cenários analíticos (13/10/2026)", () => {
     };
     const ler = (chave: string, mes: number) => (chave === "DIAS_UTEIS" && mes === 1 ? 10 : p[chave]);
     const { valores, referencia, dre } = calcularTabela(EST, [ALVEOLARES], 2, 2026, ler);
-    // A receita bruta média (1.750, com as devoluções) × 2% = 35 por m³; × 700 m³ em janeiro.
+    // Por unidade, a receita bruta média (1.750, com as devoluções) × 2% = 35 por m³. Na DRE, 2% da receita bruta do mês: sem a
+    // Expedição Diária não há frete (30/11/2026), e ficam o Pré-Fabricado e as devoluções de 700 m³ em janeiro.
     assert.equal(valores.get(conta)![0], 35);
     assert.equal(referencia.get(conta), 35);
-    assert.equal(Math.round(dre.get("DVV.GGV.COMISSOES_DE_REPRESENTANTES_E_TERCEIROS")![0]), 700 * 35);
+    assert.equal(Math.round(dre.get("DVV.GGV.COMISSOES_DE_REPRESENTANTES_E_TERCEIROS")![0]), Math.round(700 * (1700 - 50) * 0.02));
   });
 
   it("as bases dos rateios: produção pelo m³ (o projeto não sai das tabelas); armadura e metalurgia pelo volume × kg por unidade; acompanhamentos por dia × dias úteis", () => {
@@ -694,6 +699,17 @@ describe("referência realizada dos cenários analíticos (14/10/2026)", () => {
     // Sem documentos, pelo volume; sem volume, em partes iguais.
     assert.equal(dividirPorLinhas(800, new Map(), 0, new Map([["a", 3], ["b", 1]])).get("a"), 600);
     assert.equal(dividirPorLinhas(800, new Map(), 0, new Map([["a", 0], ["b", 0]])).get("b"), 400);
+  });
+
+  it("o frete da Média de Referência: Matriz e Filial pela expedição, Serviços pela demanda; sem elas, zerada (30/11/2026)", () => {
+    // Matriz: R$ 50.000 de frete com 500 m³ produzidos e 400 expedidos → R$ 125/m³.
+    assert.equal(50_000 / divisorDoFrete(1, 400, 500, false)!, 125);
+    // Filial sem expedição no período: a referência fica zerada, mesmo com produção.
+    assert.equal(divisorDoFrete(2, 0, 500, false), null);
+    // Serviços: pela demanda executada (o volume) da linha, nunca pela expedição.
+    assert.equal(divisorDoFrete(3, 0, 80, false), 80);
+    // Serviços por dia útil (sem demanda executada, como a Fundação): zerada, e não por dia.
+    assert.equal(divisorDoFrete(3, 0, 0, true), null);
   });
 
   it("Serviços pela Alocação nas Linhas (26/11/2026): a tarefa primeiro e o resto pelos dias de acompanhamento", () => {

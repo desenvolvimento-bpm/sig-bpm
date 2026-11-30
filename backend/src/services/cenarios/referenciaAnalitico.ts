@@ -6,7 +6,7 @@ import { contasDoGrupo, ehContaDeCentro, gruposDoCadastro, type GrupoDoCenario }
 import { CONTAS_DEPRECIACAO, contasExtra, UNIDADES_EXTRA, VENDA_BASE, VENDA_EXTRA } from "./investimentosCenario.js";
 import { centroPadrao, grupoDoCentroRM, type MovimentacaoForaDoPadrao } from "./realocacoesCenario.js";
 import { redistribuirMovimentos, type RegraDoCenario } from "./redistribuicoesDoCenario.js";
-import { C, contasDaLinha, LINHAS_COM_ARMADURA, LINHAS_COM_ESTOQUE, LINHAS_COM_METALURGIA, LIQUIDA_DA_BRUTA, linhasDoCadastro, UNIDADES_PREMISSAS, VENDAS_DA_UNIDADE, type LinhaDoCadastro, type UnidadePremissa, type Venda } from "./premissasCenario.js";
+import { C, CONTAS_PELA_EXPEDICAO, contasDaLinha, LINHAS_COM_ARMADURA, LINHAS_COM_ESTOQUE, LINHAS_COM_METALURGIA, LIQUIDA_DA_BRUTA, linhasDoCadastro, UNIDADES_PREMISSAS, VENDAS_DA_UNIDADE, type LinhaDoCadastro, type UnidadePremissa, type Venda } from "./premissasCenario.js";
 
 /**
  * A referência realizada dos cenários analíticos (14/10/2026, etapa 5): do realizado das competências de um período,
@@ -32,12 +32,22 @@ import { C, contasDaLinha, LINHAS_COM_ARMADURA, LINHAS_COM_ESTOQUE, LINHAS_COM_M
  * vai pelo volume das linhas (o m³; nas despesas variáveis de venda, pela receita). Em Serviços (26/11/2026), pela Alocação
  * nas Linhas, como nos Resultados por Linha: cada linha fica com a tarefa dela (só a parte que o valor da conta explica) e o
  * resto vai pelos dias de acompanhamento das linhas da conta (nas despesas variáveis de venda, pela receita) — a Vedação,
- * sem acompanhamentos, fica só com a tarefa. Os valores por unidade são o valor ÷ o volume produzido da linha, também os do
- * frete (27/11/2026, pedido do Adão: o unitário do frete não muda; só o volume que gera o total do mês, nas premissas, é a
- * expedição). A Variação do Estoque
+ * sem acompanhamentos, fica só com a tarefa. Os valores por unidade são o valor ÷ o volume produzido da linha; os do frete (a
+ * Receita Bruta de Frete e o Frete e Descarga; 30/11/2026, pedido do Adão), na Matriz e na Filial o valor ÷ o m³ expedido (a mesma
+ * base do total do mês nas premissas, a Expedição no Mês × o unitário) e em Serviços o valor ÷ a demanda executada (o volume) da
+ * linha; sem expedição (ou, em Serviços, sem demanda executada — as linhas por dia útil, como a Fundação), a referência do frete
+ * fica zerada, com um aviso (`divisorDoFrete`). A Variação do Estoque
  * (20/11/2026, pedido do Adão) vai só para as linhas que movimentam o estoque (as Estacas), e o custo unitário dela é a
  * variação ÷ o Volume de Estoque do período (a produção menos a expedição).
  */
+
+/**
+ * O que divide o frete na Média de Referência (30/11/2026, pedido do Adão: "Na Matriz e Filial, a referência do frete deve sempre
+ * ser a expedição… Em Serviços, … a demanda diária da linha"): na Matriz e na Filial, o m³ expedido; em Serviços, o volume da linha
+ * (a demanda executada), nunca os dias úteis. Sem ele, null: a referência do frete fica zerada.
+ */
+export const divisorDoFrete = (unidade: number, expedido: number, volume: number, porDiaUtil: boolean): number | null =>
+  unidade === 3 ? (porDiaUtil || volume <= 1e-9 ? null : volume) : expedido > 1e-9 ? expedido : null;
 
 const RECEITA_DA_NATUREZA: Record<string, string> = { PRE_FABRICADO: C.RBPF, FRETE: C.RBF, MONTAGEM: C.RBM, COMPLEMENTAR: C.RBC, DEVOLUCOES_INVENTARIOS: C.RBDI };
 const RECEITAS = [C.RBPF, C.RBF, C.RBM, C.RBC, C.RBDI];
@@ -335,6 +345,12 @@ export async function referenciaDoRealizado(
   // A expedição da linha na venda e o Volume de Estoque do período (20/11/2026): a produção menos a expedição, nas duas vendas.
   const expedicao = (l: LinhaDoCadastro, venda: Venda) => porVenda(expedido, l, venda);
   const volumeDeEstoque = (l: LinhaDoCadastro) => VENDAS_DA_UNIDADE[l.unidade].reduce((s, v) => s + volume(l, v) - expedicao(l, v), 0);
+  // A base do frete (30/11/2026): na Matriz e na Filial, o m³ expedido da linha na venda (só as de m³ têm expedição); em Serviços, o
+  // volume da linha. A do Frete e Descarga, o mesmo nas duas vendas, é a soma delas. Null: a referência do frete fica zerada.
+  const baseDoFrete = (l: LinhaDoCadastro, venda: Venda) => divisorDoFrete(l.unidade, expedicao(l, venda), volume(l, venda), porDia(l));
+  const baseTotalDoFrete = (l: LinhaDoCadastro) =>
+    divisorDoFrete(l.unidade, VENDAS_DA_UNIDADE[l.unidade].reduce((s, v) => s + expedicao(l, v), 0), volumeTotal(l), porDia(l));
+  const semBaseDoFrete = (l: LinhaDoCadastro) => (l.unidade === 3 ? "sem demanda executada" : "sem expedição");
   // Os custos e as despesas variáveis de venda: a DRE realizada de cada conta e mês, pelas linhas.
   const reduzidos = new Map(contas.map((c) => [c.reduzido, c.linhaDRE!.codigo]));
   const correspondencias: Correspondencia[] = corr.map((c) => ({ filial: c.filial, tarefa: c.tarefa, unidade: c.linha.unidadeNegocio?.codigo ?? 0, linha: c.linha.codigo }));
@@ -470,7 +486,14 @@ export async function referenciaDoRealizado(
         let rl = 0;
         for (const conta of contasDaLinha(est, l).receitas) {
           const v = receita.get(`${chave(l)}|${venda}|${conta}`) ?? 0;
-          if (v && !b) avisos.push(`${l.nome} (${NOME_DA_UNIDADE[u]}, ${venda === "GLOBAL" ? "Global" : "Mercantil"}): ${reais(v)} de receita sem volume no período, fora das premissas.`);
+          // A Receita Bruta de Frete (30/11/2026): por m³ expedido na Matriz e na Filial, pela demanda executada em Serviços; sem ela,
+          // a referência fica zerada. As demais, pelo volume produzido.
+          const naVenda = `${l.nome} (${NOME_DA_UNIDADE[u]}, ${venda === "GLOBAL" ? "Global" : "Mercantil"})`;
+          if (CONTAS_PELA_EXPEDICAO.has(conta)) {
+            const divisor = baseDoFrete(l, venda);
+            if (v && !divisor) avisos.push(`${naVenda}: ${reais(v)} de receita de frete ${semBaseDoFrete(l)} no período: a Média de Referência dela fica zerada.`);
+            else if (divisor) add(u, venda, `RB:${l.codigo}:${conta}`, v / divisor);
+          } else if (v && !b) avisos.push(`${naVenda}: ${reais(v)} de receita sem volume no período, fora das premissas.`);
           else if (b) add(u, venda, `RB:${l.codigo}:${conta}`, v / b);
           rb += rbItens.get(`${chave(l)}|${venda}|${conta}`) ?? 0;
           rl += rlItens.get(`${chave(l)}|${venda}|${conta}`) ?? 0;
@@ -489,6 +512,14 @@ export async function referenciaDoRealizado(
             const ve = volumeDeEstoque(l);
             if (v && Math.abs(ve) >= 1e-6) add(u, venda, `CUSTO:${l.codigo}:${c.codigo}`, v / ve);
             else if (v && venda === VENDAS_DA_UNIDADE[u][0]) avisos.push(`${l.nome} (${NOME_DA_UNIDADE[u]}): ${reais(v)} de ${c.descricao} sem Volume de Estoque (produção menos expedição) no período, fora das premissas.`);
+            continue;
+          }
+          // O Frete e Descarga (30/11/2026): por m³ expedido na Matriz e na Filial, pela demanda executada em Serviços; sem ela, a
+          // referência fica zerada. Os demais custos, pelo volume produzido.
+          if (CONTAS_PELA_EXPEDICAO.has(c.codigo)) {
+            const divisor = baseTotalDoFrete(l);
+            if (v && divisor) add(u, venda, `CUSTO:${l.codigo}:${c.codigo}`, v / divisor);
+            else if (v && venda === VENDAS_DA_UNIDADE[u][0]) avisos.push(`${l.nome} (${NOME_DA_UNIDADE[u]}): ${reais(v)} de ${c.descricao} ${semBaseDoFrete(l)} no período: a Média de Referência dele fica zerada.`);
             continue;
           }
           if (v && bt) add(u, venda, `CUSTO:${l.codigo}:${c.codigo}`, v / bt);

@@ -362,7 +362,7 @@ export function PremissasContent() {
             <li>
               Os cálculos ficam no amarelo claro dos totais das DREs (calculados pelo SIG, não digitados nem importados; também nas outras abas) e não
               se editam: o volume do mês (a demanda × os dias úteis), a Expedição no Mês (a Expedição Diária
-              × os dias úteis; sem ela digitada, igual à produção) e o Volume de Estoque no Mês (a produção menos a expedição), a armadura e a metalurgia do mês (o
+              × os dias úteis; sem ela digitada, igual à produção, mas sem frete no mês) e o Volume de Estoque no Mês (a produção menos a expedição), a armadura e a metalurgia do mês (o
               volume × o kg por unidade), a Receita Líquida Média, a conta das comissões (a soma das Receitas Brutas Médias × as Comissões) e, no fim, o
               Resultado das Premissas em R$ (o que a tabela leva para a DRE).
             </li>
@@ -398,7 +398,9 @@ export function PremissasContent() {
               As premissas do cenário analítico, de onde a DRE dele se calcula: em cada unidade e venda, o volume de cada linha é a demanda diária ×
               os dias úteis (nas linhas de m³ e pistas, as pistas × o volume por pista); cada conta é o volume produzido × o valor unitário (os totais
               consideram só as médias e as demandas, sem ajustes); na Matriz e na Filial, a Receita Bruta de Frete e o Frete e Descarga são a Expedição
-              no Mês × o mesmo valor unitário (como no realizado, em que o frete sai das expedições); a Variação do Estoque é o Volume de Estoque (a produção
+              Diária digitada × os dias úteis × o mesmo valor unitário (como no realizado, em que o frete sai das expedições): sem expedição, não há frete
+              (o mês sem a Expedição Diária digitada fica sem receita e sem custo de frete); em Serviços, o frete é a demanda da linha × o valor unitário;
+              a Variação do Estoque é o Volume de Estoque (a produção
               menos a expedição) × o custo unitário dela; as comissões são as Comissões (%) × a receita bruta da linha no mês; a receita líquida é a bruta × (1 −
               os impostos). As contas de Global e Mercantil somam-se na DRE da unidade, com os volumes (a produção, a
               expedição — a da Expedição Diária, ou a produção quando ela não foi digitada —, a metalurgia consumida pelas linhas da unidade e a montagem), e os totais e o Consolidado saem da Estrutura da DRE.
@@ -407,9 +409,11 @@ export function PremissasContent() {
               Em Serviços, as linhas de Montagem e Vedação levam à receita de montagem e aos custos da CSM; as demais, à receita complementar (a Fundação, também à
               receita de frete) e à CSC. A
               Média de Referência é a média realizada da referência do cenário (Configurações / Referência / Resultado Realizado): o total do período ÷ o
-              volume da linha — o m³ produzido (também no frete), o m³ montado na Montagem e o kg na Metálica; as linhas de Serviços sem volume nas
+              volume da linha — o m³ produzido, o m³ montado na Montagem e o kg na Metálica; as linhas de Serviços sem volume nas
               listas têm os valores por dia útil e a demanda diária sem Média de Referência (—), para os botões de replicar não a levarem: digite a
-              demanda e os valores dos meses na mesma unidade. A demanda diária é o volume do período ÷ os dias úteis dele, e a Expedição Diária, o m³
+              demanda e os valores dos meses na mesma unidade. No frete (a Receita Bruta de Frete e o Frete e Descarga), a Média de Referência é o total
+              do período ÷ o m³ expedido na Matriz e na Filial (a mesma base do total do mês) e ÷ a demanda executada da linha em Serviços; sem expedição
+              ou sem demanda executada (como na Fundação), ela fica zerada (—), com um aviso ao carregar a referência (Configurações / Referência). A demanda diária é o volume do período ÷ os dias úteis dele, e a Expedição Diária, o m³
               expedido (a lista de expedições) ÷ os mesmos dias úteis; os doze meses começam iguais às médias.
               A mão de obra direta e indireta, os gastos gerais diretos e indiretos e as despesas vêm dos centros de custo; a depreciação, dos investimentos; o imposto de
               renda, a contribuição social e o resultado financeiro, do extra-operacional, como as Assessorias e Consultorias do RN e da Leben.
