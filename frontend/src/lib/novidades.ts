@@ -30,7 +30,7 @@ const DRE = "/competencias/0000-00/dre";
 export const NOVIDADES: Novidade[] = [
   // 30/11/2026, pedido do Adão: a referência do frete pela expedição (Matriz e Filial) e pela demanda (Serviços).
   {
-    publicada: "2026-11-30T12:00",
+    publicada: "2026-11-30T11:20",
     processo: "Cenários Analíticos",
     tela: "Premissas",
     rota: "/cenarios/analiticos/0/premissas",
