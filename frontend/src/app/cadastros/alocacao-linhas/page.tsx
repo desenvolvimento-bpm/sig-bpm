@@ -37,9 +37,17 @@ export default function AlocacaoLinhasPage() {
               </li>
               <li>
                 A ordem na etapa Linhas da apuração: a tarefa das requisições e das notas fiscais (Linhas › Tarefas), a regra do centro, a obra (os centros
-                de obra, pela produção, pelos acompanhamentos ou pela receita da própria obra), os percentuais por linha do rateio fixo (a parte de rateio
+                de obra, pela produção, pelos acompanhamentos ou pela receita da própria obra no mês; sem a atividade da obra nas linhas no mês, o custo vai
+                para a Sem Tarefa da unidade e para a etapa Divergências), os percentuais por linha do rateio fixo (a parte de rateio
                 de uma chave com percentuais fixos no mês, pelo destino dela: Regras de Rateio), a regra do rateio do centro e, por último, o volume da
-                unidade. Cada passo recebe só o que sobrou do anterior: nada fica sem linha, e a soma das linhas fecha com a DRE da unidade.
+                unidade. Cada passo recebe só o que sobrou do anterior; o que nenhum passo leva fica Sem Linha, e a soma das linhas fecha com a DRE da
+                unidade. A tarefa vazia e a tarefa sem linha na unidade também seguem esta ordem; quando nenhuma regra leva a parte de uma tarefa sem
+                linha (ela vai pelo volume da unidade ou fica Sem Linha), a etapa Divergências a aponta.
+              </li>
+              <li>
+                Em Serviços, cada passo só leva às linhas do departamento do custo: a CSM (Custos de Serviços: Montagem) às linhas de montagem, Montagem e
+                Vedação, e a CSC (Custos de Serviços: Complementares) às complementares. A regra que aponta uma linha de outro departamento, ou a base sem
+                volume nas linhas do departamento, não leva nada, e vale o passo seguinte. Assim, as linhas de montagem somam a CSM, e as complementares, a CSC.
               </li>
               <li>
                 Vigências: cada regra vale do mês do início até o mês do fim. Uma origem tem uma regra por vez: para mudá-la a partir de um mês,

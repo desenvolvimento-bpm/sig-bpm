@@ -427,7 +427,8 @@ export function PremissasContent() {
             </p>
             <p>
               Na referência realizada, a receita de cada conta (Pré-Fabricado, Frete, Devoluções e Inventários, Montagem e Complementar) é a da DRE da unidade, dividida entre as
-              linhas e as vendas pelos itens da receita prévia, e os impostos são os dos itens, ajustados aos da DRE da unidade. Os custos (Mão de Obra
+              linhas e as vendas pelos itens da receita prévia (na de Montagem, a Vedação fica com as medições dela, e a Montagem, com o resto da conta), e os
+              impostos são os dos itens, ajustados aos da DRE da unidade. Os custos (Mão de Obra
               Terceirizada, Matérias Primas, Gastos Gerais Variáveis e Estoque) e as despesas variáveis de venda de cada conta e mês são os da DRE da unidade, divididos entre as
               linhas na proporção das requisições e das notas fiscais com a tarefa de cada linha (a Correspondência Tarefa × Linha, nos Cadastros Gerais / Linhas);
               o que não tem tarefa vai pelo m³ das linhas (pela receita, nas despesas variáveis de venda). Em Serviços, como nos Resultados por Linha (a Alocação nas

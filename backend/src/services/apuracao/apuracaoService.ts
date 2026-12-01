@@ -541,7 +541,7 @@ export const apuracaoService = {
       // Obra): os avisos ficam na etapa Linhas do mês.
       etapa = "linhas";
       const l = await resultadosLinhaService.apurar(c.id);
-      etapas.push({ etapa, resumo: { registros: l.registros, linhas: l.linhas, semLinha: l.semLinha, avisos: l.avisos.length, obras: l.obras.obras, semObra: l.obras.semObra } });
+      etapas.push({ etapa, resumo: { registros: l.registros, linhas: l.linhas, semLinha: l.semLinha, semTarefa: l.semTarefa, avisos: l.avisos.length, obras: l.obras.obras, semObra: l.obras.semObra } });
     } catch (e) {
       await prisma.competencia.update({ where: { id: c.id }, data: { apuradaEm: null, apuradaPor: null, entradasApuradas: Prisma.DbNull } });
       const msg = e instanceof Error ? e.message : String(e);

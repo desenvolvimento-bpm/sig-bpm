@@ -769,7 +769,8 @@ export function PainelDeLinhas({
             <TabelaResultados
               key={`${id}-${rateios}`}
               dados={linha.data}
-              titulo={rateios ? `Rateios das Linhas · ${escolhidaAgora.nome}` : `${escolhidaAgora.nome} · ${escolhidaAgora.nomeUnidade}`}
+              // A Sem Tarefa (01/12/2026) já traz a unidade no nome: Sem Tarefa (Serviços).
+              titulo={rateios ? `Rateios das Linhas · ${escolhidaAgora.nome}` : escolhidaAgora.codigo === "SEM_TAREFA" ? escolhidaAgora.nome : `${escolhidaAgora.nome} · ${escolhidaAgora.nomeUnidade}`}
               visao={{ unidade: escolhidaAgora.unidade }}
               nomeVisao={escolhidaAgora.nome}
               consultas={false}
@@ -969,7 +970,8 @@ export function ResultadosContent() {
             </li>
             <li>
               Em Linhas, a DRE de cada linha de produto e de obra, da receita à Margem de Contribuição, com o % e o R$/m³ da unidade dela. A lista traz só as
-              linhas das unidades (Matriz, Filial e Serviços) que o seu perfil lê. Os valores são os gravados na etapa Linhas do Fechamento Mensal; uma
+              linhas das unidades (Matriz, Filial e Serviços) que o seu perfil lê e, depois das linhas de cada unidade, a Sem Tarefa dela quando tem valor no
+              período. Os valores são os gravados na etapa Linhas do Fechamento Mensal; uma
               competência fechada antes da etapa aparece sem valor até alguém gravar as linhas dela lá. Os valores não abrem os lançamentos, e quem tem recorte
               por departamento ou por centro de custo não vê a aba.
             </li>
@@ -1112,7 +1114,11 @@ export function ResultadosContent() {
             <p>
               Nas linhas, a DRE de cada unidade dividida entre as linhas dela pela etapa Linhas da apuração (a Receita Prévia nas receitas; nos custos, a tarefa
               das requisições e das notas fiscais e as regras da Alocação nas Linhas), gravada e congelada com o fechamento: a soma das linhas de uma unidade é a
-              DRE dela até a Margem de Contribuição.
+              DRE dela até a Margem de Contribuição, com a Sem Linha e a Sem Tarefa. A Sem Tarefa de cada unidade — Sem Tarefa (Matriz), Sem Tarefa (Filial) e
+              Sem Tarefa (Serviços) — traz os custos de centros de obra sem tarefa com linha na unidade cuja obra não teve atividade nas linhas no mês; cada um
+              está nas Divergências da competência. Em Serviços, cada custo só vai às linhas do departamento dele: as linhas de montagem (Montagem e Vedação)
+              somam a CSM e a receita de montagem, e as complementares somam a CSC e a receita complementar. Na receita de montagem, a Vedação fica
+              com as medições dela, e a Montagem, com o resto (a diferença entre o balancete e as medições).
             </p>
             <p>
               Em Impostos (os Créditos de Impostos), em cada unidade (Matriz e Filial), as contas de Matérias Primas, de Gastos Gerais Variáveis da Produção e o

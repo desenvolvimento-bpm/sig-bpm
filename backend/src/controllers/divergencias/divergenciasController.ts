@@ -7,7 +7,7 @@ import { RegraApuracaoError } from "../../services/apuracao/apuracaoService.js";
 
 const filtroSchema = z.object({
   competencia: anoMesSchema.optional(),
-  tipo: z.enum(["BALANCETE", "PRECO_CONTRATO"]).optional(),
+  tipo: z.enum(["BALANCETE", "PRECO_CONTRATO", "TAREFA", "SEM_TAREFA"]).optional(),
   status: z.enum(["ABERTA", "JUSTIFICADA", "RESOLVIDA_POR_REABERTURA", "RESOLVIDA_POR_REAPURACAO"]).optional(),
   pagina: z.coerce.number().int().min(1).default(1),
   // A tela carrega todas as do filtro de uma vez para filtrar pelos rótulos das colunas.

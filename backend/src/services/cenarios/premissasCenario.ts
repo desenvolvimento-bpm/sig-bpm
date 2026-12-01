@@ -1,5 +1,6 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
+import { LINHAS_DE_MONTAGEM } from "../../lib/linhas.js";
 import type { LinhaEstrutura } from "../dre/apuracaoUnidades.js";
 import { estrutura } from "../dre/dreService.js";
 import { diasUteis } from "./calendario.js";
@@ -87,11 +88,6 @@ export const LIQUIDA_DA_BRUTA: Record<string, string> = {
   [C.RBC]: "ROL.RLC.RECEITA_LIQUIDA_COMPLEMENTAR",
   [C.RBDI]: "ROL.RLDI.RECEITA_LIQUIDA_DE_DEVOLUCOES_E_INVENTAR",
 };
-/**
- * Em Serviços, as linhas da receita de montagem (como as medições: Montagem e Vedação), com os custos na CSM; as
- * demais são complementares (a receita complementar e os custos na CSC).
- */
-const LINHAS_DE_MONTAGEM = new Set(["MONTAGEM", "VEDAÇÃO"]);
 /** O Frete e Descarga do DVV: em Serviços, só das linhas complementares (24/10/2026). */
 const FRETE_DOS_COMPLEMENTARES = C.FRETE_E_DESCARGA;
 /**
@@ -103,9 +99,10 @@ const PISTAS = "m³ e pistas";
 /**
  * As linhas com a demanda de armadura (14/10/2026), em kg por unidade da linha (kg/m³, kg/kg, kg/m²…), e as com a
  * demanda de metalurgia, também em kg por unidade: as que consomem as peças da Metalurgia. A metalurgia das linhas dá o
- * rateio de Metalurgia e a Produção da Metalurgia (kg) da DRE de cada unidade.
+ * rateio de Metalurgia e a Produção da Metalurgia (kg) da DRE de cada unidade. A Fundação leva armadura (o Aço CA das
+ * estacas e dos blocos, 01/12/2026, pedido do Adão), sem metalurgia.
  */
-export const LINHAS_COM_ARMADURA = new Set(["ESTRUTURA", "ALVEOLARES", "ESTACAS", "MONTAGEM", "CAPEAMENTO", "METÁLICA"]);
+export const LINHAS_COM_ARMADURA = new Set(["ESTRUTURA", "ALVEOLARES", "ESTACAS", "MONTAGEM", "FUNDAÇÃO", "CAPEAMENTO", "METÁLICA"]);
 export const LINHAS_COM_METALURGIA = new Set(["ESTRUTURA", "ALVEOLARES", "ESTACAS", "MONTAGEM", "CAPEAMENTO", "METÁLICA"]);
 /**
  * As linhas que movimentam o estoque (20/11/2026, pedido do Adão: só as Estacas — produzidas para o estoque e baixadas dele

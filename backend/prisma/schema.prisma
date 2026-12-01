@@ -794,6 +794,12 @@ enum StatusImportacao {
 enum TipoDivergencia {
   BALANCETE
   PRECO_CONTRATO
+  /// Os documentos (requisições e notas fiscais) com uma tarefa sem linha na unidade do custo e sem regra (01/12/2026), na etapa
+  /// Linhas: o custo foi pelo volume da unidade ou ficou Sem Linha.
+  TAREFA
+  /// O custo de um centro de obra que foi para a Sem Tarefa da unidade na etapa Linhas (01/12/2026): sem tarefa com linha na
+  /// unidade e sem atividade da obra nas linhas no mês. Um por grupo de lançamentos (a conta, o centro e a filial).
+  SEM_TAREFA
 }
 
 /// ENUM: tratamento dado à divergência.
@@ -1946,6 +1952,10 @@ model ResultadoLinha {
   /// DECIMAL: a parte do valor que veio dos centros de obra (direta nas obras); o resto é o que a aba Rateios por Obras
   /// leva às obras.
   naObra        Decimal @default(0) @map("na_obra")
+  /// Com a linha nula, a Sem Tarefa da unidade (01/12/2026, pedido do Adão): o custo de um centro de obra sem tarefa com linha
+  /// na unidade (a tarefa vazia, a sem linha ou sem documento) cuja obra não teve atividade nas linhas no mês (iria pela obra
+  /// no exercício). Falso com a linha nula: a Sem Linha.
+  semTarefa     Boolean @default(false) @map("sem_tarefa")
 
   competencia Competencia @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
   linha       Linha?      @relation(fields: [linhaId], references: [id], onDelete: Restrict)
@@ -1974,6 +1984,8 @@ model ResultadoObra {
   valor         Decimal
   /// DECIMAL: a parte direta do valor (a receita, os centros de obra e os volumes); o resto é o rateio.
   direto        Decimal @default(0)
+  /// Com a linha nula, a Sem Tarefa da unidade (01/12/2026), como em ResultadoLinha; falso, a Sem Linha.
+  semTarefa     Boolean @default(false) @map("sem_tarefa")
 
   competencia Competencia @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
   linha       Linha?      @relation(fields: [linhaId], references: [id], onDelete: Restrict)
@@ -2836,7 +2848,9 @@ model CenarioLotacaoMes {
 /// A correspondência tarefa × linha (14/10/2026): a tarefa das requisições e das notas fiscais (o nome dela), numa
 /// filial (nula: qualquer), e a linha de produto ou de obra dos custos dela. A referência realizada dos cenários
 /// analíticos usa a correspondência para levar os custos de cada conta às linhas (as Médias de Referência das
-/// premissas); o que não tem tarefa, ou tem uma tarefa sem correspondência, vai pelo volume das linhas.
+/// premissas); o que não tem tarefa, ou tem uma tarefa sem correspondência, vai pelo volume das linhas. Uma linha por
+/// unidade (01/12/2026, pedido do Adão): a mesma tarefa, na mesma filial, pode ir a uma linha de cada unidade (PRÉ-FABRICADO à
+/// Estrutura na Matriz e à Montagem em Serviços); o serviço confere que não há duas linhas da mesma unidade.
 model CorrespondenciaTarefa {
   id           String   @id @default(uuid())
   filial       Int?
@@ -2847,7 +2861,7 @@ model CorrespondenciaTarefa {
 
   linha Linha @relation(fields: [linhaId], references: [id], onDelete: Cascade)
 
-  @@unique([filial, tarefa])
+  @@unique([filial, tarefa, linhaId])
   @@map("correspondencias_tarefas")
 }
 

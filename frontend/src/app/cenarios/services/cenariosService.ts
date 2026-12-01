@@ -104,7 +104,7 @@ export type Correspondencias = {
   itens: CorrespondenciaDeTarefa[];
   linhas: Array<{ codigo: string; nome: string; unidade: number; nomeUnidade: string }>;
   /** As linhas desativadas que ainda têm tarefas (14/10/2026). */
-  inativas: Array<{ codigo: string; nome: string; nomeUnidade: string }>;
+  inativas: Array<{ codigo: string; nome: string; unidade: number | null; nomeUnidade: string }>;
 };
 export type CentrosDoCenario = { ano: number; meses: Array<{ mes: number; rotulo: string }>; editavel: boolean; grupos: GrupoDeCentros[] };
 export type ContasDoCentro = {

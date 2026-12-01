@@ -21,3 +21,32 @@ export function linhasPorChave<T extends { codigo: string; nome: string }>(linha
   for (const l of linhas) porChave.set(prefixo(l) + chaveDaLinha(l.codigo), l);
   return porChave;
 }
+
+/**
+ * Em Serviços, as linhas de montagem (pelo Código): as da receita de montagem (como as medições: Montagem e Vedação), com os
+ * custos na CSM; as demais são complementares (a receita complementar e os custos na CSC). Vale nos Cenários Analíticos (as
+ * contas de cada linha) e nos Resultados por Linha (30/11/2026: cada departamento de custos só às linhas dele).
+ */
+export const LINHAS_DE_MONTAGEM: ReadonlySet<string> = new Set(["MONTAGEM", "VEDAÇÃO"]);
+
+/**
+ * Em Serviços, a linha de montagem com o resto da receita de montagem (30/11/2026, pedido do Adão): nos Resultados por Linha e na
+ * referência realizada dos Cenários Analíticos, as outras linhas de montagem (a Vedação) ficam com a Receita Prévia delas (as
+ * medições), e esta, com o resto — a receita de montagem da DRE é o balancete menos as complementares, e a diferença entre o
+ * balancete e as medições fica nela.
+ */
+export const LINHA_COM_O_RESTO_DA_MONTAGEM = "MONTAGEM";
+
+/** Os departamentos de custos de Serviços que vão só às linhas deles: a CSM às de montagem, a CSC às complementares. */
+const DEPARTAMENTOS_DAS_LINHAS = new Set(["CSM", "CSC"]);
+
+/**
+ * As linhas que podem receber um custo, pelo departamento dele (o prefixo do código da DRE: CPP, CSM, CSC, DVV), entre as da
+ * unidade (30/11/2026, pedido do Adão): em Serviços, a CSM só às linhas de montagem e a CSC só às complementares, para que as
+ * linhas de cada natureza somem o departamento dela; o resto (as despesas variáveis de venda e as outras unidades), a todas.
+ */
+export function linhasDoDepartamento<T extends { id: string; codigo: string }>(linhasDaUnidade: T[], unidade: number, departamento: string): Set<string> {
+  const deMontagem = (l: T) => LINHAS_DE_MONTAGEM.has(l.codigo);
+  const linhas = unidade === 3 && DEPARTAMENTOS_DAS_LINHAS.has(departamento) ? linhasDaUnidade.filter((l) => deMontagem(l) === (departamento === "CSM")) : linhasDaUnidade;
+  return new Set(linhas.map((l) => l.id));
+}

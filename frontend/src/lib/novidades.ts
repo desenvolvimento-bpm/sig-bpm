@@ -28,6 +28,54 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 01/12/2026, pedidos do Adão: os Resultados por Linha (os departamentos de Serviços, a receita de montagem, uma linha por unidade
+  // nas tarefas, a Sem Tarefa e as divergências) e a armadura da Fundação nos analíticos.
+  {
+    publicada: "2026-12-01T15:30",
+    processo: "Fechamento Mensal",
+    tela: "Linhas",
+    rota: "/competencias/0000-00/linhas",
+    itens: [
+      "Em Serviços, cada custo vai só às linhas do departamento dele: os Custos de Serviços: Montagem (CSM) às linhas de montagem (Montagem e Vedação) e os Custos de Serviços: Complementares (CSC) às complementares (Fundação, Capeamento, Metálica, Telhamento, Turn-Key e Outros). Assim, as linhas de montagem somam a CSM, e as complementares, a CSC.",
+      "Na receita de montagem de Serviços, a Vedação fica com as medições dela, e a Montagem, com o resto da conta (inclusive a diferença entre o balancete e as medições).",
+      "O custo vai à linha da tarefa na unidade dele: a mesma tarefa pode ter uma linha em cada unidade. A tarefa vazia e a tarefa sem linha na unidade seguem a ordem da Alocação nas Linhas.",
+      "Nova Sem Tarefa em cada unidade (Sem Tarefa (Matriz), Sem Tarefa (Filial) e Sem Tarefa (Serviços)): o custo de um centro de obra sem tarefa com linha na unidade, num mês sem atividade da obra nas linhas, vai para ela, e não mais pela atividade da obra no exercício. Ela aparece na lista, depois das linhas de cada unidade, numa coluna nova da tabela de conferência e na Origem dos Valores.",
+    ],
+  },
+  {
+    publicada: "2026-12-01T15:30",
+    processo: "Fechamento Mensal",
+    tela: "Divergências",
+    rota: "/competencias/0000-00/divergencias",
+    itens: [
+      "Novo tipo Sem Tarefa: uma divergência por unidade e conta com o custo que foi para a Sem Tarefa, com os centros de obra, o motivo de cada um (a tarefa sem linha, a tarefa vazia ou o lançamento sem documento no mês) e o valor. A cada apuração ela é atualizada.",
+      "Novo tipo Tarefa sem linha: a tarefa preenchida nos documentos, sem linha na unidade do custo, quando nenhuma regra levou a parte dela (ela foi pelo volume da unidade ou ficou Sem Linha).",
+    ],
+  },
+  {
+    publicada: "2026-12-01T15:30",
+    processo: "Cadastros Gerais",
+    tela: "Controladoria",
+    rota: "/cadastros/linhas",
+    itens: ["Na Correspondência Tarefa × Linha, a mesma tarefa, na mesma filial, pode ter uma linha em cada unidade (nunca duas da mesma unidade)."],
+  },
+  {
+    publicada: "2026-12-01T15:30",
+    processo: "Resultados Empresariais",
+    tela: "Resultados",
+    rota: RESULTADOS,
+    itens: ["Na aba Linhas (e no Exportar), a Sem Tarefa de cada unidade aparece depois das linhas dela quando tem valor no período."],
+  },
+  {
+    publicada: "2026-12-01T15:30",
+    processo: "Cenários Analíticos",
+    tela: "Premissas",
+    rota: "/cenarios/analiticos/0/premissas",
+    itens: [
+      "A Fundação tem a premissa Armadura (Interno) Unit. (kg/m³): o Aço CA das estacas e dos blocos, na base do rateio de Armadura.",
+      "Na referência realizada, a receita de montagem segue os Resultados por Linha: a Vedação com as medições dela e a Montagem com o resto da conta; a tarefa vai primeiro à linha da unidade do documento. Vale para a Referência carregada a partir de agora (Configurações / Referência).",
+    ],
+  },
   // 30/11/2026, pedido do Adão: a referência do frete pela expedição (Matriz e Filial) e pela demanda (Serviços).
   {
     publicada: "2026-11-30T11:20",

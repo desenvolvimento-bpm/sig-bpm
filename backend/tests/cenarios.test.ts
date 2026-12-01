@@ -469,6 +469,9 @@ describe("premissas dos cenários analíticos (13/10/2026)", () => {
       assert.ok(chaves.includes(c), c);
     assert.ok(!chaves.includes("RB:CAPEAMENTO:ROB.RBF.RECEITA_BRUTA_DE_FRETE"));
     assert.equal(linhas.find((l) => l.chave === "RB:FUNDAÇÃO:ROB.RBF.RECEITA_BRUTA_DE_FRETE")!.und, "R$/m³");
+    // A armadura da Fundação (01/12/2026), em kg/m³, sem a metalurgia.
+    assert.equal(linhas.find((l) => l.chave === "ARMADURA:FUNDAÇÃO")?.und, "kg/m³");
+    assert.ok(!chaves.includes("METALURGIA:FUNDAÇÃO"));
     // 10 m³/dia × 2 dias = 20 m³: frete 100 R$/m³ → 2.000 de bruta e 1.800 de líquida (10% de impostos).
     const p: Record<string, number> = {
       DIAS_UTEIS: 2,
@@ -477,8 +480,12 @@ describe("premissas dos cenários analíticos (13/10/2026)", () => {
       "RB:FUNDAÇÃO:ROB.RBF.RECEITA_BRUTA_DE_FRETE": 100,
       "IMPOSTOS:FUNDAÇÃO": 10,
       "CUSTO:FUNDAÇÃO:DVV.GGV.FRETE_E_DESCARGA": 50,
+      "ARMADURA:FUNDAÇÃO": 80,
     };
     const t = calcularTabela(est, [FUNDACAO], 3, 2027, (chave, mes) => (mes === 0 ? undefined : p[chave]));
+    // 20 m³ × 80 kg/m³ = 1.600 kg de armadura, a base do rateio de Armadura da Fundação (a Complementar).
+    assert.equal(t.valores.get("VOLUME_ARMADURA:FUNDAÇÃO")![0], 1600);
+    assert.equal([...t.bases].filter(([k]) => k.startsWith("ARMADURA|")).reduce((s, [, v]) => s + v[0], 0), 1600);
     assert.equal(t.dre.get("ROB.RBF.RECEITA_BRUTA_DE_FRETE")![0], 2000);
     assert.equal(t.dre.get("ROL.RLF.RECEITA_LIQUIDA_DE_FRETE")![0], 1800);
     assert.equal(t.dre.get("ROB.RBC.RECEITA_BRUTA_COMPLEMENTAR")![0], 20000);
@@ -688,6 +695,16 @@ describe("referência realizada dos cenários analíticos (14/10/2026)", () => {
     assert.equal(linhaDaTarefa(CORR, 2, "Vedação"), "3|VEDAÇÃO");
     assert.equal(linhaDaTarefa(CORR, 1, "MATERIAIS"), null);
     assert.equal(linhaDaTarefa(CORR, 1, null), null);
+  });
+
+  it("com uma linha por unidade (01/12/2026), a da unidade do documento primeiro; sem ela, a de outra unidade", () => {
+    const comServicos = [...CORR, { filial: null, tarefa: "LAJE", unidade: 3, linha: "MONTAGEM" }];
+    assert.equal(linhaDaTarefa(comServicos, 1, "LAJE", 3), "3|MONTAGEM");
+    assert.equal(linhaDaTarefa(comServicos, 1, "LAJE", 1), "1|ESTRUTURA");
+    assert.equal(linhaDaTarefa(comServicos, 2, "LAJE", 2), "2|ALVEOLARES");
+    // Sem a da unidade, como antes: a da filial do documento.
+    assert.equal(linhaDaTarefa(CORR, 1, "LAJE", 3), "1|ESTRUTURA");
+    assert.equal(linhaDaTarefa(comServicos, 1, "LAJE"), "1|ESTRUTURA");
   });
 
   it("divide a conta pelas linhas: a parte dos documentos com tarefa de cada uma, e a sem tarefa pelo volume", () => {
