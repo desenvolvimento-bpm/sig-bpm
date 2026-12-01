@@ -28,10 +28,9 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
-  // 30/11/2026, pedido do Adão (regras do TI, Eduardo): a integração com a Ferramenta de Planejamento (o Resultado Vendido). A hora
-  // é a da publicação: acertar no merge para a main.
+  // 01/12/2026, pedido do Adão (regras do TI, Eduardo): a integração com a Ferramenta de Planejamento (o Resultado Vendido).
   {
-    publicada: "2026-11-30T18:00",
+    publicada: "2026-12-01T17:00",
     processo: "Central de Conectividade",
     tela: "Externo",
     rota: "/central-de-conectividade/externo",
@@ -41,7 +40,7 @@ export const NOVIDADES: Novidade[] = [
     ],
   },
   {
-    publicada: "2026-11-30T18:00",
+    publicada: "2026-12-01T17:00",
     processo: "Cenários Analíticos",
     tela: "Premissas",
     rota: "/cenarios/analiticos/0/premissas",
