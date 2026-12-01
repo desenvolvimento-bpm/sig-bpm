@@ -28,6 +28,29 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 30/11/2026, pedido do Adão (regras do TI, Eduardo): a integração com a Ferramenta de Planejamento (o Resultado Vendido). A hora
+  // é a da publicação: acertar no merge para a main.
+  {
+    publicada: "2026-11-30T18:00",
+    processo: "Central de Conectividade",
+    tela: "Externo",
+    rota: "/central-de-conectividade/externo",
+    itens: [
+      "Nova tela Externo, com os sistemas de fora que o SIG lê. A aba Ferramenta de Planejamento mostra o endereço da API do Resultado Vendido, se a chave de API do SIG está configurada no servidor (Sim ou Não; a chave nunca aparece) e o botão Testar Chave.",
+      "Cada API (as Simulações do Resultado Vendido, Uma Simulação e as Premissas do SIG de uma Simulação) tem o botão Testar, com o resultado ou o motivo da recusa. Para usá-la, o perfil precisa da permissão Externo › Ferramenta de Planejamento.",
+    ],
+  },
+  {
+    publicada: "2026-11-30T18:00",
+    processo: "Cenários Analíticos",
+    tela: "Premissas",
+    rota: "/cenarios/analiticos/0/premissas",
+    itens: [
+      "Novo botão Do Planejamento, no Importar Valores, logo depois de Escolher Pasta: lista na hora as simulações do Resultado Vendido da Ferramenta de Planejamento, e a escolhida entra na lista do Importar Valores como um arquivo, com as premissas dela no ano do cenário (Matriz, Filial, Serviços e Indicadores Manuais), para você escolher o que gravar. Pede a permissão Externo › Ferramenta de Planejamento e Editar numa dessas abas.",
+      "Antes de gravar, o SIG confere de novo a simulação na Ferramenta: salva de novo depois da pré-visualização, ou apagada, nada é gravado; e cada valor tem de ser o da simulação. Importar de novo a mesma simulação, sem nada mudado, não grava nada.",
+      "O Histórico (aba Alterações) mostra de qual simulação vieram os valores (o nome, o id, o ano e quando ela foi salva e calculada na Ferramenta).",
+    ],
+  },
   // 01/12/2026, pedidos do Adão: os Resultados por Linha (os departamentos de Serviços, a receita de montagem, uma linha por unidade
   // nas tarefas, a Sem Tarefa e as divergências) e a armadura da Fundação nos analíticos.
   {

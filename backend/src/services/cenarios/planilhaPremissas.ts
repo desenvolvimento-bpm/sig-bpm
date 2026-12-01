@@ -393,7 +393,8 @@ export type LinhaLida = {
   doTipo: AbaDasPremissas | null;
   descricao: string[];
   meses: Array<number | null>;
-  justificativa: string | null;
+  /** null: em branco (apaga a do cenário). Ausente (o Importar Resultados, 27/11/2026: a Ferramenta não tem justificativas): fica a do cenário. */
+  justificativa?: string | null;
 };
 /** A chave de uma linha pela aba e pelas descrições (11/11/2026): sem diferença de espaços. */
 export const chaveDaDescricao = (aba: AbaDasPremissas, descricao: string[]) => `${aba}|${descricao.map((d) => String(d ?? "").replace(/\s+/g, " ").trim()).join(" › ")}`;
@@ -1010,4 +1011,47 @@ export function lerArquivoDePremissas(arquivo: string, buffer: Uint8Array): Arqu
     return xlsx.map(([n, b]) => lerXlsx(`${arquivo} › ${n.split("/").pop()}`, b));
   }
   return [lerXlsx(arquivo, buffer)];
+}
+
+/** A linha das premissas do SIG que a API da Ferramenta de Planejamento devolve (os campos da identificação, sem acento). */
+export type LinhaDosResultadosVendidos = Record<string, unknown> & { meses?: Record<string, unknown> };
+/** As abas da API da Ferramenta (o campo aba) e as das premissas. */
+const ABA_DOS_RESULTADOS_VENDIDOS: Record<string, AbaDasPremissas> = { matriz: "1", filial: "2", servicos: "3", indicadores: "manuais" };
+const MESES_DOS_RESULTADOS_VENDIDOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+/** "Seção" → secao, "Und." → und: o campo da API da Ferramenta de cada coluna de descrição. */
+const campoDaColuna = (c: string) => chaveSemAcento(c).replace(/[^a-z0-9]+/g, "");
+
+/**
+ * O Importar Resultados (27/11/2026, pedido do Adão): as premissas do SIG de uma simulação do Resultado Vendido, lidas pela API
+ * da Ferramenta de Planejamento (Matriz, Filial, Serviços e Indicadores Manuais — o mesmo conteúdo do “Exportar Premissas (SIG)”
+ * dela), como um arquivo lido do Importar Valores: cada linha pela aba e pelas descrições (Venda, Seção, Linha e Premissa; nos
+ * indicadores, Grupo e Indicador), com os doze meses. Sem a justificativa (a Ferramenta não tem): fica a do cenário. Uma aba fora
+ * das quatro fica de fora, com um aviso.
+ */
+export function arquivoDosResultadosVendidos(arquivo: string, abas: Array<{ aba?: unknown; nome?: unknown; linhas?: unknown }>): ArquivoLido {
+  const r: ArquivoLido = { arquivo, linhas: [], investimentos: [], quadro: [], substituiQuadro: null, comInvestimentos: false, abas: [], erros: [], avisos: [] };
+  for (const a of abas) {
+    const nome = String(a.nome ?? a.aba ?? "").trim();
+    const doTipo = ABA_DOS_RESULTADOS_VENDIDOS[String(a.aba ?? "")] ?? ABAS_DAS_PREMISSAS.find((x) => COLUNAS[x].length && chaveSemAcento(NOME_DA_ABA[x]) === chaveSemAcento(nome)) ?? null;
+    if (!doTipo || !["1", "2", "3", "manuais"].includes(doTipo)) {
+      r.avisos.push(`A aba ${nome || "sem nome"} da Ferramenta não é uma das premissas que se importam (Matriz, Filial, Serviços e Indicadores Manuais) e ficou de fora.`);
+      continue;
+    }
+    const linhas = Array.isArray(a.linhas) ? (a.linhas as LinhaDosResultadosVendidos[]) : [];
+    r.abas.push(NOME_DA_ABA[doTipo]);
+    linhas.forEach((l, i) => {
+      const descricao = COLUNAS[doTipo].map(([c]) => {
+        const v = l[campoDaColuna(c)];
+        return v === null || v === undefined ? "" : String(v).trim();
+      });
+      if (descricao.every((d) => !d)) return;
+      const meses = MESES_DOS_RESULTADOS_VENDIDOS.map((m) => {
+        const v = l.meses?.[m];
+        return typeof v === "number" && Number.isFinite(v) ? v : null;
+      });
+      r.linhas.push({ aba: NOME_DA_ABA[doTipo], numero: i + 1, chave: null, doTipo, descricao, meses });
+    });
+  }
+  if (!r.abas.length) r.erros.push("A simulação não trouxe nenhuma das abas das premissas (Matriz, Filial, Serviços e Indicadores Manuais).");
+  return r;
 }

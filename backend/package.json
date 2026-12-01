@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node --env-file=.env.production dist/server.js",
     "test": "node --import tsx --test tests/**/*.test.ts",
+    "test:planejamento-real": "node --import tsx --test tests/ferramentaPlanejamento.real.ts",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",

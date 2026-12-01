@@ -10,6 +10,57 @@ import { ABA_DA_PERMISSAO, CenarioError, cenariosService } from "../../services/
 import { contasDoBalancete } from "../../services/cenarios/contasDoBalancete.js";
 import { abaDaChave, ABAS_DAS_PREMISSAS, DEPARTAMENTOS, NOME_DA_ABA, type AbaDasPremissas, type Departamento } from "../../services/cenarios/planilhaPremissas.js";
 import { idsDaConsulta } from "../cadastros/redistribuicoesController.js";
+import {
+  ExternoError,
+  ferramentaPlanejamento,
+  quandoNoBrasil,
+  type OrigemDoResultadoVendido,
+  type PremissasDaFerramenta,
+} from "../../services/conectividade/ferramentaPlanejamento.js";
+import { enderecoDe } from "../conectividade/conectividadeController.js";
+
+/** A permissão própria do uso da Ferramenta de Planejamento (a tela Externo e o Do Planejamento do Importar Valores; regra do TI, 27/11/2026). */
+const PERMISSAO_DO_PLANEJAMENTO = "conectividade_externo.planejamento:ler";
+/** O nome do “arquivo” das premissas de uma simulação no Importar Valores (e no Histórico do cenário). */
+const nomeDoResultadoVendido = (o: Pick<OrigemDoResultadoVendido, "simulacaoNome" | "ano">) => `Resultado Vendido · ${o.simulacaoNome} (${o.ano})`;
+/** A origem do Do Planejamento (Importar Valores) que vem com a gravação (a da pré-visualização, conferida de novo na Ferramenta). */
+const origemSchema = z.object({
+  simulacaoId: z.string().trim().min(1).max(100),
+  simulacaoNome: z.string().max(300),
+  ano: z.number().int().min(2000).max(2100),
+  calculadoEm: z.string().max(40).nullable(),
+  atualizadoEm: z.string().min(1).max(40),
+});
+/** O erro da Ferramenta (ExternoError) no formato do SIG (nunca o 401). */
+const respostaDoErroExterno = (response: Response, e: ExternoError) => response.status(e.status).json({ error: e.message, codigo: e.codigo });
+const MESES_CURTOS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const numeroNoBrasil = (v: number | null) => (v === null ? "em branco" : v.toLocaleString("pt-BR", { maximumFractionDigits: 6 }));
+
+/**
+ * O Do Planejamento do Importar Valores, no Gravar (regra do TI, 30/11/2026): cada valor enviado pelo navegador é o da simulação, relida agora na
+ * Ferramenta de Planejamento. O que não bate recusa a gravação inteira (409, nada é gravado), com a lista das linhas. Devolve só
+ * os valores que ainda mudam o cenário (o mesmo pedido gravado de novo não grava nada).
+ */
+async function conferirValoresDaFerramenta<T extends { chave: string; mes: number; valor: number | null }>(
+  cenarioId: string,
+  alteracoes: T[],
+  origem: OrigemDoResultadoVendido,
+  premissas: PremissasDaFerramenta,
+  u: ReturnType<typeof usuario>,
+): Promise<T[]> {
+  const { diferentes, mudam } = await cenariosService.conferirValoresDoResultadoVendido(cenarioId, nomeDoResultadoVendido(origem), premissas.abas ?? [], alteracoes, u);
+  if (!diferentes.length) return alteracoes.filter((m) => mudam.has(`${m.chave}|${m.mes}`));
+  const texto = (d: (typeof diferentes)[number]) =>
+    `${d.linha} (${MESES_CURTOS[d.mes - 1]}): enviado ${numeroNoBrasil(d.enviado)}; na simulação, ${d.naSimulacao === undefined ? "a linha não existe" : numeroNoBrasil(d.naSimulacao)}`;
+  throw new CenarioError(
+    409,
+    `${diferentes.length} ${diferentes.length === 1 ? "valor enviado não é o" : "valores enviados não são os"} da simulação ${origem.simulacaoNome} no Planejamento, e nada foi gravado: ${diferentes
+      .slice(0, 15)
+      .map(texto)
+      .join("; ")}${diferentes.length > 15 ? "; …" : ""}. Tire a simulação da lista do Importar Valores e escolha-a de novo em Do Planejamento.`,
+    { codigo: "VALORES_DIFERENTES", linhas: diferentes.slice(0, 500).map(texto) },
+  );
+}
 
 /** As abas das premissas que o perfil lê ou edita (15/10/2026: a planilha das premissas). */
 const abasDasPremissas = (request: Request, response: Response, acao: "ler" | "editar") => {
@@ -110,6 +161,8 @@ async function responder(response: Response, fn: () => Promise<unknown>, status 
     return response.status(status).json({ data: await fn() });
   } catch (error) {
     if (error instanceof CenarioError) return response.status(error.status).json({ error: error.message, ...(error.detalhes ?? {}) });
+    // A Ferramenta de Planejamento (o Do Planejamento do Importar Valores): o erro dela com o código, nunca o 401.
+    if (error instanceof ExternoError) return respostaDoErroExterno(response, error);
     throw error;
   }
 }
@@ -490,6 +543,53 @@ export const cenariosController = {
     );
   },
 
+  /**
+   * O Do Planejamento do Importar Valores (pedido do Adão), passo 1: { simulacao, ano } → as premissas do SIG dessa simulação do
+   * Resultado Vendido, lidas pela API da Ferramenta de Planejamento com a chave de API do SIG (Central de Conectividade /
+   * Externo; regras do TI, 30/11/2026), analisadas como um arquivo do Importar Valores. Pede a permissão própria (Externo ›
+   * Ferramenta de Planejamento); a versão salva ou o cenário marcado recusam antes de chamar a Ferramenta. Cada análise volta
+   * com a `origem` (a simulação, o ano, o calculadoEm e o atualizadoEm lidos), que a gravação (POST /premissas/importar)
+   * manda de volta para a conferência. Na Auditoria, quem leu, a simulação, o ano, o calculadoEm e o atualizadoEm.
+   */
+  async analisarResultadosVendidos(request: Request, response: Response) {
+    const c = id(request, response);
+    if (!c) return;
+    if (!temPermissao(request, PERMISSAO_DO_PLANEJAMENTO)) return response.status(403).json({ error: "O Do Planejamento, no Importar Valores, pede a permissão Externo › Ferramenta de Planejamento (Central de Conectividade, na tela Perfis)." });
+    const b = z.object({ simulacao: z.string().trim().min(1).max(100), ano: z.number().int().min(2000).max(2100) }).safeParse(request.body);
+    if (!b.success) return response.status(400).json({ error: "Escolha a simulação e o ano." });
+    const u = usuario(request);
+    const editaveis = abasDasPremissas(request, response, "editar");
+    return responder(response, async () => {
+      await cenariosService.exigirImportavel(c, u);
+      const { origem, premissas } = await ferramentaPlanejamento.lerResultadoVendido(b.data.simulacao, b.data.ano);
+      void auditar({
+        usuarioId: request.user!.sub,
+        usuarioNome: request.user!.nome,
+        acao: "LEITURA_EXTERNA",
+        entidade: "cenario",
+        entidadeId: c,
+        ip: enderecoDe(request),
+        userAgent: request.get("user-agent") ?? null,
+        metadados: {
+          sistema: "Ferramenta de Planejamento",
+          api: "rv-premissas-sig",
+          origem: "Importar Valores › Do Planejamento (a pré-visualização)",
+          simulacao: { id: origem.simulacaoId, nome: origem.simulacaoNome },
+          ano: origem.ano,
+          calculadoEm: origem.calculadoEm,
+          atualizadoEm: origem.atualizadoEm,
+        },
+      });
+      const analises = await cenariosService.analisarResultadosVendidos(c, nomeDoResultadoVendido(origem), premissas.abas ?? [], u);
+      return analises.map((r) => {
+        const fora = r.abasDasPremissas.filter((a) => !editaveis.includes(a));
+        // Quando a Ferramenta calculou os números (a simulação salva): o primeiro aviso.
+        const avisos = origem.calculadoEm ? [`Os números são os de quando a simulação foi salva na Ferramenta de Planejamento (${quandoNoBrasil(origem.calculadoEm)}).`, ...r.avisos] : r.avisos;
+        return fora.length ? { ...r, origem, avisos, valido: false, erros: [...r.erros, `Seu perfil não edita ${fora.map((a) => NOME_DA_ABA[a]).join(", ")}.`] } : { ...r, origem, avisos };
+      });
+    });
+  },
+
   /** O Importar Valores, passo 2 (15/10/2026; o usuário confirmou): as mudanças das planilhas analisadas e os investimentos. */
   async importarPremissas(request: Request, response: Response) {
     const c = id(request, response);
@@ -526,6 +626,9 @@ export const cenariosController = {
                   excluidas: z.array(z.object({ id: idSchema })).max(5000).optional(),
                 })
                 .optional(),
+              // O Do Planejamento do Importar Valores (30/11/2026, regras do TI): a simulação da Ferramenta de Planejamento que a pré-visualização
+              // leu; a gravação a confere de novo na Ferramenta, valor a valor.
+              origem: origemSchema.optional(),
             }),
           )
           .min(1)
@@ -533,6 +636,20 @@ export const cenariosController = {
       })
       .safeParse(request.body);
     if (!corpo.success) return response.status(400).json({ error: "Dados inválidos." });
+    const daFerramenta = corpo.data.arquivos.filter((a): a is typeof a & { origem: OrigemDoResultadoVendido } => !!a.origem);
+    if (daFerramenta.length && !temPermissao(request, PERMISSAO_DO_PLANEJAMENTO))
+      return response.status(403).json({ error: "O Do Planejamento, no Importar Valores, pede a permissão Externo › Ferramenta de Planejamento (Central de Conectividade, na tela Perfis)." });
+    // A Ferramenta só manda valores (sem justificativas, investimentos e Quadro de Lotação).
+    if (
+      daFerramenta.some(
+        (a) =>
+          a.justificativas.length ||
+          (a.investimentos?.novos.length ?? 0) + (a.investimentos?.alterados.length ?? 0) > 0 ||
+          Array.isArray(a.investimentos?.nomes) ||
+          (a.quadro?.novas.length ?? 0) + (a.quadro?.alteradas.length ?? 0) + (a.quadro?.excluidas?.length ?? 0) > 0,
+      )
+    )
+      return response.status(400).json({ error: "As premissas da Ferramenta de Planejamento só trazem valores: escolha a simulação de novo em Do Planejamento, no Importar Valores." });
     const editaveis = abasDasPremissas(request, response, "editar");
     const abas = new Set(corpo.data.arquivos.flatMap((a) => [...a.alteracoes, ...a.justificativas].map((x) => abaDaChave(x.chave))));
     if (corpo.data.arquivos.some((a) => (a.investimentos?.novos.length ?? 0) + (a.investimentos?.alterados.length ?? 0) > 0 || Array.isArray(a.investimentos?.nomes))) abas.add("investimentos");
@@ -540,7 +657,44 @@ export const cenariosController = {
     if (abas.has(null)) return response.status(400).json({ error: "Há um Código de linha inválido." });
     const fora = [...abas].filter((a): a is AbaDasPremissas => !!a && !editaveis.includes(a));
     if (fora.length) return response.status(403).json({ error: `Seu perfil não edita ${fora.map((a) => NOME_DA_ABA[a]).join(", ")}.` });
-    return responder(response, () => cenariosService.importarPremissas(c, corpo.data.arquivos, usuario(request)));
+    const u = usuario(request);
+    return responder(response, async () => {
+      // O Do Planejamento do Importar Valores (30/11/2026, regras do TI): antes de gravar, a simulação de novo na Ferramenta (apagada, 404; salva
+      // de novo depois da pré-visualização, 409) e cada valor enviado conferido com o dela (o que não bate recusa, com as linhas).
+      const origens: Array<{ arquivo: string; origem: OrigemDoResultadoVendido }> = [];
+      const arquivos = corpo.data.arquivos.map(({ origem: _o, ...a }) => a);
+      if (daFerramenta.length) await cenariosService.exigirImportavel(c, u);
+      for (const [i, a] of corpo.data.arquivos.entries()) {
+        if (!a.origem || !a.alteracoes.length) continue;
+        const conferida = await ferramentaPlanejamento.conferirAntesDeGravar(a.origem);
+        arquivos[i] = { ...arquivos[i], alteracoes: await conferirValoresDaFerramenta(c, a.alteracoes, conferida.origem, conferida.premissas, u) };
+        origens.push({ arquivo: a.arquivo, origem: conferida.origem });
+      }
+      const r = await cenariosService.importarPremissas(c, arquivos, u, origens);
+      // Na Auditoria, quem gravou o que veio da Ferramenta de Planejamento, com a simulação, o ano, o calculadoEm e o atualizadoEm.
+      for (const { arquivo, origem } of origens) {
+        const valores = arquivos.find((a) => a.arquivo === arquivo)?.alteracoes.length ?? 0;
+        if (!valores) continue;
+        void auditar({
+          usuarioId: request.user!.sub,
+          usuarioNome: request.user!.nome,
+          acao: "IMPORTACAO_EXTERNA",
+          entidade: "cenario",
+          entidadeId: c,
+          ip: enderecoDe(request),
+          userAgent: request.get("user-agent") ?? null,
+          metadados: {
+            sistema: "Ferramenta de Planejamento",
+            simulacao: { id: origem.simulacaoId, nome: origem.simulacaoNome },
+            ano: origem.ano,
+            calculadoEm: origem.calculadoEm,
+            atualizadoEm: origem.atualizadoEm,
+            valores,
+          },
+        });
+      }
+      return r;
+    });
   },
 
   /** Importação, passo 1: o arquivo vai cru no corpo; ?nomeArquivo= e, para importar num cenário, ?cenarioId=. Devolve a prévia. */
