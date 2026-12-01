@@ -93,6 +93,12 @@ export function PremissasContent() {
   // Replicar Médias e o Apagar Valores ficam em Configurações / Referência (12/11/2026).
   const editaAlguma = abas.some((a) => hasPermission(`cenarios_analiticos_premissas.${abaDaChave(a.chave)}:editar`));
   const editaPlanilha = !!cenario.data && !travado;
+  // O Do Planejamento do Importar Valores (01/12/2026, pedido do Adão): com a permissão própria do uso da Ferramenta de
+  // Planejamento (regra do TI) e Editar numa das abas que ela traz (Matriz, Filial, Serviços ou Indicadores Manuais), lidas
+  // pelo perfil; o modal recebe o ano do cenário.
+  const usaPlanejamento =
+    hasPermission("conectividade_externo.planejamento:ler") && abas.some((a) => ["1", "2", "3", "manuais"].includes(a.chave) && hasPermission(`cenarios_analiticos_premissas.${abaDaChave(a.chave)}:editar`));
+  const anoDoPlanejamento = usaPlanejamento ? cenario.data?.ano : undefined;
   return (
     <div className="space-y-6">
       <CabecalhoDaTela
@@ -102,7 +108,7 @@ export function PremissasContent() {
             <div className="flex flex-wrap items-center gap-2">
               {/* A situação do salvamento (18/11/2026, pedido do Adão), como nos Relatórios Executivos: antes dos botões. */}
               {editaAlguma && !!cenario.data && !travado ? <SituacaoDoSalvamento /> : null}
-              {editaPlanilha && editaAlguma ? <BotaoImportarValores id={id} /> : null}
+              {editaPlanilha && editaAlguma ? <BotaoImportarValores id={id} anoDoPlanejamento={anoDoPlanejamento} /> : null}
               <ExportarPremissas id={id} />
             </div>
           ) : null
@@ -324,7 +330,8 @@ export function PremissasContent() {
               total bate, e a parte dos rateios que vai para Serviços está, na DRE, nas contas da CSM ou da CSC.
             </li>
             <li>
-              “Importar Valores” abre a lista dos arquivos: escolha planilhas do Exportar Premissas (ou o ZIP) ou uma pasta com elas. Cada arquivo é
+              “Importar Valores” abre a lista dos arquivos: escolha planilhas do Exportar Premissas (ou o ZIP) ou uma pasta com elas (ou, em “Do
+              Planejamento”, uma simulação da Ferramenta de Planejamento). Cada arquivo é
               conferido no padrão (as descrições, a Média de Referência, os doze meses e a Justificativa; cada linha se acha pelas descrições) e recebe
               a Situação Válido ou Inválido (o motivo fica abaixo do nome). É Inválido também o arquivo com uma aba do Exportar (o título
               “Premissas · …”) de colunas mudadas — uma coluna apagada, por exemplo — e o que não muda nada no cenário (Nada a importar);
@@ -333,7 +340,7 @@ export function PremissasContent() {
               Centros de Custo, os centros de custo com valores, justificativas ou linhas do Quadro de Lotação que mudam; em Indicadores Manuais,
               os indicadores que mudam (como a Liberação de Projetos: Matriz); em Investimentos (a lista e a Depreciação Base) e Extra-Operacional,
               Sobrescrever. Cada item vem com a caixa marcada: desmarcada, ele
-              fica de fora da importação. Na altura de “Escolher Arquivos” e “Escolher Pasta”, à direita, ficam a quantia de Linhas, a de Centros de Custo e a de Indicadores de todos os arquivos da lista, cada uma seguida do botão “Desmarcar Todos” (ou “Marcar Todos”), que vale para a coluna inteira. Sem nada a mudar num tipo, a coluna mostra Sem Alteração; o rodapé soma o que vai ser gravado. Quando um trecho (uma unidade, um centro de custo, a depreciação de uma unidade, o Quadro de Lotação de um departamento…) aparece em
+              fica de fora da importação. Na altura de “Escolher Arquivos”, “Escolher Pasta” e “Do Planejamento”, à direita, ficam a quantia de Linhas, a de Centros de Custo e a de Indicadores de todos os arquivos da lista, cada uma seguida do botão “Desmarcar Todos” (ou “Marcar Todos”), que vale para a coluna inteira. Sem nada a mudar num tipo, a coluna mostra Sem Alteração; o rodapé soma o que vai ser gravado. Quando um trecho (uma unidade, um centro de custo, a depreciação de uma unidade, o Quadro de Lotação de um departamento…) aparece em
               mais de um arquivo, o
               quadro dos repetidos pede, em cada um, Ignorar (vale o primeiro arquivo) ou Sobrescrever (vale o último); no arquivo que não vale, a
               caixa do item fica desmarcada e em cinza. A aba Investimentos substitui os
@@ -348,6 +355,23 @@ export function PremissasContent() {
               Colaborador, ou com os Benefícios Padrão depois dos Adicionais, também (as linhas se acham pelas descrições). “Importar” grava os
               meses (em branco apaga), as justificativas, os investimentos e as linhas do Quadro de Lotação, deixa a DRE
               pendente de recálculo e registra no histórico (tela Histórico, aba Alterações).
+            </li>
+            <li>
+              “Do Planejamento”, no modal do “Importar Valores”, logo depois de “Escolher Pasta”, aparece para quem tem a permissão Externo › Ferramenta
+              de Planejamento (Central de Conectividade, na tela Perfis) e Editar numa das abas Matriz, Filial, Serviços ou Indicadores Manuais, e traz as
+              premissas de uma simulação do Resultado Vendido da Ferramenta de Planejamento, pela API dela, com a chave de API do SIG (que fica no
+              servidor: ninguém digita um login da Ferramenta; a situação fica em Central de Conectividade / Externo). A Ferramenta só é consultada no
+              clique em “Do Planejamento”: o modal Importar Resultados Vendidos lê na hora as simulações salvas lá, com quem e quando as salvou e os anos que
+              têm as premissas do SIG; as que não têm as do ano do cenário ficam em cinza, com o motivo. Escolha uma e clique em “Escolher”: as
+              premissas dela (as quatro abas, no ano do cenário, os números de quando a simulação foi salva na Ferramenta) entram na lista do Importar
+              Valores como um arquivo, com a Situação, os avisos e as linhas que mudam em Produção e Serviços e em Indicadores Manuais, cada uma com a
+              caixa dela (com uma das quatro abas que o seu perfil não edita, a simulação fica Inválida, com o motivo); “Importar” grava as marcadas,
+              com as dos arquivos da lista. Antes de
+              gravar, o SIG confere de novo a simulação na Ferramenta: se ela foi salva de novo depois da pré-visualização, ou apagada, nada é gravado e o
+              aviso pede para importar de novo; e cada valor tem de ser o da simulação (o que não bate recusa a gravação, com a lista das linhas). A mesma
+              simulação importada de novo, sem nada mudado, não grava nada (Nada a Importar). A Ferramenta não manda as justificativas: as do cenário ficam.
+              As linhas que o cenário não tem ficam de fora, com um aviso. A Auditoria registra em seu nome a leitura e a gravação, e o Histórico (aba
+              Alterações) registra a gravação com a simulação, o id dela, o ano e quando ela foi salva e calculada na Ferramenta.
             </li>
             <li>
               Cada tabela traz, mês a mês: a Jornada (os dias úteis, já calculados pelo calendário — segunda a sexta, menos os feriados nacionais), a

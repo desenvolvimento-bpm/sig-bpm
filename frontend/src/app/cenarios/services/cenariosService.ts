@@ -595,7 +595,13 @@ export type AnaliseDePremissas = {
    * coluna Centros de Custo), e `bloco`, o trecho dela (o Quadro de Lotação do departamento do centro).
    */
   quadro: { novas: LinhaDoQuadroDaPlanilha[]; alteradas: Array<LinhaDoQuadroDaPlanilha & { id: string }>; excluidas: Array<{ id: string; descricao: string; centro: string; bloco: string }> };
+  /**
+   * O Importar Resultados (30/11/2026, regras do TI): a simulação da Ferramenta de Planejamento e a versão dela que a
+   * pré-visualização leu; vai com a gravação, que a confere de novo na Ferramenta (e cada valor) antes de gravar.
+   */
+  origem?: OrigemDoResultadoVendido;
 };
+export type OrigemDoResultadoVendido = { simulacaoId: string; simulacaoNome: string; ano: number; calculadoEm: string | null; atualizadoEm: string };
 export type LinhaDoQuadroDaPlanilha = Required<DadosDaLinhaDoQuadro> & { descricao: string; centro: string; bloco: string };
 /** Os departamentos do Exportar Premissas (15/10/2026). */
 export const DEPARTAMENTOS_DAS_PREMISSAS = [
@@ -622,14 +628,23 @@ export const cenariosService = {
         headers: { "Content-Type": "application/octet-stream" },
       })
     ).data.data,
+  /**
+   * O Importar Resultados (27/11/2026), passo 1: as premissas do SIG de uma simulação do Resultado Vendido da Ferramenta de
+   * Planejamento (pela API dela, com a chave de API do servidor) conferidas como um arquivo do Importar Valores, cada análise com
+   * a `origem`; o passo 2 é o dele.
+   */
+  analisarResultadosVendidos: async (id: string, simulacao: string, ano: number) =>
+    (await api.post<{ data: AnaliseDePremissas[] }>(`/proxy/cenarios/${id}/premissas/importar/resultados-vendidos`, { simulacao, ano })).data.data,
   /** O Importar Valores, passo 2: grava as mudanças das planilhas válidas. */
-  importarPremissas: async (id: string, arquivos: Array<Pick<AnaliseDePremissas, "arquivo" | "alteracoes" | "justificativas" | "investimentos" | "quadro">>) =>
+  importarPremissas: async (id: string, arquivos: Array<Pick<AnaliseDePremissas, "arquivo" | "alteracoes" | "justificativas" | "investimentos" | "quadro" | "origem">>) =>
     (
       await api.post<{
         data: { valores: number; justificativas: number; investimentosNovos: number; investimentosAlterados: number; investimentosExcluidos: number; quadroNovas: number; quadroAlteradas: number; quadroExcluidas: number };
       }>(`/proxy/cenarios/${id}/premissas/importar`, {
-        arquivos: arquivos.map(({ arquivo, alteracoes, justificativas, investimentos, quadro }) => ({
+        arquivos: arquivos.map(({ arquivo, alteracoes, justificativas, investimentos, quadro, origem }) => ({
           arquivo,
+          // O Importar Resultados (30/11/2026): a simulação lida, para a conferência do servidor.
+          ...(origem ? { origem } : {}),
           alteracoes: alteracoes.map(({ chave, mes, valor }) => ({ chave, mes, valor })),
           justificativas: justificativas.map(({ chave, texto }) => ({ chave, texto })),
           investimentos: {

@@ -82,6 +82,8 @@ cenariosRoutes.post("/:id/premissas/medias", autenticacao, ler, express.json(), 
 cenariosRoutes.get("/:id/premissas/exportar", autenticacao, ler, asyncHandler(c.exportarPremissas));
 cenariosRoutes.post("/:id/premissas/importar/analise", autenticacao, ler, express.raw({ type: () => true, limit: `${env.UPLOAD_MAX_MB}mb` }), asyncHandler(c.analisarPremissas));
 cenariosRoutes.post("/:id/premissas/importar", autenticacao, ler, express.json({ limit: "50mb" }), asyncHandler(c.importarPremissas));
+// O Importar Resultados (27/11/2026): as premissas de uma simulação do Resultado Vendido da Ferramenta de Planejamento, pela API dela.
+cenariosRoutes.post("/:id/premissas/importar/resultados-vendidos", autenticacao, ler, express.json(), asyncHandler(c.analisarResultadosVendidos));
 cenariosRoutes.put("/:id/premissas", autenticacao, express.json({ limit: "2mb" }), tela("premissas", "editar", (r) => abaDaUnidade((r.body as { unidade?: unknown } | undefined)?.unidade)), asyncHandler(c.gravarPremissas));
 // Os centros de custo dos cenários analíticos (13/10/2026).
 cenariosRoutes.get("/:id/centros", autenticacao, tela("premissas", "ler", "centros"), asyncHandler(c.centros));

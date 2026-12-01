@@ -25,6 +25,7 @@ import {
   Columns3,
   Database,
   Gauge,
+  Globe,
   History,
   KeyRound,
   Landmark,
@@ -291,7 +292,8 @@ export const navGrupos: NavGrupo[] = [
       },
       // A Central de Conectividade (30/10/2026, pedido do Adão: um processo da Controladoria, acima dos Cadastros da
       // Controladoria): a tela APIs, que abre os dados do SIG a outros aplicativos (o endereço continua o mesmo), e, desde
-      // 13/11/2026 (pedido do Adão), a tela Acessos, com a aba APIs (antes, a aba Acesso às APIs da tela APIs).
+      // 13/11/2026 (pedido do Adão), a tela Acessos, com a aba APIs (antes, a aba Acesso às APIs da tela APIs), e, desde
+      // 27/11/2026 (pedido do Adão), a tela Externo, com os sistemas de fora que o SIG lê (a aba Ferramenta de Planejamento).
       {
         title: "Central de Conectividade",
         href: "/central-de-conectividade/biblioteca-de-apis",
@@ -300,6 +302,7 @@ export const navGrupos: NavGrupo[] = [
         telas: [
           { title: "APIs", href: "/central-de-conectividade/biblioteca-de-apis", icon: Library, permission: "biblioteca_apis:ler" },
           { title: "Acessos", href: "/central-de-conectividade/acessos", icon: History, permission: "conectividade_acessos:ler" },
+          { title: "Externo", href: "/central-de-conectividade/externo", icon: Globe, permission: "conectividade_externo:ler" },
         ],
       },
       {
@@ -453,6 +456,7 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   [/^\/analises-gerenciais\/paineis-de-bordo(\/|$)/, "paineis_de_bordo:ler"],
   [/^\/central-de-conectividade\/biblioteca-de-apis(\/|$)/, "biblioteca_apis:ler"],
   [/^\/central-de-conectividade\/acessos(\/|$)/, "conectividade_acessos:ler"],
+  [/^\/central-de-conectividade\/externo(\/|$)/, "conectividade_externo:ler"],
   // A Gestão de Colaboradores (06/11/2026): a lista das competências (12/11/2026, o início do processo) e as abas da tela
   // Gestão de Colaboradores dos Cadastros Auxiliares (antes, a tela Cadastros).
   [/^\/gestao-de-colaboradores$/, "colaboradores_quadro:ler"],
@@ -560,6 +564,7 @@ export const pageTitles: Record<string, string> = {
   "/cenarios/analiticos": "Cenários Analíticos",
   "/central-de-conectividade/biblioteca-de-apis": "APIs",
   "/central-de-conectividade/acessos": "Acessos",
+  "/central-de-conectividade/externo": "Externo",
 };
 
 /** Uma parte do caminho no topo da tela; sem href, é a tela atual. */

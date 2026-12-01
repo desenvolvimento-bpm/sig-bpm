@@ -68,6 +68,10 @@ export const ROTULO_ACAO: Record<string, string> = {
   TOKEN_API: "Token da API emitido",
   ACESSO_API: "Acesso pela API",
   ACESSO_API_NEGADO: "Acesso pela API recusado",
+  // A Central de Conectividade / Externo (27/11/2026, regra do TI): quem leu as premissas de uma simulação do Resultado Vendido da
+  // Ferramenta de Planejamento (o usuário técnico é de todos) e quem gravou num cenário o que veio dela (o Importar Resultados).
+  LEITURA_EXTERNA: "Leitura em sistema externo",
+  IMPORTACAO_EXTERNA: "Importação do Resultado Vendido",
   // O Quadro de Lotação (06/11/2026): a decisão sobre uma movimentação de aprovação manual.
   APROVACAO: "Aprovação de movimentação",
   REPROVACAO: "Reprovação de movimentação",
@@ -103,6 +107,7 @@ export const ROTULO_ENTIDADE: Record<string, string> = {
   painel_de_bordo: "Painel de Bordo",
   api: "APIs",
   api_bloqueio: "Bloqueio nas APIs",
+  sistema_externo: "Sistema externo",
   contestacao: "Contestação de gasto",
   arquivo_geral: "Arquivo Geral",
   // A Gestão de Colaboradores (06/11/2026): os cadastros e o Lançamento Inicial.

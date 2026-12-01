@@ -69,3 +69,60 @@ export async function copiarTexto(texto: string) {
   document.execCommand("copy");
   campo.remove();
 }
+
+/**
+ * A tela Externo (27/11/2026), aba Ferramenta de Planejamento: a situação da integração e as APIs do Resultado Vendido dela, com
+ * a chave de API do .env do servidor (regra do TI, 30/11/2026: a tela só diz se ela está configurada). O Importar Resultados dos
+ * Cenários Analíticos / Premissas usa as mesmas rotas.
+ */
+const externo = "/proxy/conectividade/externo/planejamento";
+
+export type SituacaoDaFerramenta = {
+  endereco: string;
+  /** A chave de API está no .env do servidor (sim/não; nunca a chave). */
+  configurada: boolean;
+  /** O X-Origem das chamadas ("teste" fora da produção; "sig" na produção). */
+  origem: string;
+};
+export type SimulacaoDaFerramenta = {
+  id: string;
+  nome: string;
+  descricao: string | null;
+  atualizadoEm: string;
+  atualizadoPor: string;
+  temFoto: boolean;
+  calculadoEm: string | null;
+  anos: number[];
+  resumo: { receitaLiquida: number | null; margemContribuicao: number | null; m3: number | null; obras: number | null; negocios: number | null };
+};
+export type AbaDaFerramenta = "matriz" | "filial" | "servicos" | "indicadores";
+export const ABAS_DA_FERRAMENTA: Array<{ chave: AbaDaFerramenta; nome: string }> = [
+  { chave: "matriz", nome: "Matriz" },
+  { chave: "filial", nome: "Filial" },
+  { chave: "servicos", nome: "Serviços" },
+  { chave: "indicadores", nome: "Indicadores Manuais" },
+];
+export const MESES_DA_FERRAMENTA = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"] as const;
+export type LinhaDaFerramenta = Record<string, string | number | null | Record<string, number>> & { variacaoMaxima?: number | string | null; meses: Record<string, number> };
+export type PremissasDaFerramenta = {
+  simulacao: { id: string; nome: string };
+  ano: number;
+  calculadoEm: string | null;
+  etiquetas: number | null;
+  abas: Array<{ aba: AbaDaFerramenta; nome: string; linhas: LinhaDaFerramenta[] }>;
+};
+/** Uma resposta da Ferramenta pelo SIG, com o tempo da chamada. */
+export type RespostaDaFerramenta<T> = { data: T; meta: { ms: number } };
+
+export const externoService = {
+  situacao: async () => (await api.get<{ data: SituacaoDaFerramenta }>(externo)).data.data,
+  /** O Testar Chave: um GET na lista das simulações, com a chave. */
+  testarChave: async () => (await api.get<RespostaDaFerramenta<{ simulacoes: number }>>(`${externo}/chave`)).data,
+  simulacoes: async () => (await api.get<RespostaDaFerramenta<SimulacaoDaFerramenta[]>>(`${externo}/simulacoes`)).data,
+  simulacao: async (id: string) => (await api.get<RespostaDaFerramenta<SimulacaoDaFerramenta>>(`${externo}/simulacoes/${encodeURIComponent(id)}`)).data,
+  premissasSig: async (id: string, ano: number, aba?: AbaDaFerramenta) =>
+    (await api.get<RespostaDaFerramenta<PremissasDaFerramenta>>(`${externo}/simulacoes/${encodeURIComponent(id)}/premissas-sig`, { params: { ano, ...(aba ? { aba } : {}) } })).data,
+};
+
+/** O código do erro da Ferramenta (SEM_CONFIGURACAO, CHAVE_RECUSADA, LIMITE, SEM_CONEXAO…), da resposta do SIG. */
+export const codigoDoErroExterno = (e: unknown) => (e as { response?: { data?: { codigo?: unknown } } })?.response?.data?.codigo as string | undefined;

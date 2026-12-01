@@ -27,6 +27,11 @@ services:
       NODE_ENV: production
       PORT: "3001"
       UPLOAD_DIR: /dados/uploads
+      # A Ferramenta de Planejamento (TI, 30/11/2026): o X-Origem das chamadas na produção (fora dela, o padrão é "teste").
+      PLANEJAMENTO_API_ORIGEM: sig
+    # A Ferramenta de Planejamento (TI, 30/11/2026): o endereço oficial dela pelo próprio servidor.
+    extra_hosts:
+      - "planejamento.bpm.com.br:host-gateway"
     volumes:
       - ./dados:/dados
     restart: unless-stopped

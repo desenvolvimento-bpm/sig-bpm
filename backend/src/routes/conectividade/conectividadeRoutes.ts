@@ -7,6 +7,7 @@ import {
   tokenPorEmail,
   tokenPorEndereco,
 } from "../../controllers/conectividade/conectividadeController.js";
+import { externoController as x } from "../../controllers/conectividade/externoController.js";
 import { autenticacao } from "../../middlewares/autenticacao.js";
 import { verificarAlgumaPermissao, verificarPermissao } from "../../middlewares/verificarPermissao.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
@@ -32,3 +33,15 @@ conectividadeRoutes.get("/catalogo", autenticacao, ler, asyncHandler(c.catalogo)
 conectividadeRoutes.get("/previa/:codigo", autenticacao, ler, asyncHandler(c.previa));
 conectividadeRoutes.get("/acessos", autenticacao, verificarPermissao("conectividade_acessos.apis:ler"), asyncHandler(c.acessos));
 conectividadeRoutes.put("/bloqueios", autenticacao, verificarAlgumaPermissao("biblioteca_apis:editar", "conectividade_acessos.apis:editar"), asyncHandler(c.bloquear));
+
+/**
+ * A tela Externo (27/11/2026, pedido do Adão), aba Ferramenta de Planejamento: a situação, o Testar Chave e as APIs do
+ * Resultado Vendido dela, com a chave de API do .env (regra do TI, 30/11/2026). Só de quem tem a permissão própria (Externo ›
+ * Ferramenta de Planejamento, na tela Perfis), que também libera o Importar Resultados das Premissas, que usa as mesmas rotas.
+ */
+const usaPlanejamento = verificarPermissao("conectividade_externo.planejamento:ler");
+conectividadeRoutes.get("/externo/planejamento", autenticacao, usaPlanejamento, x.situacao);
+conectividadeRoutes.get("/externo/planejamento/chave", autenticacao, usaPlanejamento, asyncHandler(x.testarChave));
+conectividadeRoutes.get("/externo/planejamento/simulacoes", autenticacao, usaPlanejamento, asyncHandler(x.simulacoes));
+conectividadeRoutes.get("/externo/planejamento/simulacoes/:id", autenticacao, usaPlanejamento, asyncHandler(x.simulacao));
+conectividadeRoutes.get("/externo/planejamento/simulacoes/:id/premissas-sig", autenticacao, usaPlanejamento, asyncHandler(x.premissasSig));

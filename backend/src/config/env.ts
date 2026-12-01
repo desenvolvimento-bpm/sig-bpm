@@ -54,6 +54,20 @@ const envSchema = z
     TIPO_MOVIMENTO_SYNC_ATIVO: z.stringbool().default(true),
     /** Intervalo do ciclo de cadastros do TOTVS: 2 horas (7.200.000 ms). */
     FORNECEDOR_SYNC_INTERVAL_MS: z.coerce.number().int().positive().default(7_200_000),
+    /**
+     * A Ferramenta de Planejamento (27/11/2026, Central de Conectividade / Externo; regras do TI, Eduardo, 30/11/2026): a API do
+     * Resultado Vendido pelo endereço oficial, em HTTPS com certificado válido e só da rede interna (nunca a porta do backend
+     * dela, nem o http://planejamento.bpm.interno, que só redireciona), com a chave de API da conta de serviço do SIG. A chave
+     * fica só no .env do backend: nunca no banco, no frontend, no git ou no log. Sem ela, a integração fica sem configuração.
+     */
+    PLANEJAMENTO_API_URL: z.string().url().default("https://planejamento.bpm.com.br/api/v1"),
+    PLANEJAMENTO_API_KEY: z.string().trim().optional(),
+    /** O X-Origem das chamadas: "teste" (o padrão) fora da produção; "sig" só pelo docker-compose.yml da produção. */
+    PLANEJAMENTO_API_ORIGEM: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_-]{1,40}$/)
+      .default("teste"),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV !== "production") return;
