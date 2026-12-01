@@ -7,11 +7,28 @@ import { manualNoSinalDoBalancete, VOLUMES_DA_DRE } from "../dre/apuracaoUnidade
 import { avaliarExpressao, codigosDaExpressao } from "../dre/expressao.js";
 import { mesesDoExercicio, montar, type LinhaEstrutura } from "../relatorios/resultadosService.js";
 import { valeNoMes } from "../volumes/vigenciasRateio.js";
-import { alocar, fracoesDaTarefa, numeroDaObra, ROTULO_DO_NIVEL, semLinha, type Nivel, type Passo } from "./alocacaoNasLinhas.js";
+import {
+  alocar,
+  chaveDoGravado,
+  chaveForaDasLinhas,
+  comOResto,
+  fracoesDosDocumentos,
+  ligacoesDasTarefas,
+  numeroDaObra,
+  passoDoResto,
+  ROTULO_DO_NIVEL,
+  semLinha,
+  semTarefa,
+  tarefaNormalizada,
+  type Nivel,
+  type Passo,
+} from "./alocacaoNasLinhas.js";
 import { linhasDoNegocio, pesosDaBase, receitaDoMes, volumeDaLinhaDRE, volumesDoMes, type Base, type ItemDaReceita, type LinhaDoNegocio, type Volume } from "./basesDasLinhas.js";
 import { basesDoRateio, dividirPelasObras, pesosDasObras, ratearEntreObras, SEM_OBRA, somarNaObra, type BaseDaObra, type ValoresDasObras } from "./divisaoEntreObras.js";
 import { nomeDaUnidade } from "../cadastros/nomesDasUnidades.js";
 import { descricaoDeOrigem } from "../dre/descricaoDeOrigem.js";
+import { LINHA_COM_O_RESTO_DA_MONTAGEM, linhasDoDepartamento } from "../../lib/linhas.js";
+import { sincronizarDivergenciasDasTarefas } from "./divergenciasDasTarefas.js";
 
 /**
  * Os Resultados por Linha (26/10/2026, pedido do Adão): a DRE de cada linha de produto e de obra, da receita à Margem de
@@ -20,12 +37,18 @@ import { descricaoDeOrigem } from "../dre/descricaoDeOrigem.js";
  * fechamento. Resultados Empresariais (as abas Linhas e Rateios das Linhas) e a etapa Linhas do mês leem o gravado. A
  * divisão:
  *
- * - a receita (bruta e líquida, por natureza), pela Receita Prévia das linhas;
+ * - a receita (bruta e líquida, por natureza), pela Receita Prévia das linhas; na de montagem de Serviços (30/11/2026), a
+ *   Vedação com as medições dela e a Montagem com o resto (`LINHA_COM_O_RESTO_DA_MONTAGEM`);
  * - os custos e as despesas variáveis de venda, lançamento a lançamento: a composição gravada de cada valor (os pares
  *   diretos de balde e filial e os rateios com o percentual da unidade) diz quais lançamentos o formaram, e cada parte vai
  *   às linhas pela ordem da Alocação nas Linhas — a tarefa das requisições e das notas fiscais, a regra do centro, a obra
  *   (os centros de obra), os percentuais por linha do rateio fixo (26/10/2026: a parte de rateio de uma chave com
- *   percentual fixo, pelo destino dela), a regra do rateio e o volume da unidade; o que nenhum passo leva fica Sem Linha;
+ *   percentual fixo, pelo destino dela), a regra do rateio e o volume da unidade; o que nenhum passo leva fica Sem Linha.
+ *   A obra vale pela atividade dela nas linhas no mês; sem ela e com ela no exercício (01/12/2026, pedido do Adão), o custo vai
+ *   para a Sem Tarefa da unidade e para as Divergências (`CustoSemTarefa`).
+ *   Em Serviços (30/11/2026, pedido do Adão), cada passo só leva às linhas do departamento do custo: a CSM às linhas de
+ *   montagem (Montagem e Vedação) e a CSC às complementares (`linhasDoDepartamento`), e assim as linhas de montagem somam
+ *   a CSM e as complementares, a CSC; as despesas variáveis de venda vão a todas;
  * - os volumes (as linhas P e S), pelas listas, na regra da aba Totais.
  *
  * A soma das linhas de cada unidade é a DRE da unidade (a Conferência). A parte de cada custo que veio dos centros de obra
@@ -159,35 +182,39 @@ async function fontesDoMes(competenciaId: string): Promise<Fonte[]> {
   return [...grupos.values()];
 }
 
-const tarefaNormalizada = (t: string | null | undefined) => (t ?? "").trim().replace(/\s+/g, " ").toUpperCase();
 const chaveDoDocumento = (reduzido: string | null, centro: string | null, filial: number | null) => `${reduzido ?? ""}|${centro ?? ""}|${filial ?? ""}`;
 
-/** As requisições e as notas fiscais do mês, por conta, centro e filial: o valor de cada linha (pela tarefa) e o sem tarefa. */
-async function documentosDoMes(competenciaId: string) {
+/** Uma tarefa preenchida num grupo de documentos (01/12/2026): o nome, o valor e uma importação (a das divergências). */
+export type TarefaDoGrupo = { tarefa: string; valor: number; importacaoId: string };
+
+/**
+ * As requisições e as notas fiscais do mês, por conta, centro e filial: o valor de cada tarefa preenchida e o da tarefa vazia, e as
+ * linhas das tarefas por unidade (01/12/2026: uma linha por unidade; a linha de cada tarefa depende da unidade do custo).
+ */
+async function documentosDoMes(competenciaId: string, linhas: LinhaDoNegocio[]) {
   const prisma = getPrismaClient();
-  const sel = { filial: true, codigoCentroCusto: true, contaContabil: true, nomeTarefa: true, valorTotal: true } as const;
+  const sel = { filial: true, codigoCentroCusto: true, nomeCentroCusto: true, contaContabil: true, nomeTarefa: true, valorTotal: true, importacaoId: true } as const;
   const [requisicoes, notas, correspondencias] = await Promise.all([
     prisma.requisicaoItem.findMany({ where: { competenciaId }, select: sel }),
     prisma.notaFiscalItem.findMany({ where: { competenciaId }, select: sel }),
     prisma.correspondenciaTarefa.findMany({ select: { filial: true, tarefa: true, linhaId: true } }),
   ]);
-  const linhaDaTarefa = (filial: number | null, tarefa: string | null) => {
-    const t = tarefaNormalizada(tarefa);
-    if (!t) return null;
-    return (
-      correspondencias.find((c) => c.filial !== null && c.filial === filial && tarefaNormalizada(c.tarefa) === t) ?? correspondencias.find((c) => c.filial === null && tarefaNormalizada(c.tarefa) === t)
-    )?.linhaId ?? null;
-  };
-  const porChave = new Map<string, { porLinha: Map<string, number>; sem: number }>();
+  const ligacoes = ligacoesDasTarefas(correspondencias, new Map(linhas.map((l) => [l.id, l.unidade])));
+  const porChave = new Map<string, { filial: number | null; vazia: number; tarefas: Map<string, TarefaDoGrupo>; nomeCentro: string | null }>();
   for (const d of [...requisicoes, ...notas]) {
     const k = chaveDoDocumento(d.contaContabil, d.codigoCentroCusto, d.filial);
-    const g = porChave.get(k) ?? { porLinha: new Map<string, number>(), sem: 0 };
-    const linhaId = linhaDaTarefa(d.filial, d.nomeTarefa);
-    if (linhaId) g.porLinha.set(linhaId, (g.porLinha.get(linhaId) ?? 0) + Number(d.valorTotal));
-    else g.sem += Number(d.valorTotal);
+    const g = porChave.get(k) ?? { filial: d.filial, vazia: 0, tarefas: new Map<string, TarefaDoGrupo>(), nomeCentro: null };
+    const v = Number(d.valorTotal);
+    const t = tarefaNormalizada(d.nomeTarefa);
+    if (t) {
+      const x = g.tarefas.get(t) ?? { tarefa: t, valor: 0, importacaoId: d.importacaoId };
+      x.valor += v;
+      g.tarefas.set(t, x);
+    } else g.vazia += v;
+    g.nomeCentro ??= d.nomeCentroCusto ?? null;
     porChave.set(k, g);
   }
-  return { porChave, requisicoes: requisicoes.length, notas: notas.length };
+  return { porChave, ligacoes, requisicoes: requisicoes.length, notas: notas.length };
 }
 
 /** O resultado de um mês: o valor de cada linha (e da Sem Linha de cada unidade) em cada item, e a parte direta nas obras. */
@@ -200,6 +227,53 @@ type ResultadoDoMes = {
   mcDaDRE: Map<number, number>;
   avisos: string[];
   documentos: { requisicoes: number; notas: number };
+  /**
+   * As tarefas preenchidas sem linha na unidade do custo e sem regra (01/12/2026): o custo de cada uma que foi pelo volume da
+   * unidade ou ficou Sem Linha.
+   */
+  tarefasSemLinha: TarefaSemLinha[];
+  /** O que foi para a Sem Tarefa de cada unidade (01/12/2026), por grupo de lançamentos: as divergências. */
+  custosSemTarefa: CustoSemTarefa[];
+};
+
+/**
+ * Um grupo de lançamentos (a conta, o centro e a filial do balancete) de um centro de obra que foi, numa unidade, para a Sem
+ * Tarefa (01/12/2026, pedido do Adão): sem tarefa com linha na unidade (e no departamento, em Serviços) e sem atividade da obra
+ * nas linhas no mês. `tarefas`: as tarefas dos documentos do grupo sem linha que sirva (com as linhas delas nas outras unidades);
+ * `vazia`: o valor dos documentos com a tarefa vazia; `documentos`: o de todos os documentos do grupo; `semDocumento`: o
+ * balancete do grupo passa dos documentos (ou não há documento).
+ */
+export type CustoSemTarefa = {
+  unidade: number;
+  filial: number | null;
+  codigoCentro: string | null;
+  nomeCentro: string | null;
+  reduzido: string | null;
+  tarefas: Array<{ tarefa: string; linhaIds: string[] }>;
+  vazia: number;
+  documentos: number;
+  semDocumento: boolean;
+  importacaoId: string | null;
+  custo: number;
+};
+
+/**
+ * Uma tarefa sem linha na unidade de um custo e sem regra, num grupo de documentos (a conta, o centro e a filial): a divergência.
+ * `passo`: o que levou a parte dela, o volume da unidade ou nenhum (Sem Linha).
+ */
+export type TarefaSemLinha = {
+  unidade: number;
+  filial: number | null;
+  codigoCentro: string | null;
+  nomeCentro: string | null;
+  reduzido: string | null;
+  tarefa: string;
+  /** As linhas da tarefa em outras unidades (vazia: sem correspondência). */
+  linhaIds: string[];
+  importacaoId: string;
+  passo: "UNIDADE" | "SEM_LINHA";
+  documentos: number;
+  custo: number;
 };
 
 /**
@@ -225,7 +299,7 @@ async function calcularMes(
   const prisma = getPrismaClient();
   const [fontes, documentos, unidades, regras, obras, fixas] = await Promise.all([
     fontesDoMes(competencia.id),
-    documentosDoMes(competencia.id),
+    documentosDoMes(competencia.id, linhas),
     prisma.resultadoApurado.findMany({
       where: { competenciaId: competencia.id, centroCustoId: null, unidadeNegocio: { codigo: { in: [1, 2, 3] } } },
       select: { valor: true, composicao: true, linhaDRE: { select: { codigo: true, tipo: true } }, unidadeNegocio: { select: { codigo: true } } },
@@ -257,12 +331,43 @@ async function calcularMes(
     const k = chaveDoDocumento(f.reduzido, f.codigoCentro, f.filial);
     doBalancete.set(k, (doBalancete.get(k) ?? 0) + f.valor);
   }
-  const fracoes = new Map<string, Map<string, number>>();
-  for (const [k, g] of documentos.porChave) fracoes.set(k, fracoesDaTarefa(doBalancete.get(k) ?? 0, g.porLinha, g.sem));
+  // As frações dos documentos de cada grupo numa unidade (01/12/2026): a linha da tarefa depende da unidade do custo.
+  const fracoes = new Map<string, ReturnType<typeof fracoesDosDocumentos>>();
+  const fracoesNaUnidade = (k: string, u: number) => {
+    const ck = `${u}|${k}`;
+    const ja = fracoes.get(ck);
+    if (ja) return ja;
+    const g = documentos.porChave.get(k);
+    if (!g) return undefined;
+    const porLinha = new Map<string, number>();
+    let semLinhaNaUnidade = 0;
+    for (const t of g.tarefas.values()) {
+      const l = documentos.ligacoes.naUnidade(g.filial, t.tarefa, u);
+      if (l) porLinha.set(l, (porLinha.get(l) ?? 0) + t.valor);
+      else semLinhaNaUnidade += t.valor;
+    }
+    const f = fracoesDosDocumentos(doBalancete.get(k) ?? 0, porLinha, semLinhaNaUnidade + g.vazia);
+    fracoes.set(ck, f);
+    return f;
+  };
 
   const linhasDa = (u: number) => new Set(linhas.filter((l) => l.unidade === u).map((l) => l.id));
   const porUnidade = new Map([1, 2, 3].map((u) => [u, linhasDa(u)]));
-  const r: ResultadoDoMes = { valores: new Map(), naObra: new Map(), obras: new Map(), niveis: new Map(), mcDaDRE: new Map(), avisos: [], documentos: { requisicoes: documentos.requisicoes, notas: documentos.notas } };
+  const r: ResultadoDoMes = {
+    valores: new Map(),
+    naObra: new Map(),
+    obras: new Map(),
+    niveis: new Map(),
+    mcDaDRE: new Map(),
+    avisos: [],
+    documentos: { requisicoes: documentos.requisicoes, notas: documentos.notas },
+    tarefasSemLinha: [],
+    custosSemTarefa: [],
+  };
+  // As tarefas preenchidas sem linha na unidade e sem regra (01/12/2026): unidade|grupo de documentos|tarefa|passo → a divergência.
+  const semLinhaNaUnidade = new Map<string, TarefaSemLinha>();
+  // O que foi para a Sem Tarefa (01/12/2026): unidade|grupo de lançamentos → o custo e os motivos.
+  const custosSemTarefa = new Map<string, CustoSemTarefa>();
   const somar = (alvo: Map<string, Map<string, number>>, linha: string, codigo: string, v: number) => {
     const m = alvo.get(linha) ?? new Map<string, number>();
     m.set(codigo, (m.get(codigo) ?? 0) + v);
@@ -278,12 +383,26 @@ async function calcularMes(
     }
   };
 
-  const umaLinha = (u: number, linhaId: string | null) => (linhaId && porUnidade.get(u)!.has(linhaId) ? new Map([[linhaId, 1]]) : null);
-  const pelaRegra = (u: number, regra: Regra | undefined) =>
-    !regra ? null : regra.destino === "LINHA" ? umaLinha(u, regra.linhaId) : pesosDaBase(regra.base as Base, u, dadosDoMes);
+  // As linhas que cada custo pode receber, pelo departamento dele (30/11/2026): em Serviços, a CSM só as de montagem e a CSC
+  // só as complementares; o resto, todas as da unidade.
+  const permitidasDe = new Map<string, Set<string>>();
+  const permitidas = (u: number, grupo: string) => {
+    const k = `${u}|${grupo}`;
+    if (!permitidasDe.has(k)) permitidasDe.set(k, linhasDoDepartamento(linhas.filter((l) => l.unidade === u), u, grupo));
+    return permitidasDe.get(k)!;
+  };
+  /** Os pesos só das linhas permitidas (vazio: o passo não leva nada e vale o próximo). */
+  const soAs = (pode: Set<string>, pesos: Map<string, number> | null) => (pesos ? new Map([...pesos].filter(([l]) => pode.has(l))) : null);
+  const umaLinha = (pode: Set<string>, linhaId: string | null) => (linhaId && pode.has(linhaId) ? new Map([[linhaId, 1]]) : null);
+  const pelaRegra = (u: number, regra: Regra | undefined, pode: Set<string>) =>
+    !regra ? null : regra.destino === "LINHA" ? umaLinha(pode, regra.linhaId) : soAs(pode, pesosDaBase(regra.base as Base, u, dadosDoMes));
   const baseDaUnidade = (u: number): Base => (u === 3 ? "DIAS_ACOMPANHAMENTO" : "M3_PRODUZIDO");
-  /** A obra do centro de obra: a produção (ou os acompanhamentos, ou a receita nas despesas variáveis de venda) da obra no mês; sem ela, no ano. */
-  const pelaObra = (u: number, f: Fonte | null, grupo: string) => {
+  /**
+   * A obra do centro de obra: a produção (ou os acompanhamentos, ou a receita nas despesas variáveis de venda) da obra no mês,
+   * ou, com `doAno`, no exercício até ele, entre as linhas permitidas. Sem a do mês, o custo vai para a Sem Tarefa quando há a do
+   * exercício (01/12/2026, pedido do Adão; antes, ia pela do exercício).
+   */
+  const pelaObra = (u: number, f: Fonte | null, grupo: string, pode: Set<string>, doAno: boolean) => {
     if (!f?.codigoDaObra || !ehCentroDeObra(f.codigoDaObra)) return null;
     const obra = obraDoNumero.get(numeroDaObra(f.codigoDaObra));
     if (!obra) return null;
@@ -293,16 +412,17 @@ async function calcularMes(
       for (const v of dados.volumes) if (v.total === "MONTAGEM" && v.obraId === obra.id) m.set(v.linhaId, (m.get(v.linhaId) ?? 0) + v.quantidade);
       return m;
     };
-    for (const dados of [dadosDoMes, dadosDoAno]) {
-      const p = pesosDaBase(base, u, dados, obra);
-      if (p.size) return p;
-      if (u === 3 && base === "DIAS_ACOMPANHAMENTO") {
-        const m = montagem(dados);
-        if (m.size) return m;
-      }
+    const dados = doAno ? dadosDoAno : dadosDoMes;
+    const p = soAs(pode, pesosDaBase(base, u, dados, obra))!;
+    if (p.size) return p;
+    if (u === 3 && base === "DIAS_ACOMPANHAMENTO") {
+      const m = soAs(pode, montagem(dados))!;
+      if (m.size) return m;
     }
     return null;
   };
+  /** O que ficou Sem Linha por ter só linhas de outro departamento, em Serviços (os avisos). */
+  const semLinhaDoDepartamento = new Map<string, number>();
 
   const linhaDRE = new Map(est.map((l) => [l.codigo, l]));
   for (const row of unidades) {
@@ -326,8 +446,13 @@ async function calcularMes(
       // bruta das linhas da unidade; sem nenhuma, fica Sem Linha.
       const pelaReceita = (valor: number) => alocar(valor, new Map(), [{ nivel: "UNIDADE", pesos: () => pesosDaBase("RECEITA", u, dadosDoMes) }], semLinha(u));
       const soma = [...pesos.values()].reduce((s, v) => s + v, 0);
-      const partes =
-        Math.abs(soma) < 0.005
+      // Na receita de montagem de Serviços (30/11/2026, pedido do Adão), as linhas de montagem além da Montagem (a Vedação)
+      // ficam com a Receita Prévia delas (as medições), e a Montagem, com o resto: a receita de montagem da DRE é o balancete
+      // menos as complementares, e a diferença entre o balancete e as medições fica na Montagem.
+      const linhaDoResto = u === 3 && natureza === "MONTAGEM" ? linhas.find((l) => l.unidade === 3 && l.codigo === LINHA_COM_O_RESTO_DA_MONTAGEM)?.id : undefined;
+      const partes = linhaDoResto
+        ? comOResto(V, pesos, linhaDoResto, semLinha(u))
+        : Math.abs(soma) < 0.005
           ? Math.abs(V) >= 0.005
             ? pelaReceita(V)
             : []
@@ -371,29 +496,103 @@ async function calcularMes(
       if (Math.abs(V - refeito) >= 1)
         r.avisos.push(`${nomeDaUnidade(u)}: ${linhaDRE.get(codigo)?.descricao ?? codigo} — a DRE (${V.toFixed(2)}) difere dos lançamentos (${refeito.toFixed(2)}); a diferença foi pelo volume da unidade.`);
     }
+    // Em Serviços, só as linhas do departamento do custo (a CSM às de montagem, a CSC às complementares); fora dele, as da unidade.
+    const pode = permitidas(u, grupo);
+    const restrito = pode.size < porUnidade.get(u)!.size;
     for (const { f, a, destino } of partes) {
       if (Math.abs(a) < 1e-9) continue;
-      const tarefa = new Map([...(f ? (fracoes.get(chaveDoDocumento(f.reduzido, f.codigoCentro, f.filial)) ?? new Map<string, number>()) : new Map<string, number>())].filter(([l]) => porUnidade.get(u)!.has(l)));
-      // O rateio fixo com os percentuais por linha (26/10/2026): só as linhas da unidade.
+      const chaveDosDocumentos = f ? chaveDoDocumento(f.reduzido, f.codigoCentro, f.filial) : null;
+      const docs = chaveDosDocumentos ? fracoesNaUnidade(chaveDosDocumentos, u) : undefined;
+      const tarefa = new Map([...(docs?.linhas ?? [])].filter(([l]) => pode.has(l)));
+      // O rateio fixo com os percentuais por linha (26/10/2026): só as linhas da unidade (e do departamento).
       const fixo = f?.rateio && destino ? fixoDoDestino.get(`${f.balde}|${destino}`) : undefined;
       const passos: Passo[] = [
-        { nivel: "CENTRO", pesos: () => (f?.centroCustoId ? pelaRegra(u, regraDoCentro.get(f.centroCustoId)) : null) },
-        { nivel: "OBRA", pesos: () => pelaObra(u, f, grupo) },
-        { nivel: "FIXO", pesos: () => (fixo ? new Map([...fixo].filter(([l, p]) => p > 0 && porUnidade.get(u)!.has(l))) : null) },
-        { nivel: "RATEIO", pesos: () => (f ? pelaRegra(u, regraDoBalde.get(f.balde)) : null) },
-        { nivel: "UNIDADE", pesos: () => pesosDaBase(baseDaUnidade(u), u, dadosDoMes) },
+        { nivel: "CENTRO", pesos: () => (f?.centroCustoId ? pelaRegra(u, regraDoCentro.get(f.centroCustoId), pode) : null) },
+        { nivel: "OBRA", pesos: () => pelaObra(u, f, grupo, pode, false) },
+        // Sem a atividade da obra nas linhas no mês e com ela no exercício (01/12/2026, pedido do Adão): a Sem Tarefa da unidade.
+        { nivel: "SEM_TAREFA", pesos: () => (pelaObra(u, f, grupo, pode, true)?.size ? new Map([[semTarefa(u), 1]]) : null) },
+        { nivel: "FIXO", pesos: () => (fixo ? new Map([...fixo].filter(([l, p]) => p > 0 && pode.has(l))) : null) },
+        { nivel: "RATEIO", pesos: () => (f ? pelaRegra(u, regraDoBalde.get(f.balde), pode) : null) },
+        { nivel: "UNIDADE", pesos: () => soAs(pode, pesosDaBase(baseDaUnidade(u), u, dadosDoMes)) },
       ];
       // A obra pelo centro que vale (13/11/2026): o movimento que saiu da obra (contestação, reclassificação por fornecedor ou
       // redistribuição) não é mais direto nela.
       const doCentroDeObra = !!f?.codigoDaObra && ehCentroDeObra(f.codigoDaObra);
       const alocado = alocar(a, tarefa, passos, semLinha(u));
       registrar(u, codigo, alocado, doCentroDeObra);
+      // As divergências das tarefas sem regra (01/12/2026, pedido do Adão): a tarefa preenchida sem linha na unidade (sem
+      // correspondência, ou ligada só a linhas de outras unidades) segue a ordem, como a vazia; quando nenhuma regra leva o resto —
+      // ele vai pelo volume da unidade ou fica Sem Linha —, a parte dela vira uma divergência.
+      const resto = passoDoResto(alocado);
+      if ((resto === "UNIDADE" || resto === "SEM_LINHA") && docs && docs.base > 0 && chaveDosDocumentos) {
+        const grupoDosDocs = documentos.porChave.get(chaveDosDocumentos)!;
+        for (const t of grupoDosDocs.tarefas.values()) {
+          if (!(t.valor > 0) || documentos.ligacoes.naUnidade(grupoDosDocs.filial, t.tarefa, u)) continue;
+          const k = `${u}|${chaveDosDocumentos}|${t.tarefa}|${resto}`;
+          const x = semLinhaNaUnidade.get(k) ?? {
+            unidade: u,
+            filial: f!.filial,
+            codigoCentro: f!.codigoCentro,
+            nomeCentro: grupoDosDocs.nomeCentro,
+            reduzido: f!.reduzido,
+            tarefa: t.tarefa,
+            linhaIds: documentos.ligacoes.todas(grupoDosDocs.filial, t.tarefa),
+            importacaoId: t.importacaoId,
+            passo: resto,
+            documentos: t.valor,
+            custo: 0,
+          };
+          x.custo += (a * t.valor) / docs.base;
+          semLinhaNaUnidade.set(k, x);
+        }
+      }
+      // O que foi para a Sem Tarefa (01/12/2026): o grupo de lançamentos, com os motivos (as tarefas dos documentos sem linha que
+      // sirva, a tarefa vazia e o lançamento sem documento), para as Divergências.
+      const paraSemTarefa = alocado.filter((p) => p.nivel === "SEM_TAREFA").reduce((t, p) => t + p.valor, 0);
+      if (f && Math.abs(paraSemTarefa) >= 1e-9) {
+        const k = `${u}|${chaveDosDocumentos}`;
+        const g = chaveDosDocumentos ? documentos.porChave.get(chaveDosDocumentos) : undefined;
+        const comTarefa = g ? [...g.tarefas.values()].filter((t) => t.valor > 0) : [];
+        const doGrupo = (g?.vazia ?? 0) + comTarefa.reduce((t, x) => t + x.valor, 0);
+        const x = custosSemTarefa.get(k) ?? {
+          unidade: u,
+          filial: f.filial,
+          codigoCentro: f.codigoCentro,
+          nomeCentro: g?.nomeCentro ?? null,
+          reduzido: f.reduzido,
+          tarefas: g
+            ? comTarefa
+                .filter((t) => {
+                  const l = documentos.ligacoes.naUnidade(g.filial, t.tarefa, u);
+                  return !l || !pode.has(l);
+                })
+                .map((t) => ({ tarefa: t.tarefa, linhaIds: documentos.ligacoes.todas(g.filial, t.tarefa) }))
+            : [],
+          vazia: Math.max(g?.vazia ?? 0, 0),
+          documentos: doGrupo,
+          semDocumento: (chaveDosDocumentos ? (doBalancete.get(chaveDosDocumentos) ?? 0) : 0) > doGrupo + 0.005,
+          importacaoId: comTarefa[0]?.importacaoId ?? null,
+          custo: 0,
+        };
+        x.custo += paraSemTarefa;
+        custosSemTarefa.set(k, x);
+      }
+      if (restrito)
+        for (const p of alocado) if (p.nivel === "SEM_LINHA") semLinhaDoDepartamento.set(`${u}|${grupo}`, (semLinhaDoDepartamento.get(`${u}|${grupo}`) ?? 0) + p.valor);
       // O lançamento do centro de obra é direto na obra (03/11/2026), em cada linha a que foi.
       if (doCentroDeObra) {
         const obra = obraDoNumero.get(numeroDaObra(f!.codigoDaObra!))?.id ?? SEM_OBRA;
         for (const p of alocado) somarNaObra(r.obras, p.linhaId, obra, codigo, p.valor, true);
       }
     }
+  }
+  for (const [k, v] of semLinhaDoDepartamento) {
+    if (Math.abs(v) < 1) continue;
+    const [u, grupo] = k.split("|");
+    const nomes = linhas.filter((l) => permitidas(Number(u), grupo).has(l.id)).map((l) => l.nome);
+    r.avisos.push(
+      `${nomeDaUnidade(Number(u))}: ${reais(v)} da ${grupo} sem tarefa, regra, obra, rateio nem dias de acompanhamento nas linhas dela (${nomes.join(", ") || "nenhuma"}): ficou Sem Linha.`,
+    );
   }
 
   // Os volumes de cada linha (as linhas P e S da DRE), pelas listas.
@@ -409,6 +608,8 @@ async function calcularMes(
 
   // O rateio de cada linha entre as obras dela (03/11/2026): os custos que não vieram dos centros de obra, pelas bases da
   // etapa Linhas (no mês e, sem elas, no exercício até ele); o que nenhuma base leva, e o da Sem Linha, fica Sem Obra.
+  r.tarefasSemLinha = [...semLinhaNaUnidade.values()].filter((x) => Math.abs(x.custo) >= 0.005);
+  r.custosSemTarefa = [...custosSemTarefa.values()].filter((x) => Math.abs(x.custo) >= 0.005);
   const linhaPorId = new Map(linhas.map((l) => [l.id, l]));
   const cache = new Map<string, Map<string, number>>();
   const pesos = (base: BaseDaObra, linhaId: string, doAno: boolean) => {
@@ -492,18 +693,33 @@ export type ApuracaoLinhas = {
   obras?: { gravadasEm: string; obras: number; semObra: number; avisos: string[] };
 };
 
-/** Os valores gravados de uma competência: por chave da linha (o id, ou a Sem Linha da unidade) e por código da DRE. */
+/**
+ * Os valores gravados de uma competência: por chave da linha (o id, ou a Sem Linha ou a Sem Tarefa da unidade) e por código da
+ * DRE.
+ */
 type Gravado = { valores: Map<string, Map<string, number>>; naObra: Map<string, Map<string, number>> };
 
-async function gravados(competenciaIds: string[], linhaId?: string): Promise<Map<string, Gravado>> {
+/** A Sem Tarefa de uma unidade na lista das linhas (01/12/2026): o id dela nas telas e na API. */
+const ID_SEM_TAREFA = /^sem-tarefa-([123])$/;
+const idDaSemTarefa = (unidade: number) => `sem-tarefa-${unidade}`;
+const descricaoDaSemTarefa = (unidade: number) => ({
+  id: idDaSemTarefa(unidade),
+  codigo: "SEM_TAREFA",
+  nome: `Sem Tarefa (${nomeDaUnidade(unidade)})`,
+  unidade,
+  nomeUnidade: nomeDaUnidade(unidade),
+  ativo: true,
+});
+
+async function gravados(competenciaIds: string[], onde: Prisma.ResultadoLinhaWhereInput = {}): Promise<Map<string, Gravado>> {
   const rows = await getPrismaClient().resultadoLinha.findMany({
-    where: { competenciaId: { in: competenciaIds }, ...(linhaId ? { linhaId } : {}) },
-    select: { competenciaId: true, unidade: true, linhaId: true, valor: true, naObra: true, linhaDRE: { select: { codigo: true } } },
+    where: { competenciaId: { in: competenciaIds }, ...onde },
+    select: { competenciaId: true, unidade: true, linhaId: true, semTarefa: true, valor: true, naObra: true, linhaDRE: { select: { codigo: true } } },
   });
   const r = new Map<string, Gravado>(competenciaIds.map((id) => [id, { valores: new Map(), naObra: new Map() }]));
   for (const x of rows) {
     const g = r.get(x.competenciaId)!;
-    const chave = x.linhaId ?? semLinha(x.unidade);
+    const chave = chaveDoGravado(x);
     for (const [alvo, v] of [
       [g.valores, Number(x.valor)],
       [g.naObra, Number(x.naObra)],
@@ -587,14 +803,14 @@ export const resultadosLinhaService = {
     const unidadeDa = new Map(linhas.map((l) => [l.id, l.unidade]));
     const rows: Prisma.ResultadoLinhaCreateManyInput[] = [];
     for (const [chave, itens] of r.valores) {
-      const sem = chave.startsWith("SEM_LINHA|");
-      const unidade = sem ? Number(chave.split("|")[1]) : unidadeDa.get(chave);
+      const fora = chaveForaDasLinhas(chave);
+      const unidade = fora ? fora.unidade : unidadeDa.get(chave);
       if (!unidade) continue;
       for (const [codigo, valor] of itens) {
         const naObra = r.naObra.get(chave)?.get(codigo) ?? 0;
         const linhaDREId = idDoCodigo.get(codigo);
         if (!linhaDREId || (Math.abs(valor) < 1e-9 && Math.abs(naObra) < 1e-9)) continue;
-        rows.push({ competenciaId: c.id, unidade, linhaId: sem ? null : chave, linhaDREId, valor: new Decimal(valor), naObra: new Decimal(naObra) });
+        rows.push({ competenciaId: c.id, unidade, linhaId: fora ? null : chave, semTarefa: !!fora?.semTarefa, linhaDREId, valor: new Decimal(valor), naObra: new Decimal(naObra) });
       }
     }
     // As obras de cada linha (03/11/2026, o Realizado por Obra).
@@ -602,8 +818,8 @@ export const resultadosLinhaService = {
     // Os custos Sem Obra: os diretos (de centros de obra sem a obra no cadastro) e os do rateio (sem base).
     const semObra = { direto: 0, rateio: 0 };
     for (const [chave, porObra] of r.obras) {
-      const sem = chave.startsWith("SEM_LINHA|");
-      const unidade = sem ? Number(chave.split("|")[1]) : unidadeDa.get(chave);
+      const fora = chaveForaDasLinhas(chave);
+      const unidade = fora ? fora.unidade : unidadeDa.get(chave);
       if (!unidade) continue;
       for (const [obra, itens] of porObra) {
         for (const [codigo, { valor, direto }] of itens) {
@@ -613,7 +829,16 @@ export const resultadosLinhaService = {
             semObra.direto += direto;
             semObra.rateio += valor - direto;
           }
-          obras.push({ competenciaId: c.id, unidade, linhaId: sem ? null : chave, obraId: obra === SEM_OBRA ? null : obra, linhaDREId, valor: new Decimal(valor), direto: new Decimal(direto) });
+          obras.push({
+            competenciaId: c.id,
+            unidade,
+            linhaId: fora ? null : chave,
+            semTarefa: !!fora?.semTarefa,
+            obraId: obra === SEM_OBRA ? null : obra,
+            linhaDREId,
+            valor: new Decimal(valor),
+            direto: new Decimal(direto),
+          });
         }
       }
     }
@@ -624,12 +849,12 @@ export const resultadosLinhaService = {
     const anterior = c.apuracaoLinhas as ApuracaoLinhas | null;
     if (soObras) {
       // As linhas gravadas antes ficam: as obras saem do cálculo de hoje, e a diferença para elas vira aviso.
-      const gravadas = await prisma.resultadoLinha.findMany({ where: { competenciaId: c.id }, select: { unidade: true, linhaId: true, valor: true, linhaDRE: { select: { codigo: true } } } });
+      const gravadas = await prisma.resultadoLinha.findMany({ where: { competenciaId: c.id }, select: { unidade: true, linhaId: true, semTarefa: true, valor: true, linhaDRE: { select: { codigo: true } } } });
       const codigoDoId = new Map(codigos.map((l) => [l.id, l.codigo]));
-      const deHoje = new Map(rows.map((x) => [`${x.linhaId ?? semLinha(x.unidade)}|${codigoDoId.get(x.linhaDREId)}`, Number(x.valor)]));
+      const deHoje = new Map(rows.map((x) => [`${chaveDoGravado({ linhaId: x.linhaId ?? null, unidade: x.unidade, semTarefa: x.semTarefa })}|${codigoDoId.get(x.linhaDREId)}`, Number(x.valor)]));
       let maior = 0;
       for (const g of gravadas) {
-        const k = `${g.linhaId ?? semLinha(g.unidade)}|${g.linhaDRE.codigo}`;
+        const k = `${chaveDoGravado(g)}|${g.linhaDRE.codigo}`;
         maior = Math.max(maior, Math.abs(Number(g.valor) - (deHoje.get(k) ?? 0)));
         deHoje.delete(k);
       }
@@ -661,8 +886,19 @@ export const resultadosLinhaService = {
       ...emLotes(obras, (data) => prisma.resultadoObra.createMany({ data })),
       prisma.competencia.update({ where: { id: c.id }, data: { apuracaoLinhas: resumo as unknown as Prisma.InputJsonValue } }),
     ]);
-    const semLinhaNosCustos = [...r.valores].filter(([k]) => k.startsWith("SEM_LINHA|")).reduce((s, [, m]) => s + [...m].filter(([cod]) => CUSTOS.has(prefixo(cod)) || prefixo(cod) === "ROB").reduce((t, [, v]) => t + v, 0), 0);
-    return { registros: rows.length, linhas: new Set(rows.map((x) => x.linhaId).filter(Boolean)).size, semLinha: arredonda(semLinhaNosCustos), avisos: r.avisos, obras: resumoDasObras };
+    // As divergências das tarefas sem linha e sem regra (01/12/2026): as da competência, refeitas com as linhas.
+    const divergencias = soObras ? null : await sincronizarDivergenciasDasTarefas(c.id, r.tarefasSemLinha, linhas, r.custosSemTarefa);
+    const nosCustos = (tipo: string) =>
+      [...r.valores].filter(([k]) => k.startsWith(`${tipo}|`)).reduce((s, [, m]) => s + [...m].filter(([cod]) => CUSTOS.has(prefixo(cod)) || prefixo(cod) === "ROB").reduce((t, [, v]) => t + v, 0), 0);
+    return {
+      registros: rows.length,
+      linhas: new Set(rows.map((x) => x.linhaId).filter(Boolean)).size,
+      semLinha: arredonda(nosCustos("SEM_LINHA")),
+      semTarefa: arredonda(nosCustos("SEM_TAREFA")),
+      divergencias,
+      avisos: r.avisos,
+      obras: resumoDasObras,
+    };
   },
 
   /**
@@ -676,7 +912,14 @@ export const resultadosLinhaService = {
       (await getPrismaClient().resultadoLinha.groupBy({ by: ["linhaId"], where: { competenciaId: { in: ids }, linhaId: { not: null }, valor: { not: 0 } } })).map((x) => x.linhaId),
     );
     const linhas = (await linhasDoNegocio()).filter((l) => unidades.includes(l.unidade) && (l.ativo || comValor.has(l.id)));
-    return { ano, ate: p.ultimo, linhas: linhas.map(descricaoDaLinha), semLinhas: p.semLinhas };
+    // A Sem Tarefa de cada unidade com valor no período (01/12/2026), depois das linhas dela.
+    const comSemTarefa = new Set(
+      (await getPrismaClient().resultadoLinha.groupBy({ by: ["unidade"], where: { competenciaId: { in: ids }, linhaId: null, semTarefa: true, valor: { not: 0 } } })).map((x) => x.unidade),
+    );
+    const lista = [1, 2, 3]
+      .filter((u) => unidades.includes(u))
+      .flatMap((u) => [...linhas.filter((l) => l.unidade === u).map(descricaoDaLinha), ...(comSemTarefa.has(u) ? [descricaoDaSemTarefa(u)] : [])]);
+    return { ano, ate: p.ultimo, linhas: lista, semLinhas: p.semLinhas };
   },
 
   /**
@@ -684,18 +927,26 @@ export const resultadosLinhaService = {
    * dos centros de obra, sobre os volumes (`rateios`: a aba Rateios das Linhas, o que os Resultados por Obra levam às obras).
    */
   async linha(ano: number, ate: number | undefined, linhaId: string, rateios: boolean, unidades: number[], soOMes = false) {
-    const l = (await linhasDoNegocio()).find((x) => x.id === linhaId && unidades.includes(x.unidade));
+    // A Sem Tarefa de uma unidade (01/12/2026) pelo id dela (sem-tarefa-1, -2, -3).
+    const daSemTarefa = ID_SEM_TAREFA.exec(linhaId);
+    const unidadeDaSemTarefa = daSemTarefa ? Number(daSemTarefa[1]) : null;
+    const doCadastro = unidadeDaSemTarefa === null ? (await linhasDoNegocio()).find((x) => x.id === linhaId && unidades.includes(x.unidade)) : undefined;
+    const l = unidadeDaSemTarefa !== null ? (unidades.includes(unidadeDaSemTarefa) ? descricaoDaSemTarefa(unidadeDaSemTarefa) : undefined) : doCadastro ? descricaoDaLinha(doCadastro) : undefined;
     if (!l) throw new RegraLinhasError(404, "A linha não existe ou não é de uma unidade que o seu perfil lê.");
     const [p, est] = await Promise.all([periodo(ano, ate, soOMes), estruturaDaDRE()]);
-    const g = await gravados(p.meses.flatMap((m) => (m.competenciaId ? [m.competenciaId] : [])), l.id);
+    const g = await gravados(
+      p.meses.flatMap((m) => (m.competenciaId ? [m.competenciaId] : [])),
+      unidadeDaSemTarefa !== null ? { linhaId: null, semTarefa: true, unidade: unidadeDaSemTarefa } : { linhaId: l.id },
+    );
+    const chave = unidadeDaSemTarefa !== null ? semTarefa(unidadeDaSemTarefa) : l.id;
     const s = escopo(est, rateios ? DOS_RATEIOS : DO_RESULTADO);
-    const valores = p.meses.map((m) => (m.competenciaId ? itensDaLinha(g.get(m.competenciaId)!, l.id, est, s, rateios) : new Map<string, number>()));
+    const valores = p.meses.map((m) => (m.competenciaId ? itensDaLinha(g.get(m.competenciaId)!, chave, est, s, rateios) : new Map<string, number>()));
     return {
       ano,
       ate: p.ultimo,
       meses: p.meses.map(({ mes, rotulo, apurado }) => ({ mes, rotulo, apurado })),
       linhas: montar(est.filter((x) => s.has(x.codigo)), l.unidade as 1 | 2 | 3, p.meses.map((m) => m.apurado), valores, valores, ACESSO_TOTAL).map((x) => ({ ...x, podeDetalhar: false })),
-      linha: descricaoDaLinha(l),
+      linha: l,
       semLinhas: p.semLinhas,
     };
   },
@@ -730,8 +981,9 @@ export const resultadosLinhaService = {
         unidade: u,
         nome: nomeDaUnidade(u),
         mcDaDRE: arredonda(resumo.mcDaDRE[u] ?? 0),
-        mcDasLinhas: soma([...linhas.filter((l) => l.unidade === u).map((l) => l.id), semLinha(u)].map((k) => totais.get(k)?.get(MC) ?? 0)),
+        mcDasLinhas: soma([...linhas.filter((l) => l.unidade === u).map((l) => l.id), semLinha(u), semTarefa(u)].map((k) => totais.get(k)?.get(MC) ?? 0)),
         semLinha: soma([...(gravado.valores.get(semLinha(u)) ?? [])].filter(([cod]) => CUSTOS.has(prefixo(cod)) || prefixo(cod) === "ROB").map(([, v]) => v)),
+        semTarefa: soma([...(gravado.valores.get(semTarefa(u)) ?? [])].filter(([cod]) => CUSTOS.has(prefixo(cod))).map(([, v]) => v)),
       })),
       niveis: (Object.keys(ROTULO_DO_NIVEL) as Nivel[])
         .map((nivel) => ({ nivel, rotulo: ROTULO_DO_NIVEL[nivel], porUnidade: [1, 2, 3].map((u) => arredonda(resumo.niveis[u]?.[nivel] ?? 0)) }))
@@ -739,9 +991,13 @@ export const resultadosLinhaService = {
       documentos: resumo.documentos,
       avisos: resumo.avisos,
       obras: resumo.obras ?? null,
-      linhas: linhas
-        .filter((l) => l.ativo || totais.has(l.id))
-        .map((l) => ({ ...descricaoDaLinha(l), receitaLiquida: totais.get(l.id)?.get(ROL) ?? null, mc: totais.get(l.id)?.get(MC) ?? null })),
+      // As linhas de cada unidade e, depois delas, a Sem Tarefa da unidade com valor (01/12/2026).
+      linhas: [1, 2, 3].flatMap((u) => [
+        ...linhas
+          .filter((l) => l.unidade === u && (l.ativo || totais.has(l.id)))
+          .map((l) => ({ ...descricaoDaLinha(l), receitaLiquida: totais.get(l.id)?.get(ROL) ?? null, mc: totais.get(l.id)?.get(MC) ?? null })),
+        ...(totais.has(semTarefa(u)) ? [{ ...descricaoDaSemTarefa(u), receitaLiquida: totais.get(semTarefa(u))?.get(ROL) ?? null, mc: totais.get(semTarefa(u))?.get(MC) ?? null }] : []),
+      ]),
     };
   },
 
@@ -767,7 +1023,7 @@ export const resultadosLinhaService = {
         competencia: rotulo(ano, mes),
         resultado: soObras ? "obras gravadas na competência fechada" : "linhas e obras gravadas na competência fechada",
         etapas: ["linhas"],
-        ...(soObras ? {} : { registros: r.registros, semLinha: r.semLinha }),
+        ...(soObras ? {} : { registros: r.registros, semLinha: r.semLinha, semTarefa: r.semTarefa, divergencias: r.divergencias }),
         obras: r.obras.obras,
         semObra: r.obras.semObra,
       },

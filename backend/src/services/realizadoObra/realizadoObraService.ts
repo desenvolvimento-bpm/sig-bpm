@@ -564,7 +564,7 @@ export const realizadoObraService = {
     const [daVenda, dasLinhas] = await Promise.all([
       prisma.resultadoObra.findMany({
         where: { competenciaId: c.id, obraId: { in: venda.ids }, linhaDRE: { codigo: { in: codigos } }, ...daAba },
-        select: { linhaId: true, valor: true, direto: true, linhaDRE: { select: { codigo: true } } },
+        select: { linhaId: true, semTarefa: true, valor: true, direto: true, linhaDRE: { select: { codigo: true } } },
       }),
       prisma.resultadoLinha.findMany({
         where: { competenciaId: c.id, linhaId: aba === "consolidado" ? { not: null } : aba, linhaDRE: { codigo: { in: codigos } } },
@@ -596,13 +596,16 @@ export const realizadoObraService = {
     const daVendaIds = new Set(venda.ids);
     const grupo = codigo.split(".")[0];
     const ordem = new Map(linhas.map((l, i) => [l.id, i]));
-    const linhaIds = [...new Set(daVenda.map((r) => r.linhaId))].sort((a, b) => (a ? (ordem.get(a) ?? 0) : 1e9) - (b ? (ordem.get(b) ?? 0) : 1e9));
+    // A Sem Tarefa (01/12/2026) num bloco próprio, separado da Sem Linha (as duas com a linha nula).
+    const SEM_TAREFA = "SEM_TAREFA";
+    const chaveDoBloco = (r: { linhaId: string | null; semTarefa: boolean }) => r.linhaId ?? (r.semTarefa ? SEM_TAREFA : null);
+    const linhaIds = [...new Set(daVenda.map(chaveDoBloco))].sort((a, b) => (a && a !== SEM_TAREFA ? (ordem.get(a) ?? 0) : 1e9) - (b && b !== SEM_TAREFA ? (ordem.get(b) ?? 0) : 1e9));
     const blocos = [];
     for (const linhaId of linhaIds) {
-      const linha = linhaId ? linhas.find((l) => l.id === linhaId) : undefined;
+      const linha = linhaId && linhaId !== SEM_TAREFA ? linhas.find((l) => l.id === linhaId) : undefined;
       const porConta = new Map(codigos.map((k) => [k, { rateado: 0, rateio: 0, direto: 0 }]));
       for (const r of daVenda) {
-        if (r.linhaId !== linhaId) continue;
+        if (chaveDoBloco(r) !== linhaId) continue;
         const x = porConta.get(r.linhaDRE.codigo)!;
         x.rateio += Number(r.valor) - Number(r.direto);
         x.direto += Number(r.direto);
@@ -627,7 +630,7 @@ export const realizadoObraService = {
       const rateio = soma("rateio");
       const calculado = base && base.total ? (rateado * base.daVenda) / base.total : 0;
       blocos.push({
-        linha: linha?.nome ?? "Sem Linha",
+        linha: linha?.nome ?? (linhaId === SEM_TAREFA ? "Sem Tarefa" : "Sem Linha"),
         unidade: linha ? nomeDaUnidade(linha.unidade) : null,
         rateado: arredonda(rateado, 2),
         base,

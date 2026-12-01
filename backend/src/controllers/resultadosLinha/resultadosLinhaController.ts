@@ -36,7 +36,8 @@ export const resultadosLinhaController = {
   /** GET /competencias/:anoMes/linhas/linha/:linhaId: a DRE da linha no mês, da receita à Margem de Contribuição. */
   async linha(request: Request, response: Response) {
     const id = String(request.params.linhaId ?? "");
-    if (!/^[0-9a-f-]{36}$/.test(id)) return response.status(400).json({ error: "Linha inválida" });
+    // A linha do cadastro (o id) ou a Sem Tarefa de uma unidade (01/12/2026: sem-tarefa-1, -2, -3).
+    if (!/^([0-9a-f-]{36}|sem-tarefa-[123])$/.test(id)) return response.status(400).json({ error: "Linha inválida" });
     return responder(request, response, (ano, mes) => resultadosLinhaService.linha(ano, mes, id, false, unidadesDoMes(request), true));
   },
 

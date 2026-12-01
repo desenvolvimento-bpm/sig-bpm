@@ -2515,8 +2515,8 @@ export const cenariosService = {
     const [itens, linhas] = await Promise.all([
       prisma.correspondenciaTarefa.findMany({
         include: { linha: { select: { codigo: true, nome: true, ativo: true, unidadeNegocio: { select: { codigo: true } } } } },
-        // Qualquer filial (vazia) primeiro, como no SQLite (23/10/2026).
-        orderBy: [{ tarefa: "asc" }, { filial: { sort: "asc", nulls: "first" } }],
+        // Qualquer filial (vazia) primeiro, como no SQLite (23/10/2026); a mesma tarefa em várias unidades, pela ordem das linhas.
+        orderBy: [{ tarefa: "asc" }, { filial: { sort: "asc", nulls: "first" } }, { linha: { ordem: "asc" } }],
       }),
       linhasDoCadastro(),
     ]);
@@ -2524,7 +2524,10 @@ export const cenariosService = {
     const inativas = new Map(
       itens
         .filter((i) => !i.linha.ativo)
-        .map((i) => [i.linha.codigo, { codigo: i.linha.codigo, nome: i.linha.nome, nomeUnidade: NOME_DA_UNIDADE[i.linha.unidadeNegocio?.codigo as UnidadePremissa] ?? "" }]),
+        .map((i) => [
+          i.linha.codigo,
+          { codigo: i.linha.codigo, nome: i.linha.nome, unidade: i.linha.unidadeNegocio?.codigo ?? null, nomeUnidade: NOME_DA_UNIDADE[i.linha.unidadeNegocio?.codigo as UnidadePremissa] ?? "" },
+        ]),
     );
     return {
       itens: itens.map((i) => ({ filial: i.filial, tarefa: i.tarefa, linha: i.linha.codigo })),
@@ -2533,24 +2536,32 @@ export const cenariosService = {
     };
   },
 
-  /** Grava a correspondência inteira (14/10/2026): a lista substitui a anterior. */
+  /**
+   * Grava a correspondência inteira (14/10/2026): a lista substitui a anterior. A mesma tarefa, na mesma filial, pode ter uma
+   * linha de cada unidade (01/12/2026), nunca duas da mesma.
+   */
   async gravarCorrespondencias(itens: Array<{ filial: number | null; tarefa: string; linha: string }>, usuario: Usuario) {
     const prisma = getPrismaClient();
     // As linhas ativas e, para não travar a gravação, as desativadas que já tinham tarefas (o modal avisa delas).
     const atuais = await prisma.correspondenciaTarefa.findMany({ select: { linhaId: true } });
     const linhas = await prisma.linha.findMany({
       where: { tipo: { in: ["PRODUTO", "OBRA"] }, OR: [{ ativo: true }, { id: { in: atuais.map((a) => a.linhaId) } }] },
-      select: { id: true, codigo: true },
+      select: { id: true, codigo: true, unidadeNegocio: { select: { codigo: true } } },
     });
     const idDa = new Map(linhas.map((l) => [l.codigo, l.id]));
+    const unidadeDa = new Map(linhas.map((l) => [l.codigo, l.unidadeNegocio?.codigo ?? null]));
     const vistos = new Set<string>();
     const novos = itens.map((i) => {
       const tarefa = i.tarefa.trim().replace(/\s+/g, " ").toUpperCase();
       if (!tarefa) throw new CenarioError(400, "Há uma correspondência sem a tarefa.");
       const linhaId = idDa.get(i.linha);
       if (!linhaId) throw new CenarioError(400, `A linha ${i.linha} não existe no cadastro Linhas.`);
-      const k = `${i.filial ?? ""}|${tarefa}`;
-      if (vistos.has(k)) throw new CenarioError(400, `A tarefa ${tarefa} aparece duas vezes ${i.filial ? `na filial ${i.filial}` : "em Qualquer Filial"}.`);
+      const unidade = unidadeDa.get(i.linha) ?? null;
+      const k = `${i.filial ?? ""}|${tarefa}|${unidade ?? ""}`;
+      if (vistos.has(k)) {
+        const naUnidade = unidade ? ` com duas linhas de ${NOME_DA_UNIDADE[unidade as UnidadePremissa] ?? `a unidade ${unidade}`}` : " duas vezes";
+        throw new CenarioError(400, `A tarefa ${tarefa} aparece${naUnidade} ${i.filial ? `na filial ${i.filial}` : "em Qualquer Filial"}.`);
+      }
       vistos.add(k);
       return { filial: i.filial, tarefa, linhaId };
     });

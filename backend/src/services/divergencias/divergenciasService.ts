@@ -8,7 +8,8 @@ import { auditar } from "../auditoriaService.js";
 import { interpretarBalancete } from "../importacoes/balancete/leiauteBalancete.js";
 
 /**
- * Detecção de divergência retroativa (Passo 24, RF010).
+ * Detecção de divergência retroativa (Passo 24, RF010). As das tarefas sem linha (01/12/2026) nascem na etapa Linhas da
+ * apuração (`resultadosLinha/divergenciasDasTarefas.ts`).
  *
  * Quando chega dado de uma competência já fechada (balancete) ou já apurada
  * (preço de contrato), o sistema compara com o que está gravado e registra as
@@ -187,19 +188,20 @@ export async function detectarPrecos(importacaoId: string, substituicoes: Substi
   return resumo;
 }
 
-export type FiltroDivergencias = { ano?: number; mes?: number; tipo?: "BALANCETE" | "PRECO_CONTRATO"; status?: string; pagina: number; porPagina: number };
+export type FiltroDivergencias = { ano?: number; mes?: number; tipo?: "BALANCETE" | "PRECO_CONTRATO" | "TAREFA" | "SEM_TAREFA"; status?: string; pagina: number; porPagina: number };
 
 /**
  * O recorte do Gestor por departamento vale para as divergências (decisão de
- * 30/09/2026): só as de balancete em contas dos seus departamentos; as de
- * preço (receita) não são de departamento nenhum.
+ * 30/09/2026): só as de balancete (e, desde 01/12/2026, as das tarefas sem
+ * linha) em contas dos seus departamentos; as de preço (receita) não são de
+ * departamento nenhum.
  */
 async function filtroDoAcesso(acesso: Acesso): Promise<Prisma.DivergenciaWhereInput> {
   if (!acesso.recorteDepartamento) return {};
   const linhas = await getPrismaClient().linhaDRE.findMany({ select: { id: true, codigo: true, grupoSigla: true, descricao: true } });
   const permitidas = linhas.filter((l) => podeVerMovimentos(acesso, l)).map((l) => l.id);
   const contas = await getPrismaClient().contaResultado.findMany({ where: { linhaDREId: { in: permitidas } }, select: { id: true } });
-  return { tipo: "BALANCETE", contaResultadoId: { in: contas.map((c) => c.id) } };
+  return { tipo: { in: ["BALANCETE", "TAREFA", "SEM_TAREFA"] }, contaResultadoId: { in: contas.map((c) => c.id) } };
 }
 
 export const divergenciasService = {

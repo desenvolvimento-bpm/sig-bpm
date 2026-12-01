@@ -20,7 +20,9 @@ const FILIAIS: Array<[string, string]> = [
   ["1", "1 · Matriz"],
   ["2", "2 · Filial"],
 ];
-const chaveDe = (i: CorrespondenciaDeTarefa) => `${i.filial ?? ""}|${i.tarefa.trim().replace(/\s+/g, " ").toUpperCase()}`;
+/** A chave de uma correspondência: a filial, a tarefa e a unidade da linha (01/12/2026: uma linha por unidade). */
+const chaveDe = (i: CorrespondenciaDeTarefa, unidadeDa: Map<string, number | null>) =>
+  `${i.filial ?? ""}|${i.tarefa.trim().replace(/\s+/g, " ").toUpperCase()}|${unidadeDa.get(i.linha) ?? ""}`;
 
 /** O botão da tela Linhas (14/10/2026; antes, na aba Referência dos cenários analíticos), na altura do título. */
 export function BotaoCorrespondencia() {
@@ -39,9 +41,9 @@ export function BotaoCorrespondencia() {
 
 /**
  * A correspondência tarefa × linha (14/10/2026): a tarefa das requisições e das notas fiscais (o nome dela), numa filial
- * ou em qualquer uma, e a linha dos custos dela. A referência realizada dos cenários analíticos divide os custos de
- * cada conta entre as linhas por ela; o que não tem tarefa, ou tem uma tarefa fora da lista, vai pelo volume (em
- * Serviços, pelos dias de acompanhamento — 26/11/2026, como nos Resultados por Linha).
+ * ou em qualquer uma, e a linha dos custos dela — uma linha por unidade (01/12/2026). A referência realizada dos cenários
+ * analíticos divide os custos de cada conta entre as linhas por ela; o que não tem tarefa, ou tem uma tarefa fora da lista,
+ * vai pelo volume (em Serviços, pelos dias de acompanhamento — 26/11/2026, como nos Resultados por Linha).
  */
 export function CorrespondenciaDialog({ onFechar }: { onFechar: () => void }) {
   const consulta = useQuery({ queryKey: ["cenarios", "correspondencias"], queryFn: () => cenariosService.correspondencias() });
@@ -50,7 +52,9 @@ export function CorrespondenciaDialog({ onFechar }: { onFechar: () => void }) {
       <DialogContent avisoAoSair className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Correspondência Tarefa × Linha</DialogTitle>
-          <DialogDescription>Relação entre as tarefas de Requisições e Notas Fiscais, com as Linhas de Produção e Serviços.</DialogDescription>
+          <DialogDescription>
+            Relação entre as tarefas de Requisições e Notas Fiscais, com as Linhas de Produção e Serviços. A mesma tarefa pode ter uma linha em cada unidade.
+          </DialogDescription>
         </DialogHeader>
         {consulta.isError ? (
           <Erro erro={mensagemDeErro(consulta.error, "Erro ao carregar a correspondência.")} />
@@ -72,7 +76,7 @@ function Formulario({
 }: {
   inicial: CorrespondenciaDeTarefa[];
   linhas: Array<{ codigo: string; nome: string; unidade: number; nomeUnidade: string }>;
-  inativas: Array<{ codigo: string; nome: string; nomeUnidade: string }>;
+  inativas: Array<{ codigo: string; nome: string; unidade: number | null; nomeUnidade: string }>;
   onFechar: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -80,13 +84,14 @@ function Formulario({
   const pode = hasPermission("cadastro_controladoria.linhas:editar");
   const [itens, setItens] = useState(inicial);
   const mudar = (k: number, x: Partial<CorrespondenciaDeTarefa>) => setItens((a) => a.map((i, j) => (j === k ? { ...i, ...x } : i)));
-  const repetidas = new Set(itens.map(chaveDe).filter((c, k, todas) => todas.indexOf(c) !== k));
+  const unidadeDa = new Map<string, number | null>([...inativas.map((l) => [l.codigo, l.unidade] as const), ...linhas.map((l) => [l.codigo, l.unidade] as const)]);
+  const repetidas = new Set(itens.map((i) => chaveDe(i, unidadeDa)).filter((c, k, todas) => todas.indexOf(c) !== k));
   const invalido = itens.some((i) => !i.tarefa.trim() || !i.linha) || repetidas.size > 0;
   const gravar = useMutation({
     mutationFn: () => cenariosService.gravarCorrespondencias(itens.map((i) => ({ ...i, tarefa: i.tarefa.trim() }))),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cenarios", "correspondencias"] });
-      toast.success("Correspondência gravada: vale na próxima carga do resultado realizado.");
+      toast.success("Correspondência gravada: vale na próxima apuração das linhas e na próxima carga do resultado realizado.");
       onFechar();
     },
   });
@@ -150,7 +155,7 @@ function Formulario({
                     onChange={(e) => mudar(k, { tarefa: e.target.value })}
                     disabled={!pode}
                     placeholder="Ex.: PILAR"
-                    className={`h-9 rounded-sm ${!i.tarefa.trim() || repetidas.has(chaveDe(i)) ? "border-red-400" : ""}`}
+                    className={`h-9 rounded-sm ${!i.tarefa.trim() || repetidas.has(chaveDe(i, unidadeDa)) ? "border-red-400" : ""}`}
                   />
                 </td>
                 <td className="px-3 py-1">
@@ -212,7 +217,7 @@ function Formulario({
       <Erro
         erro={
           repetidas.size
-            ? "Há uma tarefa repetida na mesma filial."
+            ? "Há uma tarefa com duas linhas da mesma unidade na mesma filial."
             : gravar.isError
               ? mensagemDeErro(gravar.error, "Não foi possível gravar a correspondência.")
               : null

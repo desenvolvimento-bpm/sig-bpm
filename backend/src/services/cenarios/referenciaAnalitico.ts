@@ -1,5 +1,6 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
+import { LINHA_COM_O_RESTO_DA_MONTAGEM } from "../../lib/linhas.js";
 import { estrutura } from "../dre/dreService.js";
 import { diasUteis } from "./calendario.js";
 import { contasDoGrupo, ehContaDeCentro, gruposDoCadastro, type GrupoDoCenario } from "./centrosCenario.js";
@@ -58,11 +59,16 @@ export const normalizarTarefa = (t: string | null | undefined) => (t ?? "").trim
 
 export type Correspondencia = { filial: number | null; tarefa: string; unidade: number; linha: string };
 
-/** A linha da tarefa (`u|código`): a correspondência da filial do documento; sem ela, a de qualquer filial. */
-export function linhaDaTarefa(correspondencias: Correspondencia[], filial: number | null, tarefa: string | null) {
+/**
+ * A linha da tarefa (`u|código`): a correspondência da filial do documento; sem ela, a de qualquer filial. Com uma linha por
+ * unidade (01/12/2026), a da unidade do documento primeiro; sem ela, a de outra unidade, como antes.
+ */
+export function linhaDaTarefa(correspondencias: Correspondencia[], filial: number | null, tarefa: string | null, unidade?: number) {
   const t = normalizarTarefa(tarefa);
   if (!t) return null;
-  const c = correspondencias.find((x) => x.filial !== null && x.filial === filial && normalizarTarefa(x.tarefa) === t) ?? correspondencias.find((x) => x.filial === null && normalizarTarefa(x.tarefa) === t);
+  const daTarefa = correspondencias.filter((x) => normalizarTarefa(x.tarefa) === t);
+  const naFilial = (xs: Correspondencia[]) => xs.find((x) => x.filial !== null && x.filial === filial) ?? xs.find((x) => x.filial === null);
+  const c = (unidade !== undefined ? naFilial(daTarefa.filter((x) => x.unidade === unidade)) : undefined) ?? naFilial(daTarefa);
   return c ? `${c.unidade}|${c.linha}` : null;
 }
 
@@ -318,6 +324,16 @@ export async function referenciaDoRealizado(
         if (Math.abs(total) >= 1) avisos.push(`${nomeDaConta(est, conta)} (${NOME_DA_UNIDADE[u]}): ${reais(total)} sem itens na receita prévia por linha, fora das premissas.`);
         continue;
       }
+      // Na receita de montagem de Serviços (30/11/2026, pedido do Adão), como nos Resultados por Linha: as linhas de montagem além
+      // da Montagem (a Vedação) com a receita prévia delas no período (as medições), e a Montagem com o resto da conta.
+      const linhaDoResto = u === 3 && conta === C.RBM ? daUnidade(3).find((l) => l.codigo === LINHA_COM_O_RESTO_DA_MONTAGEM) : undefined;
+      if (linhaDoResto) {
+        const doResto = `${chave(linhaDoResto)}|GLOBAL|${conta}`;
+        const exatas = daConta.filter(([k]) => k !== doResto);
+        for (const [k, v] of exatas) somar(receita, k, v);
+        somar(receita, doResto, total - exatas.reduce((s, [, v]) => s + v, 0));
+        continue;
+      }
       for (const [k, v] of daConta) somar(receita, k, (total * v) / soma);
     }
   }
@@ -360,16 +376,14 @@ export async function referenciaDoRealizado(
     const codigo = reduzidos.get(d.contaContabil);
     const mes = mesDe.get(d.competenciaId);
     if (!codigo || !mes) continue;
-    const l = linhaDaTarefa(correspondencias, d.filial, d.nomeTarefa);
+    const u = /^CS[MC]\./.test(codigo) ? 3 : d.filial === 2 ? 2 : 1;
+    const l = linhaDaTarefa(correspondencias, d.filial, d.nomeTarefa, u);
     if (l) {
       const k = `${mes}|${codigo}`;
       const m = tarefados.get(k) ?? new Map<string, number>();
       somar(m, l, Number(d.valorTotal));
       tarefados.set(k, m);
-    } else {
-      const u = /^CS[MC]\./.test(codigo) ? 3 : d.filial === 2 ? 2 : 1;
-      somar(semTarefa, `${mes}|${codigo}|${u}`, Number(d.valorTotal));
-    }
+    } else somar(semTarefa, `${mes}|${codigo}|${u}`, Number(d.valorTotal));
   }
   const custos = new Map<string, number>();
   for (const u of UNIDADES_PREMISSAS) {

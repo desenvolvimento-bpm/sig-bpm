@@ -3,7 +3,7 @@ import { api } from "@/lib/api";
 import type { StatusCompetencia } from "../../../services/competenciasService";
 
 export type StatusDivergencia = "ABERTA" | "JUSTIFICADA" | "RESOLVIDA_POR_REABERTURA" | "RESOLVIDA_POR_REAPURACAO";
-export type TipoDivergencia = "BALANCETE" | "PRECO_CONTRATO";
+export type TipoDivergencia = "BALANCETE" | "PRECO_CONTRATO" | "TAREFA" | "SEM_TAREFA";
 
 export type Divergencia = {
   id: string;
@@ -38,7 +38,7 @@ export const ROTULO_STATUS: Record<StatusDivergencia, string> = {
   RESOLVIDA_POR_REABERTURA: "Resolvida por reabertura",
   RESOLVIDA_POR_REAPURACAO: "Resolvida por reapuração",
 };
-export const ROTULO_TIPO: Record<TipoDivergencia, string> = { BALANCETE: "Balancete", PRECO_CONTRATO: "Preço de contrato" };
+export const ROTULO_TIPO: Record<TipoDivergencia, string> = { BALANCETE: "Balancete", PRECO_CONTRATO: "Preço de contrato", TAREFA: "Tarefa sem linha", SEM_TAREFA: "Sem Tarefa" };
 
 export const divergenciasService = {
   listar: async (f: FiltroDivergencias & { pagina: number; porPagina: number }): Promise<ListaDivergencias> => {
