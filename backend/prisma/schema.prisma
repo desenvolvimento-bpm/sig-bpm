@@ -2424,6 +2424,8 @@ model Cenario {
   redistribuicoes CenarioRedistribuicao[]
   regrasRateio   CenarioRegraRateio[]
   beneficiosPadrao CenarioBeneficioPadrao[]
+  /// As importações de sistemas externos (30/11/2026: o Importar Resultados da Ferramenta de Planejamento).
+  importacoesExternas CenarioImportacaoExterna[]
 
   @@unique([marcacao])
   @@map("cenarios")
@@ -2927,9 +2929,42 @@ model CenarioReajuste {
   alcance     Json?    @db.Json
 
   cenario Cenario @relation(fields: [cenarioId], references: [id], onDelete: Cascade)
+  /// A origem de fora dos valores importados (30/11/2026: a simulação da Ferramenta de Planejamento).
+  importacoesExternas CenarioImportacaoExterna[]
 
   @@index([cenarioId, criadoEm])
   @@map("cenarios_reajustes")
+}
+
+/// As importações de sistemas externos nos cenários analíticos (30/11/2026, regras do TI): de qual simulação do Resultado
+/// Vendido da Ferramenta de Planejamento vieram os valores do Importar Resultados (o id, o nome, o ano, o calculadoEm e o
+/// atualizadoEm, conferidos de novo na Ferramenta antes de gravar), quantos valores e de quais abas, quem importou e quando, e
+/// a linha do Histórico do cenário (cenarios_reajustes) da gravação.
+model CenarioImportacaoExterna {
+  id            String    @id @default(uuid())
+  cenarioId     String    @map("cenario_id")
+  historicoId   String?   @map("historico_id")
+  /// O sistema de origem: "planejamento" (a Ferramenta de Planejamento).
+  sistema       String
+  simulacaoId   String    @map("simulacao_id")
+  simulacaoNome String    @map("simulacao_nome")
+  ano           Int
+  calculadoEm   DateTime? @map("calculado_em")
+  atualizadoEm  DateTime  @map("atualizado_em")
+  /// Quantos valores (linha e mês) a gravação levou.
+  valores       Int
+  /// As abas das premissas tocadas (Matriz, Filial, Serviços, Indicadores Manuais).
+  abas          String[]
+  usuarioId     String?   @map("usuario_id")
+  usuarioNome   String    @map("usuario_nome")
+  importadoEm   DateTime  @default(now()) @map("importado_em")
+
+  cenario   Cenario          @relation(fields: [cenarioId], references: [id], onDelete: Cascade)
+  historico CenarioReajuste? @relation(fields: [historicoId], references: [id], onDelete: SetNull)
+
+  @@index([cenarioId, importadoEm])
+  @@index([simulacaoId, ano])
+  @@map("cenarios_importacoes_externas")
 }
 
 /// Um item de requisição do mês (aba Requisições (Lista) do LISTAS REALIZADO (RESULTADOS), 11/10/2026): o extrato de

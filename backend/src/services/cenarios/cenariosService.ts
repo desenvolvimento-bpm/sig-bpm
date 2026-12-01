@@ -30,6 +30,8 @@ import {
   departamentosDaLinha,
   departamentosDaUnidade,
   departamentosDoGrupoDoIndicador,
+  abaDaChave,
+  arquivoDosResultadosVendidos,
   lerArquivoDePremissas,
   nadaAImportar,
   chaveDaDescricao,
@@ -37,6 +39,7 @@ import {
   NOME_DA_ABA,
   origensDaAba,
   type AbaDasPremissas,
+  type ArquivoLido,
   type Departamento,
   type InvestimentoLido,
   type LinhaDaPlanilha,
@@ -131,6 +134,7 @@ import {
   VENDA_EXTRA,
 } from "./investimentosCenario.js";
 import { mediaDoPeriodo, mediaNoPeriodo, referenciaDoRealizado } from "./referenciaAnalitico.js";
+import type { OrigemDoResultadoVendido } from "../conectividade/ferramentaPlanejamento.js";
 import { diferencasDasDecisoes, lerRealocacoes, type Realocacoes } from "./realocacoesCenario.js";
 import { erroDosReajustes, daChave, type ReajusteDoIndice } from "./reajustesCenario.js";
 import {
@@ -4257,6 +4261,60 @@ export const cenariosService = {
    * justificativas diferentes dos do cenário). Não grava nada.
    */
   async analisarPremissas(id: string, arquivo: string, conteudo: Uint8Array, usuario: Usuario) {
+    return this.analisarArquivosLidos(id, lerArquivoDePremissas(arquivo, conteudo), usuario);
+  },
+
+  /**
+   * O Importar Resultados (27/11/2026, pedido do Adão), passo 1: as premissas do SIG de uma simulação do Resultado Vendido da
+   * Ferramenta de Planejamento (as abas da API dela) conferidas como um arquivo do Importar Valores — a mesma análise, que o
+   * modal do Importar Valores mostra para o usuário escolher o que importar. Não grava nada.
+   */
+  async analisarResultadosVendidos(id: string, nome: string, abas: Array<{ aba?: unknown; nome?: unknown; linhas?: unknown }>, usuario: Usuario) {
+    return this.analisarArquivosLidos(id, [arquivoDosResultadosVendidos(nome, abas)], usuario);
+  },
+
+  /**
+   * O Importar Resultados (30/11/2026, regra do TI): o cenário recebe importação? A versão salva ou o cenário marcado recusam já
+   * na pré-visualização (e de novo na gravação), antes de chamar a Ferramenta de Planejamento.
+   */
+  async exigirImportavel(id: string, usuario: Usuario) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirAnalitico(c);
+    exigirEditavel(c);
+  },
+
+  /**
+   * O Importar Resultados, no Gravar (30/11/2026, regra do TI): cada valor enviado (a linha do cenário, o mês e o valor) é o da
+   * simulação relida na Ferramenta de Planejamento? `diferentes`: os que não batem (`naSimulacao` ausente: a linha não está
+   * nela). `mudam`: os enviados que ainda mudam o cenário (linha|mês) — os já iguais aos do cenário (o mesmo pedido gravado de
+   * novo) a gravação deixa de fora, para não gravar nada duas vezes.
+   */
+  async conferirValoresDoResultadoVendido(
+    id: string,
+    nome: string,
+    abas: Array<{ aba?: unknown; nome?: unknown; linhas?: unknown }>,
+    alteracoes: Array<{ chave: string; mes: number; valor: number | null }>,
+    usuario: Usuario,
+  ) {
+    const valores = new Map<string, { valor: number | null; linha: string }>();
+    const [analise] = await this.analisarArquivosLidos(id, [arquivoDosResultadosVendidos(nome, abas)], usuario, valores);
+    const mudam = new Set((analise?.alteracoes ?? []).map((m) => `${m.chave}|${m.mes}`));
+    const linhas = alteracoes.length && alteracoes.some((m) => !valores.has(`${m.chave}|${m.mes}`)) ? new Map((await linhasDaPlanilha(await obterOuFalhar(id, usuario))).map((l) => [l.chave, l])) : null;
+    const diferentes = alteracoes.flatMap((m) => {
+      const v = valores.get(`${m.chave}|${m.mes}`);
+      if (v && iguais(v.valor, m.valor)) return [];
+      const daLinha = linhas?.get(m.chave);
+      const linha = v?.linha ?? (daLinha ? `${NOME_DA_ABA[daLinha.aba]} › ${daLinha.descricao.filter(Boolean).join(" · ")}` : m.chave);
+      return [{ chave: m.chave, mes: m.mes, linha, enviado: m.valor, naSimulacao: v ? v.valor : undefined }];
+    });
+    return { diferentes, mudam };
+  },
+
+  /**
+   * A análise das planilhas lidas (de um arquivo ou da Ferramenta de Planejamento): as mudanças de cada uma no cenário. Com
+   * `valoresLidos` (a conferência do Importar Resultados), guarda nele o valor lido de cada linha do cenário e mês.
+   */
+  async analisarArquivosLidos(id: string, lidos: ArquivoLido[], usuario: Usuario, valoresLidos?: Map<string, { valor: number | null; linha: string }>) {
     const c = await obterOuFalhar(id, usuario);
     exigirAnalitico(c);
     const atuais = await linhasDaPlanilha(c);
@@ -4275,7 +4333,6 @@ export const cenariosService = {
     const existentes = new Map(
       (await getPrismaClient().cenarioInvestimento.findMany({ where: { cenarioId: id }, include: { criadoPor: { select: { nome: true } } } })).map((i) => [chaveDoNome(i.nomeReferencia), i]),
     );
-    const lidos = lerArquivoDePremissas(arquivo, conteudo);
     // O Quadro de Lotação (09/11/2026): os cadastros pelos textos, como no Lançamento Inicial, e as linhas do cenário pelo
     // código (nos arquivos de antes) ou, desde 11/11/2026, substituídas nos departamentos do arquivo.
     const comQuadro = lidos.some((r) => r.quadro.length || r.substituiQuadro);
@@ -4454,13 +4511,20 @@ export const cenariosService = {
         // As linhas calculadas (19/10/2026) não se importam: só a justificativa.
         if (atual.calculada) l.meses = [...atual.meses];
         blocos.add(bloco);
+        if (valoresLidos) {
+          const linha = `${NOME_DA_ABA[atual.aba]} › ${atual.descricao.filter(Boolean).join(" · ")}`;
+          l.meses.forEach((v, k) => valoresLidos.set(`${daLinha}|${k + 1}`, { valor: v, linha }));
+        }
         l.meses.forEach((v, k) => {
           const chave = `${daLinha}|${k + 1}`;
           if (!iguais(atual.meses[k], v)) alteracoes.set(chave, { chave: daLinha, mes: k + 1, valor: v, bloco, item });
           else alteracoes.delete(chave);
         });
-        if ((l.justificativa ?? null) !== (atual.justificativa ?? null)) justificativas.set(daLinha, { chave: daLinha, texto: l.justificativa, bloco, item });
-        else justificativas.delete(daLinha);
+        // Sem a justificativa (o Importar Resultados, 27/11/2026), fica a do cenário.
+        if (l.justificativa !== undefined) {
+          if ((l.justificativa ?? null) !== (atual.justificativa ?? null)) justificativas.set(daLinha, { chave: daLinha, texto: l.justificativa, bloco, item });
+          else justificativas.delete(daLinha);
+        }
       }
       // Os investimentos (15/10/2026): com o Nome de Referência de um investimento do cenário, a alteração dele (se mudou);
       // com um nome novo, um novo.
@@ -4564,6 +4628,11 @@ export const cenariosService = {
       quadro?: { novas: DadosDaLinhaDoQuadro[]; alteradas: Array<DadosDaLinhaDoQuadro & { id: string }>; excluidas?: Array<{ id: string }> };
     }>,
     usuario: Usuario,
+    /**
+     * O Importar Resultados (30/11/2026, regras do TI): os “arquivos” que vieram da Ferramenta de Planejamento, com a simulação já
+     * conferida de novo nela; cada um ganha a linha dele em cenarios_importacoes_externas, ligada à do Histórico.
+     */
+    origens: Array<{ arquivo: string; origem: OrigemDoResultadoVendido }> = [],
   ) {
     const c = await obterOuFalhar(id, usuario);
     exigirAnalitico(c);
@@ -4679,6 +4748,27 @@ export const cenariosService = {
       valorPosUso: new Prisma.Decimal(i.valorPosUso.toFixed(2)),
       vidaUtil: i.vidaUtil,
     });
+    const meses = [...new Set([...mudancas.values()].map((m) => m.mes))].sort((a, b) => a - b);
+    const nomes = arquivos.map((a) => a.arquivo);
+    const doInvestimento = nInvestimentos
+      ? `, ${novos.length} ${novos.length === 1 ? "investimento novo" : "investimentos novos"}, ${alterados.size} ${alterados.size === 1 ? "alterado" : "alterados"} e ${excluidos.length} ${excluidos.length === 1 ? "excluído" : "excluídos"}`
+      : "";
+    const doQuadro = nQuadro
+      ? `, ${novasDoQuadro.length} ${novasDoQuadro.length === 1 ? "linha nova" : "linhas novas"}, ${alteradasDoQuadro.size} ${alteradasDoQuadro.size === 1 ? "alterada" : "alteradas"} e ${excluidasDoQuadro.size} ${excluidasDoQuadro.size === 1 ? "excluída" : "excluídas"} no Quadro de Lotação`
+      : "";
+    // O Importar Resultados (30/11/2026, regras do TI): de qual simulação da Ferramenta de Planejamento vieram os valores.
+    const externas = origens.flatMap(({ arquivo, origem }) => {
+      const a = arquivos.find((x) => x.arquivo === arquivo);
+      if (!a?.alteracoes.length) return [];
+      const abas = [...new Set(a.alteracoes.map((m) => abaDaChave(m.chave)).filter((x): x is AbaDasPremissas => !!x))].map((x) => NOME_DA_ABA[x]);
+      return [{ origem, valores: a.alteracoes.length, abas }];
+    });
+    const quando = (x: string | null) => (x ? new Date(x).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }) : "—");
+    const daFerramenta = externas
+      .map(({ origem: o }) => ` (Ferramenta de Planejamento: simulação ${o.simulacaoNome}, id ${o.simulacaoId}, ano ${o.ano}, salva em ${quando(o.atualizadoEm)}, calculada em ${quando(o.calculadoEm)})`)
+      .join("");
+    const descricao = `Valores importados de ${nomes.length === 1 ? nomes[0] : `${nomes.length} arquivos`}: ${mudancas.size} ${mudancas.size === 1 ? "valor" : "valores"} e ${justificativas.size} ${justificativas.size === 1 ? "justificativa" : "justificativas"}${doInvestimento}${doQuadro}${daFerramenta}`;
+    const contas = [...new Set([...mudancas.values()].map((m) => m.chave))].slice(0, 200).map((k) => ({ codigo: k, descricao: porChave.get(k)!.descricao.filter(Boolean).join(" · ") }));
     await prisma.$transaction(
       async (tx) => {
         await aplicarMudancas(tx, id, [...mudancas.values()], est);
@@ -4708,22 +4798,31 @@ export const cenariosService = {
           else await tx.cenarioPremissaJustificativa.deleteMany({ where: { cenarioId: id, chave } });
         }
         if (mudancas.size || nInvestimentos || nQuadro) await alteradoSemRecalcular(tx, id, "premissas");
+        // O Histórico (tela Histórico, aba Alterações) e, desde 30/11/2026, as importações da Ferramenta de Planejamento, na mesma
+        // transação dos valores.
+        const historico = await tx.cenarioReajuste.create({
+          data: { cenarioId: id, usuarioId: usuario.id || null, usuarioNome: usuario.nome, tipo: "IMPORTACAO", descricao, valores: mudancas.size, meses, contas, alcance },
+        });
+        if (externas.length)
+          await tx.cenarioImportacaoExterna.createMany({
+            data: externas.map(({ origem: o, valores, abas }) => ({
+              cenarioId: id,
+              historicoId: historico.id,
+              sistema: "planejamento",
+              simulacaoId: o.simulacaoId,
+              simulacaoNome: o.simulacaoNome,
+              ano: o.ano,
+              calculadoEm: o.calculadoEm ? new Date(o.calculadoEm) : null,
+              atualizadoEm: new Date(o.atualizadoEm),
+              valores,
+              abas,
+              usuarioId: usuario.id || null,
+              usuarioNome: usuario.nome,
+            })),
+          });
       },
       { timeout: 300_000 },
     );
-    const meses = [...new Set([...mudancas.values()].map((m) => m.mes))].sort((a, b) => a - b);
-    const nomes = arquivos.map((a) => a.arquivo);
-    const doInvestimento = nInvestimentos
-      ? `, ${novos.length} ${novos.length === 1 ? "investimento novo" : "investimentos novos"}, ${alterados.size} ${alterados.size === 1 ? "alterado" : "alterados"} e ${excluidos.length} ${excluidos.length === 1 ? "excluído" : "excluídos"}`
-      : "";
-    const doQuadro = nQuadro
-      ? `, ${novasDoQuadro.length} ${novasDoQuadro.length === 1 ? "linha nova" : "linhas novas"}, ${alteradasDoQuadro.size} ${alteradasDoQuadro.size === 1 ? "alterada" : "alteradas"} e ${excluidasDoQuadro.size} ${excluidasDoQuadro.size === 1 ? "excluída" : "excluídas"} no Quadro de Lotação`
-      : "";
-    const descricao = `Valores importados de ${nomes.length === 1 ? nomes[0] : `${nomes.length} arquivos`}: ${mudancas.size} ${mudancas.size === 1 ? "valor" : "valores"} e ${justificativas.size} ${justificativas.size === 1 ? "justificativa" : "justificativas"}${doInvestimento}${doQuadro}`;
-    const contas = [...new Set([...mudancas.values()].map((m) => m.chave))].slice(0, 200).map((k) => ({ codigo: k, descricao: porChave.get(k)!.descricao.filter(Boolean).join(" · ") }));
-    await prisma.cenarioReajuste.create({
-      data: { cenarioId: id, usuarioId: usuario.id || null, usuarioNome: usuario.nome, tipo: "IMPORTACAO", descricao, valores: mudancas.size, meses, contas, alcance },
-    });
     await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "IMPORTACAO", entidade: "cenario", entidadeId: id, metadados: { cenario: c.nome, premissas: "importar valores", arquivos: nomes, valores: mudancas.size, justificativas: justificativas.size, investimentosNovos: novos.length, investimentosAlterados: alterados.size, investimentosExcluidos: excluidos.length, quadroNovas: novasDoQuadro.length, quadroAlteradas: alteradasDoQuadro.size, quadroExcluidas: excluidasDoQuadro.size } });
     return {
       valores: mudancas.size,

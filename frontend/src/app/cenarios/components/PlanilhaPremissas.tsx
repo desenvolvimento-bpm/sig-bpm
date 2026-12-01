@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CopyCheck, Download, Eraser, FileUp, FolderUp, ListChecks, ListX, Loader2, Upload, X } from "lucide-react";
+import { CloudDownload, CopyCheck, Download, Eraser, FileUp, FolderUp, ListChecks, ListX, Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 
 import { cenariosService, DEPARTAMENTOS_DAS_PREMISSAS, type AnaliseDePremissas, type DepartamentoDasPremissas } from "../services/cenariosService";
 import { botaoPrimario, Erro, OpcaoEmLinha } from "./CenarioDialog";
+import { ImportarResultadosDialog } from "./ImportarResultados";
 
 const invalidar = (queryClient: ReturnType<typeof useQueryClient>) => {
   queryClient.invalidateQueries({ queryKey: ["cenarios"] });
@@ -249,8 +250,11 @@ function ExportarPremissasDialog({ id, onFechar }: { id: string; onFechar: () =>
   );
 }
 
-/** O botão Importar Valores (15/10/2026), antes do Exportar Premissas. */
-export function BotaoImportarValores({ id }: { id: string }) {
+/**
+ * O botão Importar Valores (15/10/2026), antes do Exportar Premissas. `anoDoPlanejamento` (o ano do cenário, para quem usa a
+ * Ferramenta de Planejamento): o modal ganha o botão Do Planejamento.
+ */
+export function BotaoImportarValores({ id, anoDoPlanejamento }: { id: string; anoDoPlanejamento?: number }) {
   const [aberto, setAberto] = useState(false);
   return (
     <>
@@ -258,11 +262,12 @@ export function BotaoImportarValores({ id }: { id: string }) {
         <Upload className="size-4" />
         Importar Valores
       </Button>
-      {aberto ? <ImportarValoresDialog id={id} onFechar={() => setAberto(false)} /> : null}
+      {aberto ? <ImportarValoresDialog id={id} anoDoPlanejamento={anoDoPlanejamento} onFechar={() => setAberto(false)} /> : null}
     </>
   );
 }
 
+/** Um arquivo da lista do Importar Valores (ou, no Do Planejamento, as premissas de uma simulação da Ferramenta de Planejamento). */
 type Item = { id: number; nome: string; estado: "analisando" | "pronto" | "erro"; analises: AnaliseDePremissas[]; erro?: string };
 /** O trecho da aba Investimentos (19/11/2026; o mesmo nome do servidor): em dois arquivos com ela, vale o escolhido. */
 const BLOCO_DOS_INVESTIMENTOS = "Investimentos (a lista)";
@@ -328,26 +333,30 @@ function EtiquetaDoArquivo({ valido }: { valido: boolean }) {
  * com a caixa dele, e Sobrescrever nos Investimentos e no Extra-Operacional; a caixa desmarcada não importa). Os
  * trechos repetidos entre os arquivos (a mesma unidade, o mesmo centro…; 15/10/2026) aparecem num quadro, e o usuário
  * escolhe, em cada um, ignorar o repetido (vale o primeiro arquivo) ou sobrescrever (vale o último). Grava-se só em
- * "Importar", como nas importações do Fechamento Mensal; a importação fica no histórico (tela Histórico, aba Alterações).
+ * "Importar", como nas importações do Fechamento Mensal; a importação fica no histórico (tela Histórico, aba Alterações). Com
+ * `anoDoPlanejamento`, o botão Do Planejamento (01/12/2026, pedido do Adão), logo depois do Escolher Pasta, abre a lista das
+ * simulações da Ferramenta de Planejamento (lida da API só nesse clique); a escolhida entra na lista como um arquivo, com as
+ * premissas do SIG dela no ano do cenário, lidas e conferidas pelo servidor.
  */
-function ImportarValoresDialog({ id, onFechar }: { id: string; onFechar: () => void }) {
+export function ImportarValoresDialog({ id, onFechar, anoDoPlanejamento }: { id: string; onFechar: () => void; anoDoPlanejamento?: number }) {
   const queryClient = useQueryClient();
   const [itens, setItens] = useState<Item[]>([]);
   const proximo = useRef(1);
   const arquivo = useRef<HTMLInputElement>(null);
   const pasta = useRef<HTMLInputElement>(null);
+  const [simulacoesAbertas, setSimulacoesAbertas] = useState(false);
+  // Um item da lista: “Conferindo…” até o servidor responder com as análises (ou com o motivo da recusa).
+  const entrar = (nome: string, ler: () => Promise<AnaliseDePremissas[]>, falha: string) => {
+    const n = proximo.current++;
+    setItens((xs) => [...xs, { id: n, nome, estado: "analisando", analises: [] }]);
+    ler()
+      .then((analises) => setItens((xs) => xs.map((x) => (x.id === n ? { ...x, estado: "pronto", analises } : x))))
+      .catch((e) => setItens((xs) => xs.map((x) => (x.id === n ? { ...x, estado: "erro", erro: mensagemDeErro(e, falha) } : x))));
+  };
   const adicionar = (lista: FileList | null) => {
     const arquivos = [...(lista ?? [])].filter((f) => /\.(xlsx|zip)$/i.test(f.name) && !f.name.startsWith("~$"));
     if (lista && lista.length && !arquivos.length) toast.error("Nenhum arquivo .xlsx ou .zip na escolha.");
-    for (const f of arquivos) {
-      const n = proximo.current++;
-      const nome = f.webkitRelativePath || f.name;
-      setItens((xs) => [...xs, { id: n, nome, estado: "analisando", analises: [] }]);
-      cenariosService
-        .analisarPremissas(id, f)
-        .then((analises) => setItens((xs) => xs.map((x) => (x.id === n ? { ...x, estado: "pronto", analises } : x))))
-        .catch((e) => setItens((xs) => xs.map((x) => (x.id === n ? { ...x, estado: "erro", erro: mensagemDeErro(e, "Não foi possível ler o arquivo.") } : x))));
-    }
+    for (const f of arquivos) entrar(f.webkitRelativePath || f.name, () => cenariosService.analisarPremissas(id, f), "Não foi possível ler o arquivo.");
   };
   // Cada planilha com a chave dela (o arquivo e a posição no .zip), a das caixas desmarcadas.
   const planilhas = itens.flatMap((x) => x.analises.map((a, k) => ({ a, chave: `${x.id}-${k}` })));
@@ -464,7 +473,11 @@ function ImportarValoresDialog({ id, onFechar }: { id: string; onFechar: () => v
       <DialogContent avisoAoSair={itens.length > 0} className="flex max-h-[90vh] flex-col rounded-sm sm:max-w-[1360px]">
         <DialogHeader>
           <DialogTitle>Importar Valores</DialogTitle>
-          <DialogDescription>Escolha os arquivos .XLSX (ou uma pasta) gerados pelo Exportar Premissas.</DialogDescription>
+          <DialogDescription>
+            {anoDoPlanejamento
+              ? `Escolha os arquivos .XLSX (ou uma pasta) gerados pelo Exportar Premissas, ou, em “Do Planejamento”, uma simulação do Resultado Vendido da Ferramenta de Planejamento (as premissas do SIG dela de ${anoDoPlanejamento}).`
+              : "Escolha os arquivos .XLSX (ou uma pasta) gerados pelo Exportar Premissas."}
+          </DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap items-center gap-2">
           <input ref={arquivo} type="file" accept=".xlsx,.zip" multiple className="hidden" onChange={(e) => (adicionar(e.target.files), (e.target.value = ""))} />
@@ -486,6 +499,22 @@ function ImportarValoresDialog({ id, onFechar }: { id: string; onFechar: () => v
             <FolderUp className="size-4" />
             Escolher Pasta
           </Button>
+          {anoDoPlanejamento ? (
+            <Button type="button" variant="outline" className="rounded-sm" onClick={() => setSimulacoesAbertas(true)}>
+              <CloudDownload className="size-4" />
+              Do Planejamento
+            </Button>
+          ) : null}
+          {simulacoesAbertas && anoDoPlanejamento ? (
+            <ImportarResultadosDialog
+              ano={anoDoPlanejamento}
+              onFechar={() => setSimulacoesAbertas(false)}
+              onEscolher={(s) => {
+                setSimulacoesAbertas(false);
+                entrar(`${s.nome} (${anoDoPlanejamento})`, () => cenariosService.analisarResultadosVendidos(id, s.id, anoDoPlanejamento), "Não foi possível ler as premissas da simulação.");
+              }}
+            />
+          ) : null}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
             {resumos.map((r) =>
               r.total ? (
