@@ -28,6 +28,16 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 02/12/2026, pedido do Adão ("A Unidade Serviços não aparece no modal das tarefas"): a Filial do Documento e a Unidade no modal Tarefas.
+  {
+    publicada: "2026-12-02T16:00",
+    processo: "Cadastros Gerais",
+    tela: "Controladoria",
+    rota: "/cadastros/linhas",
+    itens: [
+      "No modal Tarefas (Correspondência Tarefa × Linha), a coluna Filial passou a se chamar Filial do Documento (a filial do documento no RM, 1 ou 2, ou Qualquer Filial), e a coluna nova Unidade mostra a unidade da linha escolhida. As linhas de Serviços ficam no grupo Serviços da lista Linha (os documentos das obras de Serviços são da filial 1).",
+    ],
+  },
   // 02/12/2026, pedido do Adão: as Regras de Rateio unificadas (Paramétrico, Resultados, Fixo e Unidade), a aba Rateios sem Tarefa e a
   // etapa Linhas pela ordem nova (a tarefa, a regra do centro, o Rateio sem Tarefa nas obras, a regra da conta).
   {
