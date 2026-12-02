@@ -1254,7 +1254,7 @@ export const cenariosController = {
 
   gravarCorrespondencias(request: Request, response: Response) {
     const corpo = z
-      .object({ itens: z.array(z.object({ filial: z.number().int().nullable(), tarefa: z.string().max(120), linha: z.string().min(1) })).max(500) })
+      .object({ itens: z.array(z.object({ tarefa: z.string().max(120), colunas: z.record(z.string(), z.string().min(1).nullable()) })).max(500) })
       .safeParse(request.body);
     if (!corpo.success) return response.status(400).json({ message: "Correspondência inválida." });
     return responder(response, () => cenariosService.gravarCorrespondencias(corpo.data.itens, usuario(request)));

@@ -99,9 +99,13 @@ export type Realocacoes = {
   atualizadoEm: string | null;
   atualizadoPor: string | null;
 };
-export type CorrespondenciaDeTarefa = { filial: number | null; tarefa: string; linha: string };
+/** As colunas da Correspondência Tarefa × Linha (02/12/2026): a unidade e o departamento do custo. */
+export type ColunaDaTarefa = "PRODUCAO_MATRIZ" | "PRODUCAO_FILIAL" | "DVV_MATRIZ" | "DVV_FILIAL" | "DVV_SERVICOS" | "SERVICOS";
+/** Uma tarefa com a linha (o código) de cada coluna (02/12/2026; antes, a filial do documento e uma linha). */
+export type CorrespondenciaDeTarefa = { tarefa: string; colunas: Partial<Record<ColunaDaTarefa, string | null>> };
 export type Correspondencias = {
   itens: CorrespondenciaDeTarefa[];
+  colunas: Array<{ coluna: ColunaDaTarefa; rotulo: string; unidade: number }>;
   linhas: Array<{ codigo: string; nome: string; unidade: number; nomeUnidade: string }>;
   /** As linhas desativadas que ainda têm tarefas (14/10/2026). */
   inativas: Array<{ codigo: string; nome: string; unidade: number | null; nomeUnidade: string }>;

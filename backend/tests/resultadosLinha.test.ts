@@ -9,6 +9,7 @@ import {
   comOResto,
   fracoesDaTarefa,
   fracoesDosDocumentos,
+  colunaDoCusto,
   ligacoesDasTarefas,
   numeroDaObra,
   passoDoResto,
@@ -17,7 +18,7 @@ import {
   unidadeDaSemLinha,
   type Passo,
 } from "../src/services/resultadosLinha/alocacaoNasLinhas.js";
-import { motivosDaSemTarefa } from "../src/services/resultadosLinha/divergenciasDasTarefas.js";
+import { motivosDaSemTarefa, parteDasTarefas } from "../src/services/resultadosLinha/divergenciasDasTarefas.js";
 
 const soma = (xs: Array<{ valor: number }>) => xs.reduce((s, x) => s + x.valor, 0);
 
@@ -86,70 +87,45 @@ describe("Resultados por Linha (26/10/2026)", () => {
     assert.equal(passoDoResto(alocar(50, new Map([["A", 1]]), [], semLinha(2))), null);
   });
 
-  it("uma linha por unidade (01/12/2026): a mesma tarefa vai à linha da unidade do custo", () => {
-    const unidadeDaLinha = new Map([["E", 1], ["A", 2], ["M", 3], ["F", 3]]);
-    const { naUnidade, todas } = ligacoesDasTarefas(
-      [
-        { filial: 1, tarefa: "PRÉ-FABRICADO", linhaId: "E" },
-        { filial: 2, tarefa: "PRÉ-FABRICADO", linhaId: "A" },
-        { filial: null, tarefa: "Pré-Fabricado", linhaId: "M" },
-        { filial: null, tarefa: "VERBA IN-LOCO", linhaId: "F" },
-        { filial: null, tarefa: "INATIVA", linhaId: "fora-do-cadastro" },
-      ],
-      unidadeDaLinha,
-    );
-    // Na Matriz, a da filial 1; em Serviços, a de qualquer filial (a única de Serviços).
-    assert.equal(naUnidade(1, " pré-fabricado ", 1), "E");
-    assert.equal(naUnidade(1, "PRÉ-FABRICADO", 3), "M");
-    assert.equal(naUnidade(2, "PRÉ-FABRICADO", 2), "A");
-    // Sem linha na unidade: nula, mesmo com linha em outra (segue a ordem; sem regra, a divergência cita as outras).
-    assert.equal(naUnidade(1, "VERBA IN-LOCO", 1), null);
-    assert.deepEqual(todas(1, "VERBA IN-LOCO"), ["F"]);
-    assert.deepEqual(todas(1, "PRÉ-FABRICADO"), ["E", "M"]);
-    assert.deepEqual(todas(2, "PRÉ-FABRICADO"), ["A", "M"]);
-    // A tarefa vazia e a linha fora do cadastro das linhas não têm linha.
-    assert.equal(naUnidade(1, "", 1), null);
-    assert.deepEqual(todas(1, "INATIVA"), []);
-  });
-
-  it("sem nenhum passo com pesos, o resto fica Sem Linha da unidade", () => {
-    const partes = alocar(80, new Map(), [{ nivel: "RATEIO", pesos: () => new Map() }], semLinha(3));
-    assert.deepEqual(partes, [{ linhaId: "SEM_LINHA|3", nivel: "SEM_LINHA", valor: 80 }]);
-  });
-
-  it("a obra sem atividade nas linhas no mês: o custo vai pela do exercício (a Sem Tarefa das Divergências, 01/12/2026)", () => {
-    const fundacao = "fundacao";
-    const passos = (doMes: Map<string, number>, doAno: Map<string, number>): Passo[] => [
-      { nivel: "OBRA", pesos: () => doMes },
-      { nivel: "OBRA_ANO", pesos: () => doAno },
-      { nivel: "RATEIO", pesos: () => new Map([["metalica", 1]]) },
-    ];
-    const tarefa = new Map([[fundacao, 0.6]]);
-    assert.deepEqual(alocar(1000, tarefa, passos(new Map(), new Map([["turnkey", 18]])), semLinha(3)), [
-      { linhaId: fundacao, nivel: "TAREFA", valor: 600 },
-      { linhaId: "turnkey", nivel: "OBRA_ANO", valor: 400 },
+  it("a Correspondência por coluna (02/12/2026): a tarefa vai à linha da coluna do custo (a unidade e o departamento)", () => {
+    const { naColuna, todas } = ligacoesDasTarefas([
+      { coluna: "PRODUCAO_MATRIZ", tarefa: "PRÉ-FABRICADO", linhaId: "E" },
+      { coluna: "PRODUCAO_FILIAL", tarefa: "PRÉ-FABRICADO", linhaId: "A" },
+      { coluna: "SERVICOS", tarefa: "Pré-Fabricado", linhaId: "M" },
+      { coluna: "SERVICOS", tarefa: "VERBA IN-LOCO", linhaId: "F" },
+      { coluna: "DVV_SERVICOS", tarefa: "VERBA IN-LOCO", linhaId: "F" },
     ]);
-    // Com a atividade no mês, a obra do mês; sem a do mês e a do exercício, vale o passo seguinte.
-    assert.deepEqual(alocar(1000, new Map(), passos(new Map([["fundacao", 5]]), new Map([["turnkey", 18]])), semLinha(3)), [{ linhaId: fundacao, nivel: "OBRA", valor: 1000 }]);
-    assert.deepEqual(alocar(1000, new Map(), passos(new Map(), new Map()), semLinha(3)), [{ linhaId: "metalica", nivel: "RATEIO", valor: 1000 }]);
-  });
-
-  it("a Sem Linha gravada com a linha nula: a chave pela unidade", () => {
-    assert.equal(unidadeDaSemLinha(semLinha(2)), 2);
-    assert.equal(unidadeDaSemLinha("3f2c0e5a-0000-4000-8000-000000000000"), null);
+    assert.equal(naColuna(" pré-fabricado ", "PRODUCAO_MATRIZ"), "E");
+    assert.equal(naColuna("PRÉ-FABRICADO", "SERVICOS"), "M");
+    assert.equal(naColuna("PRÉ-FABRICADO", "PRODUCAO_FILIAL"), "A");
+    // Sem linha na coluna: nula, mesmo com linha em outra (a divergência cita as outras).
+    assert.equal(naColuna("VERBA IN-LOCO", "PRODUCAO_MATRIZ"), null);
+    assert.equal(naColuna("PRÉ-FABRICADO", "DVV_MATRIZ"), null);
+    assert.deepEqual(todas("VERBA IN-LOCO"), ["F"]);
+    assert.deepEqual(todas("PRÉ-FABRICADO"), ["E", "A", "M"]);
+    assert.equal(naColuna("", "SERVICOS"), null);
+    assert.equal(naColuna("PRÉ-FABRICADO", null), null);
+    // A coluna do custo: a DVV da unidade; o resto, a Produção da Matriz ou da Filial ou Serviços.
+    assert.equal(colunaDoCusto(1, "CPP"), "PRODUCAO_MATRIZ");
+    assert.equal(colunaDoCusto(2, "DVV"), "DVV_FILIAL");
+    assert.equal(colunaDoCusto(3, "DVV"), "DVV_SERVICOS");
+    assert.equal(colunaDoCusto(3, "CSC"), "SERVICOS");
+    assert.equal(colunaDoCusto(3, "CSM"), "SERVICOS");
+    assert.equal(colunaDoCusto(4, "DA"), null);
     assert.equal(chaveDoGravado({ linhaId: null, unidade: 3 }), "SEM_LINHA|3");
     assert.equal(chaveDoGravado({ linhaId: "x", unidade: 3 }), "x");
   });
 
-  it("os motivos da divergência da Sem Tarefa: as tarefas sem linha, a tarefa vazia e o lançamento sem documento (01/12/2026)", () => {
+  it("a divergência da Sem Tarefa (02/12/2026): só as tarefas sem linha na coluna, na parte dos documentos delas", () => {
     const nome = (id: string) => (id === "estrutura" ? "Estrutura (Matriz)" : null);
-    assert.deepEqual(motivosDaSemTarefa({ tarefas: [{ tarefa: "VIGA", linhaIds: ["estrutura"] }, { tarefa: "NOVA", linhaIds: [] }], vazia: 4600, semDocumento: true }, nome), [
-      "tarefa VIGA ligada a Estrutura (Matriz)",
+    assert.deepEqual(motivosDaSemTarefa({ tarefas: [{ tarefa: "VIGA", linhaIds: ["estrutura"], valor: 300 }, { tarefa: "NOVA", linhaIds: [], valor: 100 }] }, nome), [
+      "tarefa VIGA ligada a Estrutura (Matriz) em outras colunas",
       "tarefa NOVA sem correspondência",
-      "documentos com a tarefa vazia",
-      "lançamento sem documento no mês",
     ]);
-    assert.deepEqual(motivosDaSemTarefa({ tarefas: [], vazia: 0, semDocumento: false }, nome), ["sem tarefa"]);
+    // A parte das tarefas: os documentos delas (400) sobre os do grupo (as tarefas, a vazia 600 e o balancete sem documento 1.000).
+    assert.equal(parteDasTarefas({ tarefas: [{ tarefa: "VIGA", linhaIds: [], valor: 300 }, { tarefa: "NOVA", linhaIds: [], valor: 100 }], vazia: 600, documentos: 1000, balancete: 2000 }), 0.2);
+    // Só a tarefa vazia e o lançamento sem documento: nenhuma divergência.
+    assert.equal(parteDasTarefas({ tarefas: [], vazia: 600, documentos: 600, balancete: 900 }), 0);
   });
 
   it("o número da obra, do código da obra ou do centro de obra", () => {

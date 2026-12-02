@@ -110,10 +110,9 @@ const unidadesDasLinhas = () => getPrismaClient().linhaDREUnidade.findMany({ ord
 /** As correspondências das tarefas na assinatura das Linhas. */
 const correspondencias = () =>
   getPrismaClient().correspondenciaTarefa.findMany({
-    select: { filial: true, tarefa: true, linhaId: true },
-    // A filial vazia (qualquer filial) primeiro, como no SQLite: a assinatura gravada nas apurações bate (23/10/2026). A linha
-    // desempata a mesma tarefa em várias unidades (01/12/2026); sem ela repetida, a ordem e a assinatura não mudam.
-    orderBy: [{ filial: { sort: "asc", nulls: "first" } }, { tarefa: "asc" }, { linhaId: "asc" }],
+    // Por coluna (02/12/2026; antes, pela filial do documento): a tarefa e a coluna identificam a ligação.
+    select: { coluna: true, tarefa: true, linhaId: true },
+    orderBy: [{ tarefa: "asc" }, { coluna: "asc" }],
   });
 
 export type AssinaturaCadastros = Record<string, string>;

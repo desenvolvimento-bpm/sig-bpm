@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import type { LinhaPlanilha, ValorCelula } from "../src/lib/xlsx.js";
 import { limiteDaLinha, mesesAcima, totaisDaDRE } from "../src/services/cenarios/comparativoCenario.js";
-import { abaDaChave, abaDaPlanilha, abaDeInvestimentos, chaveDaDescricao, lerArquivoDePremissas, nadaAImportar, precisaJustificar, type LinhaDaPlanilha } from "../src/services/cenarios/planilhaPremissas.js";
+import { abaDaChave, abaDaPlanilha, abaDeInvestimentos, chaveDaDescricao, lerArquivoDePremissas, mediaEmFormula, nadaAImportar, precisaJustificar, type LinhaDaPlanilha } from "../src/services/cenarios/planilhaPremissas.js";
 import { gerarXlsx } from "../src/lib/xlsxEscrita.js";
 import { classificar, rotuloDoComparado } from "../src/services/cenarios/indicadoresDoCenario.js";
 import { acharAba, lerAbaDRE, lerAbaMetas } from "../src/services/cenarios/leituraCenario.js";
@@ -234,6 +234,42 @@ describe("comparativo entre cenários", () => {
     const [lido] = lerArquivoDePremissas("p.xlsx", gerarXlsx([aba]));
     assert.deepEqual(lido.erros, []);
     assert.deepEqual(lido.linhas.map((l) => [l.doTipo && chaveDaDescricao(l.doTipo, l.descricao), l.meses[0], l.meses[1], l.justificativa]), [["centros|ESTRUTURA › Mão de Obra Direta › Remunerações CLT", 1000, 1200, "Dissídio"]]);
+  });
+  it("a Média de Referência em fórmula (02/12/2026, a opção A): a média do SIG mais o efeito dos meses mudados ou preenchidos", () => {
+    const meses = Array.from({ length: 12 }, (_, k) => `M${k + 1}`);
+    const ref = { rotulo: "Realizado", meses: meses.map((m) => `R${m}`), descricao: "o realizado de 2026 (01 a 03)", mesesDoPeriodo: [1, 2, 3], diasUteis: [21, 20, 22, 20, 21, 21, 23, 21, 22, 22, 20, 22] };
+    const nada = Array<number | null>(9).fill(null);
+    // Uma premissa ponderada: o custo por m³ de três meses (10, 20, 30) pelos m³ (20, 22, 21). A média do SIG (19,5, a do período
+    // inteiro) não é a ponderada dos meses (20,16): a fórmula parte dela.
+    const custo: LinhaDaPlanilha = { aba: "2", chave: "P|2|GLOBAL|CUSTO:ALVEOLARES:CPP.MP.CIMENTO", descricao: ["Global", "Custos", "Alveolares (m³)", "Cimento"], und: "R$/m³", conta: null, limite: 10, media: 19.5, meses: Array(12).fill(null), justificativa: null, referencia: [10, 20, 30, ...nada], calculoDaMedia: "PONDERADA", pesos: [20, 22, 21, ...nada], basePeso: "Volume da Linha (m³)" };
+    const md = mediaEmFormula(custo, ref)!;
+    assert.equal(md.calculo, "PONDERADA");
+    const comPesos = (doze: Array<number | null>, pesos: Array<number | null>) => (md.constante + doze.reduce<number>((s, v, k) => s + (v ?? 0) * (pesos[k] ?? 0), 0)) / pesos.reduce<number>((s, p) => s + (p ?? 0), 0);
+    // Sem mudança, a média do SIG; preenchendo abril com 30 (fora do período, peso = a média dos pesos, 21), a média ponderada sobe.
+    assert.ok(Math.abs(comPesos(custo.referencia!, md.pesos!) - 19.5) < 1e-9);
+    assert.equal(md.foraDoPeriodo![3], 21);
+    assert.ok(Math.abs(comPesos([10, 20, 30, 30, ...nada.slice(1)], [20, 22, 21, 21, ...nada.slice(1)]) - (19.5 * 63 + 30 * 21) / 84) < 1e-9);
+    // Por dia útil, fora do período, os dias úteis do mês.
+    assert.equal(mediaEmFormula({ ...custo, basePeso: "Dias Úteis" }, ref)!.foraDoPeriodo![3], 20);
+    const aba = abaDaPlanilha("Filial", "2", [custo], meses, "teste", ref);
+    const cab = aba.linhas[4].map((c) => c.valor);
+    // Depois das quatro descrições, da Und. e dos doze meses da referência: a Base do Peso, os doze pesos e a Média.
+    assert.deepEqual([cab[17], cab[18], cab[30]], ["Base do Peso", "Peso · RM1", "Média de Referência"]);
+    const linha = aba.linhas[5];
+    assert.deepEqual([linha[17].valor, linha[18].valor, linha[20].valor, linha[21].valor, linha[30].valor], ["Volume da Linha (m³)", 20, 21, null, 19.5]);
+    assert.equal(linha[21].formula, 'IF(I6="","",21)');
+    assert.equal(linha[30].formula, 'IF(SUM(S6:AD6)=0,"",(-41.5+SUMPRODUCT(F6:Q6,S6:AD6))/SUM(S6:AD6))');
+    assert.equal(linha[31].formula, 'IF(AE6="","",AE6*12)');
+    // Nas demais (a do período): cada mês conta igual; o preenchido fora do período entra na conta.
+    const centro: LinhaDaPlanilha = { aba: "centros", chave: "C|ESTRUTURA|X", descricao: ["ESTRUTURA", "Mão de Obra Direta", "Remunerações CLT"], und: "R$", conta: "X", limite: 5, media: 600, meses: Array(12).fill(null), justificativa: null, referencia: [900, 950, ...Array(10).fill(null)], calculoDaMedia: "PERIODO" };
+    const doCentro = abaDaPlanilha("Centros de Custo", "centros", [centro], meses, "teste", ref).linhas[5];
+    assert.deepEqual([doCentro[16].valor, doCentro[16].formula], [600, "(-50+SUM(E6:P6))/(3+COUNT(H6,I6,J6,K6,L6,M6,N6,O6,P6))"]);
+    // De outro cenário (sem os meses do período) ou sem média, o valor, como antes.
+    assert.equal(mediaEmFormula(custo, { ...ref, mesesDoPeriodo: undefined }), null);
+    assert.equal(mediaEmFormula({ ...centro, media: null }, ref), null);
+    // O arquivo com as colunas dos pesos se importa como antes.
+    const [lido] = lerArquivoDePremissas("f.xlsx", gerarXlsx([aba]));
+    assert.deepEqual([lido.erros, lido.linhas.length], [[], 1]);
   });
   it("a aba Investimentos (15/10/2026): a lista volta igual; o Nome de Referência obrigatório e sem repetir; a conta tem de ser a da unidade; o Departamento só em Despesas e Extra (12/11/2026)", () => {
     const inv = { id: "abc", nomeReferencia: "Notebooks 2026", unidade: 4, descricao: "Notebooks", condicaoPagamento: "Entrada + 10x", inicio: 3, valorTotal: 12000, valorPosUso: 2000, vidaUtil: 24, departamento: "COMERCIAL" as const };
@@ -684,27 +720,20 @@ describe("investimentos e extra-operacional dos cenários analíticos (13/10/202
 
 describe("referência realizada dos cenários analíticos (14/10/2026)", () => {
   const CORR = [
-    { filial: 1, tarefa: "LAJE", unidade: 1, linha: "ESTRUTURA" },
-    { filial: 2, tarefa: "LAJE", unidade: 2, linha: "ALVEOLARES" },
-    { filial: null, tarefa: "VEDAÇÃO", unidade: 3, linha: "VEDAÇÃO" },
+    { coluna: "PRODUCAO_MATRIZ", tarefa: "LAJE", unidade: 1, linha: "ESTRUTURA" },
+    { coluna: "PRODUCAO_FILIAL", tarefa: "LAJE", unidade: 2, linha: "ALVEOLARES" },
+    { coluna: "SERVICOS", tarefa: "VEDAÇÃO", unidade: 3, linha: "VEDAÇÃO" },
   ];
 
-  it("a linha da tarefa: a correspondência da filial do documento; sem ela, a de qualquer filial", () => {
-    assert.equal(linhaDaTarefa(CORR, 1, " laje "), "1|ESTRUTURA");
-    assert.equal(linhaDaTarefa(CORR, 2, "LAJE"), "2|ALVEOLARES");
-    assert.equal(linhaDaTarefa(CORR, 2, "Vedação"), "3|VEDAÇÃO");
-    assert.equal(linhaDaTarefa(CORR, 1, "MATERIAIS"), null);
-    assert.equal(linhaDaTarefa(CORR, 1, null), null);
-  });
-
-  it("com uma linha por unidade (01/12/2026), a da unidade do documento primeiro; sem ela, a de outra unidade", () => {
-    const comServicos = [...CORR, { filial: null, tarefa: "LAJE", unidade: 3, linha: "MONTAGEM" }];
-    assert.equal(linhaDaTarefa(comServicos, 1, "LAJE", 3), "3|MONTAGEM");
-    assert.equal(linhaDaTarefa(comServicos, 1, "LAJE", 1), "1|ESTRUTURA");
-    assert.equal(linhaDaTarefa(comServicos, 2, "LAJE", 2), "2|ALVEOLARES");
-    // Sem a da unidade, como antes: a da filial do documento.
-    assert.equal(linhaDaTarefa(CORR, 1, "LAJE", 3), "1|ESTRUTURA");
-    assert.equal(linhaDaTarefa(comServicos, 1, "LAJE"), "1|ESTRUTURA");
+  it("a linha da tarefa na coluna do custo (02/12/2026; antes, pela filial do documento)", () => {
+    assert.equal(linhaDaTarefa(CORR, "PRODUCAO_MATRIZ", " laje "), "1|ESTRUTURA");
+    assert.equal(linhaDaTarefa(CORR, "PRODUCAO_FILIAL", "LAJE"), "2|ALVEOLARES");
+    assert.equal(linhaDaTarefa(CORR, "SERVICOS", "Vedação"), "3|VEDAÇÃO");
+    // Sem a linha na coluna (mesmo com ela em outra): nula.
+    assert.equal(linhaDaTarefa(CORR, "SERVICOS", "LAJE"), null);
+    assert.equal(linhaDaTarefa(CORR, "PRODUCAO_MATRIZ", "MATERIAIS"), null);
+    assert.equal(linhaDaTarefa(CORR, "PRODUCAO_MATRIZ", null), null);
+    assert.equal(linhaDaTarefa(CORR, null, "LAJE"), null);
   });
 
   it("divide a conta pelas linhas: a parte dos documentos com tarefa de cada uma, e a sem tarefa pelo volume", () => {

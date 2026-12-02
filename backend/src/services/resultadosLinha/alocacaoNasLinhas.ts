@@ -83,29 +83,43 @@ export const passoDoResto = (partes: Parte[]): Nivel | null => partes.find((p) =
 /** O nome da tarefa como se compara: sem espaços sobrando, em maiúsculas. */
 export const tarefaNormalizada = (t: string | null | undefined) => (t ?? "").trim().replace(/\s+/g, " ").toUpperCase();
 
+/** As colunas da Correspondência Tarefa × Linha (02/12/2026, pedido do Adão): a unidade e o departamento do custo, com o rótulo do modal. */
+export const COLUNAS_DA_TAREFA = [
+  { coluna: "PRODUCAO_MATRIZ", rotulo: "Produção (Matriz)", unidade: 1 },
+  { coluna: "PRODUCAO_FILIAL", rotulo: "Produção (Filial)", unidade: 2 },
+  { coluna: "DVV_MATRIZ", rotulo: "DVV (Matriz)", unidade: 1 },
+  { coluna: "DVV_FILIAL", rotulo: "DVV (Filial)", unidade: 2 },
+  { coluna: "DVV_SERVICOS", rotulo: "DVV (Serviços)", unidade: 3 },
+  { coluna: "SERVICOS", rotulo: "Serviços", unidade: 3 },
+] as const;
+export type ColunaDaTarefa = (typeof COLUNAS_DA_TAREFA)[number]["coluna"];
+
 /**
- * As linhas das tarefas por unidade (01/12/2026, pedido do Adão: uma linha por unidade). A mesma tarefa, na mesma filial, pode
- * ir a uma linha de cada unidade (PRÉ-FABRICADO à Estrutura na Matriz e à Montagem em Serviços). `naUnidade`: a correspondência
- * da filial do documento com uma linha da unidade; sem ela, a de qualquer filial; nula sem nenhuma. `todas`: as linhas da tarefa
- * em todas as unidades (as divergências citam as de outras unidades).
+ * A coluna de um custo (02/12/2026): as despesas variáveis de venda na DVV da unidade; o resto, na Produção da Matriz ou da Filial ou
+ * em Serviços (a CSM e a CSC). A unidade e o item da DRE do custo não mudam: a tarefa só escolhe a linha da unidade.
  */
-export function ligacoesDasTarefas(correspondencias: Array<{ filial: number | null; tarefa: string; linhaId: string }>, unidadeDaLinha: Map<string, number>) {
-  const porTarefa = new Map<string, Array<{ filial: number | null; linhaId: string; unidade: number }>>();
+export function colunaDoCusto(unidade: number, grupo: string): ColunaDaTarefa | null {
+  if (unidade !== 1 && unidade !== 2 && unidade !== 3) return null;
+  if (grupo === "DVV") return unidade === 1 ? "DVV_MATRIZ" : unidade === 2 ? "DVV_FILIAL" : "DVV_SERVICOS";
+  return unidade === 1 ? "PRODUCAO_MATRIZ" : unidade === 2 ? "PRODUCAO_FILIAL" : "SERVICOS";
+}
+
+/**
+ * As linhas das tarefas por coluna (02/12/2026, pedido do Adão; antes, pela filial do documento e uma linha por unidade). `naColuna`: a
+ * linha da tarefa na coluna do custo, nula sem ela. `todas`: as linhas da tarefa nas outras colunas (as divergências citam).
+ */
+export function ligacoesDasTarefas(correspondencias: Array<{ coluna: string; tarefa: string; linhaId: string }>) {
+  const porTarefa = new Map<string, Map<string, string>>();
   for (const c of correspondencias) {
-    const unidade = unidadeDaLinha.get(c.linhaId);
-    if (unidade === undefined) continue;
     const t = tarefaNormalizada(c.tarefa);
-    porTarefa.set(t, [...(porTarefa.get(t) ?? []), { filial: c.filial, linhaId: c.linhaId, unidade }]);
+    if (!t) continue;
+    const m = porTarefa.get(t) ?? new Map<string, string>();
+    m.set(c.coluna, c.linhaId);
+    porTarefa.set(t, m);
   }
-  const naUnidade = (filial: number | null, tarefa: string | null, unidade: number): string | null => {
-    const xs = (porTarefa.get(tarefaNormalizada(tarefa)) ?? []).filter((x) => x.unidade === unidade);
-    return (xs.find((x) => x.filial !== null && x.filial === filial) ?? xs.find((x) => x.filial === null))?.linhaId ?? null;
-  };
-  const todas = (filial: number | null, tarefa: string | null): string[] => {
-    const unidades = [...new Set((porTarefa.get(tarefaNormalizada(tarefa)) ?? []).map((x) => x.unidade))].sort((x, y) => x - y);
-    return unidades.map((u) => naUnidade(filial, tarefa, u)).filter((l): l is string => l !== null);
-  };
-  return { naUnidade, todas };
+  const naColuna = (tarefa: string | null, coluna: string | null): string | null => (coluna ? (porTarefa.get(tarefaNormalizada(tarefa))?.get(coluna) ?? null) : null);
+  const todas = (tarefa: string | null): string[] => [...new Set(porTarefa.get(tarefaNormalizada(tarefa))?.values() ?? [])];
+  return { naColuna, todas };
 }
 
 /** Divide o valor: as frações da tarefa e, para o resto, o primeiro passo com pesos; sem nenhum, Sem Linha. */

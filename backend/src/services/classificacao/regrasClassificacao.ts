@@ -161,10 +161,11 @@ export function classificarLancamento(
   // seja o centro.
   if (contaAdotada.semResultado) validacao = "OK";
 
-  // RATEIO: o do centro, quando o centro está no cadastro — mesmo que vazio, e
-  // mesmo sendo de obra; senão o da conta. É o IFERROR(centro; conta) da
-  // planilha, que ao contrário do departamento não exclui as obras.
-  const balde = centro ? centro.balde : contaAdotada.balde;
+  // RATEIO: o do centro, quando o centro está no cadastro com uma Regra de Rateio
+  // (mesmo sendo de obra); senão o da conta. O centro do cadastro sem regra (sem
+  // balde: 1, 1.96 e 1.97) segue a conta, como os centros de obra (1.98 e 1.99),
+  // que não estão no cadastro (02/12/2026, pedido do Adão).
+  const balde = centro?.balde ?? contaAdotada.balde;
   const alocacao: TipoAlocacao = balde && CHAVES_RATEIO.has(balde) ? "RATEIO" : "DIRETO";
 
   const partes = [

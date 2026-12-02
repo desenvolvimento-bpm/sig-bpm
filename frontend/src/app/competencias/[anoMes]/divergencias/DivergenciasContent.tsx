@@ -170,11 +170,12 @@ export function DivergenciasContent() {
             se refazem: a que deixou de valer fica resolvida pela reapuração. A tarefa vazia não gera divergência.
           </p>
           <p>
-            A Sem Tarefa também vem da etapa Linhas: o custo de centros de obra sem tarefa com linha na unidade (os documentos com a tarefa vazia ou com
-            tarefa sem linha, ou o lançamento sem documento no mês) foi às linhas pelo Rateio sem Tarefa da Origem dele (Cadastros Gerais › Controladoria ›
-            Rateios sem Tarefa). Há uma por unidade e conta: a descrição traz os centros de obra da conta, do maior valor ao menor, com os motivos, o valor e
-            as linhas de cada um (os dez maiores e, depois, os demais num total); o Recebido e a Diferença são o custo da conta, o Gravado é zero e,
-            embaixo, o valor dos documentos. A cada apuração, a da mesma unidade e conta é atualizada, e a que não aparece mais fica resolvida pela reapuração.
+            A Sem Tarefa também vem da etapa Linhas: a parte dos documentos de centros de obra com tarefas sem linha na coluna do custo (Cadastros Gerais ›
+            Linhas › Tarefas) foi às linhas pelo Rateio sem Tarefa da Origem (Cadastros Gerais › Controladoria › Rateios sem Tarefa). A tarefa vazia e o
+            lançamento sem documento também vão pelo Rateio sem Tarefa, mas não geram divergência (o que cada linha recebeu aparece em Resultados
+            Empresariais › Resultados › Linhas). Há uma por unidade e conta: a descrição traz os centros de obra da conta, do maior valor ao menor, com as
+            tarefas, o valor e as linhas de cada um (os dez maiores e, depois, os demais num total); o Recebido e a Diferença são a parte das tarefas, o
+            Gravado é zero e, embaixo, o valor dos documentos delas. A cada apuração, a da mesma unidade e conta é atualizada, e a que não aparece mais fica resolvida pela reapuração.
           </p>
           </>
         }

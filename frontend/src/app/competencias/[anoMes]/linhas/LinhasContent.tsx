@@ -269,15 +269,17 @@ export function LinhasContent() {
               Fixo (os percentuais das linhas) ou Unidade (só a tarefa).
             </p>
             <p>
-              Cada tarefa pode ter uma linha em cada unidade, e o custo vai à linha da tarefa na unidade dele. Os documentos com a tarefa vazia, ou com
-              tarefa sem linha na unidade (sem correspondência, ou ligada só a linhas de outras unidades), seguem os passos seguintes, como os custos sem
-              documentos (a folha, a depreciação e os rateios). Quando nenhuma regra leva a parte de uma tarefa sem linha na unidade (ela vai pelo volume da
-              unidade ou fica Sem Linha), a tarefa vira uma divergência da competência (etapa Divergências).
+              Cada tarefa tem uma linha por coluna — a unidade e o departamento do custo: Produção (Matriz), Produção (Filial), DVV (Matriz), DVV (Filial), DVV
+              (Serviços) e Serviços —, e o custo vai à linha da tarefa na coluna dele; a unidade e a conta não mudam. Os documentos com a tarefa vazia, ou com
+              tarefa sem linha na coluna, seguem os passos seguintes, como os custos sem documentos (a folha, a depreciação e os rateios). Quando nenhuma regra
+              leva a parte de uma tarefa sem linha (ela vai pelo volume da unidade ou fica Sem Linha), a tarefa vira uma divergência da competência (etapa
+              Divergências).
             </p>
             <p>
-              O custo de um centro de obra sem tarefa com linha na unidade (os documentos com a tarefa vazia ou com tarefa sem linha, ou o lançamento sem
-              documento no mês) vai pelo Rateio sem Tarefa da Origem dele. Essa parte vira um aviso da etapa Divergências, a Sem Tarefa: um por unidade e
-              conta, com os centros de obra, os motivos e as linhas a que o custo foi.
+              O custo de um centro de obra sem tarefa com linha na coluna (os documentos com a tarefa vazia ou com tarefa sem linha, ou o lançamento sem
+              documento no mês) vai pelo Rateio sem Tarefa da Origem dele, só entre as linhas da unidade. A parte das tarefas sem linha vira um aviso da
+              etapa Divergências, a Sem Tarefa (um por unidade e conta); a tarefa vazia e o lançamento sem documento, não. A etapa grava também a origem de
+              cada valor das linhas (a conta, o centro de custo, a filial e o passo), que o extrato da aba Linhas dos Resultados Empresariais mostra.
             </p>
             <p>
               A etapa divide também cada linha entre as obras dela, para o Realizado por Obra: o direto de cada obra (a receita dela na Receita Prévia, os
@@ -306,8 +308,8 @@ export function LinhasContent() {
             </li>
             <li>Para corrigir, ajuste as Regras de Rateio, as tarefas das linhas ou os documentos (etapa Importações) e reapure.</li>
             <li>
-              Para levar o custo de uma tarefa à linha dela, ligue a tarefa a uma linha da unidade em Cadastros Gerais › Linhas › Correspondência Tarefa ×
-              Linha (a mesma tarefa pode ter uma linha em cada unidade) e reapure. As tarefas sem linha e sem regra e a Sem Tarefa estão na etapa
+              Para levar o custo de uma tarefa à linha dela, escolha a linha na coluna do custo em Cadastros Gerais › Linhas › Correspondência Tarefa ×
+              Linha e reapure. As tarefas sem linha e sem regra e a Sem Tarefa estão na etapa
               Divergências: corrija a tarefa no RM ou a ligação e reapure.
             </li>
             <li>

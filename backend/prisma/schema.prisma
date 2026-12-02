@@ -896,6 +896,7 @@ model Competencia {
   volumesOperacionais VolumeOperacional[]
   resultadosApurados  ResultadoApurado[]
   resultadosLinhas    ResultadoLinha[]
+  origensDasLinhas    ResultadoLinhaOrigem[]
   resultadosObras     ResultadoObra[]
   creditosImpostos    CreditoImposto[]
   conferenciasPlanilha ConferenciaPlanilha[]
@@ -2865,18 +2866,57 @@ model CenarioLotacaoMes {
 /// premissas); o que não tem tarefa, ou tem uma tarefa sem correspondência, vai pelo volume das linhas. Uma linha por
 /// unidade (01/12/2026, pedido do Adão): a mesma tarefa, na mesma filial, pode ir a uma linha de cada unidade (PRÉ-FABRICADO à
 /// Estrutura na Matriz e à Montagem em Serviços); o serviço confere que não há duas linhas da mesma unidade.
+/// A coluna da Correspondência Tarefa × Linha (02/12/2026, pedido do Adão; antes, a filial do documento): a unidade e o departamento
+/// do custo. A tarefa leva o custo à linha escolhida na coluna dele; a unidade e o item da DRE não mudam.
+enum ColunaDaTarefa {
+  PRODUCAO_MATRIZ
+  PRODUCAO_FILIAL
+  DVV_MATRIZ
+  DVV_FILIAL
+  DVV_SERVICOS
+  SERVICOS
+}
+
 model CorrespondenciaTarefa {
-  id           String   @id @default(uuid())
-  filial       Int?
+  id           String         @id @default(uuid())
+  /// A coluna (02/12/2026): a unidade e o departamento do custo; uma linha da unidade da coluna.
+  coluna       ColunaDaTarefa
   tarefa       String
-  linhaId      String   @map("linha_id")
-  criadoEm     DateTime @default(now()) @map("criado_em")
-  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+  linhaId      String         @map("linha_id")
+  criadoEm     DateTime       @default(now()) @map("criado_em")
+  atualizadoEm DateTime       @updatedAt @map("atualizado_em")
 
   linha Linha @relation(fields: [linhaId], references: [id], onDelete: Cascade)
 
-  @@unique([filial, tarefa, linhaId])
+  @@unique([tarefa, coluna])
   @@map("correspondencias_tarefas")
+}
+
+/// A origem de cada valor das linhas (02/12/2026, pedido do Adão: o extrato das linhas, com os Rateios sem Tarefa destacados): o grupo de
+/// lançamentos (a conta, o centro e a filial do balancete) ou a Receita Prévia, o passo da etapa Linhas e o valor, gravados e congelados
+/// com as linhas da competência.
+model ResultadoLinhaOrigem {
+  id            String  @id @default(uuid())
+  competenciaId String  @map("competencia_id")
+  /// A unidade pelo código: 1 Matriz, 2 Filial, 3 Serviços.
+  unidade       Int
+  /// Nulo: a Sem Linha da unidade.
+  linhaId       String? @map("linha_id")
+  linhaDREId    String  @map("linha_dre_id")
+  /// O passo: RECEITA, TAREFA, REGRA_CENTRO, SEM_TAREFA, REGRA_CONTA, UNIDADE ou SEM_LINHA.
+  nivel         String
+  reduzido      String?
+  codigoCentro  String? @map("codigo_centro")
+  filial        Int?
+  /// No passo Tarefa, as tarefas dos documentos que levaram o custo à linha.
+  tarefas       String?
+  /// DECIMAL: a parte do grupo que foi à linha nesse passo.
+  valor         Decimal
+
+  competencia Competencia @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
+
+  @@index([competenciaId, linhaId])
+  @@map("resultados_linhas_origens")
 }
 
 /// O tipo de uma Regra de Rateio (02/12/2026, pedido do Adão): Paramétrico (as linhas Unidade, Chave e Destino: a parte de cada

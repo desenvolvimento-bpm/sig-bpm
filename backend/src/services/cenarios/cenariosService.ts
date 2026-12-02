@@ -134,6 +134,8 @@ import {
   VENDA_EXTRA,
 } from "./investimentosCenario.js";
 import { mediaDoPeriodo, mediaNoPeriodo, referenciaDoRealizado } from "./referenciaAnalitico.js";
+import { diasUteis } from "./calendario.js";
+import { COLUNAS_DA_TAREFA, type ColunaDaTarefa } from "../resultadosLinha/alocacaoNasLinhas.js";
 import type { OrigemDoResultadoVendido } from "../conectividade/ferramentaPlanejamento.js";
 import { diferencasDasDecisoes, lerRealocacoes, type Realocacoes } from "./realocacoesCenario.js";
 import { erroDosReajustes, daChave, type ReajusteDoIndice } from "./reajustesCenario.js";
@@ -871,6 +873,13 @@ type FontesDaReferencia = {
   prem: Map<string, number>;
   cen: Map<string, number>;
   ind: Map<string, number>;
+  /**
+   * Na referência realizada (02/12/2026, pedido do Adão: a Média de Referência do Excel em fórmula, a opção A), o que a fórmula
+   * usa: os meses do período (os fechados, 1 a 12), os dias úteis de cada mês do ano da referência e, nas premissas das unidades,
+   * o peso de cada mês ("unidade|venda|chave|mes") e o nome dele ("unidade|venda|chave"). De outro cenário, nulo: a Média de
+   * Referência vai como valor.
+   */
+  calculoDaMedia: { mesesDoPeriodo: number[]; diasUteis: number[]; pesos: Map<string, number>; bases: Map<string, string> } | null;
   linhasDoQuadro: LinhaDoQuadro[] | null;
   /**
    * A coluna da aba Quadro de Lotação: os colaboradores do QL Realizado da competência mais recente ou do último mês do cenário
@@ -977,6 +986,7 @@ async function fontesDaReferencia(c: { id: string; ano: number; nomeArquivo: str
       prem: new Map(premissas.map((p) => [`${p.unidade}|${p.venda}|${p.chave}|${p.mes}`, Number(p.valor)])),
       cen: new Map(centros.map((x) => [`${x.grupo}|${x.linhaDRE.codigo}|${x.mes}`, Number(x.valor)])),
       ind: new Map(comNomesDosIndicadores(indicadores, referencias).map((i) => [`${i.nome}|${i.mes}`, Number(i.valor)])),
+      calculoDaMedia: null,
       linhasDoQuadro: quadro,
       colunaDoQuadro: coluna ? { rotulo: coluna.rotulo, daLinha: (l) => coluna.daLinha(l) ?? 0 } : null,
     };
@@ -991,9 +1001,16 @@ async function fontesDaReferencia(c: { id: string; ano: number; nomeArquivo: str
   const gruposDoC = await gruposDoCenario(c.id);
   // As Redistribuições de Gastos da cópia do cenário (20/11/2026, etapa 2).
   const regrasDoC = await regrasDoCenario(c.id);
+  // Os pesos das médias das premissas em cada mês (02/12/2026): o denominador que o SIG usa (os dias úteis, o volume…).
+  const pesos = new Map<string, number>();
+  const bases = new Map<string, string>();
   for (const f of fechadas) {
     const ref = await referenciaDoRealizado(ano, [f.mes], decisoes, gruposDoC, regrasDoC);
     for (const p of ref.premissas) prem.set(`${p.unidade}|${p.venda}|${p.chave}|${f.mes}`, p.valor);
+    for (const p of ref.pesos) {
+      pesos.set(`${p.unidade}|${p.venda}|${p.chave}|${f.mes}`, p.peso);
+      bases.set(`${p.unidade}|${p.venda}|${p.chave}`, p.base);
+    }
     for (const x of ref.mensais) somar(prem, `${x.unidade}|${x.venda}|${x.chave}|${x.mes}`, x.valor);
     for (const x of ref.centros) somar(cen, `${x.grupo}|${x.codigo}|${x.mes}`, x.valor);
   }
@@ -1030,6 +1047,7 @@ async function fontesDaReferencia(c: { id: string; ano: number; nomeArquivo: str
     prem,
     cen,
     ind,
+    calculoDaMedia: { mesesDoPeriodo: fechadas.map((f) => f.mes), diasUteis: MESES_1_A_12.map((m) => diasUteis(ano, m)), pesos, bases },
     linhasDoQuadro: null,
     colunaDoQuadro: coluna ? { rotulo: coluna.rotulo, daLinha: (l) => coluna.daLinha(l) ?? 0 } : null,
   };
@@ -1405,6 +1423,20 @@ async function linhasDaPlanilha(c: { id: string } & ComVariacoes, fonte: FontesD
       referencia: refI(i.indicador.nome),
     });
   }
+  // A Média de Referência em fórmula no Excel (02/12/2026, pedido do Adão: a opção A), na referência realizada: a média do SIG mais o
+  // efeito dos meses da referência que o usuário mudar ou preencher — ponderado nas premissas das unidades (os pesos de cada mês),
+  // pelos meses nas demais (a soma ÷ os meses do período, como o SIG calcula a dos centros, da depreciação, do extra-operacional e dos
+  // indicadores). As linhas calculadas e as sem média ficam com o valor.
+  const calculoDaMedia = fonte?.calculoDaMedia;
+  if (calculoDaMedia)
+    for (const l of linhas) {
+      if (l.calculada || l.formula || l.doQuadro || l.media === null) continue;
+      const [tipo, ...resto] = l.chave.split("|");
+      const k = resto.join("|");
+      const pesosDaLinha = tipo === "P" ? doze((mes) => (calculoDaMedia.mesesDoPeriodo.includes(mes) ? calculoDaMedia.pesos.get(`${k}|${mes}`) : undefined)) : null;
+      if (pesosDaLinha?.some((v) => v !== null)) Object.assign(l, { calculoDaMedia: "PONDERADA", pesos: pesosDaLinha, basePeso: calculoDaMedia.bases.get(k) });
+      else l.calculoDaMedia = "PERIODO";
+    }
   return linhas;
 }
 
@@ -2519,8 +2551,7 @@ export const cenariosService = {
     const [itens, linhas] = await Promise.all([
       prisma.correspondenciaTarefa.findMany({
         include: { linha: { select: { codigo: true, nome: true, ativo: true, unidadeNegocio: { select: { codigo: true } } } } },
-        // Qualquer filial (vazia) primeiro, como no SQLite (23/10/2026); a mesma tarefa em várias unidades, pela ordem das linhas.
-        orderBy: [{ tarefa: "asc" }, { filial: { sort: "asc", nulls: "first" } }, { linha: { ordem: "asc" } }],
+        orderBy: [{ tarefa: "asc" }, { coluna: "asc" }],
       }),
       linhasDoCadastro(),
     ]);
@@ -2533,18 +2564,22 @@ export const cenariosService = {
           { codigo: i.linha.codigo, nome: i.linha.nome, unidade: i.linha.unidadeNegocio?.codigo ?? null, nomeUnidade: NOME_DA_UNIDADE[i.linha.unidadeNegocio?.codigo as UnidadePremissa] ?? "" },
         ]),
     );
+    // Uma linha do modal por tarefa (02/12/2026, pedido do Adão): a linha de cada coluna (a unidade e o departamento do custo).
+    const porTarefa = new Map<string, Record<string, string | null>>();
+    for (const i of itens) porTarefa.set(i.tarefa, { ...(porTarefa.get(i.tarefa) ?? {}), [i.coluna]: i.linha.codigo });
     return {
-      itens: itens.map((i) => ({ filial: i.filial, tarefa: i.tarefa, linha: i.linha.codigo })),
+      itens: [...porTarefa].map(([tarefa, colunas]) => ({ tarefa, colunas })),
+      colunas: COLUNAS_DA_TAREFA.map((c) => ({ coluna: c.coluna, rotulo: c.rotulo, unidade: c.unidade })),
       linhas: linhas.map((l) => ({ codigo: l.codigo, nome: l.nome, unidade: l.unidade, nomeUnidade: NOME_DA_UNIDADE[l.unidade] })),
       inativas: [...inativas.values()],
     };
   },
 
   /**
-   * Grava a correspondência inteira (14/10/2026): a lista substitui a anterior. A mesma tarefa, na mesma filial, pode ter uma
-   * linha de cada unidade (01/12/2026), nunca duas da mesma.
+   * Grava a correspondência inteira (14/10/2026): a lista substitui a anterior. Cada tarefa uma vez, com a linha de cada coluna
+   * (02/12/2026, pedido do Adão: no lugar da filial do documento, a unidade e o departamento do custo), da unidade da coluna.
    */
-  async gravarCorrespondencias(itens: Array<{ filial: number | null; tarefa: string; linha: string }>, usuario: Usuario) {
+  async gravarCorrespondencias(itens: Array<{ tarefa: string; colunas: Record<string, string | null> }>, usuario: Usuario) {
     const prisma = getPrismaClient();
     // As linhas ativas e, para não travar a gravação, as desativadas que já tinham tarefas (o modal avisa delas).
     const atuais = await prisma.correspondenciaTarefa.findMany({ select: { linhaId: true } });
@@ -2555,20 +2590,21 @@ export const cenariosService = {
     const idDa = new Map(linhas.map((l) => [l.codigo, l.id]));
     const unidadeDa = new Map(linhas.map((l) => [l.codigo, l.unidadeNegocio?.codigo ?? null]));
     const vistos = new Set<string>();
-    const novos = itens.map((i) => {
+    const novos: Array<{ coluna: ColunaDaTarefa; tarefa: string; linhaId: string }> = [];
+    for (const i of itens) {
       const tarefa = i.tarefa.trim().replace(/\s+/g, " ").toUpperCase();
-      if (!tarefa) throw new CenarioError(400, "Há uma correspondência sem a tarefa.");
-      const linhaId = idDa.get(i.linha);
-      if (!linhaId) throw new CenarioError(400, `A linha ${i.linha} não existe no cadastro Linhas.`);
-      const unidade = unidadeDa.get(i.linha) ?? null;
-      const k = `${i.filial ?? ""}|${tarefa}|${unidade ?? ""}`;
-      if (vistos.has(k)) {
-        const naUnidade = unidade ? ` com duas linhas de ${NOME_DA_UNIDADE[unidade as UnidadePremissa] ?? `a unidade ${unidade}`}` : " duas vezes";
-        throw new CenarioError(400, `A tarefa ${tarefa} aparece${naUnidade} ${i.filial ? `na filial ${i.filial}` : "em Qualquer Filial"}.`);
+      if (!tarefa) throw new CenarioError(400, "Há uma tarefa sem o nome.");
+      if (vistos.has(tarefa)) throw new CenarioError(400, `A tarefa ${tarefa} aparece duas vezes.`);
+      vistos.add(tarefa);
+      for (const c of COLUNAS_DA_TAREFA) {
+        const codigo = i.colunas[c.coluna];
+        if (!codigo) continue;
+        const linhaId = idDa.get(codigo);
+        if (!linhaId) throw new CenarioError(400, `A linha ${codigo} não existe no cadastro Linhas.`);
+        if (unidadeDa.get(codigo) !== c.unidade) throw new CenarioError(400, `Na tarefa ${tarefa}, a linha ${codigo} não é da unidade da coluna ${c.rotulo}.`);
+        novos.push({ coluna: c.coluna, tarefa, linhaId });
       }
-      vistos.add(k);
-      return { filial: i.filial, tarefa, linhaId };
-    });
+    }
     const antes = await prisma.correspondenciaTarefa.count();
     await prisma.$transaction(async (tx) => {
       await tx.correspondenciaTarefa.deleteMany({});
@@ -4114,7 +4150,15 @@ export const cenariosService = {
     const dos = (ds: Departamento[]) => ds.some((d) => departamentos.includes(d));
     // Os meses da referência (11/11/2026, pedido do Adão): o realizado ou o outro cenário, antes da Média de Referência.
     const fonte = await fontesDaReferencia(c);
-    const referencia: ReferenciaDasAbas | undefined = fonte ? { rotulo: fonte.rotulo, meses: fonte.meses, descricao: fonte.descricao } : undefined;
+    // Na referência realizada (02/12/2026), os meses do período e os dias úteis: a Média de Referência vai em fórmula.
+    const referencia: ReferenciaDasAbas | undefined = fonte
+      ? {
+          rotulo: fonte.rotulo,
+          meses: fonte.meses,
+          descricao: fonte.descricao,
+          ...(fonte.calculoDaMedia ? { mesesDoPeriodo: fonte.calculoDaMedia.mesesDoPeriodo, diasUteis: fonte.calculoDaMedia.diasUteis } : {}),
+        }
+      : undefined;
     const linhas = (await linhasDaPlanilha(c, fonte)).filter((l) => abas.includes(l.aba) && dos(departamentosDaLinha(l, grupoDRE)) && veLinha(recorte, l, gruposPorNome));
     // A aba Investimentos com todos os investimentos do cenário (19/11/2026: a lista não tem recorte, e a aba importada substitui
     // os investimentos de quem importa — com só os dos departamentos marcados, os dele de outros departamentos sairiam).
