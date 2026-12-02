@@ -73,7 +73,25 @@ export type CentrosResultados = { ano: number; ate: number; grupos: Array<{ grup
 export type LinhaDoNegocio = { id: string; codigo: string; nome: string; unidade: number; nomeUnidade: string; ativo: boolean };
 /** As linhas das abas Linhas e Rateios das Linhas; `semLinhas`: os meses fechados ainda sem as linhas gravadas. */
 export type LinhasResultados = { ano: number; ate: number; linhas: LinhaDoNegocio[]; semLinhas: string[] };
-export type ResultadosDaLinha = Resultados & { linha: LinhaDoNegocio; semLinhas: string[] };
+export type ResultadosDaLinha = Resultados & {
+  linha: LinhaDoNegocio;
+  semLinhas: string[];
+  /** O que a linha recebeu pelos Rateios sem Tarefa no período (02/12/2026, o aviso da aba Linhas). */
+  rateioSemTarefa?: number;
+  /** Os meses gravados antes das origens (sem o extrato e fora do total). */
+  mesesSemExtrato?: string[];
+};
+/** O extrato de um valor da aba Linhas (02/12/2026): os grupos de lançamentos (ou a Receita Prévia) com o passo de cada um. */
+export type ExtratoDaLinha = {
+  linha: LinhaDoNegocio;
+  competencia: string;
+  codigo: string;
+  linhas: Array<{ item: string; passo: string; rotuloDoPasso: string; conta: string | null; centro: string | null; filial: number | null; tarefas: string | null; valor: number }>;
+  total: number;
+  rateioSemTarefa: number;
+  gravado: number;
+  semExtrato: boolean;
+};
 
 export type Indicador = {
   /** O ID do indicador no cadastro (25/11/2026: os cards dos relatórios e dos painéis o acham por ele). */
@@ -257,6 +275,9 @@ export const relatoriosService = {
     (await api.get<{ data: LinhasResultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: "linhas" } })).data.data,
   linha: async (ano: number, ate: number | undefined, linha: string, rateios: boolean) =>
     (await api.get<{ data: ResultadosDaLinha }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: rateios ? "rateios_linhas" : "linhas", linha } })).data.data,
+  /** O extrato de um valor da aba Linhas (02/12/2026): o mês, a linha e o item da DRE (ou o total, pelos itens dele). */
+  extratoDaLinha: async (ano: number, mes: number, linha: string, codigo: string) =>
+    (await api.get<{ data: ExtratoDaLinha }>("/proxy/relatorios/resultados/linhas/extrato", { params: { ano, mes, linha, codigo } })).data.data,
   centro: async (ano: number, ate: number | undefined, grupo: string) =>
     (await api.get<{ data: Resultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: "centros", grupo } })).data.data,
   /** A aba Custos Operacionais (26/11/2026): os custos em R$/dia e R$/m³ dos meses fechados, com a Média Mensal do comparado da Comparação Padrão. */

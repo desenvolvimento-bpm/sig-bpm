@@ -65,11 +65,15 @@ describe("classificarLancamento", () => {
     assert.equal(c.etiqueta, "PRODUÇÃO.CUSTOS DE PRODUÇÃO (CP).Mão de Obra Direta.Salários");
   });
 
-  it("centro no cadastro sem rateio fica sem rateio, não herda o da conta", () => {
-    const c = classificarLancamento("1.12.00000001", centro("CUSTOS DE PRODUÇÃO (CP)", "DIRETA", null), conta());
-    assert.equal(c.balde, null);
-    assert.equal(c.alocacao, "DIRETO");
-    assert.equal(c.etiqueta, "CUSTOS DE PRODUÇÃO (CP).Mão de Obra Direta.Salários");
+  it("centro no cadastro sem Regra de Rateio segue a da conta, como os centros de obra (02/12/2026)", () => {
+    const c = classificarLancamento("1.96", centro(null, null, null), conta());
+    assert.equal(c.validacao, "OK");
+    assert.equal(c.balde, "PRODUCAO");
+    assert.equal(c.alocacao, "RATEIO");
+    assert.equal(c.centroCustoId, "cc");
+    const direto = classificarLancamento("1.97", centro(null, null, null), conta({ balde: "MATRIZ" }));
+    assert.equal(direto.balde, "MATRIZ");
+    assert.equal(direto.alocacao, "DIRETO");
   });
 
   it("obra: não verifica o lado do centro e usa o rateio da conta", () => {

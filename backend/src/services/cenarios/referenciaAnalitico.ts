@@ -1,3 +1,4 @@
+import { colunaDoCusto } from "../resultadosLinha/alocacaoNasLinhas.js";
 import { getPrismaClient } from "../../config/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { LINHA_COM_O_RESTO_DA_MONTAGEM } from "../../lib/linhas.js";
@@ -57,18 +58,16 @@ const emM3 = (l: LinhaDoCadastro) => l.medida === "m³" || l.medida === PISTAS;
 
 export const normalizarTarefa = (t: string | null | undefined) => (t ?? "").trim().replace(/\s+/g, " ").toUpperCase();
 
-export type Correspondencia = { filial: number | null; tarefa: string; unidade: number; linha: string };
+export type Correspondencia = { coluna: string; tarefa: string; unidade: number; linha: string };
 
 /**
- * A linha da tarefa (`u|código`): a correspondência da filial do documento; sem ela, a de qualquer filial. Com uma linha por
- * unidade (01/12/2026), a da unidade do documento primeiro; sem ela, a de outra unidade, como antes.
+ * A linha da tarefa (`u|código`) na coluna do custo (02/12/2026, pedido do Adão: a unidade e o departamento; antes, pela filial do
+ * documento), como nos Resultados por Linha; nula sem ela.
  */
-export function linhaDaTarefa(correspondencias: Correspondencia[], filial: number | null, tarefa: string | null, unidade?: number) {
+export function linhaDaTarefa(correspondencias: Correspondencia[], coluna: string | null, tarefa: string | null) {
   const t = normalizarTarefa(tarefa);
-  if (!t) return null;
-  const daTarefa = correspondencias.filter((x) => normalizarTarefa(x.tarefa) === t);
-  const naFilial = (xs: Correspondencia[]) => xs.find((x) => x.filial !== null && x.filial === filial) ?? xs.find((x) => x.filial === null);
-  const c = (unidade !== undefined ? naFilial(daTarefa.filter((x) => x.unidade === unidade)) : undefined) ?? naFilial(daTarefa);
+  if (!t || !coluna) return null;
+  const c = correspondencias.find((x) => x.coluna === coluna && normalizarTarefa(x.tarefa) === t);
   return c ? `${c.unidade}|${c.linha}` : null;
 }
 
@@ -124,6 +123,12 @@ export const vendaDaObra = (obra: { codigo: string; tipoVenda: string | null } |
 export type ReferenciaRealizada = {
   /** As Médias de Referência (por unidade, venda e chave da premissa). */
   premissas: Array<{ unidade: UnidadePremissa; venda: Venda; chave: string; valor: number }>;
+  /**
+   * O peso de cada Média de Referência das premissas (02/12/2026, pedido do Adão: a Média de Referência do Exportar Premissas em
+   * fórmula, a opção A): o denominador da média no período — os dias úteis, o volume, a expedição, as pistas ou a receita bruta —,
+   * também quando o valor é zero, e o nome dele (`base`). A média de vários meses é a soma de cada um × o seu peso ÷ a soma dos pesos.
+   */
+  pesos: Array<{ unidade: UnidadePremissa; venda: Venda; chave: string; peso: number; base: string }>;
   /** Os grupos de centros de custo, por conta e mês. */
   centros: Array<{ grupo: string; codigo: string; mes: number; valor: number }>;
   /** Os mesmos, sem as realocações aplicadas (a Média de Referência dos centros sai deles: a soma ÷ os meses do período). */
@@ -369,7 +374,7 @@ export async function referenciaDoRealizado(
   const semBaseDoFrete = (l: LinhaDoCadastro) => (l.unidade === 3 ? "sem demanda executada" : "sem expedição");
   // Os custos e as despesas variáveis de venda: a DRE realizada de cada conta e mês, pelas linhas.
   const reduzidos = new Map(contas.map((c) => [c.reduzido, c.linhaDRE!.codigo]));
-  const correspondencias: Correspondencia[] = corr.map((c) => ({ filial: c.filial, tarefa: c.tarefa, unidade: c.linha.unidadeNegocio?.codigo ?? 0, linha: c.linha.codigo }));
+  const correspondencias: Correspondencia[] = corr.map((c) => ({ coluna: c.coluna, tarefa: c.tarefa, unidade: c.linha.unidadeNegocio?.codigo ?? 0, linha: c.linha.codigo }));
   const tarefados = new Map<string, Map<string, number>>();
   const semTarefa = new Map<string, number>();
   for (const d of [...requisicoes, ...notas]) {
@@ -377,7 +382,7 @@ export async function referenciaDoRealizado(
     const mes = mesDe.get(d.competenciaId);
     if (!codigo || !mes) continue;
     const u = /^CS[MC]\./.test(codigo) ? 3 : d.filial === 2 ? 2 : 1;
-    const l = linhaDaTarefa(correspondencias, d.filial, d.nomeTarefa, u);
+    const l = linhaDaTarefa(correspondencias, colunaDoCusto(u, codigo.split(".")[0]), d.nomeTarefa);
     if (l) {
       const k = `${mes}|${codigo}`;
       const m = tarefados.get(k) ?? new Map<string, number>();
@@ -470,11 +475,18 @@ export async function referenciaDoRealizado(
     return rob && total ? ((doPeriodo(`${u}|${C.COMISSOES}`) * (rob / total)) / rob) * 100 : 0;
   };
 
-  // As Médias de Referência, por linha e venda.
+  // As Médias de Referência, por linha e venda, e o peso de cada uma (02/12/2026): o denominador, também com o valor zero.
   const premissas: ReferenciaRealizada["premissas"] = [];
-  const add = (unidade: UnidadePremissa, venda: Venda, k: string, valor: number) => {
+  const pesos: ReferenciaRealizada["pesos"] = [];
+  const add = (unidade: UnidadePremissa, venda: Venda, k: string, valor: number, peso?: number, nomeDoPeso?: string) => {
     if (Number.isFinite(valor) && Math.abs(valor) >= 1e-9) premissas.push({ unidade, venda, chave: k, valor: Number(valor.toFixed(6)) });
+    if (peso !== undefined && nomeDoPeso && Number.isFinite(peso) && Math.abs(peso) >= 1e-9) pesos.push({ unidade, venda, chave: k, peso: Number(peso.toFixed(6)), base: nomeDoPeso });
   };
+  const DIAS = "Dias Úteis";
+  // A base dos custos, da armadura e da metalurgia por unidade da linha: o volume (as duas vendas) ou, por dia, os dias úteis.
+  const nomeDaBase = (l: LinhaDoCadastro) => (porDia(l) ? DIAS : `Volume da Linha (${emM3(l) ? "m³" : l.medida})`);
+  const nomeDoVolume = (l: LinhaDoCadastro) => (porDia(l) ? DIAS : `Volume da Venda (${emM3(l) ? "m³" : l.medida})`);
+  const nomeDoFrete = (l: LinhaDoCadastro) => (l.unidade === 3 ? (porDia(l) ? DIAS : `Demanda Executada (${emM3(l) ? "m³" : l.medida})`) : "Expedição (m³)");
   for (const u of UNIDADES_PREMISSAS) {
     for (const l of daUnidade(u)) {
       const pistasDaLinha = qtdPistas.get(chave(l)) ?? 0;
@@ -484,17 +496,17 @@ export async function referenciaDoRealizado(
         if (!porDia(l)) {
           if (l.medida === PISTAS && pistasDaLinha) {
             // As pistas da venda na proporção do m³ dela.
-            add(u, venda, `DEMANDA:${l.codigo}`, (pistasDaLinha * (volumeTotal(l) ? b / volumeTotal(l) : 0)) / dias);
-            add(u, venda, `M3_PISTA:${l.codigo}`, volumeTotal(l) / pistasDaLinha);
-          } else add(u, venda, `DEMANDA:${l.codigo}`, b / dias);
+            add(u, venda, `DEMANDA:${l.codigo}`, (pistasDaLinha * (volumeTotal(l) ? b / volumeTotal(l) : 0)) / dias, dias, DIAS);
+            add(u, venda, `M3_PISTA:${l.codigo}`, volumeTotal(l) / pistasDaLinha, pistasDaLinha, "Pistas");
+          } else add(u, venda, `DEMANDA:${l.codigo}`, b / dias, dias, DIAS);
         }
         // A Expedição Diária (20/11/2026): o m³ expedido na venda ÷ os dias úteis do período.
-        if (u !== 3 && emM3(l)) add(u, venda, `EXPEDICAO:${l.codigo}`, expedicao(l, venda) / dias);
+        if (u !== 3 && emM3(l)) add(u, venda, `EXPEDICAO:${l.codigo}`, expedicao(l, venda) / dias, dias, DIAS);
         // A armadura e a metalurgia por unidade da linha: o kg do período ÷ o volume dele.
         const bt0 = baseTotal(l);
-        if (LINHAS_COM_ARMADURA.has(l.codigo) && bt0) add(u, venda, `ARMADURA:${l.codigo}`, VENDAS_DA_UNIDADE[u].reduce((s, v) => s + porVenda(armadura, l, v), 0) / bt0);
-        if (LINHAS_COM_METALURGIA.has(l.codigo) && bt0) add(u, venda, `METALURGIA:${l.codigo}`, (metalurgia.get(chave(l)) ?? 0) / bt0);
-        if (u === 3 && venda === "GLOBAL") add(u, venda, `ACOMPANHAMENTO:${l.codigo}`, (acomp.get(chave(l)) ?? 0) / dias);
+        if (LINHAS_COM_ARMADURA.has(l.codigo) && bt0) add(u, venda, `ARMADURA:${l.codigo}`, VENDAS_DA_UNIDADE[u].reduce((s, v) => s + porVenda(armadura, l, v), 0) / bt0, bt0, nomeDaBase(l));
+        if (LINHAS_COM_METALURGIA.has(l.codigo) && bt0) add(u, venda, `METALURGIA:${l.codigo}`, (metalurgia.get(chave(l)) ?? 0) / bt0, bt0, nomeDaBase(l));
+        if (u === 3 && venda === "GLOBAL") add(u, venda, `ACOMPANHAMENTO:${l.codigo}`, (acomp.get(chave(l)) ?? 0) / dias, dias, DIAS);
         // A receita bruta média de cada conta e os impostos (dos itens: a bruta menos a líquida, sobre a bruta).
         let rb = 0;
         let rl = 0;
@@ -506,14 +518,15 @@ export async function referenciaDoRealizado(
           if (CONTAS_PELA_EXPEDICAO.has(conta)) {
             const divisor = baseDoFrete(l, venda);
             if (v && !divisor) avisos.push(`${naVenda}: ${reais(v)} de receita de frete ${semBaseDoFrete(l)} no período: a Média de Referência dela fica zerada.`);
-            else if (divisor) add(u, venda, `RB:${l.codigo}:${conta}`, v / divisor);
+            else if (divisor) add(u, venda, `RB:${l.codigo}:${conta}`, v / divisor, divisor, nomeDoFrete(l));
           } else if (v && !b) avisos.push(`${naVenda}: ${reais(v)} de receita sem volume no período, fora das premissas.`);
-          else if (b) add(u, venda, `RB:${l.codigo}:${conta}`, v / b);
+          else if (b) add(u, venda, `RB:${l.codigo}:${conta}`, v / b, b, nomeDoVolume(l));
           rb += rbItens.get(`${chave(l)}|${venda}|${conta}`) ?? 0;
           rl += rlItens.get(`${chave(l)}|${venda}|${conta}`) ?? 0;
         }
-        if (rb > 0) add(u, venda, `IMPOSTOS:${l.codigo}`, ((rb - rl) / rb) * 100 * (ajusteDosImpostos.get(u) ?? 1));
-        if (receitaDaLinha(l, venda) && contasDaLinha(est, l).dvv.some((c) => c.codigo === C.COMISSOES)) add(u, venda, `COMISSOES:${l.codigo}`, comissoesPorVenda(u, venda));
+        if (rb > 0) add(u, venda, `IMPOSTOS:${l.codigo}`, ((rb - rl) / rb) * 100 * (ajusteDosImpostos.get(u) ?? 1), rb, "Receita Bruta (R$)");
+        if (receitaDaLinha(l, venda) && contasDaLinha(est, l).dvv.some((c) => c.codigo === C.COMISSOES))
+          add(u, venda, `COMISSOES:${l.codigo}`, comissoesPorVenda(u, venda), robDaUnidade(u), "Receita Bruta da Unidade (R$)");
         // Os custos por unidade da linha: o mesmo nas duas vendas.
         const bt = baseTotal(l);
         for (const c of [...contasDaLinha(est, l).custos, ...contasDaLinha(est, l).dvv]) {
@@ -524,7 +537,8 @@ export async function referenciaDoRealizado(
           // (a produção menos a expedição; o sinal vem junto — a variação de custo com o estoque caindo dá o unitário negativo).
           if (c.codigo === C.VARIACAO_ESTOQUE) {
             const ve = volumeDeEstoque(l);
-            if (v && Math.abs(ve) >= 1e-6) add(u, venda, `CUSTO:${l.codigo}:${c.codigo}`, v / ve);
+            // Com a base, também o custo zero (02/12/2026): o peso do mês entra na média do período.
+            if (Math.abs(ve) >= 1e-6) add(u, venda, `CUSTO:${l.codigo}:${c.codigo}`, v / ve, ve, "Volume de Estoque (m³)");
             else if (v && venda === VENDAS_DA_UNIDADE[u][0]) avisos.push(`${l.nome} (${NOME_DA_UNIDADE[u]}): ${reais(v)} de ${c.descricao} sem Volume de Estoque (produção menos expedição) no período, fora das premissas.`);
             continue;
           }
@@ -532,11 +546,11 @@ export async function referenciaDoRealizado(
           // referência fica zerada. Os demais custos, pelo volume produzido.
           if (CONTAS_PELA_EXPEDICAO.has(c.codigo)) {
             const divisor = baseTotalDoFrete(l);
-            if (v && divisor) add(u, venda, `CUSTO:${l.codigo}:${c.codigo}`, v / divisor);
+            if (divisor) add(u, venda, `CUSTO:${l.codigo}:${c.codigo}`, v / divisor, divisor, nomeDoFrete(l));
             else if (v && venda === VENDAS_DA_UNIDADE[u][0]) avisos.push(`${l.nome} (${NOME_DA_UNIDADE[u]}): ${reais(v)} de ${c.descricao} ${semBaseDoFrete(l)} no período: a Média de Referência dele fica zerada.`);
             continue;
           }
-          if (v && bt) add(u, venda, `CUSTO:${l.codigo}:${c.codigo}`, v / bt);
+          if (bt) add(u, venda, `CUSTO:${l.codigo}:${c.codigo}`, v / bt, bt, nomeDaBase(l));
           else if (v && venda === VENDAS_DA_UNIDADE[u][0]) avisos.push(`${l.nome} (${NOME_DA_UNIDADE[u]}): ${reais(v)} de ${c.descricao} sem volume no período, fora das premissas.`);
         }
       }
@@ -729,7 +743,7 @@ export async function referenciaDoRealizado(
   }
   if (fora.length) avisos.push(`Contas do realizado que o cenário não tem (ficam fora da DRE dele): ${fora.join("; ")}.`);
 
-  return { premissas, centros: centrosDoCenario, centrosProprios: paraLista(proprios), mensais, avisos, movimentacoes, aplicadas };
+  return { premissas, pesos, centros: centrosDoCenario, centrosProprios: paraLista(proprios), mensais, avisos, movimentacoes, aplicadas };
 }
 
 const NOME_DA_UNIDADE: Record<number, string> = { 1: "Matriz", 2: "Filial", 3: "Serviços" };

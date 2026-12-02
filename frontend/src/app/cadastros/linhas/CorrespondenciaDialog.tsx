@@ -13,16 +13,10 @@ import { usePermissions } from "@/context/PermissionContext";
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 
 import { botaoPrimario, classeSelect, Erro } from "@/app/cenarios/components/CenarioDialog";
-import { cenariosService, type CorrespondenciaDeTarefa } from "@/app/cenarios/services/cenariosService";
+import { cenariosService, type ColunaDaTarefa, type CorrespondenciaDeTarefa, type Correspondencias } from "@/app/cenarios/services/cenariosService";
 
-const FILIAIS: Array<[string, string]> = [
-  ["", "Qualquer Filial"],
-  ["1", "1 · Matriz"],
-  ["2", "2 · Filial"],
-];
-/** A chave de uma correspondência: a filial, a tarefa e a unidade da linha (01/12/2026: uma linha por unidade). */
-const chaveDe = (i: CorrespondenciaDeTarefa, unidadeDa: Map<string, number | null>) =>
-  `${i.filial ?? ""}|${i.tarefa.trim().replace(/\s+/g, " ").toUpperCase()}|${unidadeDa.get(i.linha) ?? ""}`;
+/** O nome da tarefa como o SIG compara (sem diferença de maiúsculas e de espaços). */
+const normalizada = (t: string) => t.trim().replace(/\s+/g, " ").toUpperCase();
 
 /** O botão da tela Linhas (14/10/2026; antes, na aba Referência dos cenários analíticos), na altura do título. */
 export function BotaoCorrespondencia() {
@@ -40,20 +34,20 @@ export function BotaoCorrespondencia() {
 }
 
 /**
- * A correspondência tarefa × linha (14/10/2026): a tarefa das requisições e das notas fiscais (o nome dela), numa filial
- * ou em qualquer uma, e a linha dos custos dela — uma linha por unidade (01/12/2026). A referência realizada dos cenários
- * analíticos divide os custos de cada conta entre as linhas por ela; o que não tem tarefa, ou tem uma tarefa fora da lista,
- * vai pelo volume (em Serviços, pelos dias de acompanhamento — 26/11/2026, como nos Resultados por Linha).
+ * A correspondência tarefa × linha (14/10/2026; 02/12/2026, pedido do Adão: por coluna): cada tarefa das requisições e das notas
+ * fiscais com a linha de cada unidade e departamento do custo — Produção (Matriz), Produção (Filial), DVV (Matriz), DVV (Filial), DVV
+ * (Serviços) e Serviços —, cada coluna com as linhas da unidade dela. A unidade e o item da DRE do custo não mudam: a tarefa só escolhe a
+ * linha dele. Vale nos Resultados por Linha e na referência realizada dos cenários analíticos.
  */
 export function CorrespondenciaDialog({ onFechar }: { onFechar: () => void }) {
   const consulta = useQuery({ queryKey: ["cenarios", "correspondencias"], queryFn: () => cenariosService.correspondencias() });
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
-      <DialogContent avisoAoSair className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-4xl">
+      <DialogContent avisoAoSair className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-7xl">
         <DialogHeader>
           <DialogTitle>Correspondência Tarefa × Linha</DialogTitle>
           <DialogDescription>
-            Relação entre as tarefas de Requisições e Notas Fiscais, com as Linhas de Produção e Serviços. A mesma tarefa pode ter uma linha em cada unidade.
+            Cada tarefa das Requisições e das Notas Fiscais com a linha de cada unidade e departamento do custo. A unidade e a conta do custo não mudam: a tarefa escolhe a linha dele.
           </DialogDescription>
         </DialogHeader>
         {consulta.isError ? (
@@ -61,55 +55,53 @@ export function CorrespondenciaDialog({ onFechar }: { onFechar: () => void }) {
         ) : consulta.isPending ? (
           <div className="h-48 animate-pulse rounded-sm bg-gray-100" />
         ) : (
-          <Formulario inicial={consulta.data.itens} linhas={consulta.data.linhas} inativas={consulta.data.inativas} onFechar={onFechar} />
+          <Formulario dados={consulta.data} onFechar={onFechar} />
         )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function Formulario({
-  inicial,
-  linhas,
-  inativas,
-  onFechar,
-}: {
-  inicial: CorrespondenciaDeTarefa[];
-  linhas: Array<{ codigo: string; nome: string; unidade: number; nomeUnidade: string }>;
-  inativas: Array<{ codigo: string; nome: string; unidade: number | null; nomeUnidade: string }>;
-  onFechar: () => void;
-}) {
+function Formulario({ dados, onFechar }: { dados: Correspondencias; onFechar: () => void }) {
   const queryClient = useQueryClient();
   const { hasPermission } = usePermissions();
   const pode = hasPermission("cadastro_controladoria.linhas:editar");
-  const [itens, setItens] = useState(inicial);
+  const { colunas, linhas, inativas } = dados;
+  const [itens, setItens] = useState<CorrespondenciaDeTarefa[]>(dados.itens);
   const mudar = (k: number, x: Partial<CorrespondenciaDeTarefa>) => setItens((a) => a.map((i, j) => (j === k ? { ...i, ...x } : i)));
-  const unidadeDa = new Map<string, number | null>([...inativas.map((l) => [l.codigo, l.unidade] as const), ...linhas.map((l) => [l.codigo, l.unidade] as const)]);
-  const repetidas = new Set(itens.map((i) => chaveDe(i, unidadeDa)).filter((c, k, todas) => todas.indexOf(c) !== k));
-  const invalido = itens.some((i) => !i.tarefa.trim() || !i.linha) || repetidas.size > 0;
+  const mudarColuna = (k: number, coluna: ColunaDaTarefa, linha: string) => setItens((a) => a.map((i, j) => (j === k ? { ...i, colunas: { ...i.colunas, [coluna]: linha || null } } : i)));
+  const nomes = itens.map((i) => normalizada(i.tarefa));
+  const repetidas = new Set(nomes.filter((n, k) => n && nomes.indexOf(n) !== k));
+  const semLinha = (i: CorrespondenciaDeTarefa) => !Object.values(i.colunas).some(Boolean);
+  const invalido = itens.some((i) => !i.tarefa.trim() || semLinha(i)) || repetidas.size > 0;
   const gravar = useMutation({
-    mutationFn: () => cenariosService.gravarCorrespondencias(itens.map((i) => ({ ...i, tarefa: i.tarefa.trim() }))),
+    mutationFn: () => cenariosService.gravarCorrespondencias(itens.map((i) => ({ tarefa: i.tarefa.trim(), colunas: i.colunas }))),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cenarios", "correspondencias"] });
       toast.success("Correspondência gravada: vale na próxima apuração das linhas e na próxima carga do resultado realizado.");
       onFechar();
     },
   });
-  const unidades = [...new Set(linhas.map((l) => l.nomeUnidade))];
-  const nomeDaUnidade = (codigo: string) => (codigo ? ([...linhas, ...inativas].find((l) => l.codigo === codigo)?.nomeUnidade ?? null) : null);
-  // As linhas desativadas que ainda têm tarefas na lista (o aviso some quando todas trocam de linha ou saem).
-  const desativada = (codigo: string) => inativas.some((l) => l.codigo === codigo);
+  // Nas colunas da Matriz, a única linha dela (a Estrutura) já vem escolhida na tarefa nova.
+  const daMatriz = linhas.filter((l) => l.unidade === 1);
+  const nova = (): CorrespondenciaDeTarefa => ({
+    tarefa: "",
+    colunas: daMatriz.length === 1 ? { PRODUCAO_MATRIZ: daMatriz[0].codigo, DVV_MATRIZ: daMatriz[0].codigo } : {},
+  });
+  // As linhas desativadas que ainda têm tarefas (o aviso some quando todas trocam de linha ou saem).
+  const desativada = (codigo: string | null | undefined) => !!codigo && inativas.some((l) => l.codigo === codigo);
   const comTarefas = inativas
-    .map((l) => ({ ...l, tarefas: itens.filter((i) => i.linha === l.codigo).map((i) => i.tarefa.trim() || "(sem nome)") }))
+    .map((l) => ({ ...l, tarefas: itens.filter((i) => Object.values(i.colunas).includes(l.codigo)).map((i) => i.tarefa.trim() || "(sem nome)") }))
     .filter((l) => l.tarefas.length > 0);
   return (
     <>
-      {/* Quais movimentos pedem tarefa (01/12/2026, pedido do Adão). */}
+      {/* Quais movimentos pedem tarefa (01/12/2026) e como as colunas valem (02/12/2026, pedido do Adão). */}
       <div className="rounded-sm border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
-        Só os movimentos dos centros de custo das obras pedem tarefa. Os movimentos dos demais centros de custo vão às linhas pela Regra de Rateio de
-        cada centro (Cadastros Gerais › Controladoria › Regras de Rateio), sem tarefa. A Filial do Documento é a do RM (1 ou 2); a Unidade é a da
-        linha escolhida. Para Serviços, escolha a filial dos documentos (os das obras de Serviços são da filial 1) ou Qualquer Filial e uma linha
-        do grupo Serviços (Montagem, Fundação…).
+        Só os movimentos dos centros de custo das obras pedem tarefa. Os dos demais centros de custo vão às linhas pela Regra de Rateio de cada centro;
+        nos centros de obra, os documentos com a tarefa vazia, os lançamentos sem documento e a tarefa sem linha na coluna do custo vão pelo Rateio sem
+        Tarefa (Cadastros Gerais › Controladoria › Rateios sem Tarefa). Cada coluna lista só as linhas da unidade dela: a de Produção vale para os
+        custos de produção, a de DVV para as despesas variáveis de venda e a de Serviços para os custos de serviços (CSM e CSC). Em branco, a tarefa
+        não tem linha naquela coluna.
       </div>
       {comTarefas.length ? (
         <div className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
@@ -122,9 +114,7 @@ function Formulario({
               </li>
             ))}
           </ul>
-          <p className="mt-1">
-            Os custos dessas tarefas não vão para a linha: entram na divisão pelas demais tarefas e pelo volume. Troque a linha ou exclua a tarefa.
-          </p>
+          <p className="mt-1">Os custos dessas tarefas não vão para a linha: entram pelo Rateio sem Tarefa. Troque a linha ou deixe a coluna em branco.</p>
         </div>
       ) : null}
       {/* A tabela rola por dentro, com os rótulos fixos no topo (14/10/2026). */}
@@ -132,11 +122,12 @@ function Formulario({
         <table className="tabela-sig w-full border-collapse text-sm">
           <thead>
             <tr>
-              <th className="px-3 text-left text-xs font-bold">Filial do Documento</th>
               <th className="px-3 text-left text-xs font-bold">Tarefa</th>
-              <th className="px-3 text-left text-xs font-bold">Linha</th>
-              {/* A unidade da linha (02/12/2026, pedido do Adão: Serviços não aparecia na Filial, que é a do documento no RM). */}
-              <th className="px-3 text-left text-xs font-bold">Unidade</th>
+              {colunas.map((c) => (
+                <th key={c.coluna} className="px-2 text-left text-xs font-bold whitespace-nowrap">
+                  {c.rotulo}
+                </th>
+              ))}
               <th className="w-10 px-2" aria-label="Excluir" />
             </tr>
           </thead>
@@ -144,81 +135,58 @@ function Formulario({
             {itens.map((i, k) => (
               <tr key={k} className="border-t border-gray-100">
                 <td className="px-3 py-1">
-                  <select
-                    aria-label="Filial do Documento"
-                    value={i.filial === null ? "" : String(i.filial)}
-                    onChange={(e) => mudar(k, { filial: e.target.value ? Number(e.target.value) : null })}
-                    disabled={!pode}
-                    className={`${classeSelect} w-40`}
-                  >
-                    {FILIAIS.map(([v, r]) => (
-                      <option key={v} value={v}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className="px-3 py-1">
                   <Input
                     aria-label="Tarefa"
                     value={i.tarefa}
                     onChange={(e) => mudar(k, { tarefa: e.target.value })}
                     disabled={!pode}
                     placeholder="Ex.: PILAR"
-                    className={`h-9 rounded-sm ${!i.tarefa.trim() || repetidas.has(chaveDe(i, unidadeDa)) ? "border-red-400" : ""}`}
+                    className={`h-9 min-w-56 rounded-sm ${!i.tarefa.trim() || repetidas.has(normalizada(i.tarefa)) || semLinha(i) ? "border-red-400" : ""}`}
                   />
                 </td>
-                <td className="px-3 py-1">
-                  <select
-                    aria-label="Linha"
-                    value={i.linha}
-                    disabled={!pode}
-                    onChange={(e) => mudar(k, { linha: e.target.value })}
-                    className={`${classeSelect} min-w-48 ${desativada(i.linha) ? "border-red-400" : ""}`}
-                  >
-                    {!i.linha ? <option value="">Escolha a linha</option> : null}
-                    {desativada(i.linha) ? (
-                      <optgroup label="Desativadas">
-                        {inativas.map((l) => (
-                          <option key={l.codigo} value={l.codigo}>
-                            {l.nome} (Desativada)
-                          </option>
-                        ))}
-                      </optgroup>
-                    ) : null}
-                    {unidades.map((u) => (
-                      <optgroup key={u} label={u}>
+                {colunas.map((c) => {
+                  const atual = i.colunas[c.coluna] ?? "";
+                  return (
+                    <td key={c.coluna} className="px-2 py-1">
+                      <select
+                        aria-label={`${c.rotulo} de ${i.tarefa || "a tarefa"}`}
+                        value={atual}
+                        disabled={!pode}
+                        onChange={(e) => mudarColuna(k, c.coluna, e.target.value)}
+                        className={`${classeSelect} w-36 ${desativada(atual) ? "border-red-400" : ""}`}
+                      >
+                        <option value="">—</option>
+                        {desativada(atual) ? <option value={atual}>{inativas.find((l) => l.codigo === atual)?.nome} (Desativada)</option> : null}
                         {linhas
-                          .filter((l) => l.nomeUnidade === u)
+                          .filter((l) => l.unidade === c.unidade)
                           .map((l) => (
                             <option key={l.codigo} value={l.codigo}>
                               {l.nome}
                             </option>
                           ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                </td>
-                <td className="px-3 py-1 whitespace-nowrap text-gray-700">{nomeDaUnidade(i.linha) ?? "—"}</td>
+                      </select>
+                    </td>
+                  );
+                })}
                 <td className="px-2 py-1 text-center">
                   {pode ? (
-                  <button
-                    type="button"
-                    className="rounded-sm p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-700"
-                    title="Excluir a correspondência"
-                    aria-label={`Excluir ${i.tarefa || "a correspondência"}`}
-                    onClick={() => setItens((a) => a.filter((_, j) => j !== k))}
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
+                    <button
+                      type="button"
+                      className="rounded-sm p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-700"
+                      title="Excluir a tarefa"
+                      aria-label={`Excluir ${i.tarefa || "a tarefa"}`}
+                      onClick={() => setItens((a) => a.filter((_, j) => j !== k))}
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
                   ) : null}
                 </td>
               </tr>
             ))}
             {itens.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-3 py-4 text-center text-gray-500">
-                  Nenhuma correspondência: todos os custos vão pelo volume das linhas.
+                <td colSpan={colunas.length + 2} className="px-3 py-4 text-center text-gray-500">
+                  Nenhuma tarefa: os custos dos centros de obra vão pelo Rateio sem Tarefa.
                 </td>
               </tr>
             ) : null}
@@ -228,15 +196,17 @@ function Formulario({
       <Erro
         erro={
           repetidas.size
-            ? "Há uma tarefa com duas linhas da mesma unidade na mesma Filial do Documento."
-            : gravar.isError
-              ? mensagemDeErro(gravar.error, "Não foi possível gravar a correspondência.")
-              : null
+            ? `A tarefa ${[...repetidas].join(", ")} aparece mais de uma vez.`
+            : itens.some((i) => i.tarefa.trim() && semLinha(i))
+              ? "Há uma tarefa sem nenhuma linha: escolha ao menos uma coluna ou exclua a tarefa."
+              : gravar.isError
+                ? mensagemDeErro(gravar.error, "Não foi possível gravar a correspondência.")
+                : null
         }
       />
       {pode ? (
         <DialogFooter>
-          <Button type="button" variant="outline" className="rounded-sm sm:mr-auto" onClick={() => setItens((a) => [...a, { filial: null, tarefa: "", linha: "" }])}>
+          <Button type="button" variant="outline" className="rounded-sm sm:mr-auto" onClick={() => setItens((a) => [...a, nova()])}>
             <Plus className="size-4" />
             Incluir Tarefa
           </Button>

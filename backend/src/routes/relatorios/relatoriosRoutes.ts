@@ -13,6 +13,8 @@ relatoriosRoutes.get("/resultados", autenticacao, verificarAba("relatorio_result
   const a = abaDaVisao(r.query.visao ?? 0);
   return a ? [a] : null;
 }), asyncHandler(c.resultados));
+// O extrato de um valor da aba Linhas (02/12/2026): a permissão da aba Linhas.
+relatoriosRoutes.get("/resultados/linhas/extrato", autenticacao, verificarAba("relatorio_resultados", "ler", () => ["linhas"]), asyncHandler(c.extratoDaLinha));
 relatoriosRoutes.get("/resultados/exportar", autenticacao, verificarAba("relatorio_resultados", "ler", (r) => {
   const escopo = String(r.query.escopo ?? "atual");
   if (escopo === "unidades") return [...ABA_DA_VISAO];

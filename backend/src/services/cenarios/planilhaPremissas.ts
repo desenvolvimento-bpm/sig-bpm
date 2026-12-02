@@ -97,6 +97,15 @@ export type LinhaDaPlanilha = {
    * Benefícios da mão de obra da atribuição do grupo, que vai sem eles).
    */
   somaNaConta?: string;
+  /**
+   * A Média de Referência em fórmula no Excel (02/12/2026, pedido do Adão: a opção A), na referência realizada: a média do SIG mais o
+   * efeito dos meses da referência que o usuário mudar ou preencher — "PONDERADA" (as premissas das unidades: pelo peso de cada mês)
+   * ou "PERIODO" (as demais: cada mês conta igual, a soma ÷ os meses do período). Sem ele, a média vai como valor.
+   */
+  calculoDaMedia?: "PONDERADA" | "PERIODO";
+  /** Na ponderada, o peso de cada mês do período (o denominador da média; fora dele, nulo) e o nome dele (Dias Úteis, Volume da Linha (m³)…). */
+  pesos?: Array<number | null>;
+  basePeso?: string;
 };
 
 /** A aba das premissas de uma chave da planilha (a permissão de editar é a dela). */
@@ -198,10 +207,44 @@ export function precisaJustificar(l: Pick<LinhaDaPlanilha, "limite" | "media" | 
   return Math.round((Math.abs(total - referencia) / Math.abs(referencia)) * 10000) / 100 > l.limite;
 }
 
-/** Os meses da referência nas abas (11/11/2026): o prefixo das colunas, os rótulos dos meses e a referência, para a explicação. */
-export type ReferenciaDasAbas = { rotulo: string; meses: string[]; descricao: string };
+/**
+ * Os meses da referência nas abas (11/11/2026): o prefixo das colunas, os rótulos dos meses e a referência, para a explicação. Na
+ * referência realizada (02/12/2026), também os meses do período (os fechados, 1 a 12) e os dias úteis de cada mês do ano dela: a
+ * Média de Referência vai em fórmula (`calculoDaMedia` das linhas).
+ */
+export type ReferenciaDasAbas = { rotulo: string; meses: string[]; descricao: string; mesesDoPeriodo?: number[]; diasUteis?: number[] };
 /** As colunas dos meses da referência: doze, com ela; nenhuma, sem. */
 const colunasDaReferencia = (r: ReferenciaDasAbas | undefined) => (r ? 12 : 0);
+const COLUNA_BASE_DO_PESO = "Base do Peso";
+const DIAS_UTEIS = "Dias Úteis";
+/** Um número numa fórmula do Excel: ponto decimal, sem separador de milhar, até 15 algarismos. */
+const naFormula = (x: number) => String(Number(x.toPrecision(15))).replace("e", "E");
+
+/**
+ * A Média de Referência de uma linha em fórmula (02/12/2026, pedido do Adão: a opção A — a média do SIG mais o ajuste dos meses
+ * alterados): nulo sem a referência realizada ou sem média (vai o valor). A fórmula soma à média do SIG o efeito dos meses da
+ * referência como estão no arquivo: `constante` = a média × a soma dos pesos (ou os meses) do período − a soma dos meses × os pesos,
+ * para que, sem nada mudado, ela dê a própria média da tela. Na ponderada, o peso de cada mês do período e, fora dele, o do mês que o
+ * usuário preencher (os dias úteis dele nas médias por dia; senão, a média dos pesos do período); na do período, cada mês vale 1 e o
+ * preenchido fora do período entra na conta.
+ */
+export function mediaEmFormula(l: LinhaDaPlanilha, referencia?: ReferenciaDasAbas) {
+  const periodo = referencia?.mesesDoPeriodo ?? [];
+  if (!l.calculoDaMedia || l.media === null || !periodo.length) return null;
+  const meses = Array.from({ length: 12 }, (_, k) => l.referencia?.[k] ?? null);
+  const noPeriodo = (k: number) => periodo.includes(k + 1);
+  const pesos = l.calculoDaMedia === "PONDERADA" ? Array.from({ length: 12 }, (_, k) => (noPeriodo(k) ? (l.pesos?.[k] ?? null) : null)) : null;
+  const comPeso = pesos?.filter((p): p is number => p !== null) ?? [];
+  const somaDosPesos = comPeso.reduce((s, p) => s + p, 0);
+  if (pesos && Math.abs(somaDosPesos) >= 1e-9) {
+    const media = somaDosPesos / comPeso.length;
+    const foraDoPeriodo = Array.from({ length: 12 }, (_, k) => (noPeriodo(k) ? null : l.basePeso === DIAS_UTEIS && referencia?.diasUteis?.[k] ? referencia.diasUteis[k] : media));
+    const soma = meses.reduce<number>((s, v, k) => s + (v ?? 0) * (pesos[k] ?? 0), 0);
+    return { calculo: "PONDERADA" as const, constante: l.media * somaDosPesos - soma, pesos, foraDoPeriodo, mesesDoPeriodo: periodo };
+  }
+  const soma = meses.reduce<number>((s, v) => s + (v ?? 0), 0);
+  return { calculo: "PERIODO" as const, constante: l.media * periodo.length - soma, pesos: null, foraDoPeriodo: null, mesesDoPeriodo: periodo };
+}
 
 /** A aba Quadro de Lotação no arquivo (11/11/2026): o nome, as linhas (da primeira à última, com as em branco) e as colunas de cada mês. */
 export type QuadroDoArquivo = { aba: string; primeira: number; ultima: number; doMes: (k: number, campo: 0 | 1 | 2 | 4) => string };
@@ -277,7 +320,23 @@ export function abaDaPlanilha(
   // ela), a Média, o Total da Referência, a Variação Máxima, os doze meses, Justificar? e a Justificativa.
   const n = COLUNAS[aba].length;
   const R = colunasDaReferencia(referencia);
-  const [cMedia, cTotal, cVariacao, cJan, cDez] = [n + 1 + R, n + 2 + R, n + 3 + R, n + 4 + R, n + 15 + R].map(coluna);
+  // A Média de Referência em fórmula (02/12/2026, a opção A): com alguma linha ponderada na aba, a Base do Peso e os doze pesos logo
+  // depois dos meses da referência (antes da Média).
+  const medias = linhas.map((l) => mediaEmFormula(l, referencia));
+  const W = medias.some((m) => m?.calculo === "PONDERADA") ? 13 : 0;
+  const [cMedia, cTotal, cVariacao, cJan, cDez] = [n + 1 + R + W, n + 2 + R + W, n + 3 + R + W, n + 4 + R + W, n + 15 + R + W].map(coluna);
+  const cRef = (k: number) => coluna(n + 1 + k);
+  const cPeso = (k: number) => coluna(n + 2 + R + k);
+  const formulaDaMedia = (md: NonNullable<(typeof medias)[number]>, r: number) => {
+    const doze = `${cRef(0)}${r}:${cRef(11)}${r}`;
+    if (md.calculo === "PONDERADA") {
+      const pesos = `${cPeso(0)}${r}:${cPeso(11)}${r}`;
+      return `IF(SUM(${pesos})=0,"",(${naFormula(md.constante)}+SUMPRODUCT(${doze},${pesos}))/SUM(${pesos}))`;
+    }
+    const fora = Array.from({ length: 12 }, (_, k) => k).filter((k) => !md.mesesDoPeriodo.includes(k + 1)).map((k) => `${cRef(k)}${r}`);
+    const meses = fora.length ? `(${md.mesesDoPeriodo.length}+COUNT(${fora.join(",")}))` : String(md.mesesDoPeriodo.length);
+    return `(${naFormula(md.constante)}+SUM(${doze}))/${meses}`;
+  };
   // As linhas calculadas (19/10/2026): a fórmula de cada mês aponta para as linhas da mesma aba pela chave.
   const linhaDa = new Map(linhas.map((l, i) => [l.chave, PRIMEIRA_LINHA + i]));
   const mesEmFormula = (l: LinhaDaPlanilha, k: number): string | undefined => {
@@ -296,7 +355,7 @@ export function abaDaPlanilha(
   };
   return {
     nome,
-    larguras: [...COLUNAS[aba].map(([, w]) => w), 10, ...Array.from({ length: R }, () => 13), 14, 14, 12, ...meses.map(() => 13), 12, 60],
+    larguras: [...COLUNAS[aba].map(([, w]) => w), 10, ...Array.from({ length: R }, () => 13), ...(W ? [24, ...Array.from({ length: 12 }, () => 13)] : []), 14, 14, 12, ...meses.map(() => 13), 12, 60],
     linhas: [
       [{ valor: `Premissas · ${nome}`, estilo: ESTILO.titulo }],
       [{ valor: identificacao, estilo: ESTILO.informacao }],
@@ -305,6 +364,14 @@ export function abaDaPlanilha(
           valor:
             "Preencha os meses e a Justificativa e importe o arquivo em Premissas / Importar Valores. Em branco, o mês fica sem valor. As colunas antes da Und. identificam a linha: não as altere (nem o nome desta aba). Justificar? é Sim quando o total dos doze meses passa da Variação Máxima em relação ao Total da Referência (a Média de Referência × 12; nos percentuais, a própria Média). A Média, o Total da Referência, a Variação Máxima e Justificar? não se importam." +
             (referencia ? ` As colunas ${referencia.rotulo}, antes da Média, são os meses da referência do cenário (${referencia.descricao}) e também não se importam.` : "") +
+            // 02/12/2026 (pedido do Adão, a opção A): a Média de Referência em fórmula sobre os meses da referência.
+            (medias.some(Boolean)
+              ? ` A Média de Referência é uma fórmula: a média do SIG mais o efeito dos meses da referência que você mudar ou preencher (por exemplo, repetindo o último nos meses em branco); sem mudança, ela é a média do SIG, e o Total da Referência acompanha. ${
+                  W
+                    ? "Nas premissas, cada mês pesa pelo seu denominador (os dias úteis, o volume, a expedição, as pistas ou a receita bruta do mês), nas colunas Peso, com o nome na Base do Peso; fora do período, o mês preenchido pesa os dias úteis dele (nas médias por dia) ou a média dos pesos do período."
+                    : "Cada mês conta igual: a soma ÷ os meses do período, mais os que você preencher fora dele."
+                }`
+              : "") +
             // 17/11/2026 (pedido do Adão): a conta Encargos e Benefícios sem os Benefícios Adicionais.
             (aba === "centros"
               ? " A conta Encargos e Benefícios é o cálculo pelos percentuais, sem os Benefícios Padrão e os Adicionais: a soma das três linhas é o total da conta na DRE (também na Média de Referência e nos meses da referência). Os meses em amarelo são calculados pelo SIG, em fórmula, e não se importam: o Quadro de Lotação, os Encargos Trabalhistas (a soma das contas Encargos e Benefícios), os Encargos por Folha (os Encargos Trabalhistas ÷ as Remunerações CLT), os Benefícios Padrão, os Benefícios por Colaborador ((Padrão + Adicionais) ÷ o Total de Colaboradores), as Remunerações e a conta Encargos e Benefícios."
@@ -317,6 +384,7 @@ export function abaDaPlanilha(
         ...COLUNAS[aba].map(([c]) => cab(c)),
         cab("Und."),
         ...(referencia ? referencia.meses.map((m) => cabDireita(`${referencia.rotulo} · ${m}`)) : []),
+        ...(W && referencia ? [cab(COLUNA_BASE_DO_PESO), ...referencia.meses.map((m) => cabDireita(`Peso · ${m}`))] : []),
         cabDireita(COLUNA_MEDIA),
         cabDireita(COLUNA_TOTAL_REFERENCIA),
         cabDireita(COLUNA_VARIACAO),
@@ -328,11 +396,25 @@ export function abaDaPlanilha(
         const r = PRIMEIRA_LINHA + i;
         const soma = `SUM(${cJan}${r}:${cDez}${r})`;
         const [m, t, v] = [`${cMedia}${r}`, `${cTotal}${r}`, `${cVariacao}${r}`];
+        const md = medias[i];
         return [
           ...l.descricao.map((d) => ({ valor: d })),
           { valor: l.und },
           ...Array.from({ length: R }, (_, k) => numero(l, l.referencia?.[k] ?? null)),
-          numero(l, l.media),
+          // Os pesos (02/12/2026, na ponderada): os do período e, fora dele, o do mês que o usuário preencher.
+          ...(W
+            ? [
+                { valor: md?.pesos ? (l.basePeso ?? null) : null },
+                ...Array.from({ length: 12 }, (_, k): Celula => {
+                  if (!md?.pesos) return { valor: null, estilo: ESTILO.itemNumero };
+                  const fora = md.foraDoPeriodo?.[k];
+                  if (fora === null || fora === undefined) return { valor: md.pesos[k], estilo: ESTILO.itemNumero };
+                  return { valor: null, estilo: ESTILO.itemNumero, formula: `IF(${cRef(k)}${r}="","",${naFormula(fora)})` };
+                }),
+              ]
+            : []),
+          // A Média de Referência (02/12/2026): em fórmula na referência realizada; o valor é a média do SIG, que ela dá sem mudança.
+          md ? { ...numero(l, l.media), formula: formulaDaMedia(md, r) } : numero(l, l.media),
           // Nos percentuais (12/11/2026, pedido do Adão: os Encargos e Benefícios), a própria Média; nos valores, a Média × 12.
           l.percentual
             ? { ...numero(l, l.media), formula: `IF(${m}="","",${m})` }

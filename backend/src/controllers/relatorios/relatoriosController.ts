@@ -190,6 +190,18 @@ export const relatoriosController = {
   },
 
   /**
+   * O extrato de um valor da aba Linhas (02/12/2026, pedido do Adão): ?ano, ?mes, ?linha e ?codigo (o item da DRE ou o total, pelos
+   * itens dele), com o passo de cada grupo de lançamentos e os Rateios sem Tarefa.
+   */
+  extratoDaLinha(request: Request, response: Response) {
+    const q = z
+      .object({ ano: z.coerce.number().int().min(2000).max(2100), mes: z.coerce.number().int().min(1).max(12), linha: z.string().trim().min(1).max(60), codigo: z.string().trim().min(1).max(120) })
+      .safeParse(request.query);
+    if (!q.success) return response.status(400).json({ error: "Extrato inválido." });
+    return responder(response, () => resultadosLinhaService.extrato(q.data.ano, q.data.mes, q.data.linha, q.data.codigo, unidadesDasLinhas(request)));
+  },
+
+  /**
    * ?formato=xlsx|pdf e ?escopo=atual (a visão de ?visao=0..6, ou o centro de ?grupo=), unidades (as sete visões) ou
    * centros (todos os agrupamentos que o usuário alcança): uma visão por aba (Excel) ou por página (PDF).
    */

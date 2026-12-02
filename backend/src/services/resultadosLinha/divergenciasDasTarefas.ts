@@ -2,7 +2,7 @@ import { getPrismaClient } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { nomeDaUnidade } from "../cadastros/nomesDasUnidades.js";
 import { plural } from "../../utils/plural.js";
-import { numeroDaObra } from "./alocacaoNasLinhas.js";
+import { COLUNAS_DA_TAREFA, numeroDaObra } from "./alocacaoNasLinhas.js";
 import type { LinhaDoNegocio } from "./basesDasLinhas.js";
 import type { CustoSemTarefa, TarefaSemLinha } from "./resultadosLinhaService.js";
 
@@ -15,9 +15,9 @@ import type { CustoSemTarefa, TarefaSemLinha } from "./resultadosLinhaService.js
  * aparece mais (a tarefa ganhou a linha ou a regra, ou o documento saiu) fica resolvida pela reapuração; a de valor novo é
  * atualizada; a justificada com o mesmo valor não se repete. A tarefa vazia não gera divergência.
  *
- * E as da Sem Tarefa (01/12/2026, pedido do Adão), tipo SEM_TAREFA: o custo de um centro de obra sem tarefa com linha na unidade
- * (a tarefa vazia, a sem linha ou o lançamento sem documento) foi às linhas pelo Rateio sem Tarefa da Origem (02/12/2026; antes,
- * pela atividade da obra no exercício). Uma por unidade e conta (pedido do Adão: agrupadas por conta, para não haver linhas demais
+ * E as da Sem Tarefa (01/12/2026, pedido do Adão), tipo SEM_TAREFA: a parte dos documentos de um centro de obra com tarefas sem linha
+ * na coluna do custo (02/12/2026, pedido do Adão: a Correspondência por coluna; a tarefa vazia e o lançamento sem documento vão pelo
+ * Rateio sem Tarefa sem divergência, com o aviso nas Linhas) foi às linhas pelo Rateio sem Tarefa da Origem. Uma por unidade e conta (pedido do Adão: agrupadas por conta, para não haver linhas demais
  * para tratar), com os centros de obra, os motivos, o valor e as linhas de cada um na descrição; na reapuração, a da mesma unidade
  * e conta é atualizada (o valor e a descrição), e a que não aparece mais fica resolvida pela reapuração.
  */
@@ -38,15 +38,25 @@ const chaveDa = (d: { tipo: string; filial: number | null; codigoCentroCusto: st
 const CENTROS_NA_DESCRICAO = 10;
 const reais = (x: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(x);
 
-/** Os motivos de um grupo que foi para a Sem Tarefa, no texto da divergência (sem valores, para a chave não mudar com eles). */
-export function motivosDaSemTarefa(c: Pick<CustoSemTarefa, "tarefas" | "vazia" | "semDocumento">, nomeDaLinha: (id: string) => string | null): string[] {
-  const motivos = c.tarefas.map((t) => {
+/**
+ * Os motivos de um grupo da Sem Tarefa, no texto da divergência (sem valores, para a chave não mudar com eles): as tarefas sem linha na
+ * coluna do custo (02/12/2026: a tarefa vazia e o lançamento sem documento não geram mais divergência).
+ */
+export function motivosDaSemTarefa(c: Pick<CustoSemTarefa, "tarefas">, nomeDaLinha: (id: string) => string | null): string[] {
+  return c.tarefas.map((t) => {
     const ligadas = t.linhaIds.map(nomeDaLinha).filter((x): x is string => !!x);
-    return `tarefa ${t.tarefa} ${ligadas.length ? `ligada a ${ligadas.join(" e ")}` : "sem correspondência"}`;
+    return `tarefa ${t.tarefa} ${ligadas.length ? `ligada a ${ligadas.join(" e ")} em outras colunas` : "sem correspondência"}`;
   });
-  if (c.vazia > 0.005) motivos.push("documentos com a tarefa vazia");
-  if (c.semDocumento) motivos.push("lançamento sem documento no mês");
-  return motivos.length ? motivos : ["sem tarefa"];
+}
+
+/**
+ * A parte das tarefas sem linha num grupo da Sem Tarefa (02/12/2026): o valor dos documentos delas sobre o do grupo (as tarefas, a tarefa
+ * vazia e o balancete sem documento); o resto foi pelo Rateio sem Tarefa sem divergência.
+ */
+export function parteDasTarefas(c: Pick<CustoSemTarefa, "tarefas" | "vazia" | "documentos" | "balancete">) {
+  const tarefas = c.tarefas.reduce((t, x) => t + Math.max(x.valor, 0), 0);
+  const base = tarefas + Math.max(c.vazia, 0) + Math.max(c.balancete - c.documentos, 0);
+  return base > 0 ? tarefas / base : 0;
 }
 
 export async function sincronizarDivergenciasDasTarefas(competenciaId: string, tarefas: TarefaSemLinha[], linhas: LinhaDoNegocio[], semTarefa: CustoSemTarefa[] = []) {
@@ -114,10 +124,14 @@ export async function sincronizarDivergenciasDasTarefas(competenciaId: string, t
     return l ? `${l.nome} (${nomeDaUnidade(l.unidade)})` : null;
   };
   // Uma por unidade e conta: os grupos de lançamentos (centro e filial) da conta juntos, com os centros na descrição.
+  // Só a parte das tarefas sem linha na coluna (02/12/2026): o valor e as linhas do grupo nessa proporção.
   const porConta = new Map<string, CustoSemTarefa[]>();
   for (const t of semTarefa) {
+    const parte = t.tarefas.length ? parteDasTarefas(t) : 0;
+    if (Math.abs(t.custo * parte) < CENTAVO) continue;
     const k = `${t.unidade}|${t.reduzido ?? ""}`;
-    porConta.set(k, [...(porConta.get(k) ?? []), t]);
+    const g = { ...t, custo: t.custo * parte, documentos: t.tarefas.reduce((s, x) => s + x.valor, 0), linhas: Object.fromEntries(Object.entries(t.linhas ?? {}).map(([id, v]) => [id, v * parte])) };
+    porConta.set(k, [...(porConta.get(k) ?? []), g]);
   }
   for (const grupos of porConta.values()) {
     const importacaoId = grupos.find((g) => g.importacaoId)?.importacaoId ?? doBalancete?.importacaoId;
@@ -148,9 +162,10 @@ export async function sincronizarDivergenciasDasTarefas(competenciaId: string, t
     const resto = centrosDaConta.slice(CENTROS_NA_DESCRICAO);
     if (resto.length) mostrados.push(`e mais ${resto.length} ${plural(resto.length, "centro", "centros")}: ${reais(resto.reduce((t, x) => t + x.custo, 0))}`);
     const n = centrosDaConta.length;
+    const coluna = COLUNAS_DA_TAREFA.find((x) => x.coluna === grupos[0].coluna)?.rotulo ?? unidade;
     const descricao =
-      `Sem Tarefa em ${unidade} · conta ${reduzido ?? "—"}${c ? ` ${c.descricao}` : ""} · ${n} ${plural(n, "centro de obra", "centros de obra")} sem tarefa com ` +
-      `linha na unidade: o custo foi às linhas pelo Rateio sem Tarefa · ${mostrados.join(" · ")}`;
+      `Sem Tarefa em ${unidade} · conta ${reduzido ?? "—"}${c ? ` ${c.descricao}` : ""} · ${n} ${plural(n, "centro de obra", "centros de obra")} com tarefas sem ` +
+      `linha na coluna ${coluna} (Cadastros Gerais › Linhas › Tarefas): a parte delas foi às linhas pelo Rateio sem Tarefa · ${mostrados.join(" · ")}`;
     const filiais = new Set(grupos.map((g) => g.filial));
     const custo = grupos.reduce((t, g) => t + g.custo, 0);
     juntar({

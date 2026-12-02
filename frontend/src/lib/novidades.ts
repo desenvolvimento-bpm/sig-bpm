@@ -28,14 +28,54 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
-  // 02/12/2026, pedido do Adão ("A Unidade Serviços não aparece no modal das tarefas"): a Filial do Documento e a Unidade no modal Tarefas.
+  // 02/12/2026, pedido do Adão: a Correspondência Tarefa × Linha por coluna (a unidade e o departamento do custo), os Rateios sem Tarefa
+  // só na unidade, a Sem Tarefa só das tarefas sem linha e o extrato das linhas; o centro sem Regra de Rateio segue a conta; a Média de
+  // Referência em fórmula no Exportar das Premissas.
   {
-    publicada: "2026-12-02T16:00",
+    publicada: "2026-12-02T17:40",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
     rota: "/cadastros/linhas",
     itens: [
-      "No modal Tarefas (Correspondência Tarefa × Linha), a coluna Filial passou a se chamar Filial do Documento (a filial do documento no RM, 1 ou 2, ou Qualquer Filial), e a coluna nova Unidade mostra a unidade da linha escolhida. As linhas de Serviços ficam no grupo Serviços da lista Linha (os documentos das obras de Serviços são da filial 1).",
+      "No modal Tarefas (Correspondência Tarefa × Linha), cada tarefa tem uma linha por coluna: Produção (Matriz), Produção (Filial), DVV (Matriz), DVV (Filial), DVV (Serviços) e Serviços. Cada coluna lista só as linhas da unidade dela, e o custo vai à linha da tarefa na coluna dele (os custos de produção na de Produção, as despesas variáveis de venda na de DVV e os custos de serviços na de Serviços): a unidade e a conta do custo não mudam. Em branco, a tarefa não tem linha naquela coluna.",
+      "As tarefas já cadastradas passaram para as colunas da unidade da linha delas, e todas ficaram com a Estrutura nas colunas da Matriz. Preencha as colunas da Filial e de Serviços que faltam.",
+    ],
+  },
+  {
+    publicada: "2026-12-02T17:40",
+    processo: "Cadastros Gerais",
+    tela: "Contábil",
+    rota: "/cadastros/centros-custo",
+    itens: ["O centro de custo sem Regra de Rateio segue a da conta do movimento, como os centros de obra (1.98 e 1.99)."],
+  },
+  {
+    publicada: "2026-12-02T17:40",
+    processo: "Fechamento Mensal",
+    tela: "Linhas",
+    rota: "/competencias/0000-00/linhas",
+    itens: [
+      "Nos centros de obra, os documentos com a tarefa vazia, os lançamentos sem documento e as tarefas sem linha na coluna do custo vão pelo Rateio sem Tarefa da Origem, só entre as linhas da unidade do custo: a soma das linhas continua igual à DRE da unidade.",
+      "A divergência Sem Tarefa passou a apontar só a parte das tarefas sem linha na coluna do custo, que se resolve no modal Tarefas (Cadastros Gerais › Linhas). A tarefa vazia e o lançamento sem documento não geram mais divergência.",
+      "A etapa grava também a origem de cada valor das linhas (a conta, o centro de custo, a filial e o passo), que o Extrato da Linha dos Resultados Empresariais mostra.",
+    ],
+  },
+  {
+    publicada: "2026-12-02T17:40",
+    processo: "Resultados Empresariais",
+    tela: "Resultados",
+    rota: RESULTADOS,
+    itens: [
+      "Na aba Linhas, o valor de um mês (menos os volumes) abre o Extrato da Linha: os movimentos que formaram o valor, por conta, centro de custo e filial, com o passo da etapa Linhas e as tarefas de cada um. Os que vieram pelo Rateio sem Tarefa ficam destacados.",
+      "No alto da aba Linhas, um destaque mostra quanto a linha recebeu no período pelos Rateios sem Tarefa. Um mês gravado antes desta versão mostra o extrato depois que a etapa Linhas dele for gravada de novo.",
+    ],
+  },
+  {
+    publicada: "2026-12-02T17:40",
+    processo: "Cenários Analíticos",
+    tela: "Premissas",
+    rota: "/cenarios/analiticos/0/premissas",
+    itens: [
+      "No Exportar com a referência realizada, a Média de Referência virou uma fórmula: a média do SIG mais o efeito dos meses da referência que você mudar ou preencher na planilha (por exemplo, repetindo o último mês nos meses em branco). Sem mudanças, ela dá a mesma média da tela. Nas premissas de Matriz, Filial e Serviços, cada mês pesa pelo seu denominador, nas colunas novas Base do Peso e Peso, antes da Média; nas demais, cada mês conta igual.",
     ],
   },
   // 02/12/2026, pedido do Adão: as Regras de Rateio unificadas (Paramétrico, Resultados, Fixo e Unidade), a aba Rateios sem Tarefa e a

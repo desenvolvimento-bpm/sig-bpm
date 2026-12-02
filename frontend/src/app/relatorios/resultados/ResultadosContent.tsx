@@ -26,6 +26,7 @@ import { TabelaEstatica, TabelaLarga } from "../components/TabelaLarga";
 import { ExportarImpostos, VisaoImpostos } from "./VisaoImpostos";
 import { ExportarCustosOperacionais, TabelaCustosOperacionais } from "./CustosOperacionais";
 import { PesquisarResultados } from "./PesquisarResultados";
+import { ExtratoDaLinhaDialog } from "./ExtratoDaLinhaDialog";
 import {
   formato,
   mensagemDeErro,
@@ -158,6 +159,7 @@ export function TabelaResultados({
   recolheTodosOsMeses = false,
   acaoDaLinha,
   semUnitario = false,
+  aoAbrirMes,
 }: {
   dados: Resultados;
   titulo: string;
@@ -215,6 +217,8 @@ export function TabelaResultados({
   acaoDaLinha?: (l: LinhaResultado) => ReactNode;
   /** Sem as colunas R$/m³ (27/11/2026: o Consolidado e os Centros de Custo dos Resultados dos cenários, pedido do Adão). */
   semUnitario?: boolean;
+  /** O valor de um mês abre uma consulta própria (02/12/2026: o extrato da aba Linhas), no lugar do extrato da DRE. */
+  aoAbrirMes?: (l: LinhaResultado, mes: MesRelatorio) => void;
 }) {
   // Sem o primeiro total da ROL (21/10/2026): ele repete o segundo (depois da receita bruta e dos impostos). Nas visões
   // com um só (Despesas, Extra-Operacional, RN e Leben, a ROL do Consolidado no topo), ele fica.
@@ -487,12 +491,14 @@ export function TabelaResultados({
                   // Na edição, o valor de uma conta abre a edição dele; o marcado (conta e mês) fica contornado.
                   const editaMes = !!edicao && edicao.editavel(l);
                   const marcado = editaMes && edicao!.linhasMarcadas.has(l.codigo) && edicao!.mesesMarcados.has(i);
+                  // O extrato da aba Linhas (02/12/2026): o valor de um mês fechado abre os movimentos dele (os volumes, não).
+                  const abreExtrato = !!aoAbrirMes && !editaMes && !abreMes && m.apurado && c.valor !== null && !/^[PS](\.|$)/.test(l.codigo);
                   return (
                     <Fragment key={i}>
                       <td
-                        className={`${td} border-l border-gray-100 ${fundo} ${abreMes || editaMes ? "cursor-pointer hover:bg-gray-100" : ""} ${marcado ? "shadow-[inset_0_0_0_2px_rgba(0,0,0,0.55)]" : ""}`}
-                        onClick={editaMes ? () => edicao!.onCelula(l, i) : abreMes ? () => setConsulta({ linha: l, mes: m }) : undefined}
-                        title={editaMes ? `Editar ${m.rotulo}` : abreMes ? dica(m) : undefined}
+                        className={`${td} border-l border-gray-100 ${fundo} ${abreMes || editaMes || abreExtrato ? "cursor-pointer hover:bg-gray-100" : ""} ${marcado ? "shadow-[inset_0_0_0_2px_rgba(0,0,0,0.55)]" : ""}`}
+                        onClick={editaMes ? () => edicao!.onCelula(l, i) : abreMes ? () => setConsulta({ linha: l, mes: m }) : abreExtrato ? () => aoAbrirMes!(l, m) : undefined}
+                        title={editaMes ? `Editar ${m.rotulo}` : abreMes ? dica(m) : abreExtrato ? `Extrato de ${m.rotulo}` : undefined}
                       >
                         {valorDa(l, c)}
                       </td>
@@ -732,6 +738,10 @@ export function PainelDeLinhas({
 }) {
   const unidades = [...new Set(linhas.map((l) => l.unidade))];
   const escolhidaAgora = linhas.find((l) => l.id === id);
+  // O extrato de um valor (02/12/2026, pedido do Adão): o item (ou o total) e o mês clicados.
+  const [extrato, setExtrato] = useState<{ linha: LinhaResultado; mes: MesRelatorio } | null>(null);
+  const recebido = !rateios && linha.data ? (linha.data.rateioSemTarefa ?? 0) : 0;
+  const semExtrato = !rateios && linha.data ? (linha.data.mesesSemExtrato ?? []) : [];
   return (
       <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
         <div className="rounded-sm border border-gray-200 bg-white">
@@ -766,17 +776,46 @@ export function PainelDeLinhas({
           ) : linha.isPending || !escolhidaAgora ? (
             <Carregando />
           ) : (
-            <TabelaResultados
-              key={`${id}-${rateios}`}
-              dados={linha.data}
-              titulo={rateios ? `Rateios das Linhas · ${escolhidaAgora.nome}` : `${escolhidaAgora.nome} · ${escolhidaAgora.nomeUnidade}`}
-              visao={{ unidade: escolhidaAgora.unidade }}
-              nomeVisao={escolhidaAgora.nome}
-              consultas={false}
-              soOMes={soOMes}
-            />
+            <div className="space-y-4">
+              {/* O que a linha recebeu pelos Rateios sem Tarefa (02/12/2026, pedido do Adão), em destaque. */}
+              {!rateios && Math.abs(recebido) >= 0.005 ? (
+                <div className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
+                  <p className="font-medium text-gray-900">Rateios sem Tarefa</p>
+                  <p className="mt-1">
+                    {soOMes ? "No mês" : "No período"}, {escolhidaAgora.nome} recebeu{" "}
+                    <span className="font-semibold text-gray-900">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(recebido)}</span> pelos
+                    Rateios sem Tarefa: os custos dos centros de obra sem tarefa com linha na coluna do custo (os documentos com a tarefa vazia, os lançamentos
+                    sem documento e as tarefas sem linha), divididos entre as linhas da unidade pela regra da Origem (Cadastros Gerais › Controladoria ›
+                    Rateios sem Tarefa). O valor de cada mês abre o extrato, com esses movimentos destacados.
+                    {semExtrato.length ? ` ${semExtrato.join(", ")} ${semExtrato.length === 1 ? "foi gravado" : "foram gravados"} antes do extrato e ${semExtrato.length === 1 ? "fica" : "ficam"} fora do total.` : ""}
+                  </p>
+                </div>
+              ) : null}
+              <TabelaResultados
+                key={`${id}-${rateios}`}
+                dados={linha.data}
+                titulo={rateios ? `Rateios das Linhas · ${escolhidaAgora.nome}` : `${escolhidaAgora.nome} · ${escolhidaAgora.nomeUnidade}`}
+                visao={{ unidade: escolhidaAgora.unidade }}
+                nomeVisao={escolhidaAgora.nome}
+                consultas={false}
+                soOMes={soOMes}
+                aoAbrirMes={rateios ? undefined : (l, m) => setExtrato({ linha: l, mes: m })}
+              />
+            </div>
           )}
         </div>
+        {extrato && escolhidaAgora && linha.data ? (
+          <ExtratoDaLinhaDialog
+            ano={linha.data.ano}
+            mes={extrato.mes.mes}
+            rotuloDoMes={extrato.mes.rotulo}
+            linhaId={escolhidaAgora.id}
+            nomeDaLinha={escolhidaAgora.nome}
+            codigo={extrato.linha.codigo}
+            descricao={extrato.linha.descricao}
+            onFechar={() => setExtrato(null)}
+          />
+        ) : null}
       </div>
   );
 }
@@ -970,8 +1009,10 @@ export function ResultadosContent() {
             <li>
               Em Linhas, a DRE de cada linha de produto e de obra, da receita à Margem de Contribuição, com o % e o R$/m³ da unidade dela. A lista traz só as
               linhas das unidades (Matriz, Filial e Serviços) que o seu perfil lê. Os valores são os gravados na etapa Linhas do Fechamento Mensal; uma
-              competência fechada antes da etapa aparece sem valor até alguém gravar as linhas dela lá. Os valores não abrem os lançamentos, e quem tem recorte
-              por departamento ou por centro de custo não vê a aba.
+              competência fechada antes da etapa aparece sem valor até alguém gravar as linhas dela lá. O valor de um mês (menos os volumes) abre o Extrato
+              da Linha: os movimentos que o formaram, por conta, centro de custo e filial, com o passo de cada um, e os do Rateio sem Tarefa destacados. No
+              alto, em destaque, quanto a linha recebeu no período pelos Rateios sem Tarefa. Quem tem recorte por departamento ou por centro de custo não vê a
+              aba.
             </li>
             <li>
               Em Sem Centros de Custo, os lançamentos do balancete que deveriam ter um centro de custo e não têm um do cadastro, pela regra da
@@ -1116,13 +1157,14 @@ export function ResultadosContent() {
               com as medições dela, e a Montagem, com o resto (a diferença entre o balancete e as medições).
             </p>
             <p>
-              Nos custos, cada lançamento vai às linhas da unidade dele por esta ordem: a tarefa das requisições e das notas fiscais (Cadastros Gerais ›
-              Controladoria › Linhas › Tarefas); no resto, a Regra de Rateio do centro de custo; nos centros de obra, o Rateio sem Tarefa da Origem
-              (Produção, Serviços ou Despesas); a Regra de Rateio da conta e, por último, o volume da unidade. As regras ficam em Cadastros Gerais ›
-              Controladoria › Regras de Rateio e Rateios sem Tarefa. O custo de um centro de obra sem tarefa com linha na unidade (os documentos com a
-              tarefa vazia ou com tarefa sem linha, ou o lançamento sem documento no mês) vai pelo Rateio sem Tarefa da Origem dele: essa parte é a Sem
-              Tarefa, que a etapa Divergências do Fechamento Mensal aponta, uma por unidade e conta, com os centros de obra, os motivos e as linhas a que o
-              custo foi.
+              Nos custos, cada lançamento vai às linhas da unidade dele por esta ordem: a tarefa das requisições e das notas fiscais, pela linha da coluna
+              do custo (Cadastros Gerais › Controladoria › Linhas › Tarefas: Produção, DVV ou Serviços, de cada unidade); no resto, a Regra de Rateio do
+              centro de custo; nos centros de obra, o Rateio sem Tarefa da Origem (Produção, Serviços ou Despesas); a Regra de Rateio da conta e, por
+              último, o volume da unidade. As regras ficam em Cadastros Gerais › Controladoria › Regras de Rateio e Rateios sem Tarefa. O custo de um
+              centro de obra sem tarefa com linha na coluna (os documentos com a tarefa vazia ou com tarefa sem linha, ou o lançamento sem documento no
+              mês) vai pelo Rateio sem Tarefa da Origem dele, só entre as linhas da unidade: a soma das linhas continua a DRE da unidade. A parte das
+              tarefas sem linha é a Sem Tarefa que a etapa Divergências do Fechamento Mensal aponta (uma por unidade e conta); o total que cada linha
+              recebeu pelos Rateios sem Tarefa aparece em destaque na aba Linhas.
             </p>
             <p>
               Em Impostos (os Créditos de Impostos), em cada unidade (Matriz e Filial), as contas de Matérias Primas, de Gastos Gerais Variáveis da Produção e o

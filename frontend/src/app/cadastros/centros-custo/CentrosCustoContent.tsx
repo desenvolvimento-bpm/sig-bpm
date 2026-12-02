@@ -62,7 +62,8 @@ export function CentrosCustoContent() {
           <li>
             A Regra de Rateio do centro (na edição) diz para onde vai o custo dele na DRE — a unidade e a aba — e, nos Resultados por Linha, como chega
             às linhas depois da tarefa (Paramétrico, Resultados, Fixo ou Unidade). As regras ficam em Cadastros Gerais › Controladoria › Regras de
-            Rateio; a lista da edição traz as que a DRE divide entre as unidades.
+            Rateio; a lista da edição traz as que a DRE divide entre as unidades. O centro sem Regra de Rateio segue a da conta do movimento, como
+            os centros de obra (1.98 e 1.99).
           </li>
           <li>
             “Recarregar da Planilha” mostra o que muda em relação ao arquivo enviado antes de gravar. O que impede a recarga (uma linha da DRE em uso que
