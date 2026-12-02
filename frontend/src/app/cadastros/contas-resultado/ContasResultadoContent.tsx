@@ -38,7 +38,7 @@ const COLUNAS: Coluna<ContaResultado>[] = [
     // traço das sintéticas, filtra por "Sem Resultado" (13/11/2026).
     valor: (c) => c.linhaDRE?.descricao ?? (c.semResultado ? "Sem Resultado" : c.tipoConta === "ANALITICA" ? "sem destino" : null),
   },
-  { chave: "balde", rotulo: "Balde", valor: (c) => c.balde },
+  { chave: "rateio", rotulo: "Regra de Rateio", valor: (c) => c.rateio ?? c.balde },
 ];
 const EDITAR: Coluna<ContaResultado> = { chave: "editar", rotulo: "", semFiltro: true, classe: "w-12" };
 
@@ -79,9 +79,11 @@ export function ContasResultadoContent() {
             na DRE; o filtro da coluna a acha por “Sem Resultado”.
           </li>
           <li>
-            A gravação é recusada quando nenhuma aba de resultado lê a combinação da Linha do DRE com o Rateio: os lançamentos que seguem o rateio da conta
-            (de obras, de centros fora do cadastro e sem centro) ficariam fora do resultado, com a pendência Sem Aba de Resultado. O aviso lista as combinações
-            que alguma aba lê, com as abas de cada uma; “Usar” põe a escolhida no formulário, para conferir e gravar.
+            A Regra de Rateio da conta (na edição) vale para os movimentos sem centro de custo do cadastro (de obras, de centros fora do cadastro e sem
+            centro): o destino na DRE e, nos Resultados por Linha, como chegam às linhas depois da tarefa e, nas obras, do Rateio sem Tarefa. A gravação é
+            recusada quando nenhuma aba de resultado lê a combinação da Linha do DRE com o destino da regra: esses lançamentos ficariam fora do resultado,
+            com a pendência Sem Aba de Resultado. O aviso lista as combinações que alguma aba lê, com as abas de cada uma; “Usar” põe a escolhida no
+            formulário, para conferir e gravar.
           </li>
           <li>Ao gravar, as competências ainda não apuradas são reclassificadas; as apuradas só mudam se forem reapuradas.</li>
           <li>
@@ -123,7 +125,7 @@ export function ContasResultadoContent() {
           "Descrição",
           "Tipo",
           "Destino na DRE",
-          "Balde",
+          "Regra de Rateio",
           ...edicao.colunaEditar,
         ]}
         renderRow={(item) => {
@@ -163,7 +165,7 @@ export function ContasResultadoContent() {
                 )}
               </td>
               <td className="px-4 py-3 text-sm">
-                <BaldeBadge balde={item.balde} />
+                {item.rateio ?? <BaldeBadge balde={item.balde} />}
               </td>
               {edicao.pode ? <td className="w-12 px-2 py-3">{edicao.botaoEditar(item.id)}</td> : null}
             </tr>

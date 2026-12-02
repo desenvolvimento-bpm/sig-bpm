@@ -28,6 +28,30 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 02/12/2026, pedido do Adão: as Regras de Rateio unificadas (Paramétrico, Resultados, Fixo e Unidade), a aba Rateios sem Tarefa e a
+  // etapa Linhas pela ordem nova (a tarefa, a regra do centro, o Rateio sem Tarefa nas obras, a regra da conta).
+  {
+    publicada: "2026-12-02T13:50",
+    processo: "Cadastros Gerais",
+    tela: "Controladoria",
+    rota: "/cadastros/regras-rateio",
+    itens: [
+      "A aba Regras de Rateio junta as regras de rateio e os destinos dos centros de custo e das contas numa lista só. Cada regra tem o Rótulo, o Tipo e a vigência (MM/AAAA), num modal novo: Paramétrico (Unidade, Chave e Destino: as unidades e as linhas pelo volume da chave), Resultados (pela Receita Bruta ou Líquida de cada unidade e linha), Fixo (o percentual de cada unidade e, nas unidades com linhas, o de cada linha) ou Unidade (a unidade da filial do movimento e, nas linhas, a tarefa).",
+      "Nova aba Rateios sem Tarefa, depois de Regras de Rateio: as regras dos movimentos dos centros de obra sem tarefa, pela Origem (Produção, Serviços ou Despesas), com os mesmos tipos.",
+      "Os centros de custo e as contas de resultado escolhem a Regra de Rateio deles (o campo e a coluna Regra de Rateio, nos cadastros dos centros e das contas).",
+    ],
+  },
+  {
+    publicada: "2026-12-02T13:50",
+    processo: "Fechamento Mensal",
+    tela: "Linhas",
+    rota: "/competencias/0000-00/linhas",
+    itens: [
+      "Depois da tarefa, os custos vão às linhas pela Regra de Rateio do centro de custo; nos centros de obra, pelo Rateio sem Tarefa da Origem; depois, pela Regra de Rateio da conta; e, por último, pelo volume da unidade. A Origem dos Valores mostra esses passos.",
+      "No Realizado por Obra, só a parte dos centros de obra que foi pela tarefa é direta na obra. O que foi pelas regras vai às obras da linha pelos volumes delas (a obra sem movimento na linha não recebe).",
+      "O custo dos centros de obra que foi pelo Rateio sem Tarefa vira um aviso da etapa Divergências, a Sem Tarefa: um por unidade e conta, com os centros de obra, os motivos e as linhas a que o custo foi. O aviso não impede o fechamento.",
+    ],
+  },
   // 01/12/2026, pedido do Adão (regras do TI, Eduardo): a integração com a Ferramenta de Planejamento (o Resultado Vendido).
   {
     publicada: "2026-12-01T17:00",
@@ -50,43 +74,15 @@ export const NOVIDADES: Novidade[] = [
       "O Histórico (aba Alterações) mostra de qual simulação vieram os valores (o nome, o id, o ano e quando ela foi salva e calculada na Ferramenta).",
     ],
   },
-  // 01/12/2026, pedidos do Adão: os Resultados por Linha (os departamentos de Serviços, a receita de montagem, uma linha por unidade
-  // nas tarefas, a Sem Tarefa e as divergências) e a armadura da Fundação nos analíticos.
+  // 01/12/2026, pedidos do Adão: a receita de montagem nas linhas de Serviços e a armadura da Fundação nos analíticos.
   {
     publicada: "2026-12-01T15:30",
     processo: "Fechamento Mensal",
     tela: "Linhas",
     rota: "/competencias/0000-00/linhas",
     itens: [
-      "Em Serviços, cada custo vai só às linhas do departamento dele: os Custos de Serviços: Montagem (CSM) às linhas de montagem (Montagem e Vedação) e os Custos de Serviços: Complementares (CSC) às complementares (Fundação, Capeamento, Metálica, Telhamento, Turn-Key e Outros). Assim, as linhas de montagem somam a CSM, e as complementares, a CSC.",
       "Na receita de montagem de Serviços, a Vedação fica com as medições dela, e a Montagem, com o resto da conta (inclusive a diferença entre o balancete e as medições).",
-      "O custo vai à linha da tarefa na unidade dele: a mesma tarefa pode ter uma linha em cada unidade. A tarefa vazia e a tarefa sem linha na unidade seguem a ordem da Alocação nas Linhas.",
-      "Nova Sem Tarefa em cada unidade (Sem Tarefa (Matriz), Sem Tarefa (Filial) e Sem Tarefa (Serviços)): o custo de um centro de obra sem tarefa com linha na unidade, num mês sem atividade da obra nas linhas, vai para ela, e não mais pela atividade da obra no exercício. Ela aparece na lista, depois das linhas de cada unidade, numa coluna nova da tabela de conferência e na Origem dos Valores.",
     ],
-  },
-  {
-    publicada: "2026-12-01T15:30",
-    processo: "Fechamento Mensal",
-    tela: "Divergências",
-    rota: "/competencias/0000-00/divergencias",
-    itens: [
-      "Novo tipo Sem Tarefa: uma divergência por unidade e conta com o custo que foi para a Sem Tarefa, com os centros de obra, o motivo de cada um (a tarefa sem linha, a tarefa vazia ou o lançamento sem documento no mês) e o valor. A cada apuração ela é atualizada.",
-      "Novo tipo Tarefa sem linha: a tarefa preenchida nos documentos, sem linha na unidade do custo, quando nenhuma regra levou a parte dela (ela foi pelo volume da unidade ou ficou Sem Linha).",
-    ],
-  },
-  {
-    publicada: "2026-12-01T15:30",
-    processo: "Cadastros Gerais",
-    tela: "Controladoria",
-    rota: "/cadastros/linhas",
-    itens: ["Na Correspondência Tarefa × Linha, a mesma tarefa, na mesma filial, pode ter uma linha em cada unidade (nunca duas da mesma unidade)."],
-  },
-  {
-    publicada: "2026-12-01T15:30",
-    processo: "Resultados Empresariais",
-    tela: "Resultados",
-    rota: RESULTADOS,
-    itens: ["Na aba Linhas (e no Exportar), a Sem Tarefa de cada unidade aparece depois das linhas dela quando tem valor no período."],
   },
   {
     publicada: "2026-12-01T15:30",
@@ -95,7 +91,7 @@ export const NOVIDADES: Novidade[] = [
     rota: "/cenarios/analiticos/0/premissas",
     itens: [
       "A Fundação tem a premissa Armadura (Interno) Unit. (kg/m³): o Aço CA das estacas e dos blocos, na base do rateio de Armadura.",
-      "Na referência realizada, a receita de montagem segue os Resultados por Linha: a Vedação com as medições dela e a Montagem com o resto da conta; a tarefa vai primeiro à linha da unidade do documento. Vale para a Referência carregada a partir de agora (Configurações / Referência).",
+      "Na referência realizada, a receita de montagem segue os Resultados por Linha: a Vedação com as medições dela e a Montagem com o resto da conta. Vale para a Referência carregada a partir de agora (Configurações / Referência).",
     ],
   },
   // 30/11/2026, pedido do Adão: a referência do frete pela expedição (Matriz e Filial) e pela demanda (Serviços).

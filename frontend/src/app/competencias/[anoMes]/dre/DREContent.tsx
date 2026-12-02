@@ -564,7 +564,7 @@ export function DREContent() {
             <li>
               “Regras de Rateio”, no canto de baixo do extrato, mostra as regras de rateio vigentes no mês: em cada chave (Projeto, Produção,
               Metalurgia, Armadura e Acompanhamento), como o valor se divide entre as unidades, com um card por destino (o percentual do mês e o volume);
-              e os baldes diretos, que não se dividem.
+              e os rateios diretos, que não se dividem.
             </li>
             <li>
               “Exportar”, no pé do extrato, baixa um Excel com a aba Movimentações (os lançamentos do extrato, por bloco, com o valor e a parcela na
@@ -583,7 +583,7 @@ export function DREContent() {
               conta é obrigatória. “Contestar Anteriores” e “Contestar Posteriores” levam junto os movimentos do
               mesmo fornecedor, conta e centro de custo nas competências anteriores e nas seguintes, com o total que muda. O movimento com uma contestação
               em andamento mostra o número e a situação dela; o que chega à linha pelo rateio de outra (como os da Metalurgia nas linhas de Serviços)
-              mostra “Rateio”: contesta-se na linha de origem. A lupa ao lado de cada campo abre a lista inteira — os centros de custo (o departamento, a atribuição e o balde) e as Contas de Resultado (a linha e o grupo da DRE, o departamento, a atribuição e o balde) —, e clicar num item o escolhe. No canto de baixo do modal, “Regras de Rateio” mostra as regras vigentes no mês do movimento: como cada balde se divide entre as unidades.
+              mostra “Rateio”: contesta-se na linha de origem. A lupa ao lado de cada campo abre a lista inteira — os centros de custo (o departamento, a atribuição e o rateio) e as Contas de Resultado (a linha e o grupo da DRE, o departamento, a atribuição e o rateio) —, e clicar num item o escolhe. No canto de baixo do modal, “Regras de Rateio” mostra as regras vigentes no mês do movimento: como cada rateio se divide entre as unidades.
             </li>
             <li>
               Os lançamentos de rateio das contestações de competências fechadas (Lançamentos / Contestações) entram no extrato em blocos à parte,
@@ -646,9 +646,9 @@ export function DREContent() {
               Consolidado; em cada obra, a receita (a ROB nas receitas e nos impostos, a ROL no resto) e os volumes da própria obra.
             </p>
             <p>
-              O RN soma os lançamentos manuais do balde RN: as Assessorias e Consultorias das Despesas Administrativas (DA), o imposto de renda e a
+              O RN soma os lançamentos manuais do rateio RN: as Assessorias e Consultorias das Despesas Administrativas (DA), o imposto de renda e a
               contribuição social (DML) e as receitas e despesas financeiras. A Leben é uma cópia do RN: as mesmas contas, com os lançamentos manuais do
-              balde LEBEN. Cada unidade mostra as linhas que a Estrutura da DRE dá a ela; no mês apurado, a linha sem valor apurado aparece com zero.
+              rateio LEBEN. Cada unidade mostra as linhas que a Estrutura da DRE dá a ela; no mês apurado, a linha sem valor apurado aparece com zero.
             </p>
             <p>
               Em Impostos, os créditos de impostos do mês em cada unidade (Matriz e Filial): o Creditado e o Estornado das contas de Matérias Primas, de

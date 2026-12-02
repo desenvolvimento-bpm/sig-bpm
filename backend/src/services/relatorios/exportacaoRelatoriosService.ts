@@ -147,8 +147,7 @@ async function blocos(ano: number, ate: number | undefined, escopo: EscopoResult
     const r: Bloco[] = [];
     for (const id of ids) {
       const dados = await resultadosLinhaService.linha(ano, ate, id, escopo.rateios, escopo.unidades);
-      // A Sem Tarefa (01/12/2026) já traz a unidade no nome.
-      const nome = dados.linha.codigo === "SEM_TAREFA" ? dados.linha.nome : `${dados.linha.nome} (${dados.linha.nomeUnidade})`;
+      const nome = `${dados.linha.nome} (${dados.linha.nomeUnidade})`;
       r.push({ nome, titulo: escopo.rateios ? `Rateios das Linhas · ${nome}` : `Linha ${nome}`, dados, detalhe: null });
     }
     return r;

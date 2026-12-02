@@ -80,7 +80,7 @@ export function RedistribuicoesContent() {
           </li>
           <li>
             Em Redistribuir Para, adicione os centros de custo (digite o código ou o nome, ou use a lupa para ver a lista dos centros, com o
-            departamento, o grupo, a atribuição e o balde), a Conta da DRE de cada um e o percentual: a Soma mostra o total, e a gravação fica
+            departamento, o grupo, a atribuição e o rateio), a Conta da DRE de cada um e o percentual: a Soma mostra o total, e a gravação fica
             bloqueada enquanto ela não der 100%. Preencha a vigência em MM/AAAA (o mês do início e, se houver, o do fim): digite o mês ou escolha
             no calendário do campo, com o ano nas setas e os doze meses.
           </li>

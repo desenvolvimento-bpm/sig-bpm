@@ -622,7 +622,7 @@ export function RedistribuicaoDialog({
         {consulta?.tipo === "centros" ? (
           <CentrosDeCustoDialog
             centros={opcoes.centros}
-            descricao="Clique num centro para escolhê-lo nesta linha de Redistribuir Para. São os centros de custo ativos, com o departamento, o grupo, a atribuição e o balde."
+            descricao="Clique num centro para escolhê-lo nesta linha de Redistribuir Para. São os centros de custo ativos, com o departamento, o grupo, a atribuição e o rateio."
             onEscolher={(c) => {
               escolherCentro(consulta.linha, c.id);
               setConsulta(null);

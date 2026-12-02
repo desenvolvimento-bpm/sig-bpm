@@ -396,6 +396,7 @@ model Linha {
   resultados              ResultadoLinha[]
   resultadosObras         ResultadoObra[]
   rateiosFixos            RegraRateioLinha[]
+  itensDosRateios         RateioItem[]
 
   @@unique([tipo, codigo])
   @@index([tipo, ordem])
@@ -416,6 +417,7 @@ model UnidadeNegocio {
 
   centrosCusto   CentroCusto[]
   regrasRateio   RegraRateio[]
+  itensDosRateios RateioItem[]
   colaboradoresIniciais ColaboradorCargaInicial[]
   lotacaoDosCenarios    CenarioLotacao[]
   /// As cópias da unidade nos cenários analíticos e a unidade dedicada das cópias dos centros (20/11/2026).
@@ -495,10 +497,14 @@ model CentroCusto {
   criadoEm          DateTime        @default(now()) @map("criado_em")
   atualizadoEm      DateTime        @updatedAt @map("atualizado_em")
 
+  /// O destino na DRE (a unidade e a aba), sempre o do Rateio do centro (01/12/2026: copiado dele ao gravar o centro).
   balde      BaldeAlocacao? @map("balde")
   unidadeNegocioId String?      @map("unidade_negocio_id")
+  /// A Regra de Rateio do centro (02/12/2026): o destino na DRE (o balde, o dela) e como o custo chega às linhas.
+  rateioId   String?        @map("rateio_id")
 
   unidadeNegocio UnidadeNegocio? @relation(fields: [unidadeNegocioId], references: [id])
+  rateio         Rateio?         @relation(fields: [rateioId], references: [id], onDelete: Restrict)
 
   lancamentosContabeis LancamentoContabil[]
   lancamentosManuais   LancamentoManual[]
@@ -522,6 +528,7 @@ model CentroCusto {
 
   @@index([nomeControladoria])
   @@index([balde])
+  @@index([rateioId])
   @@map("centros_custo")
 }
 
@@ -551,6 +558,9 @@ model ContaResultado {
   /// Sem Resultado (13/11/2026, pedido do Adão): a conta não vai à DRE (a opção da Linha da DRE no cadastro); os movimentos
   /// dela ficam fora do resultado e não viram pendência na classificação. Sem linha da DRE.
   semResultado Boolean @default(false) @map("sem_resultado")
+  /// A Regra de Rateio da conta (02/12/2026): a dos movimentos sem centro do cadastro; o balde é o dela.
+  rateioId     String? @map("rateio_id")
+  rateio       Rateio? @relation(fields: [rateioId], references: [id], onDelete: Restrict)
 
   linhaDRE LinhaDRE? @relation(fields: [linhaDREId], references: [id])
 
@@ -665,6 +675,9 @@ model RegraRateio {
   atualizadoEm     DateTime    @updatedAt @map("atualizado_em")
 
   unidadeDestino UnidadeNegocio @relation(fields: [unidadeDestinoId], references: [id])
+  /// A Regra de Rateio da chave (02/12/2026) de que esta linha é item.
+  rateioId       String?        @map("rateio_id")
+  rateio         Rateio?        @relation(fields: [rateioId], references: [id], onDelete: Restrict)
 
   volumesOperacionais VolumeOperacional[]
   linhas              RegraRateioLinha[]
@@ -797,8 +810,8 @@ enum TipoDivergencia {
   /// Os documentos (requisições e notas fiscais) com uma tarefa sem linha na unidade do custo e sem regra (01/12/2026), na etapa
   /// Linhas: o custo foi pelo volume da unidade ou ficou Sem Linha.
   TAREFA
-  /// O custo de um centro de obra que foi para a Sem Tarefa da unidade na etapa Linhas (01/12/2026): sem tarefa com linha na
-  /// unidade e sem atividade da obra nas linhas no mês. Um por grupo de lançamentos (a conta, o centro e a filial).
+  /// O custo de centros de obra que, na etapa Linhas (01/12/2026), foi às linhas pela atividade da obra no exercício: sem tarefa
+  /// com linha na unidade e sem atividade da obra nas linhas no mês. Uma por unidade e conta, com os centros na descrição.
   SEM_TAREFA
 }
 
@@ -1952,9 +1965,8 @@ model ResultadoLinha {
   /// DECIMAL: a parte do valor que veio dos centros de obra (direta nas obras); o resto é o que a aba Rateios por Obras
   /// leva às obras.
   naObra        Decimal @default(0) @map("na_obra")
-  /// Com a linha nula, a Sem Tarefa da unidade (01/12/2026, pedido do Adão): o custo de um centro de obra sem tarefa com linha
-  /// na unidade (a tarefa vazia, a sem linha ou sem documento) cuja obra não teve atividade nas linhas no mês (iria pela obra
-  /// no exercício). Falso com a linha nula: a Sem Linha.
+  /// Sem uso, sempre falso (01/12/2026: a Sem Tarefa ficou só nas Divergências; a coluna fica para a versão no ar durante a
+  /// publicação, que ainda a lê).
   semTarefa     Boolean @default(false) @map("sem_tarefa")
 
   competencia Competencia @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
@@ -1984,7 +1996,7 @@ model ResultadoObra {
   valor         Decimal
   /// DECIMAL: a parte direta do valor (a receita, os centros de obra e os volumes); o resto é o rateio.
   direto        Decimal @default(0)
-  /// Com a linha nula, a Sem Tarefa da unidade (01/12/2026), como em ResultadoLinha; falso, a Sem Linha.
+  /// Sem uso, sempre falso, como em ResultadoLinha.
   semTarefa     Boolean @default(false) @map("sem_tarefa")
 
   competencia Competencia @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
@@ -2867,6 +2879,102 @@ model CorrespondenciaTarefa {
   @@map("correspondencias_tarefas")
 }
 
+/// O tipo de uma Regra de Rateio (02/12/2026, pedido do Adão): Paramétrico (as linhas Unidade, Chave e Destino: a parte de cada
+/// unidade e de cada linha pelo volume da chave no mês), Resultados (pela Receita Bruta ou Líquida de cada unidade e linha), Fixo
+/// (os percentuais digitados das unidades e das linhas) e Unidade (a unidade pela filial do movimento; as linhas, pela tarefa).
+enum TipoRateio {
+  PARAMETRICO
+  RESULTADOS
+  FIXO
+  UNIDADE
+}
+
+/// A aba da regra (02/12/2026): Regras de Rateio (GERAL: as dos centros de custo e das contas) ou Rateios sem Tarefa (os
+/// movimentos dos centros de obra sem tarefa, pela Origem).
+enum EscopoRateio {
+  GERAL
+  SEM_TAREFA
+}
+
+/// A Origem de um Rateio sem Tarefa (02/12/2026): os custos de produção (Matriz e Filial), os de serviços (Serviços) e as
+/// despesas variáveis de venda.
+enum OrigemRateio {
+  PRODUCAO
+  SERVICOS
+  DESPESAS
+}
+
+/// O Resultado das regras do tipo Resultados (02/12/2026).
+enum ResultadoRateio {
+  RECEITA_BRUTA
+  RECEITA_LIQUIDA
+}
+
+/// As Regras de Rateio (02/12/2026, pedido do Adão: os Rateios de 01/12 e as Regras de Rateio numa só, na aba Regras de Rateio;
+/// e a aba Rateios sem Tarefa). Cada regra tem o Rótulo (`nome`), o Tipo, a vigência e os itens dele. O centro de custo e a conta
+/// apontam a regra deles (rateioId); os centros de obra sem tarefa seguem a da Origem. A etapa Linhas leva às linhas, depois da
+/// tarefa, o que a regra do centro, a sem tarefa (nos centros de obra) e a da conta dizem, nesta ordem.
+///
+/// A DRE por unidade segue o `balde`, derivado dos itens ao gravar: o de uma unidade só (Matriz, Filial, Montagem ou Complementar
+/// de Serviços, Despesas, Extra-Operacional, RN ou Leben), UNIDADE no tipo Unidade, ou a `chave` nas regras das cinco chaves de
+/// sempre — cujos itens são as regras_rateio dela (RegraRateio.rateioId), com o retrato dos volumes e os cenários de antes. Nulo,
+/// a DRE ainda não divide a regra entre as unidades (várias unidades sem chave, Resultados): centros e contas não a escolhem.
+model Rateio {
+  id             String           @id @default(uuid())
+  /// O Rótulo.
+  nome           String
+  escopo         EscopoRateio     @default(GERAL)
+  tipo           TipoRateio       @default(PARAMETRICO)
+  /// Só nos Rateios sem Tarefa.
+  origem         OrigemRateio?
+  /// Só no tipo Resultados.
+  resultado      ResultadoRateio?
+  /// As regras das chaves de rateio (PROJETO, PRODUCAO, METALURGIA, ARMADURA, ACOMPANHAMENTO): os itens são as regras_rateio
+  /// delas. Os centros e as contas de uma chave seguem, em cada mês, a regra da chave vigente nele.
+  chave          BaldeAlocacao?
+  /// O destino na DRE dos centros e das contas da regra (derivado dos itens).
+  balde          BaldeAlocacao?
+  vigenciaInicio DateTime         @map("vigencia_inicio")
+  vigenciaFim    DateTime?        @map("vigencia_fim")
+  ativo          Boolean          @default(true)
+  ordem          Int              @default(0)
+  criadoEm       DateTime         @default(now()) @map("criado_em")
+  atualizadoEm   DateTime         @updatedAt @map("atualizado_em")
+
+  itens   RateioItem[]
+  regras  RegraRateio[]
+  centros CentroCusto[]
+  contas  ContaResultado[]
+
+  @@unique([escopo, nome])
+  @@index([chave])
+  @@map("rateios")
+}
+
+/// Os itens de uma Regra de Rateio sem chave (02/12/2026). Paramétrico: a unidade, a chave e o destino (a linha dos Totais das
+/// Listas); Fixo: a unidade com o percentual dela (sem a linha) e as linhas da unidade com o percentual de cada uma dentro da
+/// unidade (com a linha). As regras das chaves guardam os itens em regras_rateio.
+model RateioItem {
+  id               String         @id @default(uuid())
+  rateioId         String         @map("rateio_id")
+  unidadeNegocioId String         @map("unidade_negocio_id")
+  chave            BaldeAlocacao?
+  origemDoVolume   String?        @map("origem_do_volume")
+  linhaId          String?        @map("linha_id")
+  /// DECIMAL (0 a 1): o da unidade, ou o da linha dentro da unidade.
+  percentual       Decimal?
+  ordem            Int            @default(0)
+
+  rateio         Rateio         @relation(fields: [rateioId], references: [id], onDelete: Cascade)
+  unidadeNegocio UnidadeNegocio @relation(fields: [unidadeNegocioId], references: [id], onDelete: Restrict)
+  linha          Linha?         @relation(fields: [linhaId], references: [id], onDelete: Restrict)
+
+  @@index([rateioId])
+  @@index([linhaId])
+  @@map("rateios_itens")
+}
+
+/// Sem uso desde 01/12/2026 (os Rateios a substituíram; os registros ficam de histórico).
 /// A Alocação nas Linhas (26/10/2026, pedido do Adão; Cadastros da Controladoria › Controladoria): como os custos sem
 /// tarefa chegam às linhas nos Resultados por Linha. Cada regra tem uma origem — um centro de custo (CENTRO) ou o balde
 /// dos centros sem regra própria (RATEIO) — e um destino — uma linha, com 100% (LINHA), ou uma base por linha (BASE: o

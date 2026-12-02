@@ -24,7 +24,7 @@ const COLUNAS: Coluna<ContaOpcao>[] = [
   { chave: "grupo", rotulo: "Grupo", valor: (c) => c.linha?.grupo ?? null },
   { chave: "departamento", rotulo: "Departamento", valor: (c) => (c.departamentoDoRecorte ? ROTULO_DEPARTAMENTO[c.departamentoDoRecorte] : null) },
   { chave: "atribuicao", rotulo: "Atribuição", valor: (c) => c.atribuicao },
-  { chave: "balde", rotulo: "Balde", valor: (c) => (c.balde ? (ROTULO_BALDE[c.balde] ?? c.balde) : null) },
+  { chave: "balde", rotulo: "Rateio", valor: (c) => (c.balde ? (ROTULO_BALDE[c.balde] ?? c.balde) : null) },
 ];
 
 /**
@@ -67,8 +67,8 @@ export function ContasDeResultadoDialog({
         <DialogHeader>
           <DialogTitle>Contas de Resultado</DialogTitle>
           <DialogDescription>
-            Clique numa conta para escolhê-la como a nova conta de resultado. O balde da conta (a chave de rateio ou o destino direto) vale para os
-            lançamentos sem centro de custo; com centro, vale o balde do centro.
+            Clique numa conta para escolhê-la como a nova conta de resultado. O rateio da conta (a chave de rateio ou o destino direto) vale para os
+            lançamentos sem centro de custo; com centro, vale o rateio do centro.
           </DialogDescription>
         </DialogHeader>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">

@@ -122,7 +122,7 @@ function TabelaLancamentos({ lancamentos, multiplica, onDocumentos }: { lancamen
       { chave: "filial", rotulo: "Filial", tipo: "numero", valor: (l) => l.filial },
       { chave: "centro", rotulo: "Centro de Custo", valor: centroTexto },
       { chave: "conta", rotulo: "Conta", valor: contaTexto },
-      { chave: "balde", rotulo: "Balde", valor: (l) => l.balde },
+      { chave: "balde", rotulo: "Rateio", valor: (l) => l.balde },
       { chave: "valor", rotulo: "Valor", tipo: "numero", alinhamento: "direita", valor: (l) => Number(l.valor), texto: (l) => moeda(l.valor) },
       ...(multiplica
         ? [{ chave: "parcela", rotulo: "Na Linha", tipo: "numero", alinhamento: "direita", valor: (l) => Number(l.parcela), texto: (l) => moeda(l.parcela) } as Coluna<Lancamento>]

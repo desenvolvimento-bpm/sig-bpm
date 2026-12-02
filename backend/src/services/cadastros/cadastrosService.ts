@@ -49,13 +49,15 @@ export const cadastrosService = {
           atribuicao: true,
           atribuicaoSigla: true,
           balde: true,
+          // O Rateio do centro (01/12/2026): o nome na coluna Rateio.
+          rateio: { select: { nome: true } },
           ativo: true,
         },
       }),
       prisma.centroCusto.count({ where }),
     ]);
 
-    return { itens, total, pagina: input.pagina, porPagina: input.porPagina };
+    return { itens: itens.map(({ rateio, ...c }) => ({ ...c, rateio: rateio?.nome ?? null })), total, pagina: input.pagina, porPagina: input.porPagina };
   },
 
   async listarContasResultado(input: ListarCadastroInput) {
@@ -92,12 +94,14 @@ export const cadastrosService = {
           // Sem Resultado (13/11/2026): a lista mostra o traço, e não "sem destino".
           semResultado: true,
           linhaDRE: { select: { codigo: true, descricao: true } },
+          // A Regra de Rateio da conta (02/12/2026), pelo Rótulo.
+          rateio: { select: { nome: true } },
         },
       }),
       prisma.contaResultado.count({ where }),
     ]);
 
-    return { itens, total, pagina: input.pagina, porPagina: input.porPagina };
+    return { itens: itens.map(({ rateio, ...c }) => ({ ...c, rateio: rateio?.nome ?? null })), total, pagina: input.pagina, porPagina: input.porPagina };
   },
 
   /**

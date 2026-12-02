@@ -102,8 +102,6 @@ cadastrosRoutes.post("/redistribuicoes", autenticacao, redistribuicoesEditar, ex
 cadastrosRoutes.put("/redistribuicoes/:id", autenticacao, redistribuicoesEditar, express.json(), asyncHandler(redistribuicoesController.atualizar));
 cadastrosRoutes.delete("/redistribuicoes/:id", autenticacao, redistribuicoesEditar, asyncHandler(redistribuicoesController.excluir));
 
-// Os percentuais fixos das regras de rateio e a verificação das vigências (14/10/2026; na tela Regras de Rateio).
-cadastrosRoutes.get("/regras-rateio/percentuais-fixos", autenticacao, verificarPermissao("cadastro_controladoria.regras_rateio:ler"), asyncHandler(percentuaisFixosController.listar));
-cadastrosRoutes.put("/regras-rateio/percentuais-fixos", autenticacao, verificarPermissao("cadastro_controladoria.regras_rateio:editar"), express.json(), asyncHandler(percentuaisFixosController.gravar));
-cadastrosRoutes.delete("/regras-rateio/percentuais-fixos", autenticacao, verificarPermissao("cadastro_controladoria.regras_rateio:editar"), asyncHandler(percentuaisFixosController.excluir));
+// A verificação das vigências (14/10/2026; na tela Regras de Rateio). Os percentuais fixos se gravam no modal da Regra de Rateio
+// (02/12/2026: o tipo Fixo), pelas rotas do cadastro.
 cadastrosRoutes.get("/regras-rateio/verificacao", autenticacao, verificarPermissao("cadastro_controladoria.regras_rateio:ler"), asyncHandler(percentuaisFixosController.verificacao));

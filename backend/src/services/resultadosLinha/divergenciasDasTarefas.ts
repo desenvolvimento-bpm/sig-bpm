@@ -16,10 +16,10 @@ import type { CustoSemTarefa, TarefaSemLinha } from "./resultadosLinhaService.js
  * atualizada; a justificada com o mesmo valor não se repete. A tarefa vazia não gera divergência.
  *
  * E as da Sem Tarefa (01/12/2026, pedido do Adão), tipo SEM_TAREFA: o custo de um centro de obra sem tarefa com linha na unidade
- * (a tarefa vazia, a sem linha ou o lançamento sem documento) cuja obra não teve atividade nas linhas no mês foi para a Sem Tarefa
- * da unidade. Uma por unidade e conta (pedido do Adão: agrupadas por conta, para não haver linhas demais para tratar), com os
- * centros de obra, os motivos de cada um e o valor na descrição; na reapuração, a da mesma unidade e conta é atualizada (o valor e
- * a descrição), e a que não aparece mais fica resolvida pela reapuração.
+ * (a tarefa vazia, a sem linha ou o lançamento sem documento) foi às linhas pelo Rateio sem Tarefa da Origem (02/12/2026; antes,
+ * pela atividade da obra no exercício). Uma por unidade e conta (pedido do Adão: agrupadas por conta, para não haver linhas demais
+ * para tratar), com os centros de obra, os motivos, o valor e as linhas de cada um na descrição; na reapuração, a da mesma unidade
+ * e conta é atualizada (o valor e a descrição), e a que não aparece mais fica resolvida pela reapuração.
  */
 
 const Decimal = Prisma.Decimal;
@@ -126,23 +126,31 @@ export async function sincronizarDivergenciasDasTarefas(competenciaId: string, t
     const c = reduzido ? conta.get(reduzido) : undefined;
     const unidade = nomeDaUnidade(u);
     // Os centros de obra da conta, do maior valor ao menor, com os motivos de cada um.
-    const porCentro = new Map<string, { nome: string; custo: number; motivos: Set<string> }>();
+    const porCentro = new Map<string, { nome: string; custo: number; motivos: Set<string>; linhas: Map<string, number> }>();
     for (const g of grupos) {
       const k = g.codigoCentro ?? "";
-      const x = porCentro.get(k) ?? { nome: nomeDoCentro(g.codigoCentro, g.nomeCentro), custo: 0, motivos: new Set<string>() };
+      const x = porCentro.get(k) ?? { nome: nomeDoCentro(g.codigoCentro, g.nomeCentro), custo: 0, motivos: new Set<string>(), linhas: new Map<string, number>() };
       x.custo += g.custo;
       for (const m of motivosDaSemTarefa(g, nomeDaLinha)) x.motivos.add(m);
+      for (const [id, v] of Object.entries(g.linhas ?? {})) x.linhas.set(id, (x.linhas.get(id) ?? 0) + v);
       porCentro.set(k, x);
     }
     const centrosDaConta = [...porCentro.values()].filter((x) => Math.abs(x.custo) >= CENTAVO).sort((a, b) => Math.abs(b.custo) - Math.abs(a.custo));
     if (!centrosDaConta.length) continue;
-    const mostrados = centrosDaConta.slice(0, CENTROS_NA_DESCRICAO).map((x) => `${x.nome} (${[...x.motivos].join("; ")}): ${reais(x.custo)}`);
+    // As linhas a que o custo do centro foi, da maior para a menor.
+    const paraAs = (m: Map<string, number>) =>
+      [...m]
+        .filter(([, v]) => Math.abs(v) >= CENTAVO)
+        .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+        .map(([id]) => linha.get(id)?.nome ?? "Sem Linha")
+        .join(", ");
+    const mostrados = centrosDaConta.slice(0, CENTROS_NA_DESCRICAO).map((x) => `${x.nome} (${[...x.motivos].join("; ")}): ${reais(x.custo)}, em ${paraAs(x.linhas) || "—"}`);
     const resto = centrosDaConta.slice(CENTROS_NA_DESCRICAO);
     if (resto.length) mostrados.push(`e mais ${resto.length} ${plural(resto.length, "centro", "centros")}: ${reais(resto.reduce((t, x) => t + x.custo, 0))}`);
     const n = centrosDaConta.length;
     const descricao =
       `Sem Tarefa em ${unidade} · conta ${reduzido ?? "—"}${c ? ` ${c.descricao}` : ""} · ${n} ${plural(n, "centro de obra", "centros de obra")} sem tarefa com ` +
-      `linha e sem atividade da obra nas linhas no mês, ${plural(n, "que foi", "que foram")} para Sem Tarefa (${unidade}): ${mostrados.join(" · ")}`;
+      `linha na unidade: o custo foi às linhas pelo Rateio sem Tarefa · ${mostrados.join(" · ")}`;
     const filiais = new Set(grupos.map((g) => g.filial));
     const custo = grupos.reduce((t, g) => t + g.custo, 0);
     juntar({
@@ -181,7 +189,7 @@ export async function sincronizarDivergenciasDasTarefas(competenciaId: string, t
               status: "RESOLVIDA_POR_REAPURACAO",
               justificativa:
                 e.tipo === "SEM_TAREFA"
-                  ? "Na reapuração, o custo deixou a Sem Tarefa (a tarefa ganhou a linha, a obra teve atividade nas linhas no mês ou o lançamento saiu)."
+                  ? "Na reapuração, o custo deixou de ir pelo Rateio sem Tarefa (a tarefa ganhou a linha na unidade, ou o lançamento saiu)."
                   : "Na reapuração, a tarefa passou a ter linha na unidade (ou os documentos saíram).",
               tratadaEm: agora,
             },

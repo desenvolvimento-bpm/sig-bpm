@@ -278,6 +278,22 @@ export async function gravarCadastros(tx: Tx, planilha: CadastrosPreparados) {
     await tx.contaResultado.upsert({ where: { reduzido: c.reduzido }, create: { reduzido: c.reduzido, ...c.dados }, update: c.dados });
   }
 
+  // A Regra de Rateio (02/12/2026) acompanha o Rateio da planilha (o balde, o destino na DRE): a do centro ou da conta continua se tem
+  // o mesmo destino; senão, a primeira regra ativa com ele, na ordem da lista (sem nenhuma, fica sem regra).
+  const regras = await tx.rateio.findMany({ where: { escopo: "GERAL", ativo: true, balde: { not: null } }, orderBy: [{ ordem: "asc" }, { vigenciaInicio: "asc" }], select: { id: true, balde: true } });
+  const baldeDaRegra = new Map(regras.map((r) => [r.id, r.balde as string]));
+  const primeiraDoBalde = new Map<string, string>();
+  for (const r of regras) if (!primeiraDoBalde.has(r.balde!)) primeiraDoBalde.set(r.balde!, r.id);
+  const regraDoBalde = (atual: string | null, balde: string | null) => (!balde ? null : atual && baldeDaRegra.get(atual) === balde ? atual : (primeiraDoBalde.get(balde) ?? null));
+  for (const c of await tx.centroCusto.findMany({ select: { id: true, balde: true, rateioId: true } })) {
+    const rateioId = regraDoBalde(c.rateioId, c.balde);
+    if (rateioId !== c.rateioId) await tx.centroCusto.update({ where: { id: c.id }, data: { rateioId } });
+  }
+  for (const c of await tx.contaResultado.findMany({ select: { id: true, balde: true, rateioId: true } })) {
+    const rateioId = regraDoBalde(c.rateioId, c.balde);
+    if (rateioId !== c.rateioId) await tx.contaResultado.update({ where: { id: c.id }, data: { rateioId } });
+  }
+
   // A unidade de cada linha pelo nome (o Tipo saiu do cadastro em 09/10/2026), sem diferença de maiúsculas e acentos.
   // As unidades pelo código (25/11/2026; antes, pelo nome, que agora muda a qualquer momento).
   const unidades = await tx.unidadeNegocio.findMany({ select: { id: true, codigo: true } });

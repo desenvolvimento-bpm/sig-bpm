@@ -31,7 +31,7 @@ const COLUNAS: Coluna<CentroCusto>[] = [
   { chave: "controladoria", rotulo: "Controladoria", valor: (c) => c.nomeControladoria },
   { chave: "departamento", rotulo: "Departamento", valor: (c) => c.departamento },
   { chave: "atribuicao", rotulo: "Atribuição", valor: (c) => c.atribuicao },
-  { chave: "balde", rotulo: "Balde", valor: (c) => c.balde },
+  { chave: "rateio", rotulo: "Regra de Rateio", valor: (c) => c.rateio ?? c.balde },
 ];
 const EDITAR: Coluna<CentroCusto> = { chave: "editar", rotulo: "", semFiltro: true, classe: "w-12" };
 
@@ -59,6 +59,11 @@ export function CentrosCustoContent() {
           <li>Use os filtros nos rótulos das colunas.</li>
           <li>Use “Novo” para incluir; o lápis edita, e a exclusão fica dentro da edição.</li>
           <li>Ao gravar, as competências ainda não apuradas são reclassificadas; as apuradas só mudam se forem reapuradas.</li>
+          <li>
+            A Regra de Rateio do centro (na edição) diz para onde vai o custo dele na DRE — a unidade e a aba — e, nos Resultados por Linha, como chega
+            às linhas depois da tarefa (Paramétrico, Resultados, Fixo ou Unidade). As regras ficam em Cadastros Gerais › Controladoria › Regras de
+            Rateio; a lista da edição traz as que a DRE divide entre as unidades.
+          </li>
           <li>
             “Recarregar da Planilha” mostra o que muda em relação ao arquivo enviado antes de gravar. O que impede a recarga (uma linha da DRE em uso que
             sairia, uma conta que nenhuma aba de resultado leria) aparece num quadro vermelho, e a confirmação fica bloqueada até a planilha ser corrigida.
@@ -103,7 +108,7 @@ export function CentrosCustoContent() {
           "Controladoria",
           "Departamento",
           "Atribuição",
-          "Balde",
+          "Regra de Rateio",
           ...edicao.colunaEditar,
         ]}
         renderRow={(item) => (
@@ -141,7 +146,7 @@ export function CentrosCustoContent() {
               {item.atribuicao ?? "—"}
             </td>
             <td className="px-4 py-3 text-sm">
-              <BaldeBadge balde={item.balde} />
+              {item.rateio ?? (item.balde ? <BaldeBadge balde={item.balde} /> : <span className="text-gray-400">—</span>)}
             </td>
             {edicao.pode ? <td className="w-12 px-2 py-3">{edicao.botaoEditar(item.id)}</td> : null}
           </tr>

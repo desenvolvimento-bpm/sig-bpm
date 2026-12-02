@@ -172,7 +172,8 @@ export const AREA_DO_CADASTRO: Record<string, string> = {
   linhas: "cadastro_controladoria.linhas",
   "estrutura-dre": "cadastro_controladoria.estrutura_dre",
   "regras-rateio": "cadastro_controladoria.regras_rateio",
-  "alocacao-linhas": "cadastro_controladoria.alocacao_linhas",
+  // Os Rateios sem Tarefa (02/12/2026): a aba deles, depois das Regras de Rateio.
+  "rateios-sem-tarefa": "cadastro_controladoria.rateios_sem_tarefa",
   // Os Departamentos (11/11/2026).
   departamentos: "cadastro_controladoria.departamentos",
   "estrutura-indicadores": "cadastro_analitico.estrutura_indicadores",

@@ -147,8 +147,9 @@ export function ResultadosDaObraContent() {
               receitas e nos impostos, e sobre a receita líquida no resto.
             </p>
             <p>
-              Os custos de cada mês são a soma do direto na obra — os lançamentos dos centros de custo dela e os volumes dela nas listas — com a parte dela no
-              rateio de cada linha: os custos da linha que não vieram dos centros de obra, pelas bases da etapa Linhas (os custos de produção pelo m³
+              Os custos de cada mês são a soma do direto na obra — os lançamentos dos centros de custo dela que foram às linhas pela tarefa e os volumes
+              dela nas listas — com a parte dela no rateio de cada linha: os custos da linha que não vieram dos centros de obra e os dos centros de obra que
+              foram pelas Regras de Rateio (a obra sem movimento na linha não recebe), pelas bases da etapa Linhas (os custos de produção pelo m³
               produzido, os custos de montagem da linha Montagem pelo m³ montado, os custos complementares e os demais serviços pelos dias de
               acompanhamento e as despesas variáveis de venda pela receita bruta). As
               obras genéricas ficam fora da base do rateio. Os valores são os gravados pela etapa Linhas de cada mês e ficam congelados com o fechamento.

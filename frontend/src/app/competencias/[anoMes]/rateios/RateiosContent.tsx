@@ -104,7 +104,7 @@ export function RateiosContent() {
               .map((k) => (
                 <li key={k.chave}>
                   {ROTULO_CHAVE[k.chave] ?? k.chave}: {Number(k.semVolume).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} em lançamentos de rateio não vão para nenhuma unidade, porque a chave não teve volume
-                  no mês. Confira as listas do mês (os volumes de onde a chave vem) ou o balde dos centros de custo.
+                  no mês. Confira as listas do mês (os volumes de onde a chave vem) ou o rateio dos centros de custo.
                 </li>
               ))}
           </ul>

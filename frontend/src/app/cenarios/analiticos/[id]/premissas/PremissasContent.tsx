@@ -197,8 +197,8 @@ export function PremissasContent() {
               Décimo Terceiro)] + (FGTS Aprendiz − FGTS CLT) × Salários dos Aprendizes × (1 + Férias + Décimo Terceiro) (os Salários dos
               Aprendizes e dos Estagiários, só na mão de obra da atribuição do grupo) — o FGTS de cada um sobre os seus salários; as Remunerações PJ
               e os estagiários não têm encargos. Os Benefícios Adicionais e os Benefícios Padrão ficam fora da conta: somados a ela (a da mão de obra da atribuição do
-              grupo), dão o total de encargos e benefícios, que é o que vai para a DRE — também na Média de Referência —, e o Total das Premissas os soma. No destaque acima da lista e da tabela, o grupo, os centros dele, o balde e para onde vai o valor e, à direita, os valores marcados, “Marcar Todos os Meses”, “Reajustar Marcados” e “Replicar Referências”; o grupo com centros de
-              baldes diferentes tem um asterisco na lista e o aviso (o valor vai pelo balde mais comum; o balde vem da aba Centros de Custo das
+              grupo), dão o total de encargos e benefícios, que é o que vai para a DRE — também na Média de Referência —, e o Total das Premissas os soma. No destaque acima da lista e da tabela, o grupo, os centros dele, o rateio e para onde vai o valor e, à direita, os valores marcados, “Marcar Todos os Meses”, “Reajustar Marcados” e “Replicar Referências”; o grupo com centros de
+              rateios diferentes tem um asterisco na lista e o aviso (o valor vai pelo rateio mais comum; o rateio vem da aba Centros de Custo das
               Configurações, a cópia do cadastro com que o cenário calcula). Para baixar os centros em Excel, use “Exportar Premissas”, ao lado do título (um centro de custo por aba
               ou um arquivo por centro).
             </li>
@@ -443,7 +443,7 @@ export function PremissasContent() {
               renda, a contribuição social e o resultado financeiro, do extra-operacional, como as Assessorias e Consultorias do RN e da Leben.
             </p>
             <p>
-              Os valores dos grupos de centros de custo vão para as unidades como no fechamento mensal, pelo balde do grupo: nos custos de produção, Matriz e
+              Os valores dos grupos de centros de custo vão para as unidades como no fechamento mensal, pelo rateio do grupo: nos custos de produção, Matriz e
               Filial vão direto para a unidade, Unidade para a da filial dos centros, e Produção e Projeto se rateiam entre Matriz e Filial; Metalurgia e
               Armadura, também entre a Montagem e a Complementar de Serviços; nos custos de montagem, Obras vai para Serviços (a Montagem), Complementar para a conta equivalente dos Complementares (a CSC), e Acompanhamento se rateia entre
               a Montagem e a Complementar; as despesas vão para Despesas. Os percentuais saem das bases das premissas (a aba Rateios). Em Serviços, os
@@ -466,7 +466,7 @@ export function PremissasContent() {
             </p>
             <p>
               Os quadros de lotação dos indicadores saem do Total de Colaboradores (Aprendizes + Estagiários + CLT + PJ) dos grupos de centros de custo, pela classificação de cada grupo: Direta
-              ou Indireta pela atribuição mais comum dos centros dele; Matriz ou Filial pelo balde (o Unidade e os de rateio, pela filial em que os
+              ou Indireta pela atribuição mais comum dos centros dele; Matriz ou Filial pelo rateio (o Unidade e os de rateio, pela filial em que os
               centros mais lançaram); Montagem nos grupos dos custos de montagem; as despesas e os grupos sem atribuição entram só no Quadro de Lotação
               Total. MO Direta Total e MO Indireta Total são Matriz + Filial, e MO Geral, Direta + Indireta; com eles se calculam as eficiências. Na
               referência realizada, os Colaboradores CLT e PJ de cada grupo vêm da lista Quadro de Lotação dos meses (Listas do mês): a soma dos centros de custo do grupo em cada mês fechado, e a Média de

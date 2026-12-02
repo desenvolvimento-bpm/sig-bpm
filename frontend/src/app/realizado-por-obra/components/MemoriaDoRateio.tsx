@@ -60,11 +60,7 @@ function Bloco({ b, m }: { b: Memoria["blocos"][number]; m: Memoria }) {
         ) : b.unidade ? (
           <p className="py-1 text-gray-600">A linha não teve base no mês nem no exercício: o rateio dela ficou Sem Obra.</p>
         ) : (
-          <p className="py-1 text-gray-600">
-            {b.linha === "Sem Tarefa"
-              ? "Lançamentos dos centros da obra sem tarefa com linha, num mês sem atividade da obra nas linhas: foram para a Sem Tarefa (sem rateio entre as obras; estão nas Divergências)."
-              : "Lançamentos dos centros da obra que não foram a nenhuma linha (a Sem Linha não tem rateio entre as obras)."}
-          </p>
+          <p className="py-1 text-gray-600">Lançamentos dos centros da obra que não foram a nenhuma linha (a Sem Linha não tem rateio entre as obras).</p>
         )}
         <Passo sinal="+" texto="Lançamentos dos centros da obra que foram à linha (o direto)" valor={reais(b.direto)} />
         <Passo sinal="=" texto={<>{nome} da obra na linha</>} valor={reais(b.total)} forte />

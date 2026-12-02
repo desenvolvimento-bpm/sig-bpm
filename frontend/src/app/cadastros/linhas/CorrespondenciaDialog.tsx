@@ -103,6 +103,11 @@ function Formulario({
     .filter((l) => l.tarefas.length > 0);
   return (
     <>
+      {/* Quais movimentos pedem tarefa (01/12/2026, pedido do Adão). */}
+      <div className="rounded-sm border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+        Só os movimentos dos centros de custo das obras pedem tarefa. Os movimentos dos demais centros de custo vão às linhas pela Regra de Rateio de
+        cada centro (Cadastros Gerais › Controladoria › Regras de Rateio), sem tarefa.
+      </div>
       {comTarefas.length ? (
         <div className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
           <p className="font-medium text-gray-900">Linhas Desativadas com Tarefas</p>

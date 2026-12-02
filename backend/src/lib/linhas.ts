@@ -25,7 +25,7 @@ export function linhasPorChave<T extends { codigo: string; nome: string }>(linha
 /**
  * Em Serviços, as linhas de montagem (pelo Código): as da receita de montagem (como as medições: Montagem e Vedação), com os
  * custos na CSM; as demais são complementares (a receita complementar e os custos na CSC). Vale nos Cenários Analíticos (as
- * contas de cada linha) e nos Resultados por Linha (30/11/2026: cada departamento de custos só às linhas dele).
+ * contas de cada linha).
  */
 export const LINHAS_DE_MONTAGEM: ReadonlySet<string> = new Set(["MONTAGEM", "VEDAÇÃO"]);
 
@@ -37,16 +37,3 @@ export const LINHAS_DE_MONTAGEM: ReadonlySet<string> = new Set(["MONTAGEM", "VED
  */
 export const LINHA_COM_O_RESTO_DA_MONTAGEM = "MONTAGEM";
 
-/** Os departamentos de custos de Serviços que vão só às linhas deles: a CSM às de montagem, a CSC às complementares. */
-const DEPARTAMENTOS_DAS_LINHAS = new Set(["CSM", "CSC"]);
-
-/**
- * As linhas que podem receber um custo, pelo departamento dele (o prefixo do código da DRE: CPP, CSM, CSC, DVV), entre as da
- * unidade (30/11/2026, pedido do Adão): em Serviços, a CSM só às linhas de montagem e a CSC só às complementares, para que as
- * linhas de cada natureza somem o departamento dela; o resto (as despesas variáveis de venda e as outras unidades), a todas.
- */
-export function linhasDoDepartamento<T extends { id: string; codigo: string }>(linhasDaUnidade: T[], unidade: number, departamento: string): Set<string> {
-  const deMontagem = (l: T) => LINHAS_DE_MONTAGEM.has(l.codigo);
-  const linhas = unidade === 3 && DEPARTAMENTOS_DAS_LINHAS.has(departamento) ? linhasDaUnidade.filter((l) => deMontagem(l) === (departamento === "CSM")) : linhasDaUnidade;
-  return new Set(linhas.map((l) => l.id));
-}
