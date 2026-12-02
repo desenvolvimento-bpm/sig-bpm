@@ -52,7 +52,7 @@ export const VALIDACOES: Record<
     rotulo: "Sem Aba de Resultado",
     codigo: "",
     explicacao:
-      "Nenhuma aba de resultado soma a linha da DRE da conta com o balde do centro (ex.: conta de Montagem num centro de balde COMPLEMENTAR sem a linha equivalente nos Complementares, ou conta de custo de produção num centro de balde DESPESAS): o valor ficaria fora do resultado. Corrija o balde do centro ou a conta no cadastro.",
+      "Nenhuma aba de resultado soma a linha da DRE da conta com o rateio do centro (ex.: conta de Montagem num centro de rateio COMPLEMENTAR sem a linha equivalente nos Complementares, ou conta de custo de produção num centro de rateio DESPESAS): o valor ficaria fora do resultado. Corrija o rateio do centro ou a conta no cadastro.",
     classe: "border-red-200 bg-red-50 text-red-700",
   },
 };

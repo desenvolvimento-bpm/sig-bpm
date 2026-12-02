@@ -112,7 +112,7 @@ export function LancamentosManuaisContent() {
             <li>Num mês ainda sem lançamentos, “Copiar do Mês Anterior” traz os do mês anterior para revisar.</li>
             <li>Use os filtros nos rótulos das colunas; o total no rodapé da tabela acompanha o filtro.</li>
             <li>
-              Os lançamentos entram na DRE na próxima apuração, na aba de resultado do balde (o do centro de custo ou, sem centro, o da conta), como um
+              Os lançamentos entram na DRE na próxima apuração, na aba de resultado do rateio (o do centro de custo ou, sem centro, o da conta), como um
               lançamento do balancete: MATRIZ na Matriz, FILIAL na Filial, UNIDADE na da filial, OBRAS e COMPLEMENTAR em Serviços, DESPESAS e EXTRA em
               Despesas ou no Extra-Operacional (pela linha da DRE), RN no RN, LEBEN na Leben, e os de rateio pelos percentuais. O valor é o da DRE: positivo soma à linha, negativo subtrai (numa receita, o
               negativo a reduz). Uma combinação que nenhuma aba soma é recusada ao gravar, com o motivo.

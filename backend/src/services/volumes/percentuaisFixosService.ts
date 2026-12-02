@@ -249,7 +249,7 @@ export const percentuaisFixosService = {
       const [chave, inicio] = k.split("|");
       const destinos = nomes.sort((a, b) => ordem.indexOf(a) - ordem.indexOf(b));
       const lista = destinos.length === 1 ? destinos[0] : `${destinos.slice(0, -1).join(", ")} e ${destinos[destinos.length - 1]}`;
-      avisos.push(`${nomeDaChave(chave)}: os percentuais fixos a partir de ${inicio.split("-").reverse().join("/")} não têm os percentuais por linha (${lista}): nas linhas, essa parte segue a Alocação nas Linhas até o conjunto ser editado.`);
+      avisos.push(`${nomeDaChave(chave)}: os percentuais fixos a partir de ${inicio.split("-").reverse().join("/")} não têm os percentuais por linha (${lista}): nas linhas, essa parte segue a base por linha do Rateio até o conjunto ser editado.`);
     }
     return { avisos };
   },

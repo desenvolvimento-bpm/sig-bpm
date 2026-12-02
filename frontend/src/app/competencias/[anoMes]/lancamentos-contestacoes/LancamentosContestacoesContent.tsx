@@ -136,7 +136,7 @@ export function LancamentosContestacoesContent() {
             <li>
               Com rateio no centro de antes ou no novo (Projeto, Produção, Metalurgia, Armadura ou Acompanhamento), a apuração divide o estorno e o
               lançamento novo entre as unidades pelos percentuais de rateio da competência do movimento, e não pelos desta: a correção tira de cada
-              unidade o que ela recebeu do movimento. O título do balde, na coluna Rateio, diz a competência dos percentuais, e o extrato da linha na DRE
+              unidade o que ela recebeu do movimento. O título do rateio, na coluna Rateio, diz a competência dos percentuais, e o extrato da linha na DRE
               mostra essa parcela à parte.
             </li>
             <li>

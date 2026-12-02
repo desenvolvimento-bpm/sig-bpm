@@ -9,43 +9,62 @@ export default function RegrasRateioPage() {
     <ProtectedLayout>
       <PermissionGuard permission="cadastro_controladoria.regras_rateio:ler" fallback={<SemLeitura />}>
         <RegrasRateioContent
+          entidade="regras-rateio"
+          rota="/cadastros/regras-rateio"
+          titulo="Regras de Rateio"
+          permissao="cadastro_controladoria.regras_rateio"
           comoUsar={
             <ul>
-              <li>Use os filtros nos rótulos das colunas.</li>
+              <li>Use os filtros nos rótulos das colunas. Marque “Apenas Ativas”, ao lado dos botões, para ver só as regras ativas.</li>
               <li>
-                Use “Novo Rateio” para incluir: o Rótulo e, ao lado, o Tipo. Paramétrico: a Chave, o Destino e a vigência (uma regra por volume). Fixo: a
-                Chave, a vigência e o percentual de cada um dos quatro destinos, somando 100% (o Rótulo, opcional, é a base do rótulo de cada destino:
-                “Produção: Matriz (Fixo)”). Rateios com a mesma chave não podem ter vigências sobrepostas. O lápis edita, e a exclusão fica dentro da edição.
-              </li>
-              <li>A chave não muda depois de criada a regra: para trocá-la, exclua e crie outra.</li>
-              <li>O Destino é um dos totais destacados nas Listas Operacionais, que dá o volume da regra; a lista mostra só os da Chave escolhida (Metalurgia: Matriz, Filial, Montagem e Complementar, na chave METALURGIA…).</li>
-              <li>A unidade que recebe e a base física saem do Destino: Projetos Liberados: Matriz vai para a Matriz; Metalurgia: Complementar, para a Complementar (unidade Serviços); as pistas, para a Filial.</li>
-              <li>Marque “Apenas Ativas”, ao lado dos botões, para ver só as regras vigentes (sem vigência encerrada).</li>
-              <li>Com movimentos (as apurações de rateio), o Destino e a exclusão ficam bloqueados: essas informações ligam o cadastro a outras telas. O motivo aparece na edição; os demais campos continuam editáveis.</li>
-              <li>
-                Vigências: cada regra vale do mês do início (se começa no dia 1º; senão, do mês seguinte) até o mês do fim. Para mudar uma chave a
-                partir de um mês, preencha o Fim das regras atuais e crie as novas com o Início no mês seguinte. A tela recusa duas regras da mesma
-                chave e do mesmo destino valendo no mesmo mês, e a mistura de regras por volume e de percentual fixo na mesma chave e período.
+                “Nova Regra” abre o modal: o Rótulo e, ao lado, o Tipo; a vigência (MM/AAAA); e a tabela do tipo. O lápis abre a regra para editar, e a
+                exclusão fica dentro do modal. As colunas Centros e Contas dizem quantos centros de custo e quantas contas escolheram a regra.
               </li>
               <li>
-                Nos rateios fixos, os destinos são sempre os quatro — Matriz, Filial,
-                Montagem e Complementar —, em qualquer chave: um rateio pode passar a valer em outra unidade (a Produção em Serviços, por exemplo); o
-                destino que não deve receber fica com 0%. As regras fixas aparecem na lista com o % Fixo; o lápis delas abre os Percentuais Fixos já na
-                chave e no conjunto da regra, onde se editam o Rótulo, a vigência e os percentuais, e se excluem (o conjunto já usado em apurações não se
-                exclui: encerre a vigência).
+                Paramétrico: cada linha da tabela tem a Unidade, a Chave e o Destino (um dos totais destacados nas Listas Operacionais, só os da Chave na
+                Unidade). Cada unidade fica com o volume dos destinos dela no mês sobre o de todos os destinos da tabela; dentro da unidade, cada linha fica
+                com o volume dela nesses destinos (os projetos liberados, a produção do pré-fabricado, os dias de acompanhamento…). “Adicionar Destino”
+                inclui uma linha na tabela; o X tira.
               </li>
               <li>
-                Os percentuais por linha (nos rateios fixos): cada destino com percentual abre, logo abaixo dele, as linhas ativas da unidade dele — a
-                Matriz, a Filial ou, na Montagem e na Complementar, Serviços —, cada uma com a parte do destino que vai a ela, somando 100% no destino (a
-                linha única já vem com 100%). É como a parte de rateio da chave chega às linhas na etapa Linhas da apuração, no lugar da regra da Alocação
-                nas Linhas. Uma linha inativa só aparece se ainda tem percentual: passe-o a outra antes de gravar.
+                Resultados: a Receita Bruta ou a Líquida. Cada unidade e cada linha (Matriz, Filial e Serviços, com as linhas delas) ficam com a parte
+                delas no total do mês; Despesas, RN, Extra-Operacional e Leben não recebem.
               </li>
-              <li>O quadro vermelho acima da tabela avisa as chaves com meses sem regra (até dezembro do ano que vem): nesses meses, os lançamentos de rateio da chave não vão para nenhuma unidade. Sem regra no mês, a competência não se abre nem se fecha (Fechamento Mensal), e um cenário analítico do exercício não se abre nem se fecha. Avisa também os conjuntos fixos em vigor ainda sem os percentuais por linha: até serem editados, essa parte vai às linhas pela Alocação nas Linhas.</li>
-              <li>Com um cenário analítico em aberto, editar uma regra pede o “Recalcular” na tela Resultados do cenário: os rateios dele seguem as regras de cada mês.</li>
+              <li>
+                Fixo: a Unidade e o Percentual, com as unidades somando 100%. Nas unidades com linhas (Matriz, Filial e Serviços), a tabela das linhas
+                abre logo abaixo, com o percentual de cada linha, somando 100% na unidade: a linha recebe o percentual da unidade × o dela (numa unidade
+                com 20%, a linha com 50% recebe 10% do total). A unidade com uma linha só já vem com ela a 100%.
+              </li>
+              <li>
+                Unidade: cada movimento vai à unidade da filial dele (a filial 1 à Matriz, a filial 2 à Filial) e, nas linhas, pela tarefa das
+                requisições e das notas fiscais; o que a tarefa não leva segue o próximo passo.
+              </li>
+              <li>
+                Os centros de custo e as contas escolhem a regra deles no cadastro (Cadastros Gerais › Contábil › Centros de Custo e Contas de
+                Resultado). A regra diz o destino na DRE e, nos Resultados por Linha (etapa Linhas da apuração), como o custo chega às linhas: primeiro a
+                tarefa; no resto, a regra do centro de custo; nos centros de obra, o Rateio sem Tarefa da Origem (aba Rateios sem Tarefa); depois, a
+                regra da conta; por último, o volume da unidade.
+              </li>
+              <li>
+                Os centros de custo e as contas só escolhem as regras que a DRE divide entre as unidades: as de uma unidade só, as do tipo Unidade e as
+                das chaves de sempre (Projeto, Produção, Metalurgia, Armadura e Acompanhamento). As de várias unidades sem chave e as de Resultados
+                valem nas linhas; o modal avisa quando a regra é uma delas.
+              </li>
+              <li>
+                Nas regras das chaves de sempre, o Tipo e a Chave não mudam, e os centros e as contas seguem, em cada mês, a regra da chave vigente nele
+                (por exemplo, a de Produção de 2027). Duas regras da mesma chave não valem no mesmo mês, e o destino usado em apurações não sai: encerre a
+                vigência e crie outra regra.
+              </li>
+              <li>
+                O quadro vermelho acima da tabela avisa as chaves com meses sem regra (até dezembro do ano que vem): nesses meses, os lançamentos de rateio
+                da chave não vão para nenhuma unidade. Sem regra no mês, a competência não se abre nem se fecha (Fechamento Mensal), e um cenário analítico
+                do exercício não se abre nem se fecha.
+              </li>
+              <li>Com um cenário analítico em aberto, editar uma regra de chave pede o “Recalcular” na tela Resultados do cenário: os rateios dele seguem as regras de cada mês.</li>
               <li>Mudar este cadastro com uma competência apurada e ainda não fechada pede reapurar (vale para todos os Cadastros Gerais): até lá, ela não fecha, e a tela Resultados do mês mostra o aviso. Ao gravar, a mensagem diz quais competências reapurar.</li>
             </ul>
           }
-          descricao="As chaves de rateio: por volume — o volume do destino sobre o da chave, nas listas do mês — ou por percentuais fixos digitados, que somam 100% na chave (com os percentuais por linha de cada destino, que levam a parte do rateio às linhas). A chave e o destino são fixos depois de criada a regra; as vigências dizem de que mês a que mês cada regra vale. O volume continua apurado também nas regras fixas (os indicadores de volume leem dele)."
+          descricao="As regras com que os custos dos centros de custo e das contas vão às unidades e às linhas: Paramétrico (pelo volume da chave nos destinos), Resultados (pela receita), Fixo (pelos percentuais digitados) ou Unidade (pela filial do movimento e pela tarefa), cada uma com a vigência."
         />
       </PermissionGuard>
     </ProtectedLayout>

@@ -37,7 +37,7 @@ function definicao(entidade: string): DefinicaoCadastro {
  * Os Cadastros Gerais (17/10/2026): mudar qualquer um pede reapurar as competências apuradas e abertas
  * (apuracao/assinaturaCadastros.ts); a tela diz quais, depois de gravar.
  */
-const DA_CONTROLADORIA = new Set(["unidades", "centros-custo", "contas-resultado", "linhas", "estrutura-dre", "regras-rateio", "estrutura-indicadores", "painel-bordo"]);
+const DA_CONTROLADORIA = new Set(["unidades", "centros-custo", "contas-resultado", "linhas", "estrutura-dre", "regras-rateio", "rateios-sem-tarefa", "estrutura-indicadores", "painel-bordo"]);
 
 /**
  * Depois de mudar um cadastro que classifica: reclassifica as não apuradas e diz quais apuradas precisam ser reapuradas.

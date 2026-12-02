@@ -96,7 +96,7 @@ function CartaoDaChave({ c, apurado }: { c: Chave; apurado: boolean }) {
     return (
       <section className="rounded-sm border border-gray-200 bg-white px-4 py-3">
         <h3 className="text-sm font-bold text-gray-900">{c.nome}</h3>
-        <p className="mt-1 text-sm text-gray-700">Sem regra vigente no mês: os lançamentos com este balde não vão para nenhuma unidade.</p>
+        <p className="mt-1 text-sm text-gray-700">Sem regra vigente no mês: os lançamentos com este rateio não vão para nenhuma unidade.</p>
       </section>
     );
   const nomes = c.destinos.map((d) => DESTINO[d.destino]);
@@ -117,14 +117,14 @@ function CartaoDaChave({ c, apurado }: { c: Chave; apurado: boolean }) {
       </header>
       <div className="space-y-3 px-4 py-3">
         <p className="text-sm text-gray-700">
-          Os lançamentos com o balde {c.nome} se dividem entre {lista(nomes)}{" "}
-          {c.fixo ? "por percentuais fixos." : `pelo volume de cada um no mês, em ${c.baseFisica ? (BASE[c.baseFisica] ?? c.baseFisica) : "—"}.`} Usam este balde{" "}
+          Os lançamentos com o rateio {c.nome} se dividem entre {lista(nomes)}{" "}
+          {c.fixo ? "por percentuais fixos." : `pelo volume de cada um no mês, em ${c.baseFisica ? (BASE[c.baseFisica] ?? c.baseFisica) : "—"}.`} Usam este rateio{" "}
           {c.centros} {plural(c.centros, "centro de custo", "centros de custo")} (os lançamentos deles) e {c.contas} {plural(c.contas, "conta", "contas")} (os lançamentos sem
           centro de custo).
-          {c.chave === "ACOMPANHAMENTO" ? " As receitas e as despesas financeiras com este balde não se dividem: vão inteiras ao Extra-Operacional." : ""}
+          {c.chave === "ACOMPANHAMENTO" ? " As receitas e as despesas financeiras com este rateio não se dividem: vão inteiras ao Extra-Operacional." : ""}
         </p>
         {semVolume ? (
-          <p className="rounded-sm border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900">Sem volume no mês: os lançamentos com este balde não vão para nenhuma unidade.</p>
+          <p className="rounded-sm border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900">Sem volume no mês: os lançamentos com este rateio não vão para nenhuma unidade.</p>
         ) : semPercentual ? (
           <p className="rounded-sm border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">Os percentuais saem da apuração do mês, ainda não feita.</p>
         ) : null}
@@ -175,8 +175,8 @@ export function RegrasDeRateioDialog({ anoMes, onFechar }: { anoMes: string; onF
         <DialogHeader>
           <DialogTitle>Regras de Rateio Vigentes</DialogTitle>
           <DialogDescription>
-            As regras vigentes em {mes}. O balde do lançamento (o do centro de custo; sem centro, o da conta) decide como ele chega às unidades: nos cinco
-            baldes de rateio, o valor se divide entre os destinos da regra; nos baldes diretos, vai inteiro a uma unidade.
+            As regras vigentes em {mes}. O rateio do lançamento (o do centro de custo; sem centro, o da conta) decide como ele chega às unidades: nos cinco
+            rateios de chave, o valor se divide entre os destinos da regra; nos rateios diretos, vai inteiro a uma unidade.
           </DialogDescription>
         </DialogHeader>
         {consulta.isError ? (
@@ -199,13 +199,13 @@ export function RegrasDeRateioDialog({ anoMes, onFechar }: { anoMes: string; onF
               </header>
               <div className="space-y-2 px-4 py-3">
                 <p className="text-sm text-gray-700">
-                  Não se dividem: o valor vai inteiro à unidade do balde. As linhas da DRE de Despesas e do Extra-Operacional recebem os lançamentos diretos delas qualquer que
-                  seja o balde.
+                  Não se dividem: o valor vai inteiro à unidade do rateio. As linhas da DRE de Despesas e do Extra-Operacional recebem os lançamentos diretos delas qualquer que
+                  seja o rateio.
                 </p>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-200 text-left text-xs font-bold text-gray-900">
-                      <th className="py-1.5 pr-3">Balde</th>
+                      <th className="py-1.5 pr-3">Rateio</th>
                       <th className="py-1.5 pr-3">Vai Para</th>
                       <th className="py-1.5 pr-6 text-right whitespace-nowrap">Centros de Custo</th>
                       <th className="py-1.5 text-right whitespace-nowrap">Contas</th>

@@ -34,8 +34,10 @@ const CADASTROS: Array<{ chave: string; nome: string; dados: () => Promise<unkno
     dados: () => getPrismaClient().unidadeNegocio.findMany({ omit: semNome, orderBy: { id: "asc" } }),
     comONome: () => getPrismaClient().unidadeNegocio.findMany({ omit: sem, orderBy: { id: "asc" } }),
   },
-  { chave: "centros", nome: "Centros de Custo", dados: () => getPrismaClient().centroCusto.findMany({ omit: sem, orderBy: { id: "asc" } }) },
-  { chave: "contas", nome: "Contas de Resultado", dados: () => getPrismaClient().contaResultado.findMany({ omit: sem, orderBy: { id: "asc" } }) },
+  // Sem a Regra de Rateio do centro e da conta (01/12 e 02/12/2026): o destino deles na DRE já está no balde, e as linhas, nas
+  // Regras de Rateio (abaixo).
+  { chave: "centros", nome: "Centros de Custo", dados: () => getPrismaClient().centroCusto.findMany({ omit: { ...sem, rateioId: true }, orderBy: { id: "asc" } }) },
+  { chave: "contas", nome: "Contas de Resultado", dados: () => getPrismaClient().contaResultado.findMany({ omit: { ...sem, rateioId: true }, orderBy: { id: "asc" } }) },
   {
     chave: "linhas",
     nome: "Linhas",
@@ -60,13 +62,24 @@ const CADASTROS: Array<{ chave: string; nome: string; dados: () => Promise<unkno
     // Com os percentuais por linha dos rateios fixos (26/10/2026); sem nenhum, a assinatura é a de antes (as apurações
     // gravadas não pedem reapurar só por eles existirem).
     dados: async () => {
-      const regras = await getPrismaClient().regraRateio.findMany({ omit: sem, orderBy: { id: "asc" } });
+      // Sem a regra (02/12/2026) de que cada uma é item: a divisão entre as unidades é a mesma.
+      const regras = await getPrismaClient().regraRateio.findMany({ omit: { ...sem, rateioId: true }, orderBy: { id: "asc" } });
       const linhas = await getPrismaClient().regraRateioLinha.findMany({ orderBy: [{ regraRateioId: "asc" }, { linhaId: "asc" }] });
       return linhas.length ? [regras, linhas] : regras;
     },
   },
-  // A Alocação nas Linhas (26/10/2026): as regras da etapa Linhas da apuração. As apurações de antes não a têm: não pedem reapurar.
-  { chave: "alocacaoLinhas", nome: "Alocação nas Linhas", dados: () => getPrismaClient().alocacaoLinha.findMany({ omit: sem, orderBy: { id: "asc" } }) },
+  // As Regras de Rateio e os Rateios sem Tarefa (02/12/2026; antes, os Rateios de 01/12): as regras sem o Rótulo, os itens e a
+  // regra de cada centro e de cada conta (como chegam às linhas). As apurações de antes não as têm: não pedem reapurar.
+  {
+    chave: "rateios",
+    nome: "Regras de Rateio",
+    dados: async () => [
+      await getPrismaClient().rateio.findMany({ omit: { ...sem, nome: true }, orderBy: { id: "asc" } }),
+      await getPrismaClient().rateioItem.findMany({ orderBy: { id: "asc" } }),
+      await getPrismaClient().centroCusto.findMany({ where: { rateioId: { not: null } }, select: { id: true, rateioId: true }, orderBy: { id: "asc" } }),
+      await getPrismaClient().contaResultado.findMany({ where: { rateioId: { not: null } }, select: { id: true, rateioId: true }, orderBy: { id: "asc" } }),
+    ],
+  },
   // Os indicadores e os cards (25/11/2026: as fórmulas pelo ID dos indicadores): sem o nome e a descrição dos indicadores e
   // sem o nome, a abreviação e o quadro dos cards — trocar o nome não pede reapurar. A assinatura de antes tinha os nomes,
   // também nas fórmulas.

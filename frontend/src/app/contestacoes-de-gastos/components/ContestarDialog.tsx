@@ -37,7 +37,7 @@ export const opcaoDaConta = (c: ContaOpcao): OpcaoDaBusca => ({
   id: c.id,
   codigo: c.reduzido,
   nome: c.descricao,
-  detalhe: [c.departamento, c.atribuicao, c.balde ? `Balde ${c.balde}` : null].filter(Boolean).join(" · ") || null,
+  detalhe: [c.departamento, c.atribuicao, c.balde ? `Rateio ${c.balde}` : null].filter(Boolean).join(" · ") || null,
 });
 
 /** O movimento contestado, como o balancete mostra: o centro e a conta que valem hoje. */

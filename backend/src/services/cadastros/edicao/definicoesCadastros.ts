@@ -1,17 +1,34 @@
 import { getPrismaClient } from "../../../config/prisma.js";
-import { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma, type BaldeAlocacao } from "../../../generated/prisma/client.js";
 import { abasDaConta, combinacoesDaConta } from "../../dre/apuracaoUnidades.js";
 import { avaliarExpressao, codigosDaExpressao } from "../../dre/expressao.js";
 import { chaveDaLinha } from "../../../lib/linhas.js";
 import { LINHAS_TOTAIS } from "../../volumes/totaisOperacao.js";
-import { NOME_DA_CHAVE } from "../../volumes/rateiosService.js";
-import { conflitoDeVigencia } from "../../volumes/vigenciasRateio.js";
+import {
+  baldeDosItens,
+  carregarRegras,
+  CHAVES,
+  DESTINOS_DO_PARAMETRICO,
+  NOME_DA_CHAVE as NOME_DA_CHAVE_DA_REGRA,
+  dataDoMes,
+  gravarItens,
+  gravarItensDaChave,
+  NOME_DA_ORIGEM,
+  NOME_DO_RESULTADO,
+  NOME_DO_TIPO,
+  RegraDeRateioError,
+  resumoDaRegra,
+  semEfeitoNaDRE,
+  TOTAIS_DAS_LISTAS,
+  UNIDADE_DO_DESTINO,
+  validarItens,
+} from "../../rateios/regrasDeRateio.js";
 import { formulasPorExtenso, INDICADORES_DAS_LISTAS, ROTULO_DO_REGISTRADO, rotuloDoMovimento, rotuloDoQuadro, TOTALIZADORES_DAS_LISTAS } from "../../relatorios/catalogoIndicadores.js";
 import { DEPARTAMENTOS_DO_QUADRO } from "../../relatorios/formulaIndicador.js";
 import { compilarFormula, FormulaInvalidaError, formulaPorExtenso } from "../../relatorios/formulaIndicador.js";
 import { calculoDoSistema } from "../../relatorios/indicadores.js";
 import { ACAO_RENOMEACAO, carregarNomesDoSistema, idPeloOriginal, NOMES_ORIGINAIS } from "../../relatorios/indicadoresDoSistema.js";
-import { carregarNomesDasUnidades } from "../nomesDasUnidades.js";
+import { carregarNomesDasUnidades, nomeDaUnidade } from "../nomesDasUnidades.js";
 import { exigirNomeLivreNosDados, propagarNomeDoIndicador, textoDoResumo, TrocaDeNomeError } from "../../relatorios/renomearIndicador.js";
 import { comNomesNasFormulas, formulaComIds, indicadoresParaReferencias, mapasDosIndicadores, movimentacoesParaReferencias } from "../../relatorios/referenciasDosIndicadores.js";
 import { auditar } from "../../auditoriaService.js";
@@ -261,19 +278,43 @@ async function exigirAbaQueLeia(db: Db, linhaId: string, balde: string | null) {
   // Iguais nas duas filiais, só as abas; senão, as de cada filial (o rateio UNIDADE: Matriz na filial 1, Filial na 2).
   const lidaEm = ([f1, f2]: [number[], number[]]) =>
     f1.join() === f2.join() ? nomes(f1) : [f1.length ? `${nomes(f1)} (filial 1)` : null, f2.length ? `${nomes(f2)} (filial 2)` : null].filter(Boolean).join(" ou ");
-  const sugestoes = combinacoesDaConta(escolhida, ativas.filter((l) => /\(/.test(l.grupo)), BALDES.map(([b]) => b).filter((b) => b !== "LEBEN")).map((c) => ({
-    rotulo: `${c.linha.grupoSigla} › ${c.linha.atribuicao ?? "—"} › ${c.linha.descricao} · Rateio ${c.balde}`,
-    detalhe: `lida em ${lidaEm(c.abas)}`,
-    valores: { departamento: c.linha.grupo, linhaDREId: c.linha.id, balde: c.balde },
-  }));
+  // As regras de cada destino (02/12/2026: a conta escolhe a Regra de Rateio; a primeira de cada balde, na ordem da lista).
+  const regraDoBalde = new Map<string, { id: string; nome: string }>();
+  for (const r of await db.rateio.findMany({ where: { escopo: "GERAL", ativo: true, balde: { not: null } }, orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { id: true, nome: true, balde: true } }))
+    if (!regraDoBalde.has(r.balde!)) regraDoBalde.set(r.balde!, r);
+  const sugestoes = combinacoesDaConta(escolhida, ativas.filter((l) => /\(/.test(l.grupo)), BALDES.map(([b]) => b).filter((b) => b !== "LEBEN"))
+    .filter((c) => regraDoBalde.has(c.balde))
+    .map((c) => ({
+      rotulo: `${c.linha.grupoSigla} › ${c.linha.atribuicao ?? "—"} › ${c.linha.descricao} · Regra de Rateio ${regraDoBalde.get(c.balde)!.nome}`,
+      detalhe: `lida em ${lidaEm(c.abas)}`,
+      valores: { departamento: c.linha.grupo, linhaDREId: c.linha.id, rateioId: regraDoBalde.get(c.balde)!.id },
+    }));
   throw new RegraCadastroError(
     400,
-    `Nenhuma aba de resultado lê a linha “${escolhida.descricao}” (${escolhida.grupoSigla}) com o rateio ${balde ?? "vazio"}: os lançamentos que seguem o rateio da conta (de obras, de centros fora do cadastro e sem centro) ficariam fora do resultado, com a pendência Sem Aba de Resultado. ${sugestoes.length ? "Escolha uma das combinações que alguma aba lê:" : "Nenhum rateio faz uma aba ler esta linha: escolha outra Linha do DRE."}`,
+    `Nenhuma aba de resultado lê a linha “${escolhida.descricao}” (${escolhida.grupoSigla}) com o destino ${balde ?? "vazio"} da Regra de Rateio: os lançamentos que seguem a regra da conta (de obras, de centros fora do cadastro e sem centro) ficariam fora do resultado, com a pendência Sem Aba de Resultado. ${sugestoes.length ? "Escolha uma das combinações que alguma aba lê:" : "Nenhuma regra faz uma aba ler esta linha: escolha outra Linha do DRE."}`,
     sugestoes,
   );
 }
 
 // ----------------------------------------------------------- centros de custo
+/**
+ * A Regra de Rateio de um centro ou de uma conta (02/12/2026) e o balde dela, o destino na DRE; sem regra, nenhum. Só as regras
+ * ativas da aba Regras de Rateio com destino na DRE (as de várias unidades sem chave e as de Resultados esperam a DRE dividi-las).
+ */
+async function regraDoCadastro(db: Db, v: unknown): Promise<{ rateioId: string | null; balde: BaldeAlocacao | null }> {
+  const id = texto(v);
+  if (!id) return { rateioId: null, balde: null };
+  const r = await db.rateio.findUnique({ where: { id }, select: { id: true, nome: true, balde: true, ativo: true, escopo: true } });
+  if (!r || r.escopo !== "GERAL") throw new RegraCadastroError(400, "Regra de Rateio inexistente.");
+  if (!r.ativo) throw new RegraCadastroError(400, `A Regra de Rateio ${r.nome} está inativa: escolha outra.`);
+  const sem = semEfeitoNaDRE(r);
+  if (sem) throw new RegraCadastroError(400, `${r.nome}: ${sem}`);
+  return { rateioId: r.id, balde: r.balde };
+}
+/** As regras que um centro ou uma conta escolhem: as ativas da aba Regras de Rateio com destino na DRE. */
+const opcoesDasRegras = async (db: Db) =>
+  (await db.rateio.findMany({ where: { escopo: "GERAL", ativo: true, balde: { not: null } }, orderBy: [{ ordem: "asc" }, { nome: "asc" }] })).map((r) => ({ valor: r.id, rotulo: r.nome }));
+
 const centros: DefinicaoCadastro = {
   entidade: "centros-custo",
   titulo: "Centro de custo",
@@ -296,7 +337,13 @@ const centros: DefinicaoCadastro = {
     },
     { nome: "departamentoSigla", rotulo: "Sigla do departamento", tipo: "texto", derivado: true },
     { nome: "atribuicao", rotulo: "Atribuição", tipo: "opcao", opcoes: opcoesFixas([["DIRETA", "DIRETA"], ["INDIRETA", "INDIRETA"]]) },
-    { nome: "balde", rotulo: "Rateio", tipo: "opcao", opcoes: opcoesFixas(BALDES) },
+    {
+      nome: "rateioId",
+      rotulo: "Regra de Rateio",
+      tipo: "opcao",
+      ajuda: "O destino do custo na DRE e como ele chega às linhas, depois da tarefa (Cadastros Gerais › Controladoria › Regras de Rateio).",
+      opcoes: opcoesDasRegras,
+    },
     {
       nome: "unidadeNegocioId",
       rotulo: "Unidade dedicada",
@@ -330,7 +377,8 @@ const centros: DefinicaoCadastro = {
       departamentoSigla: departamento ? ((await departamentos(db)).get(departamento) ?? null) : null,
       atribuicao,
       atribuicaoSigla: atribuicao ? atribuicao.slice(0, 3) : null,
-      balde: opcaoBalde(v.balde),
+      // O Rateio do centro (01/12/2026): o destino na DRE (o balde) vem dele.
+      ...(await regraDoCadastro(db, v.rateioId)),
       unidadeNegocioId,
       ativo: v.ativo === undefined ? true : booleano(v.ativo),
     };
@@ -456,7 +504,13 @@ const contas: DefinicaoCadastro = {
       ],
     },
     { nome: "atribuicao", rotulo: "Atribuição", tipo: "texto", derivado: true },
-    { nome: "balde", rotulo: "Rateio", tipo: "opcao", opcoes: opcoesFixas(BALDES) },
+    {
+      nome: "rateioId",
+      rotulo: "Regra de Rateio",
+      tipo: "opcao",
+      ajuda: "A dos movimentos sem centro de custo do cadastro (de obras, de centros fora do cadastro e sem centro): o destino na DRE e como chegam às linhas, depois da tarefa e, nas obras, do Rateio sem Tarefa.",
+      opcoes: opcoesDasRegras,
+    },
     { nome: "ativo", rotulo: "Ativa", tipo: "booleano" },
   ],
   async listar(db, busca) {
@@ -485,7 +539,7 @@ const contas: DefinicaoCadastro = {
     if (linha && linha.tipo !== "ITEM" && linha.tipo !== "TOTAL") throw new RegraCadastroError(400, "A conta só aponta para linha de item (ou para os impostos operacionais).");
     if ((linha || departamento) && tipoConta === "SINTETICA") throw new RegraCadastroError(400, "Conta sintética não classifica: deixe o Departamento vazio e a Linha do DRE vazia ou em Sem Resultado.");
     if (linha && departamento && departamento !== linha.grupo) throw new RegraCadastroError(400, `A Linha do DRE escolhida é do departamento ${linha.grupo}, e não de ${departamento}.`);
-    const balde = opcaoBalde(v.balde);
+    const { rateioId, balde } = await regraDoCadastro(db, v.rateioId);
     if (linha?.tipo === "ITEM" && tipoConta === "ANALITICA") await exigirAbaQueLeia(db, linha.id, balde);
     return {
       reduzido,
@@ -496,6 +550,7 @@ const contas: DefinicaoCadastro = {
       semResultado,
       departamento: linha?.grupo ?? departamento,
       atribuicao: linha?.atribuicao ?? null,
+      rateioId,
       balde,
       ativo: v.ativo === undefined ? true : booleano(v.ativo),
     };
@@ -1024,9 +1079,9 @@ const linhas: DefinicaoCadastro = {
   async impedimentoExclusao(db, id) {
     const m = await this.movimentos!(db, id);
     if (m) return `${m} Inative-a em vez de excluir.`;
-    // As regras da Alocação nas Linhas (26/10/2026) não travam o nome, mas a exclusão, sim.
-    const n = await db.alocacaoLinha.count({ where: { linhaId: id } });
-    if (n) return `A linha está em ${n} ${plural(n, "regra", "regras")} da Alocação nas Linhas: troque a linha delas ou exclua-as antes.`;
+    // As linhas dos Fixos das Regras de Rateio (02/12/2026) não travam o nome, mas a exclusão, sim.
+    const n = await db.rateioItem.count({ where: { linhaId: id } });
+    if (n) return `A linha está em ${n} ${plural(n, "regra", "regras")} de rateio do tipo Fixo (Regras de Rateio ou Rateios sem Tarefa): passe o percentual dela a outra linha antes.`;
     // Os percentuais por linha dos rateios fixos (26/10/2026).
     const fixos = await db.regraRateioLinha.count({ where: { linhaId: id } });
     if (fixos) return `A linha está nos percentuais por linha de ${fixos} ${plural(fixos, "regra", "regras")} de rateio fixo (Regras de Rateio): passe o percentual dela a outra linha antes.`;
@@ -1372,292 +1427,226 @@ const estruturaIndicadores: DefinicaoCadastro = {
 };
 
 // ------------------------------------------------------------ regras de rateio
-/** As chaves de rateio de cada lista dos Totais (a Expedição e a Montagem não são base de nenhuma). */
-const CHAVES_DA_LISTA: Record<string, string[]> = {
-  PROJETO: ["PROJETO"],
-  PRODUCAO: ["PRODUCAO"],
-  PRODUCAO_PISTA: ["PRODUCAO"],
-  PRODUCAO_METALURGIA: ["METALURGIA"],
-  PRODUCAO_ARMADURA: ["ARMADURA"],
-  ACOMPANHAMENTO: ["ACOMPANHAMENTO"],
-};
-/** A base física pela medida do total. */
-const BASE_DA_MEDIDA: Record<string, string> = { "m³": "M3", kg: "KG", und: "PISTA", d: "DIA" };
-/** O destino de cada linha dos Totais (11/10/2026): o da unidade ou do serviço que ela mede (as pistas são da Filial). */
-const DESTINO_DO_TOTAL: Record<string, string> = {
-  PROJETOS_MATRIZ: "MATRIZ",
-  PROJETOS_FILIAL: "FILIAL",
-  PREFABRICADO_MATRIZ: "MATRIZ",
-  PREFABRICADO_FILIAL: "FILIAL",
-  PREFABRICADO_PISTAS: "FILIAL",
-  METALURGIA_MATRIZ: "MATRIZ",
-  METALURGIA_FILIAL: "FILIAL",
-  METALURGIA_MONTAGEM: "MONTAGEM",
-  METALURGIA_COMPLEMENTAR: "COMPLEMENTAR",
-  ARMADURA_MATRIZ: "MATRIZ",
-  ARMADURA_FILIAL: "FILIAL",
-  ARMADURA_MONTAGEM: "MONTAGEM",
-  ARMADURA_COMPLEMENTAR: "COMPLEMENTAR",
-  EXPEDICAO_MATRIZ: "MATRIZ",
-  EXPEDICAO_FILIAL: "FILIAL",
-  MONTAGEM: "MONTAGEM",
-  ACOMPANHAMENTO_MONTAGEM: "MONTAGEM",
-  ACOMPANHAMENTO_COMPLEMENTAR: "COMPLEMENTAR",
-};
-/** A unidade que recebe pelo destino (11/10/2026): Matriz, Filial, ou Serviços para a Montagem e a Complementar. */
-export const UNIDADE_DO_DESTINO: Record<string, number> = { MATRIZ: 1, FILIAL: 2, MONTAGEM: 3, COMPLEMENTAR: 3 };
-/** Os totais das Listas (a faixa acima de cada lista), com o rótulo como lá: sem o "(P)" ou "(S)" e com a medida. */
-export const TOTAIS_DAS_LISTAS = LINHAS_TOTAIS.map((t) => ({
-  codigo: t.codigo as string,
-  rotulo: `${t.rotulo.replace(/^\([PS]\) /, "")} (${t.medida})`,
-  chaves: CHAVES_DA_LISTA[t.tipo] ?? [],
-  base: BASE_DA_MEDIDA[t.medida],
-  destino: DESTINO_DO_TOTAL[t.codigo],
-}));
-const totalDaRegra = (v: unknown, chave: string) => {
-  const t = TOTAIS_DAS_LISTAS.find((x) => x.codigo === exigir(v, "O destino"));
-  if (!t) throw new RegraCadastroError(400, "Escolha o destino na lista (os totais das Listas Operacionais).");
-  if (!t.chaves.includes(chave)) throw new RegraCadastroError(400, `O destino ${t.rotulo} não é da chave ${chave}.`);
-  return t;
-};
+export { TOTAIS_DAS_LISTAS, UNIDADE_DO_DESTINO };
 
-const regras: DefinicaoCadastro = {
-  entidade: "regras-rateio",
-  explicacao: "Rateios com a mesma chave não podem ter vigências sobrepostas. A alteração fica no log de auditoria, com o antes e o depois.",
-  titulo: "Regra de rateio",
-  auditoria: "regra_rateio",
-  criar: true,
-  excluir: true,
-  // O Rótulo na primeira coluna e a Chave no lugar dele (11/10/2026).
-  campos: [
-    // O Destino saiu da tela (11/10/2026): é o da Linha dos Totais escolhida.
-    { nome: "rotulo", rotulo: "Rótulo", tipo: "texto", obrigatorio: true, larguraInteira: true },
-    { nome: "chave", rotulo: "Chave", tipo: "opcao", obrigatorio: true, somenteNaCriacao: true, opcoes: opcoesFixas(BALDES.slice(1, 6)) },
-    {
-      nome: "origemDoVolume",
-      // O campo da linha dos Totais, com o rótulo Destino (11/10/2026): é ela que dá o destino, a unidade e a base física.
-      rotulo: "Destino",
-      // Uma lista com os totais destacados na faixa das Listas Operacionais, só os da Chave escolhida (11/10/2026).
-      tipo: "opcao",
-      obrigatorio: true,
-      travaComMovimento: true,
-      filtradoPor: "chave",
-      opcoes: async () => TOTAIS_DAS_LISTAS.map((t) => ({ valor: t.codigo, rotulo: t.rotulo, grupos: t.chaves })),
+const OPCOES_DO_TIPO: Array<[string, string]> = Object.entries(NOME_DO_TIPO);
+const OPCOES_DA_ORIGEM: Array<[string, string]> = Object.entries(NOME_DA_ORIGEM);
+const mesTexto = (d: Date | null) => (d ? `${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}` : null);
+const mesIso = (d: Date | null) => (d ? `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}` : null);
+
+/**
+ * As Regras de Rateio e os Rateios sem Tarefa (02/12/2026, pedido do Adão; regrasDeRateio.ts): a lista de cada aba sai daqui; a
+ * criação e a edição, do modal próprio da tela (o Rótulo, o Tipo, a vigência e a tabela do tipo), pelas mesmas rotas do cadastro:
+ * os itens vêm em `parametrico` (Unidade, Chave e Destino) ou `fixo` (Unidade, Percentual e as linhas). Nas regras das chaves de
+ * sempre, os itens ficam em regras_rateio (a DRE e o retrato dos volumes leem delas) e o Tipo e a Chave não mudam.
+ */
+function definicaoDasRegras(escopo: "GERAL" | "SEM_TAREFA"): DefinicaoCadastro {
+  const geral = escopo === "GERAL";
+  return {
+    entidade: geral ? "regras-rateio" : "rateios-sem-tarefa",
+    titulo: geral ? "Regra de Rateio" : "Rateio sem Tarefa",
+    auditoria: geral ? "regra_rateio" : "rateio_sem_tarefa",
+    criar: true,
+    excluir: true,
+    // A regra de um centro ou de uma conta muda o destino deles na DRE (o balde): reclassifica as competências não apuradas.
+    reclassifica: geral,
+    campos: [
+      { nome: "nome", rotulo: "Rótulo", tipo: "texto", obrigatorio: true },
+      ...(geral ? [] : [{ nome: "origem", rotulo: "Origem", tipo: "opcao" as const, obrigatorio: true, opcoes: opcoesFixas(OPCOES_DA_ORIGEM) }]),
+      { nome: "tipo", rotulo: "Tipo", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(OPCOES_DO_TIPO) },
+      { nome: "resumo", rotulo: "Resumo", tipo: "texto", derivado: true, noFormulario: false },
+      { nome: "inicioTexto", rotulo: "Vigência: Início", rotuloColuna: "Início", tipo: "texto", derivado: true, noFormulario: false, estreita: true },
+      { nome: "fimTexto", rotulo: "Vigência: Fim", rotuloColuna: "Fim", tipo: "texto", derivado: true, noFormulario: false, estreita: true },
+      ...(geral
+        ? [
+            { nome: "centros", rotulo: "Centros", tipo: "inteiro" as const, derivado: true, noFormulario: false, estreita: true },
+            { nome: "contas", rotulo: "Contas", tipo: "inteiro" as const, derivado: true, noFormulario: false, estreita: true },
+          ]
+        : []),
+      { nome: "ativo", rotulo: "Ativa", tipo: "booleano" },
+      // As listas do modal (fora da tabela e do formulário de sempre): as unidades (a vigente no grupo ATIVA; a chave, o código), as
+      // linhas de cada unidade (o grupo, a unidade; a chave, "1|CÓDIGO" na ativa), as chaves, os destinos de cada chave (a chave, a
+      // unidade) e os resultados.
+      {
+        nome: "unidadeId",
+        rotulo: "Unidade",
+        tipo: "opcao",
+        naTabela: false,
+        noFormulario: false,
+        opcoes: async (db) => (await db.unidadeNegocio.findMany({ orderBy: { codigo: "asc" } })).map((u) => ({ valor: u.id, rotulo: u.nome, grupos: [u.ativo ? "ATIVA" : "INATIVA"], chave: String(u.codigo) })),
+      },
+      {
+        nome: "linhaId",
+        rotulo: "Linha",
+        tipo: "opcao",
+        naTabela: false,
+        noFormulario: false,
+        opcoes: async (db) =>
+          (await db.linha.findMany({ where: { tipo: { in: ["PRODUTO", "OBRA"] }, unidadeNegocioId: { not: null } }, select: { id: true, codigo: true, nome: true, ativo: true, ordem: true, unidadeNegocioId: true, unidadeNegocio: { select: { codigo: true } } } }))
+            .sort((a, b) => (a.unidadeNegocio?.codigo ?? 9) - (b.unidadeNegocio?.codigo ?? 9) || a.ordem - b.ordem)
+            .map((l) => ({ valor: l.id, rotulo: l.nome, grupos: [l.unidadeNegocioId!], chave: `${l.ativo ? 1 : 0}|${l.codigo}` })),
+      },
+      { nome: "chave", rotulo: "Chave", tipo: "opcao", naTabela: false, noFormulario: false, opcoes: opcoesFixas(CHAVES.map((c) => [c, NOME_DA_CHAVE_DA_REGRA[c]])) },
+      {
+        nome: "origemDoVolume",
+        rotulo: "Destino",
+        tipo: "opcao",
+        naTabela: false,
+        noFormulario: false,
+        opcoes: async () => DESTINOS_DO_PARAMETRICO.map((d) => ({ valor: d.codigo, rotulo: d.rotulo, grupos: [d.chave], chave: String(d.unidade) })),
+      },
+      { nome: "resultado", rotulo: "Resultado", tipo: "opcao", naTabela: false, noFormulario: false, opcoes: opcoesFixas(Object.entries(NOME_DO_RESULTADO)) },
+    ],
+    async listar(db, busca) {
+      const [regras, centros, contas] = await Promise.all([
+        carregarRegras(db),
+        db.centroCusto.groupBy({ by: ["rateioId"], where: { rateioId: { not: null } }, _count: { _all: true } }),
+        db.contaResultado.groupBy({ by: ["rateioId"], where: { rateioId: { not: null } }, _count: { _all: true } }),
+      ]);
+      const nCentros = new Map(centros.map((x) => [x.rateioId, x._count._all]));
+      const nContas = new Map(contas.map((x) => [x.rateioId, x._count._all]));
+      return regras
+        .filter((r) => r.escopo === escopo && contem(busca, r.nome))
+        .map((r) => ({
+          id: r.id,
+          nome: r.nome,
+          origem: r.origem,
+          tipo: r.tipo,
+          resumo: resumoDaRegra(r, nomeDaUnidade),
+          inicioTexto: mesTexto(r.inicio),
+          fimTexto: mesTexto(r.fim),
+          centros: nCentros.get(r.id) ?? 0,
+          contas: nContas.get(r.id) ?? 0,
+          ativo: r.ativo,
+        }));
     },
-    { nome: "vigenciaInicio", rotulo: "Vigência: início", rotuloColuna: "Início", tipo: "data", obrigatorio: true },
-    { nome: "vigenciaFim", rotulo: "Vigência: fim", rotuloColuna: "Fim", tipo: "data" },
-    // O percentual fixo (14/10/2026): só na tabela; grava-se em Percentuais Fixos, com os destinos da chave somando 100%.
-    { nome: "percentualFixoTexto", rotulo: "Percentual Fixo", rotuloColuna: "% Fixo", tipo: "texto", derivado: true, noFormulario: false },
-  ],
-  listar: async (db) =>
-    (await db.regraRateio.findMany({ orderBy: [{ ordem: "asc" }, { chave: "asc" }, { vigenciaInicio: "asc" }] })).map((r) => ({
-      ...r,
-      percentualFixoTexto: r.percentualFixo === null ? null : `${(Number(r.percentualFixo) * 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`,
-    })),
-  ler: (db, id) => db.regraRateio.findUnique({ where: { id } }),
-  async preparar(db, v, id) {
-    const inicio = data(v.vigenciaInicio, "A vigência inicial", true)!;
-    const fim = data(v.vigenciaFim, "A vigência final");
-    if (fim && fim < inicio) throw new RegraCadastroError(400, "A vigência final é anterior à inicial.");
-    const chave = exigir(v.chave, "A chave");
-    const total = totalDaRegra(v.origemDoVolume, chave);
-    const destino = total.destino;
-    const unidade = await db.unidadeNegocio.findUnique({ where: { codigo: UNIDADE_DO_DESTINO[destino] ?? -1 }, select: { id: true } });
-    if (!unidade) throw new RegraCadastroError(400, "Destino inválido.");
-    // A regra de percentual fixo se edita em Percentuais Fixos, com as outras da chave (14/10/2026).
-    if (id && (await db.regraRateio.findUnique({ where: { id }, select: { percentualFixo: true } }))?.percentualFixo != null)
-      throw new RegraCadastroError(409, "Esta regra é de percentual fixo: edite-a em “Percentuais Fixos”, com os outros destinos da chave.");
-    // Duas regras da mesma chave e do mesmo destino não valem no mesmo mês, e as de um mesmo período da chave são todas
-    // por volume ou todas de percentual fixo (14/10/2026).
-    const daChave = await db.regraRateio.findMany({ where: { chave: chave as never }, select: { id: true, chave: true, destino: true, vigenciaInicio: true, vigenciaFim: true, percentualFixo: true } });
-    const conflito = conflitoDeVigencia(
-      { id: id ?? undefined, chave, destino, inicio, fim, fixo: false },
-      daChave.map((r) => ({ id: r.id, chave: r.chave, destino: r.destino, inicio: r.vigenciaInicio, fim: r.vigenciaFim, fixo: r.percentualFixo !== null })),
-      (c) => NOME_DA_CHAVE[c] ?? c,
-    );
-    if (conflito) throw new RegraCadastroError(409, conflito);
-    return {
-      chave,
-      destino,
-      // A unidade sai do destino e a base física, da medida da linha dos Totais (os campos saíram da tela em 11/10/2026).
-      unidadeDestinoId: unidade.id,
-      rotulo: exigir(v.rotulo, "O rótulo"),
-      baseFisica: total.base,
-      origemDoVolume: total.codigo,
-      vigenciaInicio: inicio,
-      vigenciaFim: fim,
-    };
-  },
-  async gravar(db, d, id) {
-    const dados = d as Prisma.RegraRateioUncheckedCreateInput;
-    if (id) {
-      // A chave não muda; o destino acompanha a Linha dos Totais (que, com apurações, não muda).
-      const { chave: _c, ...resto } = dados;
-      return (await db.regraRateio.update({ where: { id }, data: resto })).id;
-    }
-    return (await db.regraRateio.create({ data: { ...dados, ordem: (await db.regraRateio.count()) + 1 } })).id;
-  },
-  async movimentos(db, id) {
-    const n = await db.volumeOperacional.count({ where: { regraRateioId: id } });
-    return n ? `A regra já foi usada em ${n} ${plural(n, "apuração", "apurações")} de rateio.` : null;
-  },
-  async impedimentoExclusao(db, id) {
-    const m = await this.movimentos!(db, id);
-    return m ? `${m} Encerre a vigência em vez de excluir.` : null;
-  },
-  remover: async (db, id) => void (await db.regraRateio.delete({ where: { id } })),
-};
-
-// --------------------------------------------------------- alocação nas linhas
-/**
- * As bases por linha da Alocação nas Linhas (26/10/2026): o volume de cada linha nas listas do mês, com que os Resultados
- * por Linha dividem entre as linhas de uma unidade o que um rateio (ou um centro) leva a ela. O cálculo de cada base fica
- * no código; qual vale para cada rateio ou centro, no cadastro.
- */
-export const BASES_DAS_LINHAS: Array<[string, string]> = [
-  ["M3_PRODUZIDO", "Volume Produzido (m³)"],
-  ["M3_PROJETOS", "Projetos Liberados (m³)"],
-  ["KG_METALURGIA", "Metalúrgica: Interna (kg)"],
-  ["KG_ARMADURA", "Armadura: Interna (kg)"],
-  ["DIAS_ACOMPANHAMENTO", "Dias de Acompanhamento"],
-  ["RECEITA", "Receita Bruta"],
-];
-/** Os rateios que levam custos às unidades: sem o Extra, a RN e a Leben, fora dos resultados por linha. */
-const BALDES_DAS_LINHAS = BALDES.filter(([b]) => !["EXTRA", "RN", "LEBEN"].includes(b));
-const ORIGENS_DA_ALOCACAO: Array<[string, string]> = [["CENTRO", "Centro de Custo"], ["RATEIO", "Rateio"]];
-const DESTINOS_DA_ALOCACAO: Array<[string, string]> = [["LINHA", "Uma Linha (100%)"], ["BASE", "Base por Linha"]];
-const SEM_FIM = new Date("9999-12-31T00:00:00Z");
-const diaBR = (d: Date) => d.toISOString().slice(0, 10).split("-").reverse().join("/");
-
-/**
- * A Alocação nas Linhas (26/10/2026, pedido do Adão): as regras com que os Resultados por Linha levam às linhas os custos
- * sem tarefa. A origem é um centro de custo (vários centros podem ir à mesma linha, sem precisar do nome dela) ou um
- * rateio (o balde dos centros sem regra própria); o destino, uma linha com 100% ou uma base por linha. A regra do centro
- * vale antes da do rateio dele. Não entra na apuração da DRE: só divide entre as linhas o que a DRE já deu a cada unidade.
- */
-const alocacaoLinhas: DefinicaoCadastro = {
-  entidade: "alocacao-linhas",
-  titulo: "Alocação nas linhas",
-  auditoria: "alocacao_linha",
-  criar: true,
-  excluir: true,
-  explicacao:
-    "A regra de um centro vale antes da do rateio dele. Uma Linha leva 100% do que a DRE dá à unidade da linha; uma Base por Linha divide o que a DRE dá a cada unidade entre as linhas dela, pelo volume de cada uma nas listas do mês. Regras da mesma origem não podem ter vigências sobrepostas. A alteração fica no log de auditoria, com o antes e o depois.",
-  campos: [
-    { nome: "origem", rotulo: "Origem", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(ORIGENS_DA_ALOCACAO), ajuda: "Um centro de custo, ou um rateio: os centros dele sem regra própria." },
-    {
-      nome: "centroCustoId",
-      rotulo: "Centro de Custo",
-      tipo: "opcao",
-      visivelSe: { campo: "origem", valores: ["CENTRO"] },
-      opcoes: async (db) =>
-        (await db.centroCusto.findMany({ orderBy: [{ codigoRM: "asc" }, { nomeRM: "asc" }], select: { id: true, codigoRM: true, nomeRM: true, nomeControladoria: true, balde: true, ativo: true } })).map((c) => ({
-          valor: c.id,
-          rotulo: `${c.codigoRM ?? "—"} · ${c.nomeControladoria ?? c.nomeRM}${c.balde ? ` (Rateio ${c.balde})` : ""}${c.ativo ? "" : " (inativo)"}`,
+    async ler(db, id) {
+      const r = (await carregarRegras(db)).find((x) => x.id === id && x.escopo === escopo);
+      if (!r) return null;
+      const [centros, contas, usada, unidades] = await Promise.all([
+        db.centroCusto.count({ where: { rateioId: id } }),
+        db.contaResultado.count({ where: { rateioId: id } }),
+        db.volumeOperacional.count({ where: { regraRateio: { rateioId: id } } }),
+        db.unidadeNegocio.findMany({ select: { id: true, codigo: true } }),
+      ]);
+      const idDa = new Map(unidades.map((u) => [u.codigo, u.id]));
+      return {
+        id: r.id,
+        nome: r.nome,
+        escopo: r.escopo,
+        origem: r.origem,
+        tipo: r.tipo,
+        resultado: r.resultado,
+        chave: r.chave,
+        balde: r.balde,
+        vigenciaInicio: mesIso(r.inicio),
+        vigenciaFim: mesIso(r.fim),
+        ativo: r.ativo,
+        parametrico: r.parametrico.map((i) => ({ unidadeId: idDa.get(i.unidade) ?? "", chave: i.chave, origemDoVolume: i.origem })),
+        fixo: r.fixo.map((u) => ({
+          unidadeId: idDa.get(u.unidade) ?? "",
+          percentual: Math.round(u.percentual * 1e6) / 1e4,
+          linhas: [...u.linhas].map(([linhaId, p]) => ({ linhaId, percentual: Math.round(p * 1e6) / 1e4 })),
         })),
+        centros,
+        contas,
+        usada: usada > 0,
+        semEfeitoNaDRE: semEfeitoNaDRE(r),
+      };
     },
-    { nome: "balde", rotulo: "Rateio", tipo: "opcao", visivelSe: { campo: "origem", valores: ["RATEIO"] }, opcoes: opcoesFixas(BALDES_DAS_LINHAS) },
-    { nome: "destino", rotulo: "Destino", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(DESTINOS_DA_ALOCACAO) },
-    {
-      nome: "linhaId",
-      rotulo: "Linha",
-      tipo: "opcao",
-      visivelSe: { campo: "destino", valores: ["LINHA"] },
-      opcoes: async (db) =>
-        (
-          await db.linha.findMany({
-            where: { tipo: { in: ["PRODUTO", "OBRA"] } },
-            select: { id: true, nome: true, ativo: true, ordem: true, unidadeNegocio: { select: { codigo: true, nome: true } } },
-          })
-        )
-          .sort((a, b) => (a.unidadeNegocio?.codigo ?? 9) - (b.unidadeNegocio?.codigo ?? 9) || a.ordem - b.ordem)
-          .map((l) => ({ valor: l.id, rotulo: `${l.nome} (${l.unidadeNegocio?.nome ?? "sem unidade"}${l.ativo ? "" : ", inativa"})` })),
+    async preparar(db, v, id) {
+      const antes = id ? (await carregarRegras(db)).find((x) => x.id === id) : undefined;
+      if (id && !antes) throw new RegraCadastroError(404, "Regra não encontrada.");
+      const nome = exigir(v.nome, "O Rótulo");
+      const outra = await db.rateio.findFirst({ where: { escopo, nome: { equals: nome, mode: "insensitive" } }, select: { id: true } });
+      if (outra && outra.id !== id) throw new RegraCadastroError(409, `Já existe ${geral ? "uma Regra de Rateio" : "um Rateio sem Tarefa"} com o Rótulo ${nome}.`);
+      const tipo = antes?.chave ? antes.tipo : exigir(v.tipo, "O Tipo");
+      if (!NOME_DO_TIPO[tipo]) throw new RegraCadastroError(400, `Tipo ${tipo} desconhecido.`);
+      if (!geral && tipo === "UNIDADE") throw new RegraCadastroError(400, "Nos Rateios sem Tarefa, o Tipo é Paramétrico, Resultados ou Fixo: o tipo Unidade usa a tarefa, que esses movimentos não têm.");
+      const origem = geral ? null : exigir(v.origem, "A Origem");
+      if (origem && !NOME_DA_ORIGEM[origem]) throw new RegraCadastroError(400, `Origem ${origem} desconhecida.`);
+      const resultado = tipo === "RESULTADOS" ? exigir(v.resultado, "O Resultado") : null;
+      if (resultado && !NOME_DO_RESULTADO[resultado]) throw new RegraCadastroError(400, `Resultado ${resultado} desconhecido.`);
+      let inicio: Date | null;
+      let fim: Date | null;
+      try {
+        inicio = dataDoMes(v.vigenciaInicio, "A Vigência: Início");
+        fim = dataDoMes(v.vigenciaFim, "A Vigência: Fim", true);
+      } catch (e) {
+        throw new RegraCadastroError(400, (e as Error).message);
+      }
+      if (!inicio) throw new RegraCadastroError(400, "A Vigência: Início é obrigatória.");
+      if (fim && fim < inicio) throw new RegraCadastroError(400, "A Vigência: Fim é anterior ao Início.");
+      const ativo = v.ativo === undefined ? true : booleano(v.ativo);
+      if (antes && !ativo && geral) {
+        const [c, k] = await Promise.all([db.centroCusto.count({ where: { rateioId: id! } }), db.contaResultado.count({ where: { rateioId: id! } })]);
+        if (c + k) throw new RegraCadastroError(400, `A regra está em ${c} ${plural(c, "centro", "centros")} de custo e ${k} ${plural(k, "conta", "contas")}: troque a regra deles antes de inativá-la.`);
+      }
+      let validados: Awaited<ReturnType<typeof validarItens>>;
+      try {
+        validados = await validarItens(db, tipo, { parametrico: v.parametrico as never, fixo: v.fixo as never }, antes?.chave ?? null);
+      } catch (e) {
+        if (e instanceof RegraDeRateioError) throw new RegraCadastroError(e.status, e.message);
+        throw e;
+      }
+      const balde = antes?.chave
+        ? (antes.chave as BaldeAlocacao)
+        : geral
+          ? baldeDosItens(
+              tipo,
+              validados.parametrico,
+              validados.fixo.map((u) => ({ unidade: u.unidade, percentual: u.percentual, linhas: u.linhas.map((l) => ({ codigo: l.codigo, percentual: l.percentual })) })),
+            )
+          : null;
+      // A regra já escolhida por centros ou contas não pode perder o destino na DRE (eles ficariam sem destino).
+      if (antes && geral && antes.balde && balde !== antes.balde) {
+        const [c, k] = await Promise.all([db.centroCusto.count({ where: { rateioId: id! } }), db.contaResultado.count({ where: { rateioId: id! } })]);
+        if (!balde && c + k)
+          throw new RegraCadastroError(
+            400,
+            `A regra está em ${c} ${plural(c, "centro", "centros")} de custo e ${k} ${plural(k, "conta", "contas")}, e a DRE ainda não divide uma regra assim entre as unidades: troque a regra deles antes, ou deixe a regra numa unidade só.`,
+          );
+      }
+      return { nome, escopo, tipo, origem, resultado, balde, chave: antes?.chave ?? null, vigenciaInicio: inicio, vigenciaFim: fim, ativo, __itens: validados };
     },
-    {
-      nome: "base",
-      rotulo: "Base",
-      tipo: "opcao",
-      visivelSe: { campo: "destino", valores: ["BASE"] },
-      ajuda: "O volume de cada linha nas listas do mês: a Produção, os Projetos, a Metalúrgica e a Armadura internas (os kg que cada linha consome), os Acompanhamentos ou a Receita Prévia.",
-      opcoes: opcoesFixas(BASES_DAS_LINHAS),
+    async gravar(db, d, id) {
+      const { __itens, chave, ...dados } = d as Record<string, unknown> & { __itens: Awaited<ReturnType<typeof validarItens>>; chave: string | null };
+      const regra = dados as unknown as Prisma.RateioUncheckedCreateInput;
+      try {
+        return await db.$transaction(async (tx) => {
+          const salvo = id
+            ? await tx.rateio.update({ where: { id }, data: regra, select: { id: true } })
+            : await tx.rateio.create({ data: { ...regra, ordem: 100 + (await tx.rateio.count({ where: { escopo } })) }, select: { id: true } });
+          if (chave) await gravarItensDaChave(tx, { id: salvo.id, chave, tipo: String(regra.tipo), inicio: regra.vigenciaInicio as Date, fim: (regra.vigenciaFim as Date | null) ?? null }, __itens);
+          else await gravarItens(tx, salvo.id, String(regra.tipo), __itens);
+          // O destino na DRE dos centros e das contas acompanha o da regra.
+          if (geral && regra.balde) {
+            await tx.centroCusto.updateMany({ where: { rateioId: salvo.id, NOT: { balde: regra.balde } }, data: { balde: regra.balde } });
+            await tx.contaResultado.updateMany({ where: { rateioId: salvo.id, NOT: { balde: regra.balde } }, data: { balde: regra.balde } });
+          }
+          return salvo.id;
+        });
+      } catch (e) {
+        if (e instanceof RegraDeRateioError) throw new RegraCadastroError(e.status, e.message);
+        throw e;
+      }
     },
-    { nome: "vigenciaInicio", rotulo: "Vigência: início", rotuloColuna: "Início", tipo: "data", obrigatorio: true, padrao: `${new Date().getFullYear()}-01-01` },
-    { nome: "vigenciaFim", rotulo: "Vigência: fim", rotuloColuna: "Fim", tipo: "data" },
-  ],
-  async listar(db) {
-    const xs = await db.alocacaoLinha.findMany({ include: { centroCusto: { select: { codigoRM: true, nomeRM: true } } }, orderBy: { vigenciaInicio: "asc" } });
-    // Os rateios (a regra geral) antes dos centros (as exceções); os rateios na ordem da lista, os centros pelo código.
-    const ordemDoBalde = (b: string | null) => BALDES_DAS_LINHAS.findIndex(([x]) => x === b);
-    return xs
-      .sort(
-        (a, b) =>
-          (a.origem === "RATEIO" ? 0 : 1) - (b.origem === "RATEIO" ? 0 : 1) ||
-          ordemDoBalde(a.balde) - ordemDoBalde(b.balde) ||
-          (a.centroCusto?.codigoRM ?? a.centroCusto?.nomeRM ?? "").localeCompare(b.centroCusto?.codigoRM ?? b.centroCusto?.nomeRM ?? ""),
-      )
-      .map(({ centroCusto: _c, ...x }) => x);
-  },
-  async ler(db, id) {
-    const a = await db.alocacaoLinha.findUnique({ where: { id }, include: { centroCusto: { select: { codigoRM: true, nomeRM: true, nomeControladoria: true } }, linha: { select: { nome: true } } } });
-    if (!a) return null;
-    const { centroCusto: c, linha: l, ...x } = a;
-    // O nome da regra, para a Auditoria: a origem e o destino por extenso.
-    const deOnde = c ? `Centro ${c.codigoRM ?? ""} ${c.nomeControladoria ?? c.nomeRM}`.replace(/\s+/g, " ") : `Rateio ${x.balde}`;
-    const paraOnde = l ? l.nome : (BASES_DAS_LINHAS.find(([b]) => b === x.base)?.[1] ?? x.base);
-    return { ...x, nome: `${deOnde} → ${paraOnde}` };
-  },
-  async preparar(db, v, id) {
-    const origem = exigir(v.origem, "A origem");
-    if (!ORIGENS_DA_ALOCACAO.some(([o]) => o === origem)) throw new RegraCadastroError(400, `Origem ${origem} desconhecida.`);
-    const destino = exigir(v.destino, "O destino");
-    if (!DESTINOS_DA_ALOCACAO.some(([d]) => d === destino)) throw new RegraCadastroError(400, `Destino ${destino} desconhecido.`);
-    let centroCustoId: string | null = null;
-    let balde: string | null = null;
-    let nomeDaOrigem: string;
-    if (origem === "CENTRO") {
-      const c = await db.centroCusto.findUnique({ where: { id: exigir(v.centroCustoId, "O centro de custo") }, select: { id: true, nomeRM: true, nomeControladoria: true } });
-      if (!c) throw new RegraCadastroError(400, "Centro de custo inexistente.");
-      centroCustoId = c.id;
-      nomeDaOrigem = `O centro ${c.nomeControladoria ?? c.nomeRM}`;
-    } else {
-      balde = exigir(v.balde, "O rateio");
-      if (!BALDES_DAS_LINHAS.some(([b]) => b === balde)) throw new RegraCadastroError(400, `O rateio ${balde} fica fora dos resultados por linha.`);
-      nomeDaOrigem = `O rateio ${balde}`;
-    }
-    let linhaId: string | null = null;
-    let base: string | null = null;
-    if (destino === "LINHA") {
-      const l = await db.linha.findUnique({ where: { id: exigir(v.linhaId, "A linha") }, select: { id: true, nome: true, tipo: true, ativo: true } });
-      if (!l || !["PRODUTO", "OBRA"].includes(l.tipo)) throw new RegraCadastroError(400, "Linha inexistente.");
-      if (!l.ativo) throw new RegraCadastroError(400, `A linha ${l.nome} está inativa: escolha uma linha ativa.`);
-      linhaId = l.id;
-    } else {
-      base = exigir(v.base, "A base");
-      if (!BASES_DAS_LINHAS.some(([b]) => b === base)) throw new RegraCadastroError(400, `Base ${base} desconhecida.`);
-    }
-    const inicio = data(v.vigenciaInicio, "A vigência inicial", true)!;
-    const fim = data(v.vigenciaFim, "A vigência final");
-    if (fim && fim < inicio) throw new RegraCadastroError(400, "A vigência final é anterior à inicial.");
-    // Uma origem tem uma regra por vez: as vigências da mesma origem não se sobrepõem.
-    const daOrigem = await db.alocacaoLinha.findMany({
-      where: { id: id ? { not: id } : undefined, ...(centroCustoId ? { centroCustoId } : { origem: "RATEIO", balde: balde as never }) },
-      select: { vigenciaInicio: true, vigenciaFim: true },
-    });
-    const outra = daOrigem.find((x) => x.vigenciaInicio <= (fim ?? SEM_FIM) && (x.vigenciaFim ?? SEM_FIM) >= inicio);
-    if (outra) {
-      throw new RegraCadastroError(
-        409,
-        `${nomeDaOrigem} já tem uma regra de ${diaBR(outra.vigenciaInicio)}${outra.vigenciaFim ? ` a ${diaBR(outra.vigenciaFim)}` : ", sem fim"}: preencha o Fim dela antes de criar outra, ou edite-a.`,
-      );
-    }
-    return { origem, centroCustoId, balde, destino, linhaId, base, vigenciaInicio: inicio, vigenciaFim: fim };
-  },
-  async gravar(db, d, id) {
-    const dados = d as Prisma.AlocacaoLinhaUncheckedCreateInput;
-    return id ? (await db.alocacaoLinha.update({ where: { id }, data: dados })).id : (await db.alocacaoLinha.create({ data: { ...dados, ordem: (await db.alocacaoLinha.count()) + 1 } })).id;
-  },
-  remover: async (db, id) => void (await db.alocacaoLinha.delete({ where: { id } })),
-};
+    async movimentos(db, id) {
+      const n = await db.volumeOperacional.count({ where: { regraRateio: { rateioId: id } } });
+      return n ? `A regra já foi usada em ${n} ${plural(n, "apuração", "apurações")} de rateio.` : null;
+    },
+    async impedimentoExclusao(db, id) {
+      const m = await this.movimentos!(db, id);
+      if (m) return `${m} Encerre a vigência em vez de excluir.`;
+      if (!geral) return null;
+      const [c, k] = await Promise.all([db.centroCusto.count({ where: { rateioId: id } }), db.contaResultado.count({ where: { rateioId: id } })]);
+      return c + k ? `A regra está em ${c} ${plural(c, "centro", "centros")} de custo e ${k} ${plural(k, "conta", "contas")}: troque a regra deles antes de excluí-la.` : null;
+    },
+    remover: async (db, id) => void (await db.$transaction([db.regraRateio.deleteMany({ where: { rateioId: id } }), db.rateio.delete({ where: { id } })])),
+  };
+}
+const regrasDeRateio = definicaoDasRegras("GERAL");
+const rateiosSemTarefa = definicaoDasRegras("SEM_TAREFA");
 
 // --------------------------------------------------------- tipos de movimento
 // ------------------------------------------------------------ painel de bordo
@@ -1985,7 +1974,7 @@ const estacas: DefinicaoCadastro = {
 
 export const DEFINICOES: Record<string, DefinicaoCadastro> = Object.fromEntries(
   // Os cadastros da Gestão de Colaboradores (06/11/2026), no arquivo deles.
-  [centros, contas, reclassificacoes, reclassificacoesFornecedor, estrutura, unidades, linhas, estruturaIndicadores, painelBordo, regras, alocacaoLinhas, departamentosDoCadastro, tipos, estacas, ...DEFINICOES_COLABORADORES].map((d) => [
+  [centros, contas, reclassificacoes, reclassificacoesFornecedor, estrutura, unidades, linhas, estruturaIndicadores, painelBordo, regrasDeRateio, rateiosSemTarefa, departamentosDoCadastro, tipos, estacas, ...DEFINICOES_COLABORADORES].map((d) => [
     d.entidade,
     d,
   ]),

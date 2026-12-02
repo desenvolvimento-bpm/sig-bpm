@@ -380,10 +380,11 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
           { codigo: "linhas", nome: "Linhas" },
           { codigo: "estrutura_dre", nome: "Estrutura da DRE" },
           { codigo: "regras_rateio", nome: "Regras de Rateio" },
+          // Os Rateios sem Tarefa (02/12/2026, pedido do Adão), depois das Regras de Rateio: os perfis com a aba Regras de Rateio a
+          // herdaram, com a mesma ação (migração 20261202120000).
+          { codigo: "rateios_sem_tarefa", nome: "Rateios sem Tarefa" },
           // As Redistribuições de Gastos (13/11/2026, pedido do Adão), depois das Regras de Rateio.
           { codigo: "redistribuicoes", nome: "Redistribuições de Gastos" },
-          // A Alocação nas Linhas (26/10/2026): os custos sem tarefa nas linhas, para a etapa Linhas da apuração.
-          { codigo: "alocacao_linhas", nome: "Alocação nas Linhas" },
         ],
       },
       {

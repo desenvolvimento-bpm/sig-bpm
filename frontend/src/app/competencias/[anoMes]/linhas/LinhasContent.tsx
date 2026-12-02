@@ -33,7 +33,6 @@ const COLUNAS_DA_CONFERENCIA: ColunaExportavel<LinhasDoMes["unidades"][number]>[
   { chave: "mcDasLinhas", rotulo: "Soma das Linhas", tipo: "numero", moeda: true, valor: (u) => u.mcDasLinhas, texto: (u) => valor(u.mcDasLinhas) },
   { chave: "diferenca", rotulo: "Diferença", tipo: "numero", moeda: true, valor: (u) => u.mcDasLinhas - u.mcDaDRE, texto: (u) => valor(u.mcDasLinhas - u.mcDaDRE) },
   { chave: "semLinha", rotulo: "Sem Linha", tipo: "numero", moeda: true, valor: (u) => u.semLinha, texto: (u) => valor(u.semLinha) },
-  { chave: "semTarefa", rotulo: "Sem Tarefa", tipo: "numero", moeda: true, valor: (u) => u.semTarefa ?? 0, texto: (u) => valor(u.semTarefa ?? 0) },
 ];
 
 /** Uma tabela no padrão das de Resultados: o nome dela na primeira célula do cabeçalho amarelo-ouro. */
@@ -98,7 +97,7 @@ function Situacao({ dados }: { dados: LinhasDoMes }) {
   return (
     <Destaque>
       {s.podeGravar
-        ? "A competência foi fechada antes da etapa Linhas: grave as linhas (botão Gravar), com a Alocação nas Linhas e as tarefas de hoje."
+        ? "A competência foi fechada antes da etapa Linhas: grave as linhas (botão Gravar), com as Regras de Rateio e as tarefas de hoje."
         : s.apurada
           ? "A competência foi apurada antes da etapa Linhas: reapure-a (Resultados › Apurar) para gravar as linhas."
           : "A competência ainda não foi apurada: as linhas são gravadas na apuração (Resultados › Apurar)."}
@@ -134,17 +133,16 @@ function Conferencia({ dados }: { dados: LinhasDoMes }) {
     <div className="space-y-6">
       <Tabela
         titulo="Margem de Contribuição: DRE × Soma das Linhas"
-        colunas={["MC da DRE", "Soma das Linhas", "Diferença", "Sem Linha", "Sem Tarefa"]}
+        colunas={["MC da DRE", "Soma das Linhas", "Diferença", "Sem Linha"]}
         linhas={dados.unidades.map((u) => ({
           chave: String(u.unidade),
           rotulo: u.nome,
-          valores: [valor(u.mcDaDRE), valor(u.mcDasLinhas), valor(u.mcDasLinhas - u.mcDaDRE), valor(u.semLinha), valor(u.semTarefa ?? 0)],
+          valores: [valor(u.mcDaDRE), valor(u.mcDasLinhas), valor(u.mcDasLinhas - u.mcDaDRE), valor(u.semLinha)],
         }))}
         rodape={
           <p className="text-xs text-gray-500">
-            A soma das linhas de cada unidade, com a Sem Linha e a Sem Tarefa, é a DRE dela, conta a conta. Sem Linha: as receitas e os custos que nenhum
-            passo da Alocação nas Linhas levou a uma linha (em Serviços, a uma linha do departamento do custo). Sem Tarefa: os custos de centros de obra sem
-            tarefa com linha na unidade cuja obra não teve atividade nas linhas no mês; cada um está na etapa Divergências.
+            A soma das linhas de cada unidade é a DRE dela, conta a conta. Sem Linha: as receitas e os custos que nenhum passo levou
+            a uma linha.
           </p>
         }
       />
@@ -155,9 +153,9 @@ function Conferencia({ dados }: { dados: LinhasDoMes }) {
           linhas={dados.niveis.map((n) => ({ chave: n.nivel, rotulo: n.rotulo, valores: n.porUnidade.map(valor) }))}
           rodape={
             <p className="text-xs text-gray-500">
-              De que passo veio cada valor das linhas: a Receita Prévia (as receitas) e, nos custos, a Tarefa, a Regra do Centro, a Obra, a Sem Tarefa, o Percentual Fixo
-              (os percentuais por linha de um rateio fixo, em Regras de Rateio), a Regra do Rateio e o Volume da Unidade (Cadastros Gerais › Alocação
-              nas Linhas).
+              De que passo veio cada valor das linhas: a Receita Prévia (as receitas) e, nos custos, a Tarefa, a Regra do Centro, o Rateio sem Tarefa, a
+              Regra da Conta e o Volume da Unidade (Cadastros Gerais › Controladoria › Regras de Rateio e Rateios sem Tarefa). Os meses gravados com os
+              passos de cada época mostram os deles (Rateio por Linha, Obra, Obra no Exercício, Percentual Fixo, Base do Rateio).
             </p>
           }
         />
@@ -257,7 +255,7 @@ export function LinhasContent() {
           <>
             <p>
               A DRE de cada unidade (Matriz, Filial e Serviços) dividida entre as linhas de produto e de obra, da receita à Margem de Contribuição. A apuração
-              grava as linhas na última etapa, depois da DRE, e o fechamento as congela: mudar a Alocação nas Linhas, as tarefas das linhas ou os documentos
+              grava as linhas na última etapa, depois da DRE, e o fechamento as congela: mudar as Regras de Rateio, as tarefas das linhas ou os documentos
               depois de apurar pede reapurar, como os outros cadastros e entradas.
             </p>
             <p>
@@ -265,9 +263,10 @@ export function LinhasContent() {
               Vedação fica com as medições dela (aba Medições, coluna Linha), e a Montagem, com o resto, inclusive a diferença entre o balancete e
               as medições. Os custos e as despesas variáveis de venda vêm dos lançamentos que formaram cada valor da unidade (os
               diretos e a parte de cada rateio), e cada lançamento vai às linhas por esta ordem: a tarefa das requisições e das notas fiscais (Cadastros da
-              Controladoria › Linhas › Tarefas), a regra do centro de custo, a obra (os centros de obra, pela produção, pelos acompanhamentos ou pela receita da
-              própria obra no mês; sem a atividade da obra nas linhas no mês, o custo vai para a Sem Tarefa da unidade), os percentuais por linha do rateio fixo (na parte de rateio de uma chave com percentuais fixos no mês: Cadastros Gerais ›
-              Regras de Rateio), a regra do rateio do centro (Cadastros Gerais › Alocação nas Linhas) e, por último, o volume da unidade.
+              Controladoria › Linhas › Tarefas); no resto, a Regra de Rateio do centro de custo; nos centros de obra, o Rateio sem Tarefa da Origem
+              (Produção, Serviços ou Despesas); a Regra de Rateio da conta e, por último, o volume da unidade. As regras ficam em Cadastros Gerais ›
+              Controladoria › Regras de Rateio e Rateios sem Tarefa: Paramétrico (o volume da chave de cada linha), Resultados (a receita de cada linha),
+              Fixo (os percentuais das linhas) ou Unidade (só a tarefa).
             </p>
             <p>
               Cada tarefa pode ter uma linha em cada unidade, e o custo vai à linha da tarefa na unidade dele. Os documentos com a tarefa vazia, ou com
@@ -277,19 +276,13 @@ export function LinhasContent() {
             </p>
             <p>
               O custo de um centro de obra sem tarefa com linha na unidade (os documentos com a tarefa vazia ou com tarefa sem linha, ou o lançamento sem
-              documento no mês) vai pela atividade da obra nas linhas no mês. Quando a obra não teve atividade nas linhas do custo no mês, ele vai para a Sem
-              Tarefa da unidade — Sem Tarefa (Matriz), Sem Tarefa (Filial) e Sem Tarefa (Serviços), depois das linhas de cada unidade na lista — e cada
-              conta vira uma divergência da competência, com os centros de obra e os motivos. A Sem Tarefa fica direta na obra (no Realizado por Obra, no
-              Consolidado dela), sem rateio entre as obras.
-            </p>
-            <p>
-              Em Serviços, cada custo só vai às linhas do departamento dele: os Custos de Serviços: Montagem (CSM) às linhas de montagem (Montagem e Vedação)
-              e os Custos de Serviços: Complementares (CSC) às complementares (Fundação, Capeamento, Metálica, Telhamento, Turn-Key e Outros). Cada passo
-              olha só essas linhas; assim, as linhas de montagem somam a CSM, e as complementares, a CSC. As despesas variáveis de venda vão a todas.
+              documento no mês) vai pelo Rateio sem Tarefa da Origem dele. Essa parte vira um aviso da etapa Divergências, a Sem Tarefa: um por unidade e
+              conta, com os centros de obra, os motivos e as linhas a que o custo foi.
             </p>
             <p>
               A etapa divide também cada linha entre as obras dela, para o Realizado por Obra: o direto de cada obra (a receita dela na Receita Prévia, os
-              lançamentos dos centros de obra e os volumes dela nas listas) e a parte dela no rateio da linha — os custos que não vieram dos centros de obra,
+              lançamentos dos centros de obra que foram às linhas pela tarefa e os volumes dela nas listas) e a parte dela no rateio da linha — os custos
+              que não vieram dos centros de obra e os dos centros de obra que foram pelas regras (a obra sem movimento na linha não recebe),
               pelo m³ produzido (custos de produção), pelo m³ montado (custos de montagem da linha Montagem), pelos dias de acompanhamento (custos
               complementares e demais serviços) ou pela receita bruta
               (despesas variáveis de venda) da obra no mês e, sem eles, no exercício até ele. As obras genéricas ficam fora da base do rateio. O
@@ -304,22 +297,21 @@ export function LinhasContent() {
             <li>
               Escolha a linha na lista à esquerda, por unidade: a tabela mostra a DRE dela no mês, da receita à Margem de Contribuição, com o % e o R$/m³ da
               unidade dela, como a aba Linhas dos Resultados Empresariais. A lista traz as linhas das unidades (Matriz, Filial e Serviços) cujas abas o seu
-              perfil lê na tela Resultados, a linha inativa só quando tem valor no mês e, depois das linhas de cada unidade, a Sem Tarefa dela quando tem
-              valor.
+              perfil lê na tela Resultados, e a linha inativa só quando tem valor no mês.
             </li>
             <li>No menu de níveis (a seta antes do título da tabela), escolha Totais, Atribuições ou Contas; a seta de cada grupo abre e fecha só ele.</li>
             <li>
-              Embaixo, confira antes de fechar: a Margem de Contribuição da DRE de cada unidade contra a soma das linhas (iguais, com a Sem Linha e a Sem Tarefa), de
+              Embaixo, confira antes de fechar: a Margem de Contribuição da DRE de cada unidade contra a soma das linhas (iguais, com o que ficou Sem Linha), de
               que passo veio cada valor, os documentos do mês e os avisos.
             </li>
-            <li>Para corrigir, ajuste a Alocação nas Linhas, as tarefas das linhas ou os documentos (etapa Importações) e reapure.</li>
+            <li>Para corrigir, ajuste as Regras de Rateio, as tarefas das linhas ou os documentos (etapa Importações) e reapure.</li>
             <li>
               Para levar o custo de uma tarefa à linha dela, ligue a tarefa a uma linha da unidade em Cadastros Gerais › Linhas › Correspondência Tarefa ×
-              Linha (a mesma tarefa pode ter uma linha em cada unidade) e reapure. As tarefas sem linha e sem regra e os custos da Sem Tarefa estão na etapa
+              Linha (a mesma tarefa pode ter uma linha em cada unidade) e reapure. As tarefas sem linha e sem regra e a Sem Tarefa estão na etapa
               Divergências: corrija a tarefa no RM ou a ligação e reapure.
             </li>
             <li>
-              Uma competência fechada antes da etapa Linhas mostra o botão Gravar: grava as linhas e as obras uma vez, com a Alocação nas Linhas e as tarefas de
+              Uma competência fechada antes da etapa Linhas mostra o botão Gravar: grava as linhas e as obras uma vez, com as Regras de Rateio e as tarefas de
               hoje; a fechada com as linhas e sem as obras grava só as obras, com as linhas como estão. Depois, só reabrindo e reapurando.
             </li>
             <li>A tabela Obras traz quantas obras têm valor no mês e o custo que ficou Sem Obra; os avisos dizem de onde ele veio.</li>
@@ -365,8 +357,8 @@ export function LinhasContent() {
             <DialogTitle>{soObras ? `Gravar as Obras de ${rotulo}` : `Gravar as Linhas de ${rotulo}`}</DialogTitle>
             <DialogDescription>
               {soObras
-                ? "As linhas da competência fechada ficam como estão. As obras de cada linha serão gravadas com a Alocação nas Linhas, as tarefas das linhas e o cadastro das obras de hoje, e ficam congeladas: para refazê-las, só reabrindo a competência e reapurando."
-                : "A competência foi fechada antes da etapa Linhas. As linhas e as obras de cada uma serão gravadas com a Alocação nas Linhas, as tarefas das linhas e os documentos de hoje, e ficam congeladas: para refazê-las, só reabrindo a competência e reapurando."}
+                ? "As linhas da competência fechada ficam como estão. As obras de cada linha serão gravadas com as Regras de Rateio, as tarefas das linhas e o cadastro das obras de hoje, e ficam congeladas: para refazê-las, só reabrindo a competência e reapurando."
+                : "A competência foi fechada antes da etapa Linhas. As linhas e as obras de cada uma serão gravadas com as Regras de Rateio, as tarefas das linhas e os documentos de hoje, e ficam congeladas: para refazê-las, só reabrindo a competência e reapurando."}
             </DialogDescription>
           </DialogHeader>
           {gravar.isError ? (

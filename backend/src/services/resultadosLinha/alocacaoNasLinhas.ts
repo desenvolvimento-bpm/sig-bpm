@@ -1,22 +1,25 @@
 /**
  * A divisão de um valor da DRE entre as linhas, nos Resultados por Linha (26/10/2026): a tarefa das requisições e das
- * notas fiscais leva a parte que os documentos explicam; o resto vai, inteiro, para o primeiro passo que tiver pesos — a
- * regra do centro, a obra, os percentuais por linha do rateio fixo (26/10/2026), a regra do rateio e o volume da
- * unidade, nesta ordem (a Alocação nas Linhas) —, e o que nenhum passo leva fica Sem Linha. A obra vale pela atividade dela nas
- * linhas no mês; sem ela, o custo vai para a Sem Tarefa da unidade (01/12/2026, pedido do Adão), em vez da atividade da obra no
- * exercício. Cada parte guarda o passo, para a Conferência.
+ * notas fiscais leva a parte que os documentos explicam; o resto vai, inteiro, para o primeiro passo que tiver pesos e o que
+ * nenhum passo leva fica Sem Linha. Desde 02/12/2026 (pedido do Adão, as Regras de Rateio unificadas), os passos são a regra do
+ * centro de custo, o Rateio sem Tarefa (nos centros de obra, pela Origem), a regra da conta e o volume da unidade, nesta ordem
+ * (regrasDeRateio.ts). Cada parte guarda o passo, para a Conferência; os passos de antes (Rateio por Linha, Obra, Obra no
+ * Exercício, Percentual Fixo, Base do Rateio) ficam nos meses gravados com eles.
  */
 
-export type Nivel = "RECEITA" | "TAREFA" | "CENTRO" | "OBRA" | "SEM_TAREFA" | "FIXO" | "RATEIO" | "UNIDADE" | "SEM_LINHA";
+export type Nivel = "RECEITA" | "TAREFA" | "REGRA_CENTRO" | "SEM_TAREFA" | "REGRA_CONTA" | "CENTRO" | "OBRA" | "OBRA_ANO" | "FIXO" | "RATEIO" | "UNIDADE" | "SEM_LINHA";
 
 export const ROTULO_DO_NIVEL: Record<Nivel, string> = {
   RECEITA: "Receita Prévia",
   TAREFA: "Tarefa",
-  CENTRO: "Regra do Centro",
+  REGRA_CENTRO: "Regra do Centro",
+  SEM_TAREFA: "Rateio sem Tarefa",
+  REGRA_CONTA: "Regra da Conta",
+  CENTRO: "Rateio por Linha",
   OBRA: "Obra",
-  SEM_TAREFA: "Sem Tarefa",
+  OBRA_ANO: "Obra no Exercício",
   FIXO: "Percentual Fixo",
-  RATEIO: "Regra do Rateio",
+  RATEIO: "Base do Rateio",
   UNIDADE: "Volume da Unidade",
   SEM_LINHA: "Sem Linha",
 };
@@ -24,21 +27,14 @@ export const ROTULO_DO_NIVEL: Record<Nivel, string> = {
 /** A chave da linha Sem Linha de uma unidade (o que nenhum passo levou a uma linha). */
 export const semLinha = (unidade: number) => `SEM_LINHA|${unidade}`;
 
-/**
- * A chave da linha Sem Tarefa de uma unidade (01/12/2026, pedido do Adão): o custo de um centro de obra sem tarefa com linha na
- * unidade (a tarefa vazia, a sem linha ou sem documento no mês) cuja obra não teve atividade nas linhas do custo no mês — antes,
- * ia pela atividade da obra no exercício. Ela aparece nas Divergências da competência.
- */
-export const semTarefa = (unidade: number) => `SEM_TAREFA|${unidade}`;
-
-/** Uma chave fora do cadastro de linhas (a Sem Linha ou a Sem Tarefa): a unidade e se é a Sem Tarefa; nula numa linha do cadastro. */
-export function chaveForaDasLinhas(chave: string): { unidade: number; semTarefa: boolean } | null {
+/** A unidade de uma chave da Sem Linha; nula numa linha do cadastro. */
+export function unidadeDaSemLinha(chave: string): number | null {
   const [tipo, u] = chave.split("|");
-  return tipo === "SEM_LINHA" || tipo === "SEM_TAREFA" ? { unidade: Number(u), semTarefa: tipo === "SEM_TAREFA" } : null;
+  return tipo === "SEM_LINHA" ? Number(u) : null;
 }
 
-/** A chave de um registro gravado (a linha, ou a Sem Linha ou a Sem Tarefa da unidade). */
-export const chaveDoGravado = (x: { linhaId: string | null; unidade: number; semTarefa?: boolean }) => x.linhaId ?? (x.semTarefa ? semTarefa(x.unidade) : semLinha(x.unidade));
+/** A chave de um registro gravado (a linha, ou a Sem Linha da unidade). */
+export const chaveDoGravado = (x: { linhaId: string | null; unidade: number }) => x.linhaId ?? semLinha(x.unidade);
 
 export type Parte = { linhaId: string; nivel: Nivel; valor: number };
 

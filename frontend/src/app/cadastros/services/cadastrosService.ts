@@ -22,6 +22,8 @@ export type CentroCusto = {
   atribuicao: "DIRETA" | "INDIRETA" | null;
   atribuicaoSigla: string | null;
   balde: string | null;
+  /** O Rótulo da Regra de Rateio do centro (02/12/2026). */
+  rateio: string | null;
   ativo: boolean;
 };
 
@@ -34,6 +36,8 @@ export type ContaResultado = {
   departamento: string | null;
   atribuicao: string | null;
   balde: string | null;
+  /** O Rótulo da Regra de Rateio da conta (02/12/2026). */
+  rateio: string | null;
   ativo: boolean;
   /** Sem Resultado na Linha do DRE (13/11/2026): fora da DRE, sem pendência. */
   semResultado: boolean;

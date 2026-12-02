@@ -8,9 +8,8 @@ import type { StatusCompetencia } from "../../../services/competenciasService";
 export type LinhasDoMes = {
   /** `obrasGravadasEm` (03/11/2026, o Realizado por Obra): quando a etapa gravou as obras; nula, a competência foi gravada antes. */
   situacao: { status: StatusCompetencia; apurada: boolean; gravadaEm: string | null; obrasGravadasEm: string | null; podeGravar: boolean };
-  /** `semTarefa` (01/12/2026): os custos que foram para a Sem Tarefa da unidade. */
-  unidades: Array<{ unidade: number; nome: string; mcDaDRE: number; mcDasLinhas: number; semLinha: number; semTarefa: number }>;
-  /** De que passo da Alocação nas Linhas veio cada valor: Matriz, Filial e Serviços. */
+  unidades: Array<{ unidade: number; nome: string; mcDaDRE: number; mcDasLinhas: number; semLinha: number }>;
+  /** De que passo da etapa Linhas veio cada valor (02/12/2026: a tarefa e as Regras de Rateio): Matriz, Filial e Serviços. */
   niveis: Array<{ nivel: string; rotulo: string; porUnidade: number[] }>;
   documentos: { requisicoes: number; notas: number } | null;
   avisos: string[];

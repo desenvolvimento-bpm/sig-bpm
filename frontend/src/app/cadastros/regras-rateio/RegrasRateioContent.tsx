@@ -1,33 +1,58 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { Plus } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { usePermissions } from "@/context/PermissionContext";
+
+import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
 
 import { ListaCadastroContent } from "../components/ListaCadastroContent";
-import { BotaoNovoRateio } from "./NovoRateio";
-import { AvisoRegrasRateio, PercentuaisFixosDialog } from "./PercentuaisFixos";
+import { AvisoRegrasRateio } from "./AvisoRegrasRateio";
+import { RegraDeRateioDialog, type EntidadeDasRegras } from "./RegraDeRateioDialog";
 
 /**
- * A lista das Regras de Rateio (14/10/2026): o lápis de uma regra de percentual fixo abre o modal Percentuais Fixos na
- * chave e no conjunto dela (o formulário de sempre não edita as regras fixas: elas se gravam com os destinos da chave).
+ * A lista das Regras de Rateio ou dos Rateios sem Tarefa (02/12/2026, pedido do Adão): o Novo e o lápis abrem o modal da regra
+ * (o Rótulo, o Tipo, a vigência e a tabela do tipo), no lugar do formulário de sempre.
  */
-export function RegrasRateioContent({ comoUsar, descricao }: { comoUsar: ReactNode; descricao: string }) {
-  const [fixo, setFixo] = useState<{ chave: string; inicio: string } | null>(null);
+export function RegrasRateioContent({
+  entidade,
+  rota,
+  titulo,
+  permissao,
+  comoUsar,
+  descricao,
+}: {
+  entidade: EntidadeDasRegras;
+  rota: string;
+  titulo: string;
+  permissao: string;
+  comoUsar: ReactNode;
+  descricao: string;
+}) {
+  const { hasPermission } = usePermissions();
+  const pode = hasPermission(`${permissao}:editar`);
+  const [aberta, setAberta] = useState<{ id: string | null } | null>(null);
   return (
     <>
       <ListaCadastroContent
-        entidade="regras-rateio"
-        rota="/cadastros/regras-rateio"
-        titulo="Regras de Rateio"
+        entidade={entidade}
+        rota={rota}
+        titulo={titulo}
         apenasAtivas
-        novo={<BotaoNovoRateio />}
-        aviso={<AvisoRegrasRateio />}
+        novo={
+          <Button type="button" className={botaoPrimario} onClick={() => setAberta({ id: null })}>
+            <Plus className="size-4" />
+            {entidade === "regras-rateio" ? "Nova Regra" : "Novo Rateio"}
+          </Button>
+        }
+        aviso={entidade === "regras-rateio" ? <AvisoRegrasRateio /> : undefined}
         comoUsar={comoUsar}
         descricao={descricao}
-        aoEditar={(r) =>
-          r.percentualFixoTexto ? () => setFixo({ chave: String(r.chave), inicio: String(r.vigenciaInicio ?? "").slice(0, 10) }) : null
-        }
+        aoEditar={(r) => () => setAberta({ id: r.id })}
       />
-      {fixo ? <PercentuaisFixosDialog inicial={fixo} onFechar={() => setFixo(null)} /> : null}
+      {aberta ? <RegraDeRateioDialog entidade={entidade} id={aberta.id} pode={pode} onFechar={() => setAberta(null)} /> : null}
     </>
   );
 }

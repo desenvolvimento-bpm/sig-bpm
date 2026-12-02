@@ -24,7 +24,7 @@ const COLUNAS: Coluna<CentroDaLupa>[] = [
   { chave: "departamento", rotulo: "Departamento", valor: (c) => (c.departamentoDoRecorte ? ROTULO_DEPARTAMENTO[c.departamentoDoRecorte] : null) },
   { chave: "grupo", rotulo: "Grupo", valor: (c) => c.departamento },
   { chave: "atribuicao", rotulo: "Atribuição", valor: (c) => (c.atribuicao ? ATRIBUICAO[c.atribuicao] : null) },
-  { chave: "balde", rotulo: "Balde", valor: (c) => (c.balde ? (ROTULO_BALDE[c.balde] ?? c.balde) : null) },
+  { chave: "balde", rotulo: "Rateio", valor: (c) => (c.balde ? (ROTULO_BALDE[c.balde] ?? c.balde) : null) },
 ];
 
 /**
@@ -38,7 +38,7 @@ export function CentrosDeCustoDialog<C extends CentroDaLupa>({
   centros,
   onEscolher,
   onFechar,
-  descricao = "Clique num centro para escolhê-lo como o novo centro de custo. São os ativos de um departamento da DRE, com o código de três níveis (como 1.01.00000001). O balde do centro decide como os lançamentos dele chegam às unidades (Regras de Rateio).",
+  descricao = "Clique num centro para escolhê-lo como o novo centro de custo. São os ativos de um departamento da DRE, com o código de três níveis (como 1.01.00000001). O rateio do centro decide como os lançamentos dele chegam às unidades (Regras de Rateio).",
 }: {
   centros: C[];
   onEscolher: (c: C) => void;

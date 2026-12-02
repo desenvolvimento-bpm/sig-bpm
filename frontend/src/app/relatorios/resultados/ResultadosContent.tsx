@@ -769,8 +769,7 @@ export function PainelDeLinhas({
             <TabelaResultados
               key={`${id}-${rateios}`}
               dados={linha.data}
-              // A Sem Tarefa (01/12/2026) já traz a unidade no nome: Sem Tarefa (Serviços).
-              titulo={rateios ? `Rateios das Linhas · ${escolhidaAgora.nome}` : escolhidaAgora.codigo === "SEM_TAREFA" ? escolhidaAgora.nome : `${escolhidaAgora.nome} · ${escolhidaAgora.nomeUnidade}`}
+              titulo={rateios ? `Rateios das Linhas · ${escolhidaAgora.nome}` : `${escolhidaAgora.nome} · ${escolhidaAgora.nomeUnidade}`}
               visao={{ unidade: escolhidaAgora.unidade }}
               nomeVisao={escolhidaAgora.nome}
               consultas={false}
@@ -960,7 +959,7 @@ export function ResultadosContent() {
               (Mão de Obra Terceirizada, Matérias Primas, Gastos Gerais, Estoque, Depreciação…). O total de cada departamento é o do Consolidado: a
               soma dos centros fica menor que ele pelo que não vem dos centros (as matérias primas, os serviços terceirizados, o estoque, os
               lançamentos sem centro de custo e, no seu recorte, os centros que você não vê). O valor de cada centro segue a regra da apuração: o
-              balde e os rateios do mês (a parte da produção que vai para Serviços, a Montagem dos centros complementares nos Complementares…), por
+              rateio e os rateios do mês (a parte da produção que vai para Serviços, a Montagem dos centros complementares nos Complementares…), por
               isso um centro pode aparecer em mais de um departamento, e só com as atribuições da aba Centros de Custo (mão de obra, gastos gerais e
               depreciação). As Despesas Variáveis de Venda, sem centros, e do Lucro Operacional em diante, as linhas são as do Consolidado. O orçado
               é o da Comparação Padrão (também com a PROVA escolhida): cada grupo do cenário entra no centro com os mesmos centros de custo, pelo
@@ -970,8 +969,7 @@ export function ResultadosContent() {
             </li>
             <li>
               Em Linhas, a DRE de cada linha de produto e de obra, da receita à Margem de Contribuição, com o % e o R$/m³ da unidade dela. A lista traz só as
-              linhas das unidades (Matriz, Filial e Serviços) que o seu perfil lê e, depois das linhas de cada unidade, a Sem Tarefa dela quando tem valor no
-              período. Os valores são os gravados na etapa Linhas do Fechamento Mensal; uma
+              linhas das unidades (Matriz, Filial e Serviços) que o seu perfil lê. Os valores são os gravados na etapa Linhas do Fechamento Mensal; uma
               competência fechada antes da etapa aparece sem valor até alguém gravar as linhas dela lá. Os valores não abrem os lançamentos, e quem tem recorte
               por departamento ou por centro de custo não vê a aba.
             </li>
@@ -1031,7 +1029,7 @@ export function ResultadosContent() {
             <li>
               “Regras de Rateio”, no canto de baixo do extrato, mostra as regras de rateio vigentes no mês: em cada chave (Projeto, Produção,
               Metalurgia, Armadura e Acompanhamento), como o valor se divide entre as unidades, com um card por destino (o percentual do mês e o volume);
-              e os baldes diretos, que não se dividem.
+              e os rateios diretos, que não se dividem.
             </li>
             <li>
               “Exportar”, no pé do extrato, baixa um Excel com a aba Movimentações (os lançamentos do extrato, por bloco, com o valor e a parcela na
@@ -1050,7 +1048,7 @@ export function ResultadosContent() {
               conta é obrigatória. “Contestar Anteriores” e “Contestar Posteriores” levam junto os movimentos do
               mesmo fornecedor, conta e centro de custo nas competências anteriores e nas seguintes, com o total que muda. O movimento com uma contestação
               em andamento mostra o número e a situação dela; o que chega à linha pelo rateio de outra (como os da Metalurgia nas linhas de Serviços)
-              mostra “Rateio”: contesta-se na linha de origem. A lupa ao lado de cada campo abre a lista inteira — os centros de custo (o departamento, a atribuição e o balde) e as Contas de Resultado (a linha e o grupo da DRE, o departamento, a atribuição e o balde) —, e clicar num item o escolhe. No canto de baixo do modal, “Regras de Rateio” mostra as regras vigentes no mês do movimento: como cada balde se divide entre as unidades.
+              mostra “Rateio”: contesta-se na linha de origem. A lupa ao lado de cada campo abre a lista inteira — os centros de custo (o departamento, a atribuição e o rateio) e as Contas de Resultado (a linha e o grupo da DRE, o departamento, a atribuição e o rateio) —, e clicar num item o escolhe. No canto de baixo do modal, “Regras de Rateio” mostra as regras vigentes no mês do movimento: como cada rateio se divide entre as unidades.
             </li>
             <li>
               “Pesquisar”, antes do “Exportar”, abre o modal Pesquisar nos Resultados Empresariais: escolha Fornecedor ou Cliente ou Conta de Resultado
@@ -1098,9 +1096,9 @@ export function ResultadosContent() {
               de montagem pela montagem (m³). Em Despesas, no Extra-Operacional, no RN, na Leben e nos centros de custo, as bases são as do Consolidado.
             </p>
             <p>
-              O RN traz os lançamentos manuais do balde RN: as Assessorias e Consultorias das Despesas Administrativas (DA), o imposto de renda e a
+              O RN traz os lançamentos manuais do rateio RN: as Assessorias e Consultorias das Despesas Administrativas (DA), o imposto de renda e a
               contribuição social (DML) e as receitas e despesas financeiras. A Leben é uma cópia do RN: as mesmas contas, com os lançamentos manuais do
-              balde LEBEN. Cada unidade mostra as linhas que a Estrutura da DRE dá a ela, com zero nos meses em que a linha não tem valor apurado.
+              rateio LEBEN. Cada unidade mostra as linhas que a Estrutura da DRE dá a ela, com zero nos meses em que a linha não tem valor apurado.
             </p>
             <p>
               Em Custos Operacionais, os custos de produção (Matriz e Filial) e de serviços por dia de trabalho (20 dias por mês) ou por m³
@@ -1113,12 +1111,18 @@ export function ResultadosContent() {
             </p>
             <p>
               Nas linhas, a DRE de cada unidade dividida entre as linhas dela pela etapa Linhas da apuração (a Receita Prévia nas receitas; nos custos, a tarefa
-              das requisições e das notas fiscais e as regras da Alocação nas Linhas), gravada e congelada com o fechamento: a soma das linhas de uma unidade é a
-              DRE dela até a Margem de Contribuição, com a Sem Linha e a Sem Tarefa. A Sem Tarefa de cada unidade — Sem Tarefa (Matriz), Sem Tarefa (Filial) e
-              Sem Tarefa (Serviços) — traz os custos de centros de obra sem tarefa com linha na unidade cuja obra não teve atividade nas linhas no mês; cada um
-              está nas Divergências da competência. Em Serviços, cada custo só vai às linhas do departamento dele: as linhas de montagem (Montagem e Vedação)
-              somam a CSM e a receita de montagem, e as complementares somam a CSC e a receita complementar. Na receita de montagem, a Vedação fica
+              das requisições e das notas fiscais e as Regras de Rateio), gravada e congelada com o fechamento: a soma das linhas de uma unidade é a
+              DRE dela até a Margem de Contribuição. Na receita de montagem de Serviços, a Vedação fica
               com as medições dela, e a Montagem, com o resto (a diferença entre o balancete e as medições).
+            </p>
+            <p>
+              Nos custos, cada lançamento vai às linhas da unidade dele por esta ordem: a tarefa das requisições e das notas fiscais (Cadastros Gerais ›
+              Controladoria › Linhas › Tarefas); no resto, a Regra de Rateio do centro de custo; nos centros de obra, o Rateio sem Tarefa da Origem
+              (Produção, Serviços ou Despesas); a Regra de Rateio da conta e, por último, o volume da unidade. As regras ficam em Cadastros Gerais ›
+              Controladoria › Regras de Rateio e Rateios sem Tarefa. O custo de um centro de obra sem tarefa com linha na unidade (os documentos com a
+              tarefa vazia ou com tarefa sem linha, ou o lançamento sem documento no mês) vai pelo Rateio sem Tarefa da Origem dele: essa parte é a Sem
+              Tarefa, que a etapa Divergências do Fechamento Mensal aponta, uma por unidade e conta, com os centros de obra, os motivos e as linhas a que o
+              custo foi.
             </p>
             <p>
               Em Impostos (os Créditos de Impostos), em cada unidade (Matriz e Filial), as contas de Matérias Primas, de Gastos Gerais Variáveis da Produção e o

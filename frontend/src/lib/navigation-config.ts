@@ -334,10 +334,10 @@ export const navGrupos: NavGrupo[] = [
               { title: "Linhas", href: "/cadastros/linhas", icon: Rows3, permission: "cadastro_controladoria.linhas:ler" },
               { title: "Estrutura da DRE", href: "/cadastros/estrutura-dre", icon: ListTree, permission: "cadastro_controladoria.estrutura_dre:ler" },
               { title: "Regras de Rateio", href: "/cadastros/regras-rateio", icon: Percent, permission: "cadastro_controladoria.regras_rateio:ler" },
+              // Os Rateios sem Tarefa (02/12/2026, pedido do Adão), depois das Regras de Rateio.
+              { title: "Rateios sem Tarefa", href: "/cadastros/rateios-sem-tarefa", icon: Split, permission: "cadastro_controladoria.rateios_sem_tarefa:ler" },
               // As Redistribuições de Gastos (13/11/2026, pedido do Adão), depois das Regras de Rateio.
               { title: "Redistribuições de Gastos", href: "/cadastros/redistribuicoes-gastos", icon: GitFork, permission: "cadastro_controladoria.redistribuicoes:ler" },
-              // Os custos sem tarefa nas linhas, para a etapa Linhas da apuração (26/10/2026).
-              { title: "Alocação nas Linhas", href: "/cadastros/alocacao-linhas", icon: Split, permission: "cadastro_controladoria.alocacao_linhas:ler" },
             ],
           },
           {
@@ -440,7 +440,7 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   [/^\/cadastros\/painel-bordo(\/|$)/, "cadastro_analitico.painel_bordo:ler"],
   [/^\/cadastros\/regras-rateio(\/|$)/, "cadastro_controladoria.regras_rateio:ler"],
   [/^\/cadastros\/redistribuicoes-gastos(\/|$)/, "cadastro_controladoria.redistribuicoes:ler"],
-  [/^\/cadastros\/alocacao-linhas(\/|$)/, "cadastro_controladoria.alocacao_linhas:ler"],
+  [/^\/cadastros\/rateios-sem-tarefa(\/|$)/, "cadastro_controladoria.rateios_sem_tarefa:ler"],
   [/^\/cadastros\/departamentos(\/|$)/, "cadastro_controladoria.departamentos:ler"],
   [/^\/cadastros\/estrutura-dre(\/|$)/, "cadastro_controladoria.estrutura_dre:ler"],
   [/^\/cadastros(\/|$)/, "cadastros_controladoria:ler"],
@@ -549,8 +549,8 @@ export const pageTitles: Record<string, string> = {
   "/cadastros/linhas": "Linhas",
   "/cadastros/estrutura-indicadores": "Indicadores",
   "/cadastros/regras-rateio": "Regras de Rateio",
+  "/cadastros/rateios-sem-tarefa": "Rateios sem Tarefa",
   "/cadastros/redistribuicoes-gastos": "Redistribuições de Gastos",
-  "/cadastros/alocacao-linhas": "Alocação nas Linhas",
   "/cadastros/departamentos": "Departamentos",
   "/cadastros/tipos-movimento": "Tipos de Movimento",
   "/cadastros/tabela-estacas": "Tabela de Estacas",

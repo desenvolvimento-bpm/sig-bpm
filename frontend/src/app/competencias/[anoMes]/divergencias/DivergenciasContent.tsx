@@ -145,13 +145,13 @@ export function DivergenciasContent() {
             <li>Marque as divergências e clique em “Justificar”, com o motivo (ao menos 15 caracteres).</li>
             <li>Para corrigir em vez de justificar, use “Resolver por Reabertura”, ao lado do título, na competência fechada: o mês é reaberto para reimportar e reapurar.</li>
             <li>
-              Na Tarefa sem linha, ligue a tarefa a uma linha da unidade em Cadastros Gerais › Linhas › Correspondência Tarefa × Linha, ou crie a regra do
-              centro ou do rateio em Cadastros Gerais › Alocação nas Linhas, e reapure: a divergência fica resolvida pela reapuração. Se o volume da unidade
-              serve, justifique.
+              Na Tarefa sem linha, ligue a tarefa a uma linha da unidade em Cadastros Gerais › Linhas › Correspondência Tarefa × Linha, ou ajuste a Regra
+              de Rateio do centro ou da conta (Cadastros Gerais › Contábil) ou a própria regra (Cadastros Gerais › Controladoria › Regras de Rateio), e
+              reapure: a divergência fica resolvida pela reapuração. Se o volume da unidade serve, justifique.
             </li>
             <li>
               Na Sem Tarefa, corrija a tarefa dos documentos no RM (e reimporte as requisições e as notas fiscais) ou ligue a tarefa a uma linha da unidade
-              em Cadastros Gerais › Linhas › Correspondência Tarefa × Linha, e reapure. Se o custo deve ficar na Sem Tarefa, justifique.
+              em Cadastros Gerais › Linhas › Correspondência Tarefa × Linha, e reapure. Se a divisão pelo Rateio sem Tarefa serve, justifique.
             </li>
           </ul>
         }
@@ -164,17 +164,17 @@ export function DivergenciasContent() {
           </p>
           <p>
             A Tarefa sem linha vem da etapa Linhas da apuração: uma tarefa preenchida nas requisições e notas fiscais de uma conta, centro e filial, sem
-            linha na unidade do custo (sem correspondência, ou ligada só a linhas de outras unidades) e sem regra: nenhum passo da Alocação nas Linhas (a
-            regra do centro, a obra, o percentual fixo ou a regra do rateio) levou a parte dela, que foi pelo volume da unidade ou ficou Sem Linha. O
+            linha na unidade do custo (sem correspondência, ou ligada só a linhas de outras unidades) e sem regra: nenhum passo (a Regra de Rateio do
+            centro, o Rateio sem Tarefa ou a Regra de Rateio da conta) levou a parte dela, que foi pelo volume da unidade ou ficou Sem Linha. O
             Recebido e a Diferença são esse custo, e o Gravado é zero. Embaixo da descrição, o valor dos documentos com a tarefa. A cada apuração, as do mês
             se refazem: a que deixou de valer fica resolvida pela reapuração. A tarefa vazia não gera divergência.
           </p>
           <p>
             A Sem Tarefa também vem da etapa Linhas: o custo de centros de obra sem tarefa com linha na unidade (os documentos com a tarefa vazia ou com
-            tarefa sem linha, ou o lançamento sem documento no mês), cujas obras não tiveram atividade nas linhas no mês, foi para a Sem Tarefa da unidade
-            nos Resultados por Linha. Há uma por unidade e conta: a descrição traz os centros de obra da conta, do maior valor ao menor, com os motivos e o
-            valor de cada um (os dez maiores e, depois, os demais num total); o Recebido e a Diferença são o custo da conta, o Gravado é zero e, embaixo, o
-            valor dos documentos. A cada apuração, a da mesma unidade e conta é atualizada, e a que não aparece mais fica resolvida pela reapuração.
+            tarefa sem linha, ou o lançamento sem documento no mês) foi às linhas pelo Rateio sem Tarefa da Origem dele (Cadastros Gerais › Controladoria ›
+            Rateios sem Tarefa). Há uma por unidade e conta: a descrição traz os centros de obra da conta, do maior valor ao menor, com os motivos, o valor e
+            as linhas de cada um (os dez maiores e, depois, os demais num total); o Recebido e a Diferença são o custo da conta, o Gravado é zero e,
+            embaixo, o valor dos documentos. A cada apuração, a da mesma unidade e conta é atualizada, e a que não aparece mais fica resolvida pela reapuração.
           </p>
           </>
         }

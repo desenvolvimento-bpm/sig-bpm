@@ -6,7 +6,6 @@ import { chaveValida } from "../src/services/acesso/telas.js";
 import {
   alocar,
   chaveDoGravado,
-  chaveForaDasLinhas,
   comOResto,
   fracoesDaTarefa,
   fracoesDosDocumentos,
@@ -15,11 +14,10 @@ import {
   passoDoResto,
   porPesos,
   semLinha,
-  semTarefa,
+  unidadeDaSemLinha,
   type Passo,
 } from "../src/services/resultadosLinha/alocacaoNasLinhas.js";
 import { motivosDaSemTarefa } from "../src/services/resultadosLinha/divergenciasDasTarefas.js";
-import { linhasDoDepartamento } from "../src/lib/linhas.js";
 
 const soma = (xs: Array<{ valor: number }>) => xs.reduce((s, x) => s + x.valor, 0);
 
@@ -50,33 +48,6 @@ describe("Resultados por Linha (26/10/2026)", () => {
       { linhaId: "C", nivel: "OBRA", valor: 75 },
     ]);
     assert.equal(soma(partes), 200);
-  });
-
-  it("em Serviços, a CSM só às linhas de montagem e a CSC só às complementares (30/11/2026)", () => {
-    const servicos = ["MONTAGEM", "VEDAÇÃO", "FUNDAÇÃO", "METÁLICA", "TURN-KEY"].map((codigo) => ({ id: codigo.toLowerCase(), codigo }));
-    assert.deepEqual([...linhasDoDepartamento(servicos, 3, "CSM")], ["montagem", "vedação"]);
-    assert.deepEqual([...linhasDoDepartamento(servicos, 3, "CSC")], ["fundação", "metálica", "turn-key"]);
-    // As despesas variáveis de venda, a todas; e as outras unidades não se dividem por departamento.
-    assert.equal(linhasDoDepartamento(servicos, 3, "DVV").size, 5);
-    const matriz = [{ id: "e", codigo: "ESTRUTURA" }];
-    assert.deepEqual([...linhasDoDepartamento(matriz, 1, "CPP")], ["e"]);
-    assert.deepEqual([...linhasDoDepartamento(matriz, 1, "CSM")], ["e"]);
-  });
-
-  it("a linha de outro departamento não recebe: o passo sem linha do departamento vale o próximo", () => {
-    // A obra só tem a Montagem; o custo da CSC passa ao rateio, que tem a Fundação.
-    const pode = linhasDoDepartamento([{ id: "M", codigo: "MONTAGEM" }, { id: "F", codigo: "FUNDAÇÃO" }], 3, "CSC");
-    const so = (m: Map<string, number>) => new Map([...m].filter(([l]) => pode.has(l)));
-    const partes = alocar(
-      90,
-      new Map(),
-      [
-        { nivel: "OBRA", pesos: () => so(new Map([["M", 24]])) },
-        { nivel: "RATEIO", pesos: () => so(new Map([["M", 10], ["F", 5]])) },
-      ],
-      semLinha(3),
-    );
-    assert.deepEqual(partes, [{ linhaId: "F", nivel: "RATEIO", valor: 90 }]);
   });
 
   it("a receita de montagem (30/11/2026): a Vedação com as medições dela, a Montagem com o resto", () => {
@@ -146,32 +117,28 @@ describe("Resultados por Linha (26/10/2026)", () => {
     assert.deepEqual(partes, [{ linhaId: "SEM_LINHA|3", nivel: "SEM_LINHA", valor: 80 }]);
   });
 
-  it("a obra sem atividade nas linhas no mês e com ela no exercício: o custo vai para a Sem Tarefa da unidade (01/12/2026)", () => {
-    // Como na etapa: a obra no mês (vazia), a Sem Tarefa pela obra no exercício (com pesos), e os passos seguintes não valem.
+  it("a obra sem atividade nas linhas no mês: o custo vai pela do exercício (a Sem Tarefa das Divergências, 01/12/2026)", () => {
     const fundacao = "fundacao";
     const passos = (doMes: Map<string, number>, doAno: Map<string, number>): Passo[] => [
       { nivel: "OBRA", pesos: () => doMes },
-      { nivel: "SEM_TAREFA", pesos: () => (doAno.size ? new Map([[semTarefa(3), 1]]) : null) },
+      { nivel: "OBRA_ANO", pesos: () => doAno },
       { nivel: "RATEIO", pesos: () => new Map([["metalica", 1]]) },
     ];
     const tarefa = new Map([[fundacao, 0.6]]);
-    const partes = alocar(1000, tarefa, passos(new Map(), new Map([["turnkey", 18]])), semLinha(3));
-    assert.deepEqual(partes, [
+    assert.deepEqual(alocar(1000, tarefa, passos(new Map(), new Map([["turnkey", 18]])), semLinha(3)), [
       { linhaId: fundacao, nivel: "TAREFA", valor: 600 },
-      { linhaId: "SEM_TAREFA|3", nivel: "SEM_TAREFA", valor: 400 },
+      { linhaId: "turnkey", nivel: "OBRA_ANO", valor: 400 },
     ]);
-    // Com a atividade no mês, a obra leva o resto; sem a do mês e a do exercício, vale o passo seguinte, como antes.
+    // Com a atividade no mês, a obra do mês; sem a do mês e a do exercício, vale o passo seguinte.
     assert.deepEqual(alocar(1000, new Map(), passos(new Map([["fundacao", 5]]), new Map([["turnkey", 18]])), semLinha(3)), [{ linhaId: fundacao, nivel: "OBRA", valor: 1000 }]);
     assert.deepEqual(alocar(1000, new Map(), passos(new Map(), new Map()), semLinha(3)), [{ linhaId: "metalica", nivel: "RATEIO", valor: 1000 }]);
   });
 
-  it("a Sem Tarefa e a Sem Linha gravadas com a linha nula, separadas pela marca (01/12/2026)", () => {
-    assert.deepEqual(chaveForaDasLinhas(semTarefa(2)), { unidade: 2, semTarefa: true });
-    assert.deepEqual(chaveForaDasLinhas(semLinha(1)), { unidade: 1, semTarefa: false });
-    assert.equal(chaveForaDasLinhas("3f2c0e5a-0000-4000-8000-000000000000"), null);
-    assert.equal(chaveDoGravado({ linhaId: null, unidade: 3, semTarefa: true }), "SEM_TAREFA|3");
-    assert.equal(chaveDoGravado({ linhaId: null, unidade: 3, semTarefa: false }), "SEM_LINHA|3");
-    assert.equal(chaveDoGravado({ linhaId: "x", unidade: 3, semTarefa: false }), "x");
+  it("a Sem Linha gravada com a linha nula: a chave pela unidade", () => {
+    assert.equal(unidadeDaSemLinha(semLinha(2)), 2);
+    assert.equal(unidadeDaSemLinha("3f2c0e5a-0000-4000-8000-000000000000"), null);
+    assert.equal(chaveDoGravado({ linhaId: null, unidade: 3 }), "SEM_LINHA|3");
+    assert.equal(chaveDoGravado({ linhaId: "x", unidade: 3 }), "x");
   });
 
   it("os motivos da divergência da Sem Tarefa: as tarefas sem linha, a tarefa vazia e o lançamento sem documento (01/12/2026)", () => {
