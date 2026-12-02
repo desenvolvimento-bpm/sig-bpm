@@ -34,7 +34,8 @@ export default function LinhasPage() {
               <li>Com movimentos (lançamentos, valores apurados, registros das listas), a Unidade e a exclusão ficam bloqueadas: essas informações ligam o cadastro a outras telas. O motivo aparece na edição; os demais campos continuam editáveis.</li>
               <li>
                 “Tarefas” abre a Correspondência Tarefa × Linha: a lista das tarefas das requisições e das notas fiscais e a linha dos custos de cada uma, numa filial
-                ou em Qualquer Filial: inclua, troque a linha ou exclua e clique em “Gravar”. Só os movimentos dos centros de custo das obras pedem
+                do documento no RM (1 ou 2) ou em Qualquer Filial: inclua, troque a linha ou exclua e clique em “Gravar”. A coluna Unidade mostra a unidade da
+                linha escolhida; as linhas de Serviços ficam no grupo Serviços da lista Linha (os documentos das obras de Serviços são da filial 1). Só os movimentos dos centros de custo das obras pedem
                 tarefa (o aviso no topo do modal): os dos demais centros de custo vão às linhas pela Regra de Rateio de cada centro (Regras de Rateio). A mesma tarefa pode ter uma linha em cada unidade (por exemplo,
                 PRÉ-FABRICADO na Estrutura, na Matriz, e na Montagem, em Serviços): inclua uma linha da tabela para cada unidade. Vale na próxima apuração
                 (a etapa Linhas) e na próxima carga do resultado realizado de um cenário analítico. Os rótulos da tabela ficam fixos ao rolar. Se uma linha desativada ainda tiver tarefas, um aviso vermelho as lista no topo (a linha aparece como Desativada): troque a linha delas ou exclua-as, porque os custos delas não vão para a linha.

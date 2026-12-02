@@ -49,7 +49,7 @@ export function CorrespondenciaDialog({ onFechar }: { onFechar: () => void }) {
   const consulta = useQuery({ queryKey: ["cenarios", "correspondencias"], queryFn: () => cenariosService.correspondencias() });
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
-      <DialogContent avisoAoSair className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-3xl">
+      <DialogContent avisoAoSair className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Correspondência Tarefa × Linha</DialogTitle>
           <DialogDescription>
@@ -96,6 +96,7 @@ function Formulario({
     },
   });
   const unidades = [...new Set(linhas.map((l) => l.nomeUnidade))];
+  const nomeDaUnidade = (codigo: string) => (codigo ? ([...linhas, ...inativas].find((l) => l.codigo === codigo)?.nomeUnidade ?? null) : null);
   // As linhas desativadas que ainda têm tarefas na lista (o aviso some quando todas trocam de linha ou saem).
   const desativada = (codigo: string) => inativas.some((l) => l.codigo === codigo);
   const comTarefas = inativas
@@ -106,7 +107,9 @@ function Formulario({
       {/* Quais movimentos pedem tarefa (01/12/2026, pedido do Adão). */}
       <div className="rounded-sm border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
         Só os movimentos dos centros de custo das obras pedem tarefa. Os movimentos dos demais centros de custo vão às linhas pela Regra de Rateio de
-        cada centro (Cadastros Gerais › Controladoria › Regras de Rateio), sem tarefa.
+        cada centro (Cadastros Gerais › Controladoria › Regras de Rateio), sem tarefa. A Filial do Documento é a do RM (1 ou 2); a Unidade é a da
+        linha escolhida. Para Serviços, escolha a filial dos documentos (os das obras de Serviços são da filial 1) ou Qualquer Filial e uma linha
+        do grupo Serviços (Montagem, Fundação…).
       </div>
       {comTarefas.length ? (
         <div className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
@@ -129,9 +132,11 @@ function Formulario({
         <table className="tabela-sig w-full border-collapse text-sm">
           <thead>
             <tr>
-              <th className="px-3 text-left text-xs font-bold">Filial</th>
+              <th className="px-3 text-left text-xs font-bold">Filial do Documento</th>
               <th className="px-3 text-left text-xs font-bold">Tarefa</th>
               <th className="px-3 text-left text-xs font-bold">Linha</th>
+              {/* A unidade da linha (02/12/2026, pedido do Adão: Serviços não aparecia na Filial, que é a do documento no RM). */}
+              <th className="px-3 text-left text-xs font-bold">Unidade</th>
               <th className="w-10 px-2" aria-label="Excluir" />
             </tr>
           </thead>
@@ -140,7 +145,7 @@ function Formulario({
               <tr key={k} className="border-t border-gray-100">
                 <td className="px-3 py-1">
                   <select
-                    aria-label="Filial"
+                    aria-label="Filial do Documento"
                     value={i.filial === null ? "" : String(i.filial)}
                     onChange={(e) => mudar(k, { filial: e.target.value ? Number(e.target.value) : null })}
                     disabled={!pode}
@@ -194,6 +199,7 @@ function Formulario({
                     ))}
                   </select>
                 </td>
+                <td className="px-3 py-1 whitespace-nowrap text-gray-700">{nomeDaUnidade(i.linha) ?? "—"}</td>
                 <td className="px-2 py-1 text-center">
                   {pode ? (
                   <button
@@ -211,7 +217,7 @@ function Formulario({
             ))}
             {itens.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-3 py-4 text-center text-gray-500">
+                <td colSpan={5} className="px-3 py-4 text-center text-gray-500">
                   Nenhuma correspondência: todos os custos vão pelo volume das linhas.
                 </td>
               </tr>
@@ -222,7 +228,7 @@ function Formulario({
       <Erro
         erro={
           repetidas.size
-            ? "Há uma tarefa com duas linhas da mesma unidade na mesma filial."
+            ? "Há uma tarefa com duas linhas da mesma unidade na mesma Filial do Documento."
             : gravar.isError
               ? mensagemDeErro(gravar.error, "Não foi possível gravar a correspondência.")
               : null
