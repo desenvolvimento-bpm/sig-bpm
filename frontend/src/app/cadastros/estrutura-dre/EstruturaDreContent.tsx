@@ -9,6 +9,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import type { Coluna } from "@/lib/filtrosDeTabela";
+import { siglaNaTela } from "@/lib/siglaNaTela";
 
 import { CadastroShell } from "../components/CadastroShell";
 import { useEdicaoCadastro } from "../components/EdicaoCadastro";
@@ -41,7 +42,8 @@ const COLUNAS: Coluna<LinhaDRE>[] = [
   { chave: "ordem", rotulo: "#", valor: (l) => l.ordem, tipo: "numero" },
   { chave: "linha", rotulo: "Linha", valor: (l) => l.descricao },
   { chave: "tipo", rotulo: "Tipo", valor: (l) => ROTULO_TIPO[l.tipo] },
-  { chave: "grupo", rotulo: "Grupo", valor: (l) => l.grupoSigla + (l.atribuicaoSigla ? ` · ${l.atribuicaoSigla}` : "") },
+  // A sigla do grupo como a tela a chama (03/12/2026, pedido do Adão: CP no lugar de CPP); a Sigla do Grupo do cadastro não muda.
+  { chave: "grupo", rotulo: "Grupo", valor: (l) => siglaNaTela(l.grupoSigla) + (l.atribuicaoSigla ? ` · ${l.atribuicaoSigla}` : "") },
   { chave: "composicao", rotulo: "Composição", valor: (l) => l.expressao },
   {
     chave: "unidades",
@@ -88,6 +90,10 @@ export function EstruturaDreContent() {
             A Descrição muda a qualquer momento, também com movimentos: as regras da apuração, os recortes e as telas acham a linha pelo
             Código, que não muda e termina na descrição com que a linha nasceu. A Recarga dos Cadastros traz a descrição da planilha e mantém
             o Código.
+          </li>
+          <li>
+            Na coluna Grupo e nas demais telas, os Custos de Produção aparecem pela sigla CP, como o grupo se chama; na edição, a Sigla do Grupo
+            cadastrada é CPP, a mesma dos Códigos das linhas dele (CPP.MOD.…).
           </li>
           <li>Com movimentos (lançamentos, valores apurados, registros das listas), o Tipo, o Grupo, a Atribuição (e as siglas) e as Unidades e a exclusão ficam bloqueados: essas informações ligam o cadastro a outras telas. O motivo aparece na edição; os demais campos continuam editáveis.</li>
           <li>Mudar este cadastro com uma competência apurada e ainda não fechada pede reapurar (vale para todos os Cadastros Gerais; trocar a Descrição, não): até lá, ela não fecha, e a tela Resultados do mês mostra o aviso. Ao gravar, a mensagem diz quais competências reapurar.</li>
@@ -142,7 +148,7 @@ export function EstruturaDreContent() {
               {ROTULO_TIPO[item.tipo]}
             </td>
             <td className="px-4 py-3 text-xs whitespace-nowrap text-gray-600">
-              {item.grupoSigla}
+              {siglaNaTela(item.grupoSigla)}
               {item.atribuicaoSigla ? ` · ${item.atribuicaoSigla}` : ""}
             </td>
             <td className="px-4 py-3 text-xs text-gray-600">

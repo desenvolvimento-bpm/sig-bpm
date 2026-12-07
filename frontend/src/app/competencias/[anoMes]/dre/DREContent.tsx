@@ -25,6 +25,8 @@ import { Agrupador, fundoDaLinha, SeletorNivel, semPrimeiroTotalDaRol, useNiveis
 import { dreService, mensagemDeErro, ROTULO_CHAVE, UNIDADES, type LinhaDRE, type VisaoDetalhe } from "./services/dreService";
 import { useNomesDasUnidades } from "@/hooks/useNomesDasUnidades";
 import { descricaoDeOrigem, ehAConta, slugDaDRE } from "@/lib/contasDaDRE";
+import { AGRUPA_CUSTOS_DE_SERVICOS, agrupaNaDREDoMes, agruparDREDoMes, ehServicos } from "@/lib/custosDeServicosAgrupados";
+import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
 
 const ehVolume = (l: LinhaDRE) => l.grupoSigla === "P" || l.grupoSigla === "S";
 /** As larguras das colunas de números, iguais nos rótulos da faixa do título e nas células (13/11/2026: o % e o R$/m³). */
@@ -93,7 +95,7 @@ function Composicao({ l }: { l: LinhaDRE }) {
 
 
 function TabelaDRE({
-  linhas: todas,
+  linhas: recebidas,
   anoMes,
   visao,
   titulo,
@@ -106,6 +108,13 @@ function TabelaDRE({
   /** Conteúdo logo depois do título (o botão de informação do centro de custo). */
   aoLadoDoTitulo?: ReactNode;
 }) {
+  // A base teste Custos de Serviços Agrupados (01/12/2026, pedido do Adão): no Consolidado e em Serviços, o CSM e o CSC somados num
+  // só departamento, o CS, e as receitas de montagem e complementar nas de serviços (lib/custosDeServicosAgrupados; o Exportar também).
+  // Os centros de custo da DRE do mês ficam com as linhas de origem (03/12/2026). Em Serviços, o % do Frete e Descarga sobre a Receita
+  // Líquida de Serviços (03/12/2026, pedido do Adão).
+  const agrupa = agrupaNaDREDoMes(visao);
+  const servicos = ehServicos(visao);
+  const todas = useMemo(() => (agrupa ? agruparDREDoMes(recebidas, { servicos }) : recebidas), [agrupa, recebidas, servicos]);
   // Os níveis (Totais, Atribuições, Contas) e os agrupadores, como no contorno da planilha; sem o primeiro total da ROL,
   // que repete o segundo (22/10/2026).
   const semRolRepetida = useMemo(() => semPrimeiroTotalDaRol(todas), [todas]);
@@ -119,6 +128,8 @@ function TabelaDRE({
   const abre = (l: LinhaDRE) => !!l.composicao && !comLupa(l);
   const clica = (l: LinhaDRE) => comLupa(l) || abre(l);
   const nomeVisao = titulo.replace(/^DRE · /, "");
+  // Sem a coluna R$/m³ no Consolidado (02/12/2026, pedido do Adão, como em Resultados Empresariais).
+  const comUnitario = !("consolidado" in visao);
   return (
     // Destaque amarelo-ouro à esquerda, como nos quadros da Receita Prévia.
     <div className="rounded-sm border border-gray-200 bg-white">
@@ -135,7 +146,7 @@ function TabelaDRE({
         <div className="ml-auto flex shrink-0">
           <span className={`${COLUNA.valor} px-4 text-right text-base font-bold tracking-wide text-gray-900 uppercase`}>Valor</span>
           <span className={`${COLUNA.pct} px-4 text-right text-base font-bold tracking-wide text-gray-900`}>%</span>
-          <span className={`${COLUNA.unitario} px-4 text-right text-base font-bold tracking-wide text-gray-900`}>R$/m³</span>
+          {comUnitario ? <span className={`${COLUNA.unitario} px-4 text-right text-base font-bold tracking-wide text-gray-900`}>R$/m³</span> : null}
         </div>
       </div>
       <table className="tabela-sig w-full border-collapse text-sm">
@@ -148,7 +159,7 @@ function TabelaDRE({
               return (
                 <Fragment key={l.codigo}>
                   <tr
-                    className={`${destaque ? "border-y border-gray-300 font-bold" : "border-t border-gray-100"} ${fundoDaLinha(l)} ${clica(l) ? "cursor-pointer hover:bg-gray-100" : ""}`}
+                    className={`${destaque ? "border-y border-gray-300 font-bold" : "border-t border-gray-100"} ${fundoDaLinha(l, niveis.nivelDa(l))} ${clica(l) ? "cursor-pointer hover:bg-gray-100" : ""}`}
                     onClick={() =>
                       detalhavel(l) ? setDetalhe(l.codigo) : listavel(l, visao) ? setListasDe(l) : abre(l) ? setAberta(aberto ? null : l.codigo) : undefined
                     }
@@ -170,13 +181,15 @@ function TabelaDRE({
                     <td className={`${COLUNA.pct} px-4 py-1.5 text-right text-xs ${destaque ? "text-gray-700" : "text-gray-500"}`}>
                       {l.pct === null || l.pct === undefined ? "" : formato.pct(l.pct)}
                     </td>
-                    <td className={`${COLUNA.unitario} px-4 py-1.5 text-right text-xs ${destaque ? "text-gray-700" : "text-gray-500"}`}>
-                      {l.unitario === null || l.unitario === undefined ? "" : formato.valor(l.unitario)}
-                    </td>
+                    {comUnitario ? (
+                      <td className={`${COLUNA.unitario} px-4 py-1.5 text-right text-xs ${destaque ? "text-gray-700" : "text-gray-500"}`}>
+                        {l.unitario === null || l.unitario === undefined ? "" : formato.valor(l.unitario)}
+                      </td>
+                    ) : null}
                   </tr>
                   {aberto && abre(l) ? (
                     <tr className="border-t border-gray-100 bg-gray-50/50">
-                      <td colSpan={4} className="px-8 py-2">
+                      <td colSpan={comUnitario ? 4 : 3} className="px-8 py-2">
                         <Composicao l={l} />
                       </td>
                     </tr>
@@ -541,10 +554,11 @@ export function DREContent() {
               Em Sem Centros de Custo, os lançamentos de mão de obra e de gastos gerais sem centro de custo do cadastro, por grupo (pelo departamento da
               conta e pela filial), como em Resultados Empresariais.
             </li>
-            <li>Clique numa linha com lupa para ver os lançamentos de origem; nas linhas de volume (Produção, Expedição, Montagem, Acompanhamento), as listas somadas por obra. Nas linhas de Receita Bruta e Líquida de Frete, de Montagem e Complementar, a parte da receita prévia traz no extrato a tabela dos itens importados (os valores e, nos serviços, o andamento de cada medição); nas demais receitas (Pré-Fabricado e Devoluções e Inventários), o botão abre a memória de cálculo.</li>
+            <li>Clique numa linha com lupa para ver os lançamentos de origem; nas linhas de volume (Produção, Expedição, Montagem, Acompanhamento), as listas somadas por obra, com o “Exportar” no canto de baixo, à direita (a tabela em Excel, com o total). Nas linhas de Receita Bruta e Líquida de Frete, de Montagem e Complementar, a parte da receita prévia traz no extrato a tabela dos itens importados (os valores e, nos serviços, o andamento de cada medição); nas demais receitas (Pré-Fabricado e Devoluções e Inventários), o botão abre a memória de cálculo.</li>
             <li>
               As colunas % e R$/m³ ficam em branco nas linhas sem elas (os volumes, as contas sem R$/m³) e quando a base é zero; nos centros de custo e sem
-              centro de custo, antes da apuração, também (a base é o Consolidado apurado). O Exportar leva as duas colunas.
+              centro de custo, antes da apuração, também (a base é o Consolidado apurado). O Consolidado não tem a coluna R$/m³, só o %. O Exportar leva as
+              colunas da aba.
             </li>
             <li>
               No extrato, clique na conta de um lançamento contábil para ver o balancete dela no mês (o modal Balancete): os movimentos da aba
@@ -559,7 +573,8 @@ export function DREContent() {
               rodapé, à direita): a contestação leva só o valor deles para o novo centro de custo e/ou a nova conta (o item já contestado mostra o número
               da contestação). Quando nenhum item está na conta e no centro de custo do movimento (a nota ou a requisição lançada no balancete em outra
               conta, como num pagamento a fornecedor), os itens ficam sem a caixa, e um aviso diz onde eles estão: conteste o movimento inteiro no
-              Balancete. “Voltar aos Movimentos” (à esquerda) volta ao Balancete.
+              Balancete. “Voltar aos Movimentos” (à esquerda) volta ao Balancete. “Exportar”, no canto de baixo, à direita, baixa em Excel os itens que
+              o modal mostra: as notas fiscais numa aba e as requisições em outra, com o total.
             </li>
             <li>
               “Regras de Rateio”, no canto de baixo do extrato, mostra as regras de rateio vigentes no mês: em cada chave (Projeto, Produção,
@@ -610,8 +625,10 @@ export function DREContent() {
             </li>
             <li>
               A Receita Operacional Líquida (ROL) aparece uma vez, depois da receita bruta e dos impostos (o total do topo, que a repetia, não aparece;
-              nas visões que só têm ele, fica). Os totais ficam em amarelo, e as linhas de resultado (ROL, CPV, MB, MC, DFO, EBITDA, EBIT, NOPAT,
-              RF, DF e RL), num amarelo mais forte.
+              nas visões que só têm ele, fica). As atribuições (Mão de Obra Direta, Gastos Gerais Indiretos, Impostos Operacionais…) ficam num amarelo
+              claro; os totais (PS, ROB, IRB, CP, CS (CSM e CSC onde aparecem separados), DVV, DL, DT, DC, DA, DML, RFC, RFNC, DFC e DFNC), num amarelo um tom acima; e as linhas de
+              resultado (ROL, CPV, MB, MC, DFO, EBITDA, EBIT, NOPAT, RF, DF e RL), num amarelo mais forte, mais claro que o dos rótulos. O Exportar leva as
+              mesmas cores.
             </li>
             <li>Use “Apurar Competência” (ou “Reapurar Competência”) depois de importar, classificar e lançar os ajustes do mês.</li>
             <li>
@@ -630,6 +647,7 @@ export function DREContent() {
         }
         sobre={
           <>
+            <NotaCustosDeServicosAgrupados />
             <p>
               Os resultados do mês: a DRE consolidada, a de cada unidade e a de cada centro de custo, a partir da classificação, dos rateios, da
               receita prévia e dos lançamentos manuais, e a de cada obra, com os lançamentos do balancete nos centros de custo de obra (1.98 e 1.99),
@@ -638,9 +656,10 @@ export function DREContent() {
               redistribuído, não entram na obra.
             </p>
             <p>
-              Ao lado do valor, o % e o R$/m³, como em Resultados Empresariais: o % da receita bruta, dos impostos e das receitas líquidas por natureza
+              Ao lado do valor, o % e o R$/m³ (no Consolidado, só o %), como em Resultados Empresariais: o % da receita bruta, dos impostos e das receitas líquidas por natureza
               sobre a receita bruta (ROB); dos custos de produção, de montagem e complementares sobre a receita líquida do pré-fabricado, de montagem e
-              complementar; do Frete e Descarga sobre a receita líquida de frete (em Serviços, a complementar); o resto sobre a receita líquida (ROL). O
+              complementar; do Frete e Descarga sobre a receita líquida de frete (em Serviços,{" "}
+              {AGRUPA_CUSTOS_DE_SERVICOS ? "a Receita Líquida de Serviços: a de montagem mais a complementar" : "a complementar"}); o resto sobre a receita líquida (ROL). O
               R$/m³ da receita do pré-fabricado e dos custos de produção sobre a produção (m³), da receita e dos custos de montagem sobre a montagem (m³) e
               do Frete e Descarga sobre a expedição (m³). Em Despesas, no Extra-Operacional, no RN, na Leben, nos centros de custo e sem centro de custo, as bases são as do
               Consolidado; em cada obra, a receita (a ROB nas receitas e nos impostos, a ROL no resto) e os volumes da própria obra.

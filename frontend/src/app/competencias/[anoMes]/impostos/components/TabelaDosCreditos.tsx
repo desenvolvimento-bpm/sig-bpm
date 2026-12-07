@@ -1,8 +1,9 @@
 "use client";
 
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 
 import { TabelaLarga } from "@/app/relatorios/components/TabelaLarga";
+import { PainelFiltro } from "@/components/shared/TabelaFiltravel";
 
 import { Agrupador, SeletorNivel, useNiveisDRE } from "../../dre/components/NiveisDRE";
 
@@ -44,6 +45,10 @@ export function TabelaDosCreditos({
   larguraDaDescricao?: number;
 }) {
   const niveis = useNiveisDRE(linhas, chaveDoNivel);
+  // O filtro padrão no rótulo (02/12/2026, pedido do Adão): as contas que aparecem; o total e os grupos ficam, com os valores inteiros.
+  const [contas, setContas] = useState<string[] | null>(null);
+  const daLista = [...new Set(linhas.filter((l) => l.tipo === "ITEM").map((l) => l.descricao))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const mostra = (l: LinhaDosCreditos) => l.tipo !== "ITEM" || !contas || contas.includes(l.descricao);
   const colunas = grupos.flatMap((g) => g.colunas);
   // A primeira coluna de cada grupo, com a borda à esquerda.
   const inicios = new Set(grupos.map((g, k) => grupos.slice(0, k).reduce((s, x) => s + x.colunas.length, 0)));
@@ -51,6 +56,8 @@ export function TabelaDosCreditos({
   const th = "px-1.5 py-2 text-right text-xs font-bold whitespace-nowrap text-gray-900 uppercase";
   return (
     <TabelaLarga
+      // Com os meses recolhidos (02/12/2026, pedido do Adão), o Creditado e o Estornado ficam com a largura de sempre: a sobra vai para a descrição.
+      sobraNaPrimeira
       larguras={[larguraDaDescricao, ...colunas.map((c) => c.largura)]}
       cabecalho={
         <>
@@ -63,6 +70,20 @@ export function TabelaDosCreditos({
                 </span>
                 <span className="truncate text-sm font-bold tracking-wide whitespace-nowrap text-gray-900 uppercase" title={titulo}>
                   {titulo}
+                </span>
+                <span data-fora-da-imagem className="shrink-0">
+                  <PainelFiltro
+                    rotulo="Conta"
+                    filtrado={!!contas}
+                    ordem={null}
+                    semOrdem
+                    valores={() => daLista.map((d) => ({ chave: d, texto: d }))}
+                    marcadosAoAbrir={() => contas ?? daLista}
+                    onOrdenar={() => undefined}
+                    onAplicar={setContas}
+                    algumFiltro={!!contas}
+                    onLimparTodos={() => setContas(null)}
+                  />
                 </span>
               </span>
             </th>
@@ -98,7 +119,7 @@ export function TabelaDosCreditos({
         </>
       }
       corpo={niveis.linhas
-        .filter((l) => niveis.visivel(l))
+        .filter((l) => niveis.visivel(l) && mostra(l))
         .map((l) => {
           const destaque = l.tipo !== "ITEM";
           const fundo = fundoDa(l);

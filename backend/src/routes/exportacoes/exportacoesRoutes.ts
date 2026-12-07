@@ -10,3 +10,5 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
  */
 export const exportacoesRoutes = Router();
 exportacoesRoutes.post("/tabela", express.json({ limit: "40mb" }), autenticacao, asyncHandler(c.tabela));
+// As tabelas de um modal com extratos (07/12/2026), num Excel com uma aba por tabela.
+exportacoesRoutes.post("/tabelas", express.json({ limit: "40mb" }), autenticacao, asyncHandler(c.tabelas));

@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Abas } from "@/components/shared/Abas";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Carregando } from "@/components/shared/Estados";
+import { ExportarDoModal, tabelaDoModal } from "@/components/shared/ExportarDoModal";
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 
@@ -173,6 +174,7 @@ const numerica = (chave: string, rotulo: string, campo: (l: LinhaExtrato) => num
 export function MemoriaCalculoDialog({ anoMes, unidade, natureza, variacao = false, obra, onFechar }: Props) {
   const { data, grupos } = useGruposDaMemoria(anoMes, unidade, natureza, variacao, obra);
   const registros = grupos.reduce((t, g) => t + g.linhas.reduce((n, l) => n + l.registros, 0), 0);
+  const titulo = `${ROTULO_UNIDADE[unidade]} · ${variacao ? "Variação do Estoque" : ROTULO_NATUREZA[natureza]}${obra ? ` · Obra ${obra}` : ""}`;
 
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
@@ -185,16 +187,22 @@ export function MemoriaCalculoDialog({ anoMes, unidade, natureza, variacao = fal
       */}
       <DialogContent className="top-8 left-[round(down,calc((100%_-_min(100rem,calc(100%_-_2rem)))_/_2),1px)] flex max-h-[calc(100vh-4rem)] w-[min(100rem,calc(100%_-_2rem))] max-w-none translate-x-0 translate-y-0 flex-col gap-3 overflow-hidden rounded-sm sm:max-w-none">
         <DialogHeader className="shrink-0">
-          <DialogTitle>
-            {ROTULO_UNIDADE[unidade]} · {variacao ? "Variação do Estoque" : ROTULO_NATUREZA[natureza]}
-            {obra ? ` · Obra ${obra}` : ""}
-          </DialogTitle>
+          <DialogTitle>{titulo}</DialogTitle>
           <DialogDescription>
             Memória de cálculo: {data ? inteiro(registros) : "…"} {plural(data ? registros : 0, "registro, somado", "registros, somados")} por obra como nas abas de receita do BASE PRÉVIAS. Os
             valores ficam como foram apurados, com o preço vigente na apuração.
           </DialogDescription>
         </DialogHeader>
         <MemoriaDaReceita anoMes={anoMes} unidade={unidade} natureza={natureza} variacao={variacao} obra={obra} />
+        {/* O Exportar (07/12/2026, pedido do Adão), no canto de baixo, à direita: uma aba por origem, com todos os itens dela e o total. */}
+        <DialogFooter className="shrink-0">
+          <ExportarDoModal
+            titulo={`Memória de Cálculo · ${titulo} · ${anoMes.slice(5)}/${anoMes.slice(0, 4)}`}
+            subtitulo={`Os registros das abas de receita do BASE PRÉVIAS, somados por obra, como foram apurados, com o preço vigente na apuração.`}
+            linhas={grupos.reduce((t, g) => t + g.linhas.length, 0)}
+            tabelas={() => grupos.map((g) => tabelaDoModal(g.rotulo, colunasDoGrupo(g.linhas, g.origem, unidade, variacao, true), g.linhas, somadas(variacao)))}
+          />
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -260,35 +268,45 @@ export function MemoriaDaReceita({
   );
 }
 
+/**
+ * As colunas da tabela de uma origem (as que têm algum valor). `paraExportar` (07/12/2026, o Exportar do modal): o Andamento em
+ * pontos percentuais (50 no lugar de 0,5), como a tela o mostra.
+ */
+function colunasDoGrupo(linhas: LinhaExtrato[], origem: string, unidade: number, variacao: boolean, paraExportar = false): Coluna<LinhaExtrato>[] {
+  const algum = (f: (l: LinhaExtrato) => unknown) => linhas.some((l) => f(l) !== null && f(l) !== undefined && f(l) !== "");
+  const valoradoPorPreco = origem === "PRODUCAO" || origem === "EXPEDICAO";
+  const cs: Coluna<LinhaExtrato>[] = [];
+  // A obra fica com a largura que sobra; as demais colunas, na largura do conteúdo.
+  if (algum((l) => l.obra))
+    cs.push({ chave: "obra", rotulo: "Obra", classe: "w-full min-w-48", valor: (l) => l.obra, texto: (l) => (l.obra ? [l.obra, l.obraNome].filter(Boolean).join(" · ") : null) });
+  if (algum((l) => l.linha)) cs.push({ chave: "linha", rotulo: "Linha", valor: (l) => l.linha });
+  if (ROTULO_DETALHE[origem] && algum((l) => l.detalhe)) cs.push({ chave: "detalhe", rotulo: ROTULO_DETALHE[origem], valor: (l) => l.detalhe });
+  if (algum((l) => l.detalheDescricao)) cs.push({ chave: "detalheDescricao", rotulo: "Descrição do Movimento", classe: "min-w-80", valor: (l) => l.detalheDescricao });
+  if (unidade !== 3) cs.push({ chave: "venda", rotulo: "Venda", valor: (l) => (l.venda ? ROTULO_VENDA[l.venda] : null) });
+  if (valoradoPorPreco) cs.push({ chave: "criterio", rotulo: "Critério", classe: "w-px", valor: (l) => ROTULO_CRITERIO[l.criterio] ?? l.criterio });
+  if (valoradoPorPreco && algum((l) => l.quantidade)) cs.push(numerica("quantidade", "Volume (m³)", (l) => l.quantidade, volume));
+  if (origem === "MEDICAO")
+    cs.push(paraExportar ? numerica("quantidade", "Andamento (%)", (l) => (l.quantidade === null ? null : l.quantidade * 100), reais) : numerica("quantidade", "Andamento", (l) => l.quantidade, andamento));
+  if (valoradoPorPreco && algum((l) => l.precoBruto))
+    cs.push(numerica("precoBruto", "Preço Bruto (R$/m³)", (l) => l.precoBruto, reais));
+  if (valoradoPorPreco && algum((l) => l.precoLiquido))
+    cs.push(numerica("precoLiquido", "Preço Líq. (R$/m³)", (l) => l.precoLiquido, reais));
+  if (ROTULO_REGISTROS[origem]) cs.push(numerica("registros", ROTULO_REGISTROS[origem], (l) => l.registros, (v) => inteiro(v ?? 0)));
+  if (variacao) cs.push(numerica("variacaoEstoque", "Var. Estoque (R$)", (l) => l.variacaoEstoque, reais));
+  else {
+    cs.push(numerica("receitaBruta", "ROB (R$)", (l) => l.receitaBruta, reais));
+    cs.push(numerica("receitaLiquida", "ROL (R$)", (l) => l.receitaLiquida, reais));
+  }
+  if (origem !== "DEVOLUCAO" && algum((l) => l.observacao)) cs.push({ chave: "observacao", rotulo: "Observação", valor: (l) => l.observacao });
+  return cs;
+}
+
+/** As colunas somadas no total: as receitas ou, na Variação do Estoque, a variação. */
+const somadas = (variacao: boolean) => (variacao ? ["variacaoEstoque"] : ["receitaBruta", "receitaLiquida"]);
+
 /** A tabela de uma origem; trocar de aba remonta a tabela, e os filtros recomeçam. */
 function TabelaDoGrupo({ linhas, origem, unidade, variacao, embutida = false }: { linhas: LinhaExtrato[]; origem: string; unidade: number; variacao: boolean; embutida?: boolean }) {
-  const colunas = useMemo(() => {
-    const algum = (f: (l: LinhaExtrato) => unknown) => linhas.some((l) => f(l) !== null && f(l) !== undefined && f(l) !== "");
-    const valoradoPorPreco = origem === "PRODUCAO" || origem === "EXPEDICAO";
-    const cs: Coluna<LinhaExtrato>[] = [];
-    // A obra fica com a largura que sobra; as demais colunas, na largura do conteúdo.
-    if (algum((l) => l.obra))
-      cs.push({ chave: "obra", rotulo: "Obra", classe: "w-full min-w-48", valor: (l) => l.obra, texto: (l) => (l.obra ? [l.obra, l.obraNome].filter(Boolean).join(" · ") : null) });
-    if (algum((l) => l.linha)) cs.push({ chave: "linha", rotulo: "Linha", valor: (l) => l.linha });
-    if (ROTULO_DETALHE[origem] && algum((l) => l.detalhe)) cs.push({ chave: "detalhe", rotulo: ROTULO_DETALHE[origem], valor: (l) => l.detalhe });
-    if (algum((l) => l.detalheDescricao)) cs.push({ chave: "detalheDescricao", rotulo: "Descrição do Movimento", classe: "min-w-80", valor: (l) => l.detalheDescricao });
-    if (unidade !== 3) cs.push({ chave: "venda", rotulo: "Venda", valor: (l) => (l.venda ? ROTULO_VENDA[l.venda] : null) });
-    if (valoradoPorPreco) cs.push({ chave: "criterio", rotulo: "Critério", classe: "w-px", valor: (l) => ROTULO_CRITERIO[l.criterio] ?? l.criterio });
-    if (valoradoPorPreco && algum((l) => l.quantidade)) cs.push(numerica("quantidade", "Volume (m³)", (l) => l.quantidade, volume));
-    if (origem === "MEDICAO") cs.push(numerica("quantidade", "Andamento", (l) => l.quantidade, andamento));
-    if (valoradoPorPreco && algum((l) => l.precoBruto))
-      cs.push(numerica("precoBruto", "Preço Bruto (R$/m³)", (l) => l.precoBruto, reais));
-    if (valoradoPorPreco && algum((l) => l.precoLiquido))
-      cs.push(numerica("precoLiquido", "Preço Líq. (R$/m³)", (l) => l.precoLiquido, reais));
-    if (ROTULO_REGISTROS[origem]) cs.push(numerica("registros", ROTULO_REGISTROS[origem], (l) => l.registros, (v) => inteiro(v ?? 0)));
-    if (variacao) cs.push(numerica("variacaoEstoque", "Var. Estoque (R$)", (l) => l.variacaoEstoque, reais));
-    else {
-      cs.push(numerica("receitaBruta", "ROB (R$)", (l) => l.receitaBruta, reais));
-      cs.push(numerica("receitaLiquida", "ROL (R$)", (l) => l.receitaLiquida, reais));
-    }
-    if (origem !== "DEVOLUCAO" && algum((l) => l.observacao)) cs.push({ chave: "observacao", rotulo: "Observação", valor: (l) => l.observacao });
-    return cs;
-  }, [linhas, origem, unidade, variacao]);
+  const colunas = useMemo(() => colunasDoGrupo(linhas, origem, unidade, variacao), [linhas, origem, unidade, variacao]);
   const tabela = useTabelaFiltravel(linhas, colunas);
   const primeiraSomada = colunas.findIndex((c) => c.chave === (variacao ? "variacaoEstoque" : "receitaBruta"));
 

@@ -6,6 +6,7 @@ import { contestacoesService } from "../contestacoes/contestacoesService.js";
 import { chaveDoMovimento, itensDoMovimentoService } from "../dre/itensDoMovimento.js";
 import { rotuloDaLinha } from "./detalhesDosResultados.js";
 import { mesesDoExercicio, RelatorioError } from "./resultadosService.js";
+import { siglaNaTela } from "../../lib/siglaNaTela.js";
 
 /**
  * O Pesquisar de Resultados Empresariais (11/11/2026, pedido do Adão): os movimentos do balancete das competências fechadas
@@ -182,7 +183,7 @@ export const pesquisaDosResultados = {
           contestacaoAplicada: aplicada ? { numero: aplicada.numero, centro: !!aplicada.centroNovoId, conta: !!aplicada.contaNovaId } : null,
           contestacao: situacoes.get(m.id) ?? null,
           redistribuicao: m.redistribuicaoId
-            ? { destinos: m.partesRedistribuidas.map((p) => ({ centro: `${p.centroCusto.codigoRM ?? "sem código"} · ${p.centroCusto.nomeRM}`, conta: [p.linhaDRE.grupoSigla, p.linhaDRE.atribuicao, p.linhaDRE.descricao].filter(Boolean).join(" · "), percentual: Number(p.percentual), valor: p.valorMovimento.toFixed(2) })) }
+            ? { destinos: m.partesRedistribuidas.map((p) => ({ centro: `${p.centroCusto.codigoRM ?? "sem código"} · ${p.centroCusto.nomeRM}`, conta: [siglaNaTela(p.linhaDRE.grupoSigla), p.linhaDRE.atribuicao, p.linhaDRE.descricao].filter(Boolean).join(" · "), percentual: Number(p.percentual), valor: p.valorMovimento.toFixed(2) })) }
             : null,
         };
       }),

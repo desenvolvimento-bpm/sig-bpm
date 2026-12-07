@@ -66,22 +66,27 @@ const LARGURA_REFERENCIA = 100;
 const botaoCinza = "rounded-sm border border-gray-200 bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-900 hover:bg-gray-200";
 /** A altura da primeira linha do cabeçalho (os meses); a segunda (os campos) vem logo abaixo dela, e as duas ficam presas juntas. */
 const ALTURA_DOS_MESES = 36;
-/** As colunas dos cadastros (fixas à esquerda ao correr a tabela). */
+/**
+ * As colunas dos cadastros (fixas à esquerda ao correr a tabela). Desde 02/12/2026 (pedido do Adão), o Centro de Custo logo depois
+ * da Unidade e, antes dele, o Departamento (o do centro, na cópia do cenário).
+ */
 const DESCRICAO: Array<{ chave: keyof LinhaDoQuadroDoCenario; rotulo: string; largura: number }> = [
   { chave: "unidade", rotulo: "Unidade", largura: 104 },
+  { chave: "departamento", rotulo: "Departamento", largura: 128 },
+  { chave: "centro", rotulo: "Centro de Custo", largura: 220 },
   { chave: "vinculo", rotulo: "Tipo", largura: 84 },
   { chave: "funcao", rotulo: "Função", largura: 180 },
-  { chave: "centro", rotulo: "Centro de Custo", largura: 220 },
 ];
 /**
  * Os filtros padrão das colunas dos cadastros (21/11/2026, pedido do Adão; no lugar da busca), como nas demais tabelas do SIG: os
- * rótulos ordenam e filtram. O Centro de Custo, pelo nome (sem o código RM).
+ * rótulos ordenam e filtram. O Centro de Custo, pelo nome (sem o código RM); o centro sem departamento fica nas (Vazias).
  */
 const COLUNAS_DO_FILTRO: Coluna<LinhaDoQuadroDoCenario>[] = [
   { chave: "unidade", rotulo: "Unidade", valor: (l) => l.unidade },
+  { chave: "departamento", rotulo: "Departamento", valor: (l) => l.departamento },
+  { chave: "centro", rotulo: "Centro de Custo", valor: (l) => l.nomeDoCentro },
   { chave: "vinculo", rotulo: "Tipo", valor: (l) => rotuloDoTipo(l.vinculo) },
   { chave: "funcao", rotulo: "Função", valor: (l) => l.funcao },
-  { chave: "centro", rotulo: "Centro de Custo", valor: (l) => l.nomeDoCentro },
 ];
 const numero = (v: number, casas = 2) => v.toLocaleString("pt-BR", { maximumFractionDigits: casas });
 const reais = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -89,7 +94,7 @@ const total = (m: MesDoQuadro) => m.salarioBruto + m.adicional;
 
 /**
  * A aba Quadro de Lotação das premissas de um cenário analítico (09/11/2026, etapa 4 da Gestão de Colaboradores): as
- * linhas como as do Lançamento Inicial (Unidade, Tipo, Função e Centro de Custo) e, em cada mês, quatro colunas — os
+ * linhas como as do Lançamento Inicial (Unidade, Departamento — 02/12/2026, o do centro —, Centro de Custo, Tipo e Função) e, em cada mês, quatro colunas — os
  * Colaboradores, o Salário Bruto e a Insalubridade / Periculosidade da linha (17/11/2026, pedido do Adão: os de todos os
  * colaboradores dela, sem multiplicar por eles) e o Salário Total (a soma). Clicar num valor
  * abre o modal Editar Valor (16/11/2026, pedido do Adão: o mesmo das demais abas, no lugar da digitação na tabela com
@@ -368,8 +373,9 @@ export function QuadroDoCenario({ id, editavel }: { id: string; editavel: boolea
                   {/* Na edição (20/11/2026, pedido do Adão), clicar na Unidade, no Tipo, na Função ou no Centro de Custo abre o modal
                       Editar Linha do Quadro de Lotação, o mesmo do menu Ações. */}
                   {DESCRICAO.map((d, i) => {
-                    // O Centro de Custo só com o nome (21/11/2026); o código fica na dica.
-                    const texto = d.chave === "vinculo" ? rotuloDoTipo(l.vinculo) : d.chave === "centro" ? l.nomeDoCentro : String(l[d.chave]);
+                    // O Centro de Custo só com o nome (21/11/2026); o código fica na dica. O centro sem departamento, com o traço.
+                    const texto =
+                      d.chave === "vinculo" ? rotuloDoTipo(l.vinculo) : d.chave === "centro" ? l.nomeDoCentro : d.chave === "departamento" ? (l.departamento ?? "—") : String(l[d.chave]);
                     const dica = d.chave === "centro" ? `${l.centro}${l.grupo ? ` · grupo ${l.grupo}` : " · fora dos grupos do cenário"}` : texto;
                     return (
                       <td

@@ -160,7 +160,7 @@ export function QuadroReceita({ unidade, receitas, porVenda, impostos, onAbrir }
           ))}
           {unidade === 2 ? (
             <>
-              <Linha rotulo="CUSTOS DE PRODUÇÃO: PRÉ-FABRICADOS (CPP)" valor={variacao} base={variacao} destaque />
+              <Linha rotulo="CUSTOS DE PRODUÇÃO (CP)" valor={variacao} base={variacao} destaque />
               <Linha rotulo="Variação do Estoque" valor={variacao} base={rob - rol} onClick={() => onAbrir(2, "PRE_FABRICADO", true)} />
             </>
           ) : null}

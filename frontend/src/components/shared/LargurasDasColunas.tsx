@@ -48,11 +48,35 @@ function rotaDaTela(pathname: string) {
 const colsDe = (t: HTMLTableElement) => Array.from(t.querySelectorAll<HTMLElement>(":scope > colgroup > col"));
 const temCorpo = (t: HTMLTableElement) => Array.from(t.tBodies).some((b) => b.rows.length > 0);
 
+/**
+ * Os rótulos das colunas, na ordem delas: num cabeçalho de uma linha, as células dela; em várias (02/12/2026, pedido do Adão: a aba Impostos
+ * de Resultados Empresariais, com o mês em cima e o Creditado e o Estornado embaixo), as que chegam à última linha — as dela e as das linhas
+ * de cima que descem até ela (a descrição, com rowSpan).
+ */
+function folhasDoCabecalho(thead: HTMLTableSectionElement): HTMLTableCellElement[] {
+  const linhas = Array.from(thead.rows);
+  const n = linhas.length;
+  if (n === 1) return Array.from(linhas[0].cells);
+  const ocupado: boolean[][] = linhas.map(() => []);
+  const folhas: Array<{ coluna: number; th: HTMLTableCellElement }> = [];
+  linhas.forEach((tr, r) => {
+    let c = 0;
+    for (const th of Array.from(tr.cells)) {
+      while (ocupado[r][c]) c++;
+      const desce = th.rowSpan > 0 ? th.rowSpan : n - r;
+      for (let dr = 0; dr < desce && r + dr < n; dr++) for (let dc = 0; dc < th.colSpan; dc++) ocupado[r + dr][c + dc] = true;
+      if (r + desce >= n) folhas.push({ coluna: c, th });
+      c += th.colSpan;
+    }
+  });
+  return folhas.sort((a, b) => a.coluna - b.coluna).map((f) => f.th);
+}
+
 function alvoDe(tabela: HTMLTableElement, pathname: string): Alvo | null {
   if (tabela.closest('[role="dialog"], [data-sem-larguras]')) return null;
   const thead = tabela.tHead;
   if (!thead || !thead.rows.length) return null;
-  const rotulos = Array.from(thead.rows[thead.rows.length - 1].cells);
+  const rotulos = folhasDoCabecalho(thead);
   if (!rotulos.length || rotulos.some((c) => c.colSpan > 1)) return null;
   const cols = colsDe(tabela);
   const porCol = cols.length === rotulos.length;

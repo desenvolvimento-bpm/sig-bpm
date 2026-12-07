@@ -3,8 +3,9 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Carregando } from "@/components/shared/Estados";
+import { ExportarDoModal, tabelaDoModal } from "@/components/shared/ExportarDoModal";
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 
@@ -78,32 +79,44 @@ export function VolumesDialog({ anoMes, linha, unidade, obra, obras, nomeVisao, 
         ) : data ? (
           <p className="text-sm text-gray-600">Nenhum registro nas listas para esta linha.</p>
         ) : null}
+        {/* O Exportar (07/12/2026, pedido do Adão), no canto de baixo, à direita: a tabela inteira, com o total. */}
+        <DialogFooter className="shrink-0">
+          <ExportarDoModal
+            titulo={`${nomeVisao} · ${data?.linha ?? "Volume"} · ${rotuloMes ?? `${anoMes.slice(5)}/${anoMes.slice(0, 4)}`}`}
+            subtitulo={data ? `Os registros das listas operacionais, somados por obra, pela regra da aba Totais${data.destinos.length > 0 ? ` (${data.destinos.join("; ")})` : ""}.` : null}
+            linhas={data?.linhas.length ?? 0}
+            tabelas={() => (data ? [tabelaDoModal("Listas por Obra", colunasDosVolumes(data.linhas, medida), data.linhas, ["quantidade", "registros"])] : [])}
+          />
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
+/** As colunas da tabela (o Destino e a Linha só quando variam ou existem). */
+function colunasDosVolumes(linhas: LinhaVolume[], medida: string | null): Coluna<LinhaVolume>[] {
+  const algum = (f: (l: LinhaVolume) => unknown) => linhas.some((l) => f(l) !== null && f(l) !== undefined && f(l) !== "");
+  const cs: Coluna<LinhaVolume>[] = [
+    // A obra fica com a largura que sobra; as demais, na largura do conteúdo.
+    { chave: "obra", rotulo: "Obra", classe: "w-full min-w-48", valor: (l) => l.obra, texto: (l) => (l.obra ? [l.obra, l.obraNome].filter(Boolean).join(" · ") : "sem obra") },
+  ];
+  if (new Set(linhas.map((l) => l.destino)).size > 1) cs.push({ chave: "destino", rotulo: "Destino", classe: "w-px", valor: (l) => l.destino });
+  if (algum((l) => l.linha)) cs.push({ chave: "linha", rotulo: "Linha", classe: "w-px", valor: (l) => l.linha });
+  cs.push({
+    chave: "quantidade",
+    rotulo: medida ? `Quantidade (${medida})` : "Quantidade",
+    tipo: "numero",
+    alinhamento: "direita",
+    classe: "w-px",
+    valor: (l) => Number(l.quantidade),
+    texto: (l) => quantidade(Number(l.quantidade), medida),
+  });
+  cs.push({ chave: "registros", rotulo: "Registros", tipo: "numero", alinhamento: "direita", classe: "w-px", valor: (l) => l.registros, texto: (l) => inteiro(l.registros) });
+  return cs;
+}
+
 function Tabela({ linhas, medida }: { linhas: LinhaVolume[]; medida: string | null }) {
-  const colunas = useMemo(() => {
-    const algum = (f: (l: LinhaVolume) => unknown) => linhas.some((l) => f(l) !== null && f(l) !== undefined && f(l) !== "");
-    const cs: Coluna<LinhaVolume>[] = [
-      // A obra fica com a largura que sobra; as demais, na largura do conteúdo.
-      { chave: "obra", rotulo: "Obra", classe: "w-full min-w-48", valor: (l) => l.obra, texto: (l) => (l.obra ? [l.obra, l.obraNome].filter(Boolean).join(" · ") : "sem obra") },
-    ];
-    if (new Set(linhas.map((l) => l.destino)).size > 1) cs.push({ chave: "destino", rotulo: "Destino", classe: "w-px", valor: (l) => l.destino });
-    if (algum((l) => l.linha)) cs.push({ chave: "linha", rotulo: "Linha", classe: "w-px", valor: (l) => l.linha });
-    cs.push({
-      chave: "quantidade",
-      rotulo: medida ? `Quantidade (${medida})` : "Quantidade",
-      tipo: "numero",
-      alinhamento: "direita",
-      classe: "w-px",
-      valor: (l) => Number(l.quantidade),
-      texto: (l) => quantidade(Number(l.quantidade), medida),
-    });
-    cs.push({ chave: "registros", rotulo: "Registros", tipo: "numero", alinhamento: "direita", classe: "w-px", valor: (l) => l.registros, texto: (l) => inteiro(l.registros) });
-    return cs;
-  }, [linhas, medida]);
+  const colunas = useMemo(() => colunasDosVolumes(linhas, medida), [linhas, medida]);
   const tabela = useTabelaFiltravel(linhas, colunas);
   const primeiraSomada = colunas.findIndex((c) => c.chave === "quantidade");
   const soma = (c: Coluna<LinhaVolume>) => tabela.filtradas.reduce((a, l) => a + (Number(c.valor?.(l)) || 0), 0);

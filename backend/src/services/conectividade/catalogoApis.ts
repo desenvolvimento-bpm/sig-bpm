@@ -580,9 +580,13 @@ function obraEmVisual(a: AbaDaObraNaApi, nivel: number, titulo: string, subtitul
   return tabelaEmSvg(titulo, subtitulo, colunas, linhas);
 }
 
-/** A aba Custos Operacionais (26/11/2026), de Resultados Empresariais ou de um cenário (custosOperacionais.ts). */
+/**
+ * A aba Custos Operacionais do Painel de Bordo (26/11/2026; 02/12/2026: saiu de Resultados), de Resultados Empresariais ou de um
+ * cenário (custosOperacionais.ts). O nome do indicador vem sem a unidade, que tem coluna própria; a Média Mensal do comparado, com o
+ * rótulo da marcação dele (Média Orçada, Prevista…).
+ */
 type CustosNaApi = Awaited<ReturnType<typeof custosOperacionaisService.realizado>>;
-type CustosDaTela = Pick<CustosNaApi, "trimestres" | "mesesDaMedia" | "linhas"> & { comparado: { rotulo: string; nome: string | null } | null };
+type CustosDaTela = Pick<CustosNaApi, "trimestres" | "mesesDaMedia" | "linhas"> & { comparado: { rotulo: string; nome: string | null; rotuloDaMedia: string } | null };
 /** A Diferença (o realizado menos o comparado) e o Atingimento (realizado ÷ comparado − 100%) da Média Mensal; sem o comparado, null. */
 const variacoesDoCusto = (l: CustosDaTela["linhas"][number]) => ({
   diferenca: l.media === null || l.comparado === null ? null : arredondado(l.media - l.comparado, 8),
@@ -591,13 +595,12 @@ const variacoesDoCusto = (l: CustosDaTela["linhas"][number]) => ({
 
 /** Os Custos Operacionais em tabela: cada indicador com a unidade, as médias dos trimestres, a Média Mensal, a do comparado e as variações. */
 function custosEmDados(r: CustosDaTela, meta: Record<string, unknown>): Resposta {
-  const rotulo = r.comparado?.rotulo ?? "Comparado";
   const colunas: Coluna[] = [
     { chave: "indicador", titulo: "Indicador", tipo: "texto" },
     { chave: "unidade", titulo: "Unidade", tipo: "texto" },
     ...r.trimestres.map((t, k): Coluna => ({ chave: `trimestre_${k + 1}`, titulo: `Média ${t.rotulo}`, tipo: "numero" })),
     { chave: "media", titulo: "Média Mensal", tipo: "numero" },
-    { chave: "comparado", titulo: `${rotulo} (Média Mensal)`, tipo: "numero" },
+    { chave: "comparado", titulo: r.comparado?.rotuloDaMedia ?? "Média Comparada", tipo: "numero" },
     { chave: "diferenca", titulo: "Diferença", tipo: "numero" },
     { chave: "atingimento", titulo: "Atingimento", tipo: "percentual" },
   ];
@@ -614,14 +617,24 @@ function custosEmDados(r: CustosDaTela, meta: Record<string, unknown>): Resposta
   return { formato: "dados", colunas, linhas, meta: { ...meta, linhas: linhas.length } };
 }
 
-/** Os Custos Operacionais em SVG, como a tabela da tela: as médias dos trimestres, a Média Mensal, a Diferença e o Atingimento. */
+/**
+ * Os Custos Operacionais em SVG, como a tabela da tela (na Comparação Padrão): a unidade, as médias dos trimestres, a Média Mensal,
+ * a do comparado, a Diferença e o Atingimento.
+ */
 function custosEmVisual(r: CustosDaTela, titulo: string, subtitulo: string): Visual {
-  const comComparado = !!r.comparado;
+  const comparado = r.comparado;
   const colunas: ColunaVisual[] = [
-    { titulo: "Indicador", largura: 440, alinhar: "start" },
+    { titulo: "Indicador", largura: 400, alinhar: "start" },
+    { titulo: "Unidade", largura: 80, alinhar: "start" },
     ...r.trimestres.map((t): ColunaVisual => ({ titulo: `Média ${t.rotulo}`, largura: 132, alinhar: "end" })),
     { titulo: "Média Mensal", largura: 120, alinhar: "end" },
-    ...(comComparado ? ([{ titulo: "Diferença", largura: 112, alinhar: "end" }, { titulo: "Atingimento", largura: 104, alinhar: "end" }] as ColunaVisual[]) : []),
+    ...(comparado
+      ? ([
+          { titulo: comparado.rotuloDaMedia, largura: 124, alinhar: "end" },
+          { titulo: "Diferença", largura: 112, alinhar: "end" },
+          { titulo: "Atingimento", largura: 104, alinhar: "end" },
+        ] as ColunaVisual[])
+      : []),
   ];
   const v = (x: number | null) => ou(x, n2.format);
   const linhas = r.linhas.map((l): LinhaVisual => {
@@ -631,9 +644,10 @@ function custosEmVisual(r: CustosDaTela, titulo: string, subtitulo: string): Vis
       recuo: 0,
       celulas: [
         l.descricao,
+        l.unidade,
         ...l.trimestres.map(v),
         v(l.media),
-        ...(comComparado ? [d.diferenca === null ? "—" : `${d.diferenca > 0 ? "+" : ""}${n2.format(d.diferenca)}`, desvio(d.atingimento)] : []),
+        ...(comparado ? [v(l.comparado), d.diferenca === null ? "—" : `${d.diferenca > 0 ? "+" : ""}${n2.format(d.diferenca)}`, desvio(d.atingimento)] : []),
       ],
     };
   });
@@ -673,24 +687,24 @@ export const CATALOGO: DefinicaoDaApi[] = [
     },
   },
   {
-    // A aba Custos Operacionais (26/11/2026, pedido do Adão).
+    // A aba Custos Operacionais (26/11/2026, pedido do Adão; 02/12/2026: no Painel de Bordo, com a permissão dela lá).
     codigo: "resultados-custos-operacionais",
     nome: "Custos Operacionais dos Resultados Empresariais",
     origem: "Resultados Empresariais",
     descricao:
-      "A aba Custos Operacionais de Resultados: os custos de produção (Matriz e Filial) e de serviços em R$/dia (÷ 20 dias por mês) e em R$/m³ (pela Produção ou pela Montagem), com a média de cada trimestre e a Média Mensal das competências fechadas e, contra a Média Mensal do comparado, a Diferença e o Atingimento.",
-    exige: "Resultados Empresariais › Resultados › Custos Operacionais: Ler",
+      "A aba Custos Operacionais do Painel de Bordo: os custos de produção (Matriz e Filial) e de serviços em R$/dia (÷ 20 dias por mês) e em R$/m³ (pela Produção ou pela Montagem), com a unidade, a média de cada trimestre e a Média Mensal das competências fechadas e, contra a Média Mensal do comparado (a Média Orçada, Prevista, Anterior ou Vendida, pela marcação dele), a Diferença e o Atingimento.",
+    exige: "Resultados Empresariais › Painel de Bordo › Custos Operacionais: Ler",
     formatos: ["dados", "visual"],
     parametros: [PARAMETRO.ano, PARAMETRO.mes, PARAMETRO.comparacao, PARAMETRO.formato],
-    alcanca: (u) => pode(u, "relatorio_resultados.custos_operacionais:ler"),
+    alcanca: (u) => pode(u, "relatorio_painel.custos_operacionais:ler"),
     async executar(q, u, formato) {
       const p = validar(z.object({ ano: P.ano, mes: P.mes, comparacao: P.comparacao }), q);
-      exigir(u, "relatorio_resultados.custos_operacionais:ler");
+      exigir(u, "relatorio_painel.custos_operacionais:ler");
       const r = await daTela(() => custosOperacionaisService.realizado(p.ano, p.mes, p.comparacao));
       const meta = { ano: r.ano, mes: r.ate, meses: r.mesesDaMedia, comparado: r.comparado.rotulo, cenarioComparado: r.comparado.nome };
       if (formato === "dados") return custosEmDados(r, meta);
       const periodo = r.mesesDaMedia.length ? `${r.mesesDaMedia[0]} a ${r.mesesDaMedia[r.mesesDaMedia.length - 1]}` : String(r.ano);
-      return { formato, visuais: [custosEmVisual(r, "Resultados · Custos Operacionais", `${periodo} · comparado: ${r.comparado.rotulo}`)], meta };
+      return { formato, visuais: [custosEmVisual(r, "Painel de Bordo · Custos Operacionais", `${periodo} · comparado: ${r.comparado.rotulo}`)], meta };
     },
   },
   {
@@ -869,22 +883,23 @@ export const CATALOGO: DefinicaoDaApi[] = [
     },
   },
   {
-    // A aba Custos Operacionais dos Resultados de um cenário (26/11/2026, pedido do Adão).
+    // A aba Custos Operacionais do Painel de Bordo de um cenário (26/11/2026, pedido do Adão; 02/12/2026: saiu dos Resultados, com a
+    // permissão dela no Painel de Bordo, e o mês, o Período do painel).
     codigo: "cenario-custos-operacionais",
     nome: "Custos Operacionais de um Cenário",
     origem: "Cenários",
     descricao:
-      "A aba Custos Operacionais dos Resultados de um cenário (sintético ou analítico): os custos de produção (Matriz e Filial) e de serviços em R$/dia (÷ 20 dias por mês) e em R$/m³ (pela Demanda do cenário), com a média de cada trimestre e a Média Mensal e, contra a Média Mensal do cenário comparado, a Diferença e o Atingimento.",
-    exige: "Cenários Sintéticos ou Analíticos › Resultados › Custos Operacionais: Ler",
+      "A aba Custos Operacionais do Painel de Bordo de um cenário (sintético ou analítico): os custos de produção (Matriz e Filial) e de serviços em R$/dia (÷ 20 dias por mês) e em R$/m³ (pela Demanda do cenário), com a unidade, a média de cada trimestre e a Média Mensal de janeiro até o mês e, contra a Média Mensal do cenário comparado nos mesmos meses (a Média Orçada, Prevista, Anterior, Vendida ou Comparada, pela marcação dele), a Diferença e o Atingimento.",
+    exige: "Cenários Sintéticos ou Analíticos › Painel de Bordo › Custos Operacionais: Ler",
     formatos: ["dados", "visual"],
-    parametros: [PARAMETRO.cenario, PARAMETRO.formato],
-    alcanca: (u) => BASES.some((b) => pode(u, `${b}_resultados.custos_operacionais:ler`)),
+    parametros: [PARAMETRO.cenario, { ...PARAMETRO.mes, descricao: "O mês (1 a 12): as médias de janeiro até ele; sem ele, 12 (o ano todo)." }, PARAMETRO.formato],
+    alcanca: (u) => BASES.some((b) => pode(u, `${b}_painel.custos_operacionais:ler`)),
     async executar(q, u, formato) {
-      const p = validar(z.object({ cenario: P.cenario }), q);
+      const p = validar(z.object({ cenario: P.cenario, mes: P.mes }), q);
       const c = await cenarioDaApi(p.cenario, u);
-      exigir(u, `${c.base}_resultados.custos_operacionais:ler`);
-      const r = await daTela(() => cenariosService.custosOperacionais(p.cenario, usuarioDoCenario(u)));
-      const meta = { cenario: c.nome, ano: r.ano, comparado: r.comparado?.nome ?? null };
+      exigir(u, `${c.base}_painel.custos_operacionais:ler`);
+      const r = await daTela(() => cenariosService.custosOperacionais(p.cenario, usuarioDoCenario(u), p.mes ?? 12));
+      const meta = { cenario: c.nome, ano: r.ano, mes: r.ate, comparado: r.comparado?.nome ?? null };
       if (formato === "dados") return custosEmDados(r, meta);
       return { formato, visuais: [custosEmVisual(r, `${c.nome} · Custos Operacionais`, `Cenário ${c.ano}${r.comparado ? ` · comparado: ${r.comparado.nome}` : ""}`)], meta };
     },

@@ -71,7 +71,8 @@ const FORA_DO_RECORTE_DE_DEPARTAMENTO = new Set([
  * Créditos de Impostos (03/11/2026), que juntam os custos de todos os departamentos — a aba Impostos dos Resultados
  * Empresariais e, desde 04/11/2026, a dos Resultados do mês.
  */
-const ABAS_FORA_DO_RECORTE_DE_DEPARTAMENTO = new Set(["totais.rateios", "relatorio_resultados.impostos", "dre.impostos"]);
+// A aba Impostos dos Resultados Empresariais saiu daqui em 02/12/2026 (pedido do Adão): todas as abas da tela valem com ela (abasPelaTela).
+const ABAS_FORA_DO_RECORTE_DE_DEPARTAMENTO = new Set(["totais.rateios", "dre.impostos"]);
 /** O recorte por setor (Alimentador) é o das listas operacionais: no Fechamento Mensal, só Competências, Importações e Listas. */
 const TELAS_DO_FECHAMENTO = new Set(CATALOGO_DE_TELAS.find((g) => g.recurso === "FECHAMENTO_MENSAL")!.telas.map((t) => t.codigo));
 const DENTRO_DO_RECORTE_DE_SETOR = new Set(["competencias", "importacao", "listas_operacionais"]);
@@ -90,8 +91,7 @@ export function permissoesDasRotas(
       if (FORA_DO_RECORTE_DE_DEPARTAMENTO.has(tela(area)) || ABAS_FORA_DO_RECORTE_DE_DEPARTAMENTO.has(area)) return true;
       // O apurar da competência (a edição da DRE) mostra todos os departamentos.
       if (area === "dre" && acao === "EDITAR") return true;
-      // As linhas (26/10/2026) juntam os lançamentos de todos os departamentos, como a etapa Linhas.
-      if (area === "relatorio_resultados.linhas" || area === "relatorio_resultados.rateios_linhas") return true;
+      // As linhas dos Resultados Empresariais (desde 02/12/2026, pedido do Adão) ficam com a aba: o extrato de cada valor é que segue o recorte.
     }
     if (recortes.recorteSetor && TELAS_DO_FECHAMENTO.has(tela(area)) && !DENTRO_DO_RECORTE_DE_SETOR.has(tela(area))) return true;
     return false;

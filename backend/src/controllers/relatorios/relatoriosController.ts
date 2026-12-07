@@ -136,15 +136,18 @@ export const relatoriosController = {
   },
 
   /**
-   * A aba Custos Operacionais (26/11/2026): os custos de produção e de serviços em R$/dia e R$/m³ dos meses fechados do
-   * exercício até ?ate=, com a Média Mensal do cenário da Comparação Padrão (?comparaCom=) para a Diferença e o Atingimento.
+   * A aba Custos Operacionais do Painel de Bordo (26/11/2026; de início, em Resultados; 02/12/2026: no Painel de Bordo): os custos
+   * de produção e de serviços em R$/dia e R$/m³ dos meses fechados do exercício até ?ate=, com a Média Mensal do cenário da
+   * Comparação Padrão (?comparaCom=) para a Diferença e o Atingimento e, na Comparação PROVA (?prova=), a de cada cenário dela.
    */
   async custosOperacionais(request: Request, response: Response) {
     const p = periodo(request, response);
     if (!p) return;
     const comparaCom = comparaComDe(request);
     if (comparaCom === false) return response.status(400).json({ error: "Compara Com inválido" });
-    return responder(response, () => custosOperacionaisService.realizado(p.ano, p.ate, comparaCom));
+    const prova = provaDe(request);
+    if (prova === false) return response.status(400).json({ error: "Comparação PROVA inválida" });
+    return responder(response, () => custosOperacionaisService.realizado(p.ano, p.ate, comparaCom, prova));
   },
 
   /**
@@ -179,7 +182,7 @@ export const relatoriosController = {
       if (!l.success) return response.status(400).json({ error: "Linha inválida" });
       const unidades = unidadesDasLinhas(request);
       const rateios = v.data === "rateios_linhas";
-      return responder(response, () => (l.data ? resultadosLinhaService.linha(p.ano, p.ate, l.data, rateios, unidades) : resultadosLinhaService.listar(p.ano, p.ate, unidades)));
+      return responder(response, () => (l.data ? resultadosLinhaService.linha(p.ano, p.ate, l.data, rateios, unidades, false, acesso) : resultadosLinhaService.listar(p.ano, p.ate, unidades)));
     }
     const visao = v.data as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
     const comparaCom = comparaComDe(request);
@@ -198,7 +201,7 @@ export const relatoriosController = {
       .object({ ano: z.coerce.number().int().min(2000).max(2100), mes: z.coerce.number().int().min(1).max(12), linha: z.string().trim().min(1).max(60), codigo: z.string().trim().min(1).max(120) })
       .safeParse(request.query);
     if (!q.success) return response.status(400).json({ error: "Extrato inválido." });
-    return responder(response, () => resultadosLinhaService.extrato(q.data.ano, q.data.mes, q.data.linha, q.data.codigo, unidadesDasLinhas(request)));
+    return responder(response, () => resultadosLinhaService.extrato(q.data.ano, q.data.mes, q.data.linha, q.data.codigo, unidadesDasLinhas(request), request.user!.acesso));
   },
 
   /**

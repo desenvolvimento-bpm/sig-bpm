@@ -1,4 +1,4 @@
-import { fundoDoOrcado, LINHAS_DE_RESULTADO, ROTULO_DO_ORCADO } from "@/app/competencias/[anoMes]/dre/components/NiveisDRE";
+import { destaqueDaLinha, fundoDoOrcado, ROTULO_DO_ORCADO } from "@/app/competencias/[anoMes]/dre/components/NiveisDRE";
 
 import type { MarcacaoComparavel } from "../services/relatoriosService";
 
@@ -28,11 +28,16 @@ export type CenarioDoProva = CenarioMarcado & { cor: string };
 /** Os cenários da Comparação PROVA (os que têm cenário marcado), na ordem do PROVA, com a cor de cada um. */
 export const comCor = (marcados: CenarioMarcado[]): CenarioDoProva[] => marcados.map((c) => ({ ...c, cor: corDaMarcacao(c.marcacao) }));
 
-/** O estilo das colunas de um cenário numa tabela: a classe do rótulo e o fundo de cada linha. */
-export type EstiloNaTabela = { rotulo: string; fundo: (l: { codigo: string; tipo: string }) => string };
-/** O fundo em escala, como o do orçado: as linhas de resultado na variação média, os totais na mais fraca, as contas brancas. */
-const emEscala = (resultado: string, total: string) => (l: { codigo: string; tipo: string }) =>
-  `celula-orcado ${LINHAS_DE_RESULTADO.has(l.codigo) ? resultado : l.tipo !== "ITEM" ? total : "bg-white"}`;
+/** O estilo das colunas de um cenário numa tabela: a classe do rótulo e o fundo de cada linha (`nivel`: o da estrutura da DRE). */
+export type EstiloNaTabela = { rotulo: string; fundo: (l: { codigo: string; tipo: string }, nivel?: number) => string };
+/**
+ * O fundo em escala, como o do orçado (02/12/2026, pedido do Adão: um tom acima): as linhas de resultado na variação média com um
+ * pouco da cor do rótulo (`forte`), os totais dos grupos na variação média, as atribuições na mais fraca, as contas brancas.
+ */
+const emEscala = (forte: string, resultado: string, total: string) => (l: { codigo: string; tipo: string }, nivel?: number) => {
+  const d = destaqueDaLinha(l, nivel);
+  return `celula-orcado ${d === "resultado" ? forte : d === "total" ? resultado : d === "atribuicao" ? total : "bg-white"}`;
+};
 const ROTULO = {
   PREVISAO: "!bg-[var(--cor-grafico-previsao)] !text-[var(--cor-texto-rotulo-previsao)]",
   VENDIDO: "!bg-[var(--cor-grafico-vendido)] !text-[var(--cor-texto-rotulo-vendido)]",
@@ -43,10 +48,32 @@ const ROTULO = {
  * variações mais fracas dela (globals.css); o Orçado, como o orçado da Tabela Padrão (o rótulo preto e as linhas em cinza).
  */
 export const ESTILOS_NA_TABELA: Record<MarcacaoComparavel, EstiloNaTabela> = {
-  PREVISAO: { rotulo: ROTULO.PREVISAO, fundo: emEscala("bg-[var(--cor-tabela-previsao-resultado)]", "bg-[var(--cor-tabela-previsao-total)]") },
+  PREVISAO: {
+    rotulo: ROTULO.PREVISAO,
+    fundo: emEscala(
+      "bg-[color-mix(in_oklab,var(--cor-tabela-previsao-resultado)_80%,var(--cor-grafico-previsao))]",
+      "bg-[var(--cor-tabela-previsao-resultado)]",
+      "bg-[var(--cor-tabela-previsao-total)]",
+    ),
+  },
   ORCAMENTO_EMPRESARIAL: { rotulo: ROTULO_DO_ORCADO, fundo: fundoDoOrcado },
-  RESULTADOS_VENDIDOS: { rotulo: ROTULO.VENDIDO, fundo: emEscala("bg-[var(--cor-tabela-vendido-resultado)]", "bg-[var(--cor-tabela-vendido-total)]") },
-  RESULTADOS_ANTERIORES: { rotulo: ROTULO.ANTERIOR, fundo: emEscala("bg-[var(--cor-tabela-anterior-resultado)]", "bg-[var(--cor-tabela-anterior-total)]") },
+  RESULTADOS_VENDIDOS: {
+    rotulo: ROTULO.VENDIDO,
+    fundo: emEscala(
+      "bg-[color-mix(in_oklab,var(--cor-tabela-vendido-resultado)_80%,var(--cor-grafico-vendido))]",
+      "bg-[var(--cor-tabela-vendido-resultado)]",
+      "bg-[var(--cor-tabela-vendido-total)]",
+    ),
+  },
+  // O rótulo do Anterior é claro: a linha de resultado fica no meio do caminho até ele.
+  RESULTADOS_ANTERIORES: {
+    rotulo: ROTULO.ANTERIOR,
+    fundo: emEscala(
+      "bg-[color-mix(in_oklab,var(--cor-tabela-anterior-resultado)_50%,var(--cor-grafico-anterior))]",
+      "bg-[var(--cor-tabela-anterior-resultado)]",
+      "bg-[var(--cor-tabela-anterior-total)]",
+    ),
+  },
 };
 
 /**

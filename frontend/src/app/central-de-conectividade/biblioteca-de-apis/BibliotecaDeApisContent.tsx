@@ -292,9 +292,10 @@ export function BibliotecaDeApisContent() {
               Visual, a tabela com os meses recolhidos, uma por aba.
             </li>
             <li>
-              Os Custos Operacionais trazem a aba Custos Operacionais da tela Resultados (de Resultados Empresariais ou de um cenário): os custos de produção e
-              de serviços em R$/dia ou em R$/m³, com a média de cada trimestre e a Média Mensal. Em Dados, também a Média Mensal do comparado (a coluna que a
-              tela mostra só na dica), com a Diferença e o Atingimento; em Visual, a tabela da tela.
+              Os Custos Operacionais trazem a aba Custos Operacionais do Painel de Bordo (de Resultados Empresariais ou de um cenário; no cenário, de janeiro
+              até o mês pedido em mes): os custos de produção e de serviços, com a Unidade (R$/dia ou R$/m³), a média de cada trimestre, a Média Mensal e a
+              Média Mensal do comparado (com o rótulo da marcação dele: Média Orçada, Prevista, Anterior ou Vendida), com a Diferença e o Atingimento, na
+              Comparação Padrão; em Visual, a tabela da tela.
             </li>
             <li>
               Pré-visualizar abre o que um aplicativo receberia com o seu login: escolha os parâmetros e o formato e clique em Ver; o endereço do pedido, logo acima

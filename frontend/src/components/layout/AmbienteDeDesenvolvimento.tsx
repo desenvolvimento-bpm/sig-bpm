@@ -12,18 +12,22 @@ import { useEffect } from "react";
  * marca em laranja e a etiqueta "Teste" (NEXT_PUBLIC_AMBIENTE=teste, que o `npm run teste:construir` põe na compilação).
  * A base teste Pré-Contestações (16/11/2026, porta 3300, `npm run pre-contestacoes`), com a cópia da produção de antes de
  * processar as contestações, tem a marca em violeta e a etiqueta "Pré-Contestações" (NEXT_PUBLIC_AMBIENTE=pre-contestacoes).
+ * A base teste Custos de Serviços Agrupados (01/12/2026, porta 3400, `npm run servicos-agrupados`), com a cópia da produção de
+ * 01/12/2026 e o CSM e o CSC somados no CS nas DREs consolidadas, tem a marca em azul-petróleo e a etiqueta "Custos de Serviços
+ * Agrupados" (NEXT_PUBLIC_AMBIENTE=servicos-agrupados).
  * A produção (o servidor da empresa) não tem marca.
  */
 export const EH_DESENVOLVIMENTO = process.env.NODE_ENV === "development";
 export const EH_PRE_CONTESTACOES = process.env.NEXT_PUBLIC_AMBIENTE === "pre-contestacoes";
-export const EH_TESTE = process.env.NEXT_PUBLIC_AMBIENTE === "teste" || EH_PRE_CONTESTACOES;
+export const EH_SERVICOS_AGRUPADOS = process.env.NEXT_PUBLIC_AMBIENTE === "servicos-agrupados";
+export const EH_TESTE = process.env.NEXT_PUBLIC_AMBIENTE === "teste" || EH_PRE_CONTESTACOES || EH_SERVICOS_AGRUPADOS;
 
 /**
- * A cor da marca, em RGB, para o ícone: o vermelho do desenvolvimento (red-600), o laranja do teste (orange-500) ou o
- * violeta da Pré-Contestações (violet-600).
+ * A cor da marca, em RGB, para o ícone: o vermelho do desenvolvimento (red-600), o laranja do teste (orange-500), o
+ * violeta da Pré-Contestações (violet-600) ou o azul-petróleo da Custos de Serviços Agrupados (teal-600).
  */
-const COR_DO_ICONE: [number, number, number] = EH_PRE_CONTESTACOES ? [124, 58, 237] : EH_TESTE ? [249, 115, 22] : [220, 38, 38];
-const COR_DA_BORDA = EH_PRE_CONTESTACOES ? "border-violet-600" : EH_TESTE ? "border-orange-500" : "border-red-600";
+const COR_DO_ICONE: [number, number, number] = EH_PRE_CONTESTACOES ? [124, 58, 237] : EH_SERVICOS_AGRUPADOS ? [13, 148, 136] : EH_TESTE ? [249, 115, 22] : [220, 38, 38];
+const COR_DA_BORDA = EH_PRE_CONTESTACOES ? "border-violet-600" : EH_SERVICOS_AGRUPADOS ? "border-teal-600" : EH_TESTE ? "border-orange-500" : "border-red-600";
 
 /** A borda em volta da tela, por cima de tudo e sem pegar os cliques, e o ícone da aba na cor do ambiente. */
 export function BordaDoDesenvolvimento() {
@@ -98,6 +102,16 @@ export function EtiquetaDoDesenvolvimento() {
         className="shrink-0 rounded-sm bg-violet-800 px-2 py-0.5 text-xs font-bold text-white"
       >
         Pré-Contestações
+      </span>
+    );
+  }
+  if (EH_SERVICOS_AGRUPADOS) {
+    return (
+      <span
+        title="Base teste Custos de Serviços Agrupados (porta 3400): a versão compilada, com a cópia da produção de 01/12/2026 15:05; nas DREs consolidadas, os Custos de Serviços de Montagem (CSM) e Complementares (CSC) somados em CUSTOS DE SERVIÇOS (CS), só na tela"
+        className="shrink-0 rounded-sm bg-teal-800 px-2 py-0.5 text-xs font-bold text-white"
+      >
+        Custos de Serviços Agrupados
       </span>
     );
   }

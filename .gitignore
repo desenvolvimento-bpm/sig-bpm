@@ -14,6 +14,8 @@ node_modules/
 .env.teste
 # A base teste Pré-Contestações (16/11/2026), como o teste.
 .env.pre-contestacoes
+# A base teste Custos de Serviços Agrupados (01/12/2026), como o teste.
+.env.servicos-agrupados
 !.env.example
 
 # Build
@@ -24,6 +26,9 @@ out/
 # A compilação da base teste Pré-Contestações (16/11/2026).
 dist-pre-contestacoes/
 .next-pre-contestacoes/
+# A compilação da base teste Custos de Serviços Agrupados (01/12/2026).
+dist-servicos-agrupados/
+.next-servicos-agrupados/
 
 # Debug
 npm-debug.log*

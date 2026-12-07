@@ -54,7 +54,15 @@ export function useTrazerNovos(id: string) {
       queryClient.invalidateQueries({ queryKey: ["cenarios"] });
       setConfirmando(false);
       const partes = textoDosTrazidos(r);
-      toast.success(partes ? `Trazidos dos Cadastros Gerais: ${partes}.` : "Nada novo nos Cadastros Gerais: o cenário já tem as unidades, os departamentos, os centros de custo, as regras de rateio e as redistribuições de lá.");
+      // As regras das chaves com a vigência sobreposta à de outra da mesma chave no cenário não vêm (03/12/2026): o aviso as lista.
+      const conflitos = r.conflitos ?? [];
+      if (partes) toast.success(`Trazidos dos Cadastros Gerais: ${partes}.`);
+      else if (!conflitos.length) toast.success("Nada novo nos Cadastros Gerais: o cenário já tem as unidades, os departamentos, os centros de custo, as regras de rateio e as redistribuições de lá.");
+      if (conflitos.length)
+        toast.warning(
+          `${plural(conflitos.length, "Regra de rateio não trazida", "Regras de rateio não trazidas")}, com a vigência sobreposta à de outra regra da mesma chave no cenário: ${listaDe(conflitos)}.`,
+          { duration: 15000 },
+        );
     },
   });
   const botao = (
@@ -66,7 +74,7 @@ export function useTrazerNovos(id: string) {
   const dialogo = confirmando ? (
     <ConfirmacaoDialog
       titulo="Trazer Novos dos Cadastros Gerais"
-      descricao="Inclui no cenário as unidades, os departamentos, os centros de custo, as regras de rateio e as redistribuições de gastos dos Cadastros Gerais que surgiram depois da cópia (os que o cenário não tem). O que foi editado aqui fica como está; com centros ou regras novas, a DRE do cenário fica pendente de recálculo (Resultados / Recalcular)."
+      descricao="Inclui no cenário as unidades, os departamentos, os centros de custo, as regras de rateio e as redistribuições de gastos dos Cadastros Gerais que surgiram depois da cópia (os que o cenário não tem). As regras de uma chave com a vigência sobreposta à de outra regra da mesma chave no cenário não vêm (o aviso do resultado as lista). O que foi editado no cenário fica como está; com centros ou regras novas, a DRE do cenário fica pendente de recálculo (Resultados / Recalcular)."
       acao="Trazer Novos"
       acaoPendente="Trazendo…"
       pendente={trazer.isPending}
@@ -89,6 +97,11 @@ function textoDosTrazidos(r: TrazidosDosCadastros) {
     r.redistribuicoes.length ? `${r.redistribuicoes.length} ${plural(r.redistribuicoes.length, "redistribuição de gastos", "redistribuições de gastos")}` : "",
     r.regras.length ? `${r.regras.length} ${plural(r.regras.length, "regra de rateio", "regras de rateio")}` : "",
   ].filter(Boolean);
+  return listaDe(partes);
+}
+
+/** "A, B e C". */
+function listaDe(partes: string[]) {
   return partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1]}` : (partes[0] ?? "");
 }
 
@@ -99,16 +112,20 @@ type UnidadeDoCenario = UnidadesDoCenario["unidades"][number];
 const COLUNAS_DAS_UNIDADES: Coluna<UnidadeDoCenario>[] = [
   { chave: "codigo", rotulo: "Código", tipo: "numero", valor: (u) => u.codigo },
   { chave: "nome", rotulo: "Nome no Cenário", valor: (u) => u.nome },
-  { chave: "cadastros", rotulo: "Nome nos Cadastros Gerais", valor: (u) => u.nomeNosCadastros },
+  // A unidade incluída só no cenário (02/12/2026), sem o nome nos Cadastros Gerais.
+  { chave: "cadastros", rotulo: "Nome nos Cadastros Gerais", valor: (u) => u.nomeNosCadastros ?? "Só no cenário" },
   { chave: "ordem", rotulo: "Ordem", tipo: "numero", alinhamento: "direita", valor: (u) => u.ordem },
   { chave: "ativo", rotulo: "Ativa", valor: (u) => (u.ativo ? "Sim" : "Não") },
 ];
 const LARGURAS_DAS_UNIDADES = [90, 320, 320, 90, 90];
 
-/** A aba Unidades: a cópia das unidades do cenário (o nome, a ordem e a situação valem só nele). */
+/**
+ * A aba Unidades: a cópia das unidades do cenário (o nome, a ordem e a situação valem só nele) e, desde 02/12/2026 (pedido do
+ * Adão), a Nova Unidade, incluída só no cenário.
+ */
 export function UnidadesDoCenarioAba({ id, podeEditar }: { id: string; podeEditar: boolean }) {
   const consulta = useQuery({ queryKey: ["cenarios", id, "cadastros", "unidades"], queryFn: () => cenariosService.unidadesDoCenario(id) });
-  const [aberta, setAberta] = useState<UnidadeDoCenario | null>(null);
+  const [aberta, setAberta] = useState<UnidadeDoCenario | "nova" | null>(null);
   const trazerNovos = useTrazerNovos(id);
   const tabela = useTabelaFiltravel(consulta.data?.unidades, COLUNAS_DAS_UNIDADES);
   if (consulta.isError) return <Erro erro={mensagemDeErro(consulta.error, "Erro ao carregar as unidades do cenário.")} />;
@@ -116,8 +133,16 @@ export function UnidadesDoCenarioAba({ id, podeEditar }: { id: string; podeEdita
   const dados = consulta.data;
   const pode = podeEditar && dados.editavel;
   const destaque = (
-    <Destaque titulo="Unidades" descricao="A cópia das unidades dos Cadastros Gerais neste cenário: o nome, a ordem e a situação valem só aqui.">
-      {pode ? trazerNovos.botao : null}
+    <Destaque titulo="Unidades" descricao="A cópia das unidades dos Cadastros Gerais neste cenário e as incluídas só nele: o nome, a ordem e a situação valem só aqui.">
+      {pode ? (
+        <>
+          {trazerNovos.botao}
+          <Button type="button" className={botaoPrimario} onClick={() => setAberta("nova")}>
+            <Plus className="size-4" />
+            Nova Unidade
+          </Button>
+        </>
+      ) : null}
       <ExportarTabela titulo="Cenário · Configurações · Unidades" colunas={COLUNAS_DAS_UNIDADES} linhas={tabela.filtradas} />
     </Destaque>
   );
@@ -134,43 +159,52 @@ export function UnidadesDoCenarioAba({ id, podeEditar }: { id: string; podeEdita
             onClick={pode ? () => setAberta(u) : undefined}
             title={pode ? "Editar a unidade no cenário" : undefined}
           >
-            <td className={TD}>{u.codigo}</td>
+            <td className={TD}>{u.codigo ?? "—"}</td>
             <td className={`${TD} font-medium text-gray-900`} title={u.nome}>
               {u.nome}
             </td>
-            <td className={`${TD} text-gray-600`}>{u.nomeNosCadastros}</td>
+            <td className={`${TD} text-gray-600`}>{u.nomeNosCadastros ?? <span className="text-gray-400">Só no cenário</span>}</td>
             <td className={`${TD} text-right`}>{u.ordem}</td>
             <td className={TD}>{u.ativo ? "Sim" : "Não"}</td>
           </tr>
         ))}
       />
       {trazerNovos.dialogo}
-      {aberta ? <UnidadeDialog id={id} unidade={aberta} onFechar={() => setAberta(null)} /> : null}
+      {aberta ? <UnidadeDialog id={id} unidade={aberta === "nova" ? null : aberta} onFechar={() => setAberta(null)} /> : null}
     </>
   );
 }
 
-function UnidadeDialog({ id, unidade, onFechar }: { id: string; unidade: UnidadeDoCenario; onFechar: () => void }) {
+/** O formulário de uma unidade do cenário: a copiada dos Cadastros Gerais, a incluída só no cenário (com Excluir) ou a nova (02/12/2026). */
+function UnidadeDialog({ id, unidade, onFechar }: { id: string; unidade: UnidadeDoCenario | null; onFechar: () => void }) {
   const queryClient = useQueryClient();
-  const [nome, setNome] = useState(unidade.nome);
-  const [ordem, setOrdem] = useState(String(unidade.ordem));
-  const [ativo, setAtivo] = useState(unidade.ativo);
-  const ordemValida = /^\d{1,4}$/.test(ordem.trim());
+  const [nome, setNome] = useState(unidade?.nome ?? "");
+  const [ordem, setOrdem] = useState(unidade ? String(unidade.ordem) : "");
+  const [ativo, setAtivo] = useState(unidade?.ativo ?? true);
+  const [excluindo, setExcluindo] = useState(false);
+  // Na nova, a Ordem em branco vai para o fim da lista.
+  const ordemValida = /^\d{1,4}$/.test(ordem.trim()) || (!unidade && ordem.trim() === "");
+  const concluir = (mensagem: string) => {
+    queryClient.invalidateQueries({ queryKey: ["cenarios", id] });
+    toast.success(mensagem);
+    onFechar();
+  };
   const gravar = useMutation({
-    mutationFn: () => cenariosService.gravarUnidadeDoCenario(id, unidade.id, { nome: nome.trim(), ordem: Number(ordem.trim()), ativo }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["cenarios", id] });
-      toast.success("Unidade gravada no cenário.");
-      onFechar();
-    },
+    mutationFn: () => cenariosService.gravarUnidadeDoCenario(id, unidade?.id ?? null, { nome: nome.trim(), ordem: ordem.trim() ? Number(ordem.trim()) : null, ativo }),
+    onSuccess: () => concluir(unidade ? "Unidade gravada no cenário." : "Unidade incluída no cenário."),
   });
+  const apagar = useMutation({ mutationFn: () => cenariosService.excluirUnidadeDoCenario(id, unidade!.id), onSuccess: () => concluir("Unidade excluída do cenário.") });
+  const pendente = gravar.isPending || apagar.isPending;
+  const erro = gravar.isError ? mensagemDeErro(gravar.error, "Não foi possível gravar a unidade.") : apagar.isError ? mensagemDeErro(apagar.error, "Não foi possível excluir a unidade.") : null;
   return (
-    <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
+    <Dialog open onOpenChange={(o) => (!o && !pendente ? onFechar() : undefined)}>
       <DialogContent avisoAoSair className="rounded-sm sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Editar Unidade do Cenário</DialogTitle>
+          <DialogTitle>{unidade ? "Editar Unidade do Cenário" : "Nova Unidade do Cenário"}</DialogTitle>
           <DialogDescription>
-            {unidade.codigo} · {unidade.nomeNosCadastros} nos Cadastros Gerais. A mudança vale só neste cenário.
+            {unidade && !unidade.doCenario
+              ? `${unidade.codigo} · ${unidade.nomeNosCadastros} nos Cadastros Gerais. A mudança vale só neste cenário.`
+              : "A unidade vale só neste cenário: sem código, fica fora da DRE e das listas dos outros cadastros do cenário (Departamentos, Centros de Custo e Quadro de Lotação), que usam as unidades dos Cadastros Gerais."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -180,22 +214,50 @@ function UnidadeDialog({ id, unidade, onFechar }: { id: string; unidade: Unidade
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="un-ordem">Ordem</Label>
-            <Input id="un-ordem" value={ordem} onChange={(e) => setOrdem(e.target.value)} inputMode="numeric" className={`rounded-sm text-right ${ordemValida ? "" : "border-red-400"}`} />
+            <Input
+              id="un-ordem"
+              value={ordem}
+              onChange={(e) => setOrdem(e.target.value)}
+              inputMode="numeric"
+              placeholder={unidade ? undefined : "Fim"}
+              className={`rounded-sm text-right ${ordemValida ? "" : "border-red-400"}`}
+            />
           </div>
           <label className="flex items-center gap-2 text-sm text-gray-700">
             <input type="checkbox" className="accent-black" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />
-            Ativa (a unidade aparece nas listas do Quadro de Lotação do cenário)
+            {unidade && !unidade.doCenario ? "Ativa (a unidade aparece nas listas do Quadro de Lotação do cenário)" : "Ativa no cenário"}
           </label>
         </div>
-        <Erro erro={gravar.isError ? mensagemDeErro(gravar.error, "Não foi possível gravar a unidade.") : null} />
+        <Erro erro={erro} />
         <DialogFooter>
-          <Button type="button" variant="outline" className="rounded-sm" onClick={onFechar}>
+          {unidade?.doCenario ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-sm border-red-300 text-red-700 hover:bg-red-50 sm:mr-auto"
+              disabled={pendente}
+              onClick={() => setExcluindo(true)}
+            >
+              <Trash2 className="size-4" />
+              Excluir
+            </Button>
+          ) : null}
+          <Button type="button" variant="outline" className="rounded-sm" onClick={onFechar} disabled={pendente}>
             Cancelar
           </Button>
-          <Button type="button" className={botaoPrimario} disabled={!nome.trim() || !ordemValida || gravar.isPending} onClick={() => gravar.mutate()}>
+          <Button type="button" className={botaoPrimario} disabled={!nome.trim() || !ordemValida || pendente} onClick={() => gravar.mutate()}>
             {gravar.isPending ? "Gravando…" : "Gravar"}
           </Button>
         </DialogFooter>
+        {excluindo && unidade ? (
+          <ConfirmacaoDialog
+            titulo="Excluir a Unidade do Cenário"
+            descricao={`A unidade ${unidade.nome}, incluída só neste cenário, sai dele.`}
+            pendente={apagar.isPending}
+            onConfirmar={() => apagar.mutate(undefined, { onSettled: () => setExcluindo(false) })}
+            onFechar={() => setExcluindo(false)}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -226,7 +288,7 @@ export function CentrosDoCadastroDoCenarioAba({ id, podeEditar }: { id: string; 
   const destaque = (
     <Destaque
       titulo="Centros de Custo"
-      descricao="A cópia dos centros de custo neste cenário. Cada mudança deixa a DRE do cenário pendente de recálculo (Resultados / Recalcular)."
+      descricao="A cópia dos centros de custo neste cenário: a Regra de Rateio de cada um leva o custo dele às unidades da DRE. Cada mudança deixa a DRE do cenário pendente de recálculo (Resultados / Recalcular)."
       abaixo={
         <span className="text-xs text-gray-500">
           {tabela.total} de {dados.centros.length} {plural(dados.centros.length, "centro", "centros")} · {grupos.length} {plural(grupos.length, "grupo", "grupos")} no cenário
@@ -281,7 +343,9 @@ export function CentrosDoCadastroDoCenarioAba({ id, podeEditar }: { id: string; 
                   {c.departamento ?? "—"}
                 </td>
                 <td className={TD}>{c.atribuicao ?? "—"}</td>
-                <td className={TD}>{c.balde ?? "—"}</td>
+                <td className={TD} title={c.regra ?? undefined}>
+                  {c.regra ?? "—"}
+                </td>
                 <td className={TD} title={c.unidade ?? undefined}>
                   {c.unidade ?? "—"}
                 </td>
@@ -307,13 +371,14 @@ const COLUNAS_DOS_CENTROS: Coluna<CentroDoCadastroDoCenario>[] = [
   { chave: "grupo", rotulo: "Grupo no Cenário", valor: (c) => c.grupo ?? "Fora do cenário" },
   { chave: "departamento", rotulo: "Departamento", valor: (c) => c.departamento },
   { chave: "atribuicao", rotulo: "Atribuição", valor: (c) => c.atribuicao },
-  { chave: "balde", rotulo: "Rateio", valor: (c) => c.balde },
+  // A Regra de Rateio do centro (03/12/2026), no lugar do Rateio (o balde): o destino na DRE vem da regra.
+  { chave: "regra", rotulo: "Regra de Rateio", valor: (c) => c.regra },
   { chave: "unidade", rotulo: "Unidade Dedicada", valor: (c) => c.unidade },
   { chave: "ativo", rotulo: "Ativo", valor: (c) => (c.ativo ? "Sim" : "Não") },
   { chave: "origem", rotulo: "Origem", valor: (c) => (c.doCenario ? "Só no cenário" : "Cadastros Gerais") },
   { chave: "quadro", rotulo: "Linhas do Quadro", tipo: "numero", alinhamento: "direita", valor: (c) => c.linhasDoQuadro },
 ];
-const LARGURAS_DOS_CENTROS = [130, 220, 220, 260, 110, 110, 160, 90, 140, 150];
+const LARGURAS_DOS_CENTROS = [130, 220, 220, 260, 110, 240, 160, 90, 140, 150];
 
 /** O formulário de um centro da cópia (novo ou existente, com Excluir), com a confirmação do grupo que fica sem centros. */
 function CentroDialog({ id, dados, centro, onFechar }: { id: string; dados: CentrosDoCadastroDoCenario; centro: CentroDoCadastroDoCenario | null; onFechar: () => void }) {
@@ -324,12 +389,15 @@ function CentroDialog({ id, dados, centro, onFechar }: { id: string; dados: Cent
   const [controladoria, setControladoria] = useState(centro?.nomeControladoria ?? "");
   const [departamento, setDepartamento] = useState(centro?.departamento ?? "");
   const [atribuicao, setAtribuicao] = useState<"" | "DIRETA" | "INDIRETA">(centro?.atribuicao ?? "");
-  const [balde, setBalde] = useState(centro?.balde ?? "");
+  const [regraId, setRegraId] = useState(centro?.regraId ?? "");
   const [unidade, setUnidade] = useState(centro?.unidadeNegocioId ?? "");
   const [ativo, setAtivo] = useState(centro?.ativo ?? true);
   const [confirmar, setConfirmar] = useState<{ acao: "gravar" | "excluir"; grupo: string } | null>(null);
   const [excluir, setExcluir] = useState(false);
   const coligadaValida = coligada.trim() === "" || /^\d{1,4}$/.test(coligada.trim());
+  // As Regras de Rateio do select: as ativas e a que o centro já tem, mesmo inativa ou fora das opções (para não trocá-la sem querer).
+  const regras = dados.opcoes.regras.filter((r) => r.ativo || r.valor === centro?.regraId);
+  const regraForaDasOpcoes = !!centro?.regraId && !regras.some((r) => r.valor === centro.regraId);
   const valores = (): DadosDoCentroDoCenario => ({
     codigoRM: codigoRM.trim() || null,
     coligada: coligada.trim() ? Number(coligada.trim()) : null,
@@ -337,7 +405,7 @@ function CentroDialog({ id, dados, centro, onFechar }: { id: string; dados: Cent
     nomeControladoria: controladoria.trim() || null,
     departamento: departamento || null,
     atribuicao: atribuicao || null,
-    balde: balde || null,
+    regraId: regraId || null,
     unidadeNegocioId: unidade || null,
     ativo,
   });
@@ -413,14 +481,21 @@ function CentroDialog({ id, dados, centro, onFechar }: { id: string; dados: Cent
             </select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="cc-balde">Rateio</Label>
-            <select id="cc-balde" value={balde} onChange={(e) => setBalde(e.target.value)} className={classeSelect}>
+            <Label htmlFor="cc-regra">Regra de Rateio</Label>
+            <select
+              id="cc-regra"
+              value={regraId}
+              onChange={(e) => setRegraId(e.target.value)}
+              title="Uma das regras ativas da aba Regras de Rateio do cenário: o destino do custo do centro na DRE vem dela"
+              className={classeSelect}
+            >
               <option value="">—</option>
-              {dados.opcoes.baldes.map((b) => (
-                <option key={b.valor} value={b.valor}>
-                  {b.rotulo}
+              {regras.map((r) => (
+                <option key={r.valor} value={r.valor}>
+                  {r.ativo ? r.rotulo : `${r.rotulo} (inativa)`}
                 </option>
               ))}
+              {regraForaDasOpcoes ? <option value={centro!.regraId!}>{centro!.regra ?? "Regra atual"}</option> : null}
             </select>
           </div>
           <div className="space-y-1.5">

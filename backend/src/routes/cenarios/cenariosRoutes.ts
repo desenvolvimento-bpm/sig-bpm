@@ -43,14 +43,15 @@ cenariosRoutes.get("/:id/resultados", autenticacao, tela("resultados", "ler", (r
 // A aba Centros de Custo dos Resultados dos analíticos (19/11/2026): os grupos e a DRE de um grupo.
 // A aba Departamentos dos Resultados dos analíticos (23/11/2026), com a permissão dela.
 cenariosRoutes.get("/:id/resultados/departamentos", autenticacao, tela("resultados", "ler", "departamentos"), asyncHandler(c.departamentosDosResultados));
-// A aba Custos Operacionais dos Resultados (26/11/2026; sintéticos e analíticos), com a permissão dela.
-cenariosRoutes.get("/:id/resultados/custos-operacionais", autenticacao, tela("resultados", "ler", "custos_operacionais"), asyncHandler(c.custosOperacionaisDosResultados));
 cenariosRoutes.get("/:id/resultados/centros", autenticacao, tela("resultados", "ler", "centros"), asyncHandler(c.centrosDosResultados));
 cenariosRoutes.get("/:id/resultados/centro", autenticacao, tela("resultados", "ler", "centros"), asyncHandler(c.resultadosDoCentro));
 // Os indicadores: a aba Indicadores do Painel de Bordo (o controlador deixa só as abas permitidas) ou a aba Indicadores
 // Manuais (a da tela Resultados, nos sintéticos; a das Premissas, nos analíticos).
 cenariosRoutes.get("/:id/indicadores", autenticacao, verificarIndicadoresDoCenario, asyncHandler(c.indicadores));
 cenariosRoutes.get("/:id/painel", autenticacao, tela("painel"), asyncHandler(c.painel));
+// A aba Custos Operacionais do Painel de Bordo (26/11/2026; sintéticos e analíticos; 02/12/2026: saiu dos Resultados, depois de
+// Indicadores), com a permissão dela.
+cenariosRoutes.get("/:id/painel/custos-operacionais", autenticacao, tela("painel", "ler", "custos_operacionais"), asyncHandler(c.custosOperacionaisDoPainel));
 // A edição da DRE do cenário pela ferramenta (12/10/2026).
 cenariosRoutes.get("/:id/edicao", autenticacao, tela("resultados", "editar", (r: Request) => abaDaVisao(r.query.visao ?? 0)), asyncHandler(c.edicao));
 cenariosRoutes.put("/:id/edicao/valores", autenticacao, express.json({ limit: "2mb" }), tela("resultados", "editar", abaDaVisaoDoCorpo), asyncHandler(c.gravarValores));
@@ -105,18 +106,20 @@ cenariosRoutes.put("/:id/quadro/:linhaId", autenticacao, tela("premissas", "edit
 cenariosRoutes.delete("/:id/quadro/:linhaId", autenticacao, tela("premissas", "editar", "quadro"), asyncHandler(c.gravarLinhaDoQuadro));
 // Cadastros por cenário (20/11/2026, etapa 1): as abas Unidades e Centros de Custo das Configurações dos analíticos.
 cenariosRoutes.get("/:id/cadastros/unidades", autenticacao, tela("configuracoes", "ler", "unidades"), asyncHandler(c.unidadesDoCenario));
+cenariosRoutes.post("/:id/cadastros/unidades", autenticacao, tela("configuracoes", "editar", "unidades"), express.json(), asyncHandler(c.gravarUnidadeDoCenario));
 cenariosRoutes.put("/:id/cadastros/unidades/:unidadeId", autenticacao, tela("configuracoes", "editar", "unidades"), express.json(), asyncHandler(c.gravarUnidadeDoCenario));
+cenariosRoutes.delete("/:id/cadastros/unidades/:unidadeId", autenticacao, tela("configuracoes", "editar", "unidades"), asyncHandler(c.excluirUnidadeDoCenario));
 // A aba Benefícios Padrão (21/11/2026): o cadastro dos benefícios do cenário (o Valor Mensal por colaborador).
 cenariosRoutes.get("/:id/cadastros/beneficios", autenticacao, tela("configuracoes", "ler", "beneficios"), asyncHandler(c.beneficiosDoCenario));
 cenariosRoutes.post("/:id/cadastros/beneficios", autenticacao, tela("configuracoes", "editar", "beneficios"), express.json(), asyncHandler(c.gravarBeneficioDoCenario));
 cenariosRoutes.put("/:id/cadastros/beneficios/:beneficioId", autenticacao, tela("configuracoes", "editar", "beneficios"), express.json(), asyncHandler(c.gravarBeneficioDoCenario));
 cenariosRoutes.delete("/:id/cadastros/beneficios/:beneficioId", autenticacao, tela("configuracoes", "editar", "beneficios"), asyncHandler(c.excluirBeneficioDoCenario));
-// A aba Regras de Rateio (21/11/2026): a cópia das regras de rateio com que o cenário calcula.
+// A aba Regras de Rateio (21/11/2026): a cópia das regras de rateio com que o cenário calcula; desde 03/12/2026, no modelo das
+// Regras de Rateio unificadas (o modal da aba dos Cadastros Gerais: a regra lida em GET /:regraId).
 cenariosRoutes.get("/:id/cadastros/regras", autenticacao, tela("configuracoes", "ler", "regras_rateio"), asyncHandler(c.regrasDoCenario));
-cenariosRoutes.post("/:id/cadastros/regras", autenticacao, tela("configuracoes", "editar", "regras_rateio"), express.json(), asyncHandler(c.gravarRegraDoCenario));
-cenariosRoutes.put("/:id/cadastros/regras/fixos", autenticacao, tela("configuracoes", "editar", "regras_rateio"), express.json(), asyncHandler(c.gravarFixosDoCenario));
-cenariosRoutes.delete("/:id/cadastros/regras/fixos", autenticacao, tela("configuracoes", "editar", "regras_rateio"), asyncHandler(c.excluirFixosDoCenario));
-cenariosRoutes.put("/:id/cadastros/regras/:regraId", autenticacao, tela("configuracoes", "editar", "regras_rateio"), express.json(), asyncHandler(c.gravarRegraDoCenario));
+cenariosRoutes.get("/:id/cadastros/regras/:regraId", autenticacao, tela("configuracoes", "ler", "regras_rateio"), asyncHandler(c.regraDoCenario));
+cenariosRoutes.post("/:id/cadastros/regras", autenticacao, tela("configuracoes", "editar", "regras_rateio"), express.json({ limit: "1mb" }), asyncHandler(c.gravarRegraDoCenario));
+cenariosRoutes.put("/:id/cadastros/regras/:regraId", autenticacao, tela("configuracoes", "editar", "regras_rateio"), express.json({ limit: "1mb" }), asyncHandler(c.gravarRegraDoCenario));
 cenariosRoutes.delete("/:id/cadastros/regras/:regraId", autenticacao, tela("configuracoes", "editar", "regras_rateio"), asyncHandler(c.excluirRegraDoCenario));
 cenariosRoutes.get("/:id/cadastros/centros", autenticacao, tela("configuracoes", "ler", "centros_custo"), asyncHandler(c.centrosDoCadastroDoCenario));
 cenariosRoutes.post("/:id/cadastros/centros", autenticacao, tela("configuracoes", "editar", "centros_custo"), express.json(), asyncHandler(c.gravarCentroDoCadastroDoCenario));

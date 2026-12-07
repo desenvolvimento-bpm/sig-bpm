@@ -1,71 +1,94 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, Plus } from "lucide-react";
 
-import { ConfirmacaoDialog } from "@/components/shared/ConfirmacaoDialog";
 import { ExportarTabela } from "@/components/shared/ExportarTabela";
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import type { Coluna } from "@/lib/filtrosDeTabela";
+import { plural } from "@/lib/texto";
 
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
+import { NOMES_DO_TIPO, RegraDeRateioDialog, type FonteDasRegras } from "@/app/cadastros/regras-rateio/RegraDeRateioDialog";
 
-import { cenariosService, type ConjuntoFixoDoCenario, type RegraDoCenario, type RegrasDoCenario } from "../services/cenariosService";
+import { cenariosService, type RegraDoCenario, type RegrasDoCenario } from "../services/cenariosService";
 import { useTrazerNovos } from "./CadastrosDoCenario";
-import { botaoPrimario, classeSelect, Erro } from "./CenarioDialog";
+import { botaoPrimario, Erro } from "./CenarioDialog";
 import { Destaque, LinhaVazia, TabelaComDestaque, TD } from "./DestaqueDaAba";
-import { lerNumero } from "./EdicaoDialogs";
 
 /**
- * A aba Regras de Rateio das Configurações dos cenários analíticos (21/11/2026, pedido do Adão: a cópia funcional da tela Cadastros
- * Gerais / Regras de Rateio, logo depois de Centros de Custo): as regras com que o cenário calcula os rateios, no lugar das de
- * Cadastros Gerais. "Novo Rateio" inclui uma regra Paramétrica (a chave, o destino — a linha dos Totais das Listas — e a vigência; o
- * percentual sai das bases das premissas do cenário) ou um conjunto Fixo (os percentuais dos quatro destinos da chave, somando
- * 100%); o clique numa regra abre a paramétrica, ou o conjunto fixo dela. "Trazer Novos" inclui as regras que surgiram em
- * Cadastros Gerais. Cada mudança deixa a DRE do cenário pendente de recálculo (21/11/2026) e fica no Histórico.
+ * A aba Regras de Rateio das Configurações dos cenários analíticos (21/11/2026, pedido do Adão; 03/12/2026, Etapa 3 da reformulação
+ * dos rateios: no modelo das Regras de Rateio dos Cadastros Gerais): a cópia das regras com que o cenário calcula — o Rótulo, o Tipo
+ * (Paramétrico, Resultados, Fixo ou Unidade), a vigência e a tabela do tipo —, no mesmo modal dos Cadastros Gerais (RegraDeRateioDialog
+ * com a fonte do cenário). "Nova Regra" inclui uma regra só no cenário; o clique numa linha abre a regra (quem não edita, só lê);
+ * "Trazer Novos" inclui as regras que surgiram nos Cadastros Gerais. Cada mudança deixa a DRE do cenário pendente de recálculo.
  */
 
-const dataBR = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "");
-const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
-const textoDe = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+/** "MM/AAAA" → "AAAA-MM", para a ordem das colunas de mês. */
+const ordemDoMes = (t: string | null) => {
+  const m = /^(\d{2})\/(\d{4})$/.exec(t ?? "");
+  return m ? `${m[2]}-${m[1]}` : t;
+};
+const origemDa = (r: RegraDoCenario) => (r.doCenario ? "Só no cenário" : "Cadastros Gerais");
 
 const COLUNAS: Coluna<RegraDoCenario>[] = [
-  { chave: "rotulo", rotulo: "Rótulo", valor: (r) => r.rotulo },
-  { chave: "chave", rotulo: "Chave", valor: (r) => r.chaveNome },
-  { chave: "destino", rotulo: "Destino", valor: (r) => (r.percentualFixo === null ? r.origemDoVolumeNome : r.destinoNome) },
-  { chave: "inicio", rotulo: "Início", tipo: "data", valor: (r) => r.inicio, texto: (r) => dataBR(r.inicio) },
-  { chave: "fim", rotulo: "Fim", tipo: "data", valor: (r) => r.fim, texto: (r) => dataBR(r.fim) },
-  { chave: "fixo", rotulo: "% Fixo", tipo: "numero", alinhamento: "direita", valor: (r) => r.percentualFixo, texto: (r) => (r.percentualFixo === null ? "" : pct(r.percentualFixo)) },
-  { chave: "origem", rotulo: "Origem", valor: (r) => (r.doCenario ? "Só no cenário" : "Cadastros Gerais") },
+  { chave: "rotulo", rotulo: "Rótulo", valor: (r) => r.nome },
+  { chave: "tipo", rotulo: "Tipo", valor: (r) => NOMES_DO_TIPO[r.tipo] ?? r.tipo },
+  { chave: "resumo", rotulo: "Resumo", valor: (r) => r.resumo },
+  { chave: "inicio", rotulo: "Início", tipo: "data", valor: (r) => ordemDoMes(r.inicioTexto), texto: (r) => r.inicioTexto },
+  { chave: "fim", rotulo: "Fim", tipo: "data", valor: (r) => ordemDoMes(r.fimTexto), texto: (r) => r.fimTexto },
+  { chave: "centros", rotulo: "Centros", tipo: "numero", alinhamento: "direita", valor: (r) => r.centros },
+  { chave: "ativo", rotulo: "Ativa", valor: (r) => (r.ativo ? "Sim" : "Não") },
+  { chave: "origem", rotulo: "Origem", valor: origemDa },
 ];
-const LARGURAS = [330, 160, 300, 120, 120, 110, 150];
+const LARGURAS = [300, 120, 380, 100, 100, 100, 80, 150];
 
-type Aberto = { tipo: "novo" } | { tipo: "parametrica"; regra: RegraDoCenario } | { tipo: "fixo"; conjunto: ConjuntoFixoDoCenario };
+/** A fonte do modal das regras: a cópia das regras do cenário (as opções dos campos vêm com a lista). */
+function fonteDoCenario(id: string, dados: RegrasDoCenario, aoMudar: () => void): FonteDasRegras {
+  return {
+    chaveDaConsulta: ["cenarios", id, "cadastros", "regras"],
+    definicao: () => Promise.resolve({ campos: dados.campos }),
+    ler: (regraId) => cenariosService.regraDoCenario(id, regraId),
+    gravar: (regraId, corpo) => cenariosService.gravarRegraDoCenario(id, regraId, corpo),
+    excluir: (regraId) => cenariosService.excluirRegraDoCenario(id, regraId),
+    aoMudar,
+    textos: {
+      titulo: { existente: "Regra de Rateio do Cenário", nova: "Nova Regra de Rateio do Cenário" },
+      descricao:
+        "A regra divide o custo dos centros de custo do cenário entre as unidades da DRE (o destino do custo na DRE vem dela). As regras das chaves dividem pelas bases das premissas do cenário.",
+      gravada: "Regra de Rateio gravada no cenário.",
+      excluida: "Regra de Rateio excluída do cenário.",
+      emUso: (centros) => `Em uso por ${centros} ${plural(centros, "centro de custo", "centros de custo")} do cenário.`,
+      daChave: (chave) =>
+        `Regra da chave ${chave}: o Tipo e a Chave não mudam. Os centros do cenário com ela seguem, em cada mês, a regra da chave vigente nele; as Paramétricas dividem pelas bases das premissas do cenário, e as Fixas, pelos percentuais.`,
+      unidade:
+        "O custo de cada grupo de centros vai à unidade da filial dele: a filial em que os centros do grupo mais lançaram no realizado (a filial 1, a Matriz; a 2, a Filial).",
+      semDestinoNaDRE:
+        "A DRE do cenário ainda não divide uma regra assim (várias unidades sem chave, ou Resultados) entre as unidades, como nos Cadastros Gerais: os centros de custo do cenário só a escolhem quando a DRE passar a dividi-la.",
+      exclusao: (nome, registro) =>
+        `Excluir a Regra de Rateio ${nome} do cenário?${registro.doCenario ? "" : " Nos Cadastros Gerais, ela continua."} A DRE do cenário fica pendente de recálculo (Resultados / Recalcular).`,
+    },
+  };
+}
 
 export function RegrasDoCenarioAba({ id, podeEditar }: { id: string; podeEditar: boolean }) {
+  const queryClient = useQueryClient();
   const consulta = useQuery({ queryKey: ["cenarios", id, "cadastros", "regras"], queryFn: () => cenariosService.regrasDoCenario(id) });
-  const [aberto, setAberto] = useState<Aberto | null>(null);
+  const [aberta, setAberta] = useState<{ id: string | null } | null>(null);
   const trazerNovos = useTrazerNovos(id);
   const tabela = useTabelaFiltravel(consulta.data?.regras, COLUNAS);
   if (consulta.isError) return <Erro erro={mensagemDeErro(consulta.error, "Erro ao carregar as regras de rateio do cenário.")} />;
   if (consulta.isPending) return <div className="h-64 animate-pulse rounded-sm bg-gray-100" />;
   const dados = consulta.data;
   const pode = podeEditar && dados.editavel;
-  const abrir = (r: RegraDoCenario) => {
-    if (r.percentualFixo === null) return setAberto({ tipo: "parametrica", regra: r });
-    const conjunto = dados.conjuntos.find((c) => c.chave === r.chave && c.inicio === r.inicio);
-    if (conjunto) setAberto({ tipo: "fixo", conjunto });
-  };
+  // A DRE do cenário fica pendente de recálculo: as telas do cenário (e o destaque dos Resultados) se atualizam.
+  const fonte = fonteDoCenario(id, dados, () => queryClient.invalidateQueries({ queryKey: ["cenarios", id] }));
   const destaque = (
     <Destaque
       titulo="Regras de Rateio"
-      descricao="A cópia das regras de rateio neste cenário: o cálculo dos rateios do cenário usa estas regras, no lugar das de Cadastros Gerais. Rateios com a mesma chave não podem ter vigências sobrepostas."
+      descricao="A cópia das Regras de Rateio dos Cadastros Gerais neste cenário, com as incluídas só nele: o cálculo do cenário usa estas regras. As das chaves dividem pelas bases das premissas do cenário; as Fixas, pelos percentuais."
       abaixo={
         dados.avisos.length ? (
           <ul className="space-y-0.5 text-xs text-red-700">
@@ -82,9 +105,9 @@ export function RegrasDoCenarioAba({ id, podeEditar }: { id: string; podeEditar:
       {pode ? (
         <>
           {trazerNovos.botao}
-          <Button type="button" className={botaoPrimario} onClick={() => setAberto({ tipo: "novo" })}>
+          <Button type="button" className={botaoPrimario} onClick={() => setAberta({ id: null })}>
             <Plus className="size-4" />
-            Novo Rateio
+            Nova Regra
           </Button>
         </>
       ) : null}
@@ -106,208 +129,30 @@ export function RegrasDoCenarioAba({ id, podeEditar }: { id: string; podeEditar:
             tabela.visiveis.map((r) => (
               <tr
                 key={r.id}
-                className={`border-t border-gray-100 ${pode ? "cursor-pointer hover:bg-gray-100" : ""}`}
-                onClick={pode ? () => abrir(r) : undefined}
-                title={pode ? (r.percentualFixo === null ? "Editar a regra no cenário" : "Editar os percentuais fixos da chave neste período") : undefined}
+                className={`cursor-pointer border-t border-gray-100 hover:bg-gray-100 ${r.ativo ? "" : "text-gray-400"}`}
+                onClick={() => setAberta({ id: r.id })}
+                title={pode ? "Editar a regra no cenário" : "Ver a regra"}
               >
-                <td className={`${TD} font-medium`} title={r.rotulo}>
-                  {r.rotulo}
+                <td className={`${TD} font-medium`} title={r.semEfeitoNaDRE ? `${r.nome}: ${r.semEfeitoNaDRE}` : r.nome}>
+                  {r.semEfeitoNaDRE ? <AlertTriangle aria-label="A DRE ainda não divide esta regra" className="mr-1.5 inline size-3.5 align-[-2px] text-gray-500" /> : null}
+                  {r.nome}
                 </td>
-                <td className={TD}>{r.chaveNome}</td>
-                <td className={TD} title={r.percentualFixo === null ? r.origemDoVolumeNome : r.destinoNome}>
-                  {r.percentualFixo === null ? r.origemDoVolumeNome : r.destinoNome}
+                <td className={TD}>{NOMES_DO_TIPO[r.tipo] ?? r.tipo}</td>
+                <td className={TD} title={r.resumo}>
+                  {r.resumo}
                 </td>
-                <td className={TD}>{dataBR(r.inicio)}</td>
-                <td className={TD}>{dataBR(r.fim) || "—"}</td>
-                <td className={`${TD} text-right`}>{r.percentualFixo === null ? "—" : pct(r.percentualFixo)}</td>
-                <td className={TD}>{r.doCenario ? "Só no cenário" : "Cadastros Gerais"}</td>
+                <td className={TD}>{r.inicioTexto}</td>
+                <td className={TD}>{r.fimTexto ?? "—"}</td>
+                <td className={`${TD} text-right`}>{r.centros || "—"}</td>
+                <td className={TD}>{r.ativo ? "Sim" : "Não"}</td>
+                <td className={TD}>{origemDa(r)}</td>
               </tr>
             ))
           )
         }
       />
       {trazerNovos.dialogo}
-      {aberto ? <RegraDialog id={id} dados={dados} aberto={aberto} onFechar={() => setAberto(null)} /> : null}
+      {aberta ? <RegraDeRateioDialog entidade="regras-rateio" id={aberta.id} pode={pode} fonte={fonte} onFechar={() => setAberta(null)} /> : null}
     </>
-  );
-}
-
-type Tipo = "PARAMETRICO" | "FIXO";
-
-/**
- * O modal de uma regra do cenário: o Novo Rateio (o Rótulo e o Tipo — Paramétrico ou Fixo —, a Chave, o Destino ou os percentuais
- * dos destinos, e a Vigência), a regra paramétrica (o Rótulo, o Destino e a Vigência; a chave não muda) ou o conjunto fixo (os
- * percentuais, a Vigência e a base do Rótulo). "Excluir" tira a regra (ou o conjunto) do cenário, depois da confirmação.
- */
-function RegraDialog({ id, dados, aberto, onFechar }: { id: string; dados: RegrasDoCenario; aberto: Aberto; onFechar: () => void }) {
-  const queryClient = useQueryClient();
-  const regra = aberto.tipo === "parametrica" ? aberto.regra : null;
-  const conjunto = aberto.tipo === "fixo" ? aberto.conjunto : null;
-  const [tipo, setTipo] = useState<Tipo>(conjunto ? "FIXO" : "PARAMETRICO");
-  const [rotulo, setRotulo] = useState(regra?.rotulo ?? conjunto?.rotulo ?? "");
-  const [chave, setChave] = useState(regra?.chave ?? conjunto?.chave ?? dados.opcoes.chaves[0]?.chave ?? "");
-  const [destino, setDestino] = useState(regra?.origemDoVolume ?? "");
-  const [inicio, setInicio] = useState(regra?.inicio ?? conjunto?.inicio ?? "");
-  const [fim, setFim] = useState(regra?.fim ?? conjunto?.fim ?? "");
-  const [textos, setTextos] = useState<Record<string, string>>(() => (conjunto ? Object.fromEntries(Object.entries(conjunto.percentuais).map(([d, v]) => [d, textoDe(v)])) : {}));
-  const [excluindo, setExcluindo] = useState(false);
-  const daChave = dados.opcoes.chaves.find((c) => c.chave === chave);
-  const destinoAtual = daChave?.destinos.some((d) => d.codigo === destino) ? destino : (daChave?.destinos[0]?.codigo ?? "");
-  const valores = (daChave?.fixos ?? []).map((f) => ({ ...f, valor: lerNumero(textos[f.destino] ?? "") }));
-  const soma = valores.reduce((s, v) => s + (typeof v.valor === "number" ? v.valor : 0), 0);
-  const percentualRuim = valores.some((v) => v.valor === undefined || (typeof v.valor === "number" && (v.valor < 0 || v.valor > 100)));
-  const somaCerta = Math.abs(soma - 100) <= 0.005;
-  const vigenciaOk = !!inicio && (!fim || fim >= inicio);
-  const pronto = vigenciaOk && !!chave && (tipo === "PARAMETRICO" ? !!rotulo.trim() && !!destinoAtual : !percentualRuim && somaCerta);
-  const concluir = (mensagem: string) => {
-    // A DRE do cenário ficou pendente de recálculo: as telas do cenário (e o destaque dos Resultados) se atualizam.
-    queryClient.invalidateQueries({ queryKey: ["cenarios"] });
-    toast.success(mensagem);
-    onFechar();
-  };
-  const gravar = useMutation({
-    mutationFn: () =>
-      tipo === "PARAMETRICO"
-        ? cenariosService.gravarRegraDoCenario(id, regra?.id ?? null, { rotulo: rotulo.trim(), chave, origemDoVolume: destinoAtual, inicio, fim: fim || null })
-        : cenariosService.gravarFixosDoCenario(id, {
-            chave,
-            inicioAnterior: conjunto?.inicio ?? null,
-            inicio,
-            fim: fim || null,
-            percentuais: Object.fromEntries(valores.map((v) => [v.destino, typeof v.valor === "number" ? v.valor : 0])),
-            rotulo: rotulo.trim() || null,
-          }),
-    onSuccess: () => concluir(`Rateio ${tipo === "PARAMETRICO" ? "paramétrico" : "fixo"} de ${daChave?.nome ?? ""} gravado no cenário; a DRE fica pendente de recálculo (Resultados / Recalcular).`),
-  });
-  const apagar = useMutation({
-    mutationFn: () => (regra ? cenariosService.excluirRegraDoCenario(id, regra.id) : cenariosService.excluirFixosDoCenario(id, conjunto!.chave, conjunto!.inicio)),
-    onSuccess: () => concluir("Regra excluída do cenário; a DRE fica pendente de recálculo (Resultados / Recalcular)."),
-  });
-  const pendente = gravar.isPending || apagar.isPending;
-  const erro = gravar.isError ? mensagemDeErro(gravar.error, "Não foi possível gravar o rateio.") : apagar.isError ? mensagemDeErro(apagar.error, "Não foi possível excluir.") : null;
-  const titulo = regra ? "Editar Rateio Paramétrico do Cenário" : conjunto ? `Editar Percentuais Fixos do Cenário: ${daChave?.nome ?? ""}` : "Novo Rateio do Cenário";
-  return (
-    <Dialog open onOpenChange={(o) => (!o && !pendente ? onFechar() : undefined)}>
-      <DialogContent avisoAoSair className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>{titulo}</DialogTitle>
-          <DialogDescription render={<div />}>
-            <p>Vale só neste cenário. Rateios com a mesma chave não podem ter vigências sobrepostas.</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5">
-              <li>Paramétrico: o percentual dos destinos sai das bases das premissas do cenário (os volumes de cada destino).</li>
-              <li>Fixo: os percentuais de Matriz, Filial, Montagem e Complementar, somando 100%.</li>
-            </ul>
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_11rem]">
-            <div className="space-y-1.5">
-              <Label htmlFor="rc-rotulo">{tipo === "PARAMETRICO" ? "Rótulo" : "Rótulo (opcional)"}</Label>
-              <Input
-                id="rc-rotulo"
-                value={rotulo}
-                onChange={(e) => setRotulo(e.target.value)}
-                maxLength={120}
-                placeholder={tipo === "FIXO" ? `${daChave?.nome ?? "Chave"} (cada destino: “${daChave?.nome ?? "Chave"}: Matriz (Fixo)”)` : "Ex.: (P) Pré-Fabricado: Matriz"}
-                className="rounded-sm"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="rc-tipo">Tipo</Label>
-              <select id="rc-tipo" value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)} disabled={aberto.tipo !== "novo"} className={classeSelect}>
-                <option value="PARAMETRICO">Paramétrico</option>
-                <option value="FIXO">Fixo</option>
-              </select>
-            </div>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className={`space-y-1.5 ${tipo === "FIXO" ? "sm:col-span-2" : ""}`}>
-              <Label htmlFor="rc-chave">Chave</Label>
-              <select id="rc-chave" value={chave} onChange={(e) => setChave(e.target.value)} disabled={aberto.tipo !== "novo"} className={classeSelect}>
-                {dados.opcoes.chaves.map((c) => (
-                  <option key={c.chave} value={c.chave}>
-                    {c.nome}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {tipo === "PARAMETRICO" ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="rc-destino">Destino</Label>
-                <select id="rc-destino" value={destinoAtual} onChange={(e) => setDestino(e.target.value)} className={classeSelect}>
-                  {(daChave?.destinos ?? []).map((d) => (
-                    <option key={d.codigo} value={d.codigo}>
-                      {d.rotulo}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-            <div className="space-y-1.5">
-              <Label htmlFor="rc-inicio">Vigência: Início</Label>
-              <Input id="rc-inicio" type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} className="rounded-sm" />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="rc-fim">Vigência: Fim (opcional)</Label>
-              <Input id="rc-fim" type="date" value={fim} onChange={(e) => setFim(e.target.value)} className={`rounded-sm ${fim && inicio && fim < inicio ? "border-red-400" : ""}`} />
-            </div>
-          </div>
-          {tipo === "FIXO" ? (
-            <div className="rounded-sm border border-gray-200 bg-white">
-              {valores.map((v) => (
-                <div key={v.destino} className="flex items-center justify-between gap-3 border-b border-gray-100 px-3 py-2 last:border-b-0">
-                  <Label htmlFor={`rc-pct-${v.destino}`} className="text-sm font-medium text-gray-900">
-                    {v.nome}
-                  </Label>
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      id={`rc-pct-${v.destino}`}
-                      inputMode="decimal"
-                      value={textos[v.destino] ?? ""}
-                      placeholder="0"
-                      onChange={(e) => setTextos((t) => ({ ...t, [v.destino]: e.target.value }))}
-                      className={`h-8 w-28 rounded-sm text-right ${v.valor === undefined || (typeof v.valor === "number" && (v.valor < 0 || v.valor > 100)) ? "border-red-400" : ""}`}
-                    />
-                    <span className="text-sm text-gray-600">%</span>
-                  </div>
-                </div>
-              ))}
-              <div className="flex items-center justify-between bg-gray-50 px-3 py-2 text-sm">
-                <span className="font-medium text-gray-700">Soma</span>
-                <span className={`font-bold ${somaCerta ? "text-gray-900" : "text-red-700"}`}>{pct(soma)}</span>
-              </div>
-            </div>
-          ) : null}
-        </div>
-        <Erro erro={erro} />
-        <DialogFooter>
-          {aberto.tipo !== "novo" ? (
-            <Button type="button" variant="outline" className="rounded-sm border-red-300 text-red-700 hover:bg-red-50 sm:mr-auto" disabled={pendente} onClick={() => setExcluindo(true)}>
-              <Trash2 className="size-4" />
-              Excluir
-            </Button>
-          ) : null}
-          <Button type="button" variant="outline" className="rounded-sm" onClick={onFechar} disabled={pendente}>
-            Cancelar
-          </Button>
-          <Button type="button" className={botaoPrimario} disabled={!pronto || pendente} onClick={() => gravar.mutate()}>
-            {gravar.isPending ? "Gravando…" : "Gravar"}
-          </Button>
-        </DialogFooter>
-        {excluindo ? (
-          <ConfirmacaoDialog
-            titulo={regra ? "Excluir a Regra de Rateio do Cenário" : "Excluir os Percentuais Fixos do Cenário"}
-            descricao={
-              regra
-                ? `A regra ${regra.rotulo} sai deste cenário (em Cadastros Gerais, ela continua) e a DRE do cenário fica pendente de recálculo (Resultados / Recalcular).`
-                : `Os percentuais fixos de ${daChave?.nome ?? ""} a partir de ${dataBR(conjunto?.inicio ?? null)} saem deste cenário (em Cadastros Gerais, continuam) e a DRE do cenário fica pendente de recálculo (Resultados / Recalcular).`
-            }
-            pendente={apagar.isPending}
-            onConfirmar={() => apagar.mutate(undefined, { onSettled: () => setExcluindo(false) })}
-            onFechar={() => setExcluindo(false)}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
   );
 }

@@ -60,7 +60,7 @@ export function CentrosDoCenario({ id, editavel, grupoInicial = null }: { id: st
               type="button"
               onClick={() => setEscolhido(g.grupo)}
               aria-current={g.grupo === grupo ? "true" : undefined}
-              title={`${g.grupo} · ${g.destino}${g.baldes.length > 1 ? " · centros de rateios diferentes" : ""}`}
+              title={`${g.grupo} · ${g.destino}${g.baldes.length > 1 ? " · centros com destinos diferentes na DRE" : ""}`}
               className={`flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm ${g.grupo === grupo ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
             >
               <span className="min-w-0 truncate">
@@ -86,8 +86,9 @@ export function CentrosDoCenario({ id, editavel, grupoInicial = null }: { id: st
     <div className="space-y-3">
       {doGrupo && doGrupo.grupo.baldes.length > 1 ? (
         <p className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-2 text-sm text-gray-700">
-          Os centros deste grupo têm rateios diferentes ({doGrupo.grupo.baldes.join(", ")}): o valor vai pelo rateio mais comum, {doGrupo.grupo.balde ?? "—"}. Revise o
-          agrupamento no cadastro Centros de Custo para que o grupo tenha um rateio só.
+          Os centros deste grupo têm Regras de Rateio com destinos diferentes na DRE ({doGrupo.grupo.regras.join(", ")}): o valor vai pelo destino
+          mais comum, o da regra {doGrupo.grupo.regra ?? "—"}. Revise a Regra de Rateio dos centros em Configurações › Centros de Custo para que o
+          grupo tenha um destino só.
         </p>
       ) : null}
       {/* 20/10/2026: sem o Exportar do grupo (repetia o Exportar Premissas, ao lado do título da tela). */}
@@ -102,7 +103,7 @@ export function CentrosDoCenario({ id, editavel, grupoInicial = null }: { id: st
         <TabelaEditavel
           chave={doGrupo.grupo.grupo}
           titulo={doGrupo.grupo.grupo}
-          subtitulo={`${doGrupo.grupo.centros.map((c) => c.codigo ?? c.nome).join(", ")} · Rateio ${doGrupo.grupo.balde ?? "—"} · Vai para: ${doGrupo.grupo.destino}`}
+          subtitulo={`${doGrupo.grupo.centros.map((c) => c.codigo ?? c.nome).join(", ")} · Regra de Rateio ${doGrupo.grupo.regra ?? "—"} · Vai para: ${doGrupo.grupo.destino}`}
           tituloNoDestaque
           // O destaque do grupo (o nome, os centros, o balde e para onde vai o valor e, à direita, a marcação e os botões) acima
           // da lista e da tabela, a partir da esquerda da lista (16/11/2026, pedido do Adão).
@@ -123,6 +124,7 @@ export function CentrosDoCenario({ id, editavel, grupoInicial = null }: { id: st
           acaoDaLinha={(l) => (doGrupo.contas.some((c) => c.codigo === l.chave) ? <BotaoContasDoBalancete id={id} linha={l.chave} descricao={l.rotulo} /> : null)}
           // Recolher e expandir as seções, e os níveis Totais, Atribuições e Contas (24/11/2026, pedido do Adão), como na DRE de Resultados.
           niveis={niveisDoCentro(doGrupo, linhasDoGrupo)}
+          titulosFortes
         />
       )}
     </div>

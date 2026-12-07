@@ -36,6 +36,7 @@ import { TransicoesDoSlide, type MudancaDoSlide } from "../components/Transicoes
 import { copiaDe, copiaPeloTexto, formatacaoBasica, TIPO_DA_COPIA, useCopia, type Copia } from "../components/copiarColar";
 import { deTexto, limparHtml, TAMANHO_PADRAO } from "../components/TextoRico";
 import { useProcesso } from "../components/processo";
+import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
 import { ABAS_SEM_NUMERO, relatoriosExecutivosService, type Bloco, type ConteudoDoBloco, type Fundo, type Pagina, type Relatorio, type TelaDoSumario } from "../services/relatoriosExecutivosService";
 
 /** Um id para o bloco novo (sem o crypto.randomUUID, que o navegador só dá em https). */
@@ -82,12 +83,15 @@ export function RelatorioExecutivoContent() {
       )}
       comoUsar={<ComoUsarDoRelatorio />}
       sobre={(relatorio) => (
-        <p>
-          O relatório executivo (RE) de {relatorio.rotuloMes}: em cada aba (a Capa, a Introdução, o Demonstrativo de Resultados, as performances
-          Comercial, da Produção, de Serviços e Administrativa e o Encerramento), as páginas com os cards do Painel de Bordo e dos Indicadores de Resultados
-          Empresariais escolhidos pelos gestores, com as anotações dos pontos positivos, negativos e de atenção, os textos, o sumário, as fotos, os
-          vídeos e as imagens de fundo. Criado por {relatorio.criadoPor}.
-        </p>
+        <>
+          <p>
+            O relatório executivo (RE) de {relatorio.rotuloMes}: em cada aba (a Capa, a Introdução, o Demonstrativo de Resultados, as performances
+            Comercial, da Produção, de Serviços e Administrativa e o Encerramento), as páginas com os cards do Painel de Bordo e dos Indicadores de Resultados
+            Empresariais escolhidos pelos gestores, com as anotações dos pontos positivos, negativos e de atenção, os textos, o sumário, as fotos, os
+            vídeos e as imagens de fundo. Criado por {relatorio.criadoPor}.
+          </p>
+          <NotaCustosDeServicosAgrupados exportar={false} />
+        </>
       )}
     />
   );
@@ -1353,7 +1357,9 @@ export function ItensDoComoUsar() {
         {g ? "Na sua aba, “Adicionar”" : "“Adicionar”"} traz dez opções, em três grupos, que entram na página aberta: Objetos (Cards Padrão, Cards PROVA, Tabela Padrão e Tabela PROVA), Texto (Anotação, Texto
         Livre e Sumário) e Imagem e Vídeo (Imagem com Legenda, Imagem Livre e Vídeo). Cards Padrão abre o modal Adicionar Cards Padrão, com a lista dos cards do Painel de Bordo e
         dos Indicadores (o card de destaque, com o valor do mês e o acumulado, cada um com o orçado num quadro cinza e a faixa de melhor ou pior, como no Painel), com ou sem o gráfico (a caixa Com Gráfico): marque os que quiser; eles entram no fim da página, os do
-        Painel e os dos Indicadores com os rótulos e em barras (o Configurar Gráfico do card muda); a Metodologia, à direita do nome, ocupa até metade da largura dos valores, quebrando as linhas. Os cards trazem só as competências fechadas, até o mês do {d}.
+        Painel e os dos Indicadores com os rótulos e em barras (o Configurar Gráfico do card muda). À direita do nome, o botão Metodologia (o ícone “i”) abre o modal Metodologia do card: a Metodologia (nos cards dos
+        Indicadores, também o grupo), o comportamento e os valores usados no Atual (o mês) e no Acumulado — os do card (o realizado, o orçado ou cada cenário
+        PROVA, a variação e o percentual) e, nos cards do Painel, os de cada indicador da fórmula; o botão não sai no PDF. Os cards trazem só as competências fechadas, até o mês do {d}.
       </li>
       <li>
         Cards PROVA abre o modal Adicionar Cards PROVA: os mesmos cards, comparados com os cenários da Comparação PROVA (Configurações), que o modal
@@ -1407,7 +1413,7 @@ export function ItensDoComoUsar() {
       <li>
         Tabela Padrão abre o modal Adicionar Tabela Padrão: a tabela de Resultados de uma aba (Consolidado, Matriz, Filial, Serviços, Despesas, Extra-Operacional, RN ou Leben), até o mês do {d}, como na
         tela Resultados, com o orçado e a variação. Escolha o Modo (Totais, Atribuições ou Contas, como os níveis da tela), os Meses Anteriores (Recolhidos: só o mês do {d} e os totais;
-        Expandidos: de janeiro ao mês do {d}), as Colunas (Valores Unitários, o R$/m³, que Despesas, Extra-Operacional, RN e Leben não têm; Diferença; Atingimento; e Eficiência: marcadas,
+        Expandidos: de janeiro ao mês do {d}), as Colunas (Valores Unitários, o R$/m³, que o Consolidado, Despesas, Extra-Operacional, RN e Leben não têm; Diferença; Atingimento; e Eficiência: marcadas,
         entram; de início, todas) e os Totais e Contas que entram (de início, todos; marcar um total marca as linhas dele). A tabela inteira cabe no bloco: ela
         se reduz na proporção (aumente o bloco para lê-la maior; menos linhas, como em Totais, ficam maiores). A engrenagem do menu da edição muda as opções. Na apresentação, como os
         cards, ela se destaca sob o mouse e se amplia ao clicar.
@@ -1416,8 +1422,8 @@ export function ItensDoComoUsar() {
         Tabela PROVA abre o modal Adicionar Tabela PROVA: a mesma tabela, com os cenários da Comparação PROVA (Configurações), como nos Cards PROVA.
         Depois do mês do {d} e depois do total, cada cenário vem no seu grupo de colunas, lado a lado, no lugar
         do orçado: o valor, o % e o R$/m³. As colunas da Diferença, do Atingimento e da Eficiência não entram (das opcionais, só o R$/m³). Cada grupo
-        tem o rótulo na cor do cenário (a dos Cards PROVA), e as linhas, as variações mais fracas dela (as linhas de resultado, a média; os totais, a
-        mais fraca; as contas, brancas), como o cinza do orçado; o Orçado fica como o orçado da Tabela Padrão. A dica do rótulo traz o nome do cenário.
+        tem o rótulo na cor do cenário (a dos Cards PROVA), e as linhas, as variações mais fracas dela (as linhas de resultado, a média com um pouco
+        da cor do rótulo; os totais, a média; as atribuições, a mais fraca; as contas, brancas), como o cinza do orçado; o Orçado fica como o orçado da Tabela Padrão. A dica do rótulo traz o nome do cenário.
       </li>
       <li>
         Imagem com Legenda envia uma imagem (JPEG, PNG, WebP ou GIF; reduzida a até 1600 px; as partes transparentes continuam transparentes) e a inclui com a legenda embaixo, no destaque
@@ -1494,8 +1500,8 @@ export function ItensDoComoUsar() {
         direita: Desfazer e Refazer (Ctrl+Z e Ctrl+Y, ou Ctrl+Shift+Z: as alterações desta sessão, {g ? "em todas as abas" : "em todas as páginas"}, até 100 passos; a digitação seguida
         conta como um passo, e o Desfazer abre {g ? "a aba e a página" : "a página"} da alteração; dentro de um texto em edição, o Ctrl+Z desfaz a digitação, como no
         navegador), Copiar e Colar (o bloco; veja acima), os dados dos cards do Painel e dos Indicadores, padrão e PROVA (em ciclo: o Atual e o
-        Acumulado → apenas o Atual, com o calendário no ícone → apenas o Acumulado, com o Σ; com um só, ele fica antes do gráfico, o nome em cima da
-        Metodologia, e o card muda de largura na proporção), o gráfico dos cards do Painel e dos Indicadores (em
+        Acumulado → apenas o Atual, com o calendário no ícone → apenas o Acumulado, com o Σ; com um só, ele fica antes do gráfico, o nome em cima
+        dele, e o card muda de largura na proporção), o gráfico dos cards do Painel e dos Indicadores (em
         ciclo: os meses e o acumulado → só o acumulado, com o “A” no ícone → sem gráfico; o card muda de largura na proporção), o Zoom do card (100%,
         125%, 150%, 200%, 250% ou 300%: o conteúdo inteiro — os textos, os valores e o gráfico — maior, no mesmo bloco; o que não couber, aumente o
         bloco), Configurar (as opções do

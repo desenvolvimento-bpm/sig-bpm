@@ -24,7 +24,6 @@ import { ExportarRelatorio, type OpcaoExportar } from "../components/ExportarRel
 import { SeletorPeriodo, useExercicios } from "../components/SeletorPeriodo";
 import { TabelaEstatica, TabelaLarga } from "../components/TabelaLarga";
 import { ExportarImpostos, VisaoImpostos } from "./VisaoImpostos";
-import { ExportarCustosOperacionais, TabelaCustosOperacionais } from "./CustosOperacionais";
 import { PesquisarResultados } from "./PesquisarResultados";
 import { ExtratoDaLinhaDialog } from "./ExtratoDaLinhaDialog";
 import {
@@ -41,6 +40,8 @@ import {
 } from "../services/relatoriosService";
 import { useNomesDasUnidades } from "@/hooks/useNomesDasUnidades";
 import { ehAConta } from "@/lib/contasDaDRE";
+import { AGRUPA_CUSTOS_DE_SERVICOS, agrupaNaVisao, agruparResultados, codigosAgrupados, ehServicos } from "@/lib/custosDeServicosAgrupados";
+import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
 
 /** As visões da DRE, como as abas Resultados (…) da planilha, e os centros de custo. */
 const TODAS_AS_VISOES: Array<{ chave: string; aba: string; nome: string; foraDaTela?: boolean }> = [
@@ -54,15 +55,12 @@ const TODAS_AS_VISOES: Array<{ chave: string; aba: string; nome: string; foraDaT
   { chave: "5", aba: "rn", nome: "RN" },
   // A Leben (27/11/2026, pedido do Adão), depois do RN.
   { chave: "7", aba: "leben", nome: "Leben" },
-  // A aba Custos Operacionais (26/11/2026, pedido do Adão), logo depois das unidades: os custos de produção e de serviços em R$/dia e
-  // R$/m³, por trimestre, com a Diferença e o Atingimento contra o comparado.
-  { chave: "custos_operacionais", aba: "custos_operacionais", nome: "Custos Operacionais" },
+  // A aba Custos Operacionais (26/11/2026) saiu daqui em 02/12/2026 (pedido do Adão): está no Painel de Bordo, depois de Indicadores.
   // A aba Departamentos (23/11/2026, pedido do Adão), antes de Centros de Custo: o Consolidado com os departamentos de CPP a DA
   // abertos pelos centros de custo, no lugar das atribuições e das contas.
   { chave: "departamentos", aba: "departamentos", nome: "Departamentos" },
   { chave: "centros", aba: "centros", nome: "Centros de Custo" },
-  // Os movimentos que deveriam ter centro de custo e não têm (14/10/2026).
-  { chave: "sem_centros", aba: "sem_centros", nome: "Sem Centros de Custo" },
+  // Os movimentos que deveriam ter centro de custo e não têm ficam no início da lista dos Centros de Custo (02/12/2026, pedido do Adão).
   // As linhas de produto e de obra (26/10/2026), gravadas na etapa Linhas da apuração: a DRE de cada uma e o rateado dela.
   { chave: "linhas", aba: "linhas", nome: "Linhas" },
   // Os Rateios das Linhas (antes, Rateios por Obras): os custos de cada linha que não vieram dos centros de obra, sobre os
@@ -138,11 +136,19 @@ function Caixa({ marcada, alguns, rotulo, onMudar }: { marcada: boolean; alguns?
   );
 }
 
-/** O estilo das colunas de um comparado: a classe do rótulo e o fundo de cada linha. */
-export type EstiloDoComparado = { rotulo: string; fundo: (l: { codigo: string; tipo: string }) => string };
+/** O estilo das colunas de um comparado: a classe do rótulo e o fundo de cada linha (`nivel`: o da linha na estrutura da DRE). */
+export type EstiloDoComparado = { rotulo: string; fundo: (l: { codigo: string; tipo: string }, nivel?: number) => string };
+
+/**
+ * As linhas de produto e de obra com a coluna R$/m³ (02/12/2026, pedido do Adão), pelo Código (que não muda com o Nome): a aba Linhas
+ * dos Resultados Empresariais, a etapa Linhas do Fechamento Mensal e as abas das linhas do Realizado por Obra. As demais, sem ela.
+ * O mesmo conjunto do servidor (backend/src/lib/linhas.ts, nos Exportar).
+ */
+export const LINHAS_COM_UNITARIO: ReadonlySet<string> = new Set(["ESTRUTURA", "ALVEOLARES", "ESTACAS", "MONTAGEM"]);
+export const linhaComUnitario = (codigo: string | null | undefined) => !!codigo && LINHAS_COM_UNITARIO.has(codigo);
 
 export function TabelaResultados({
-  dados,
+  dados: recebidos,
   titulo,
   visao,
   nomeVisao,
@@ -158,7 +164,7 @@ export function TabelaResultados({
   consultaDaVenda,
   recolheTodosOsMeses = false,
   acaoDaLinha,
-  semUnitario = false,
+  semUnitario,
   aoAbrirMes,
 }: {
   dados: Resultados;
@@ -215,19 +221,39 @@ export function TabelaResultados({
   recolheTodosOsMeses?: boolean;
   /** Um botão depois da descrição da linha (13/11/2026: as Contas do Balancete nos Resultados dos Cenários Analíticos). */
   acaoDaLinha?: (l: LinhaResultado) => ReactNode;
-  /** Sem as colunas R$/m³ (27/11/2026: o Consolidado e os Centros de Custo dos Resultados dos cenários, pedido do Adão). */
+  /**
+   * Sem as colunas R$/m³ (27/11/2026: os Centros de Custo dos Resultados dos cenários, pedido do Adão). Sem a prop, a regra da tabela
+   * (02/12/2026): sem o R$/m³ na visão consolidada (o Consolidado e a aba Departamentos) e, na DRE de uma linha (os dados com a
+   * `linha`), fora de LINHAS_COM_UNITARIO. Com `false`, o R$/m³ entra mesmo na visão consolidada (as abas das linhas do Realizado por
+   * Obra). Despesas, Extra-Operacional, RN e Leben nunca o têm.
+   */
   semUnitario?: boolean;
   /** O valor de um mês abre uma consulta própria (02/12/2026: o extrato da aba Linhas), no lugar do extrato da DRE. */
   aoAbrirMes?: (l: LinhaResultado, mes: MesRelatorio) => void;
 }) {
+  // Os Custos de Serviços agrupados (01/12/2026; em todas as bases desde 03/12/2026, pedido do Adão): no Consolidado (e na obra), em
+  // Serviços e nos grupos de centros de custo, o CSM e o CSC somados num só departamento, o CS, e as receitas de montagem e complementar
+  // nas de serviços, na tela e no Exportar (lib/custosDeServicosAgrupados). Na edição (a DRE de Serviços dos cenários sintéticos; 03/12/2026, pedido do Adão), também: as
+  // linhas agrupadas se editam, e a edição leva o valor às contas de origem antes de gravar (cenarios/components/edicaoAgrupada).
+  const agrupa = agrupaNaVisao(visao);
+  // Em Serviços (também nas linhas dela), o % do Frete e Descarga sobre a Receita Líquida de Serviços (03/12/2026, pedido do Adão).
+  const servicos = ehServicos(visao);
+  const dados = useMemo(() => (agrupa ? agruparResultados(recebidos, { servicos }) : recebidos), [agrupa, recebidos, servicos]);
   // Sem o primeiro total da ROL (21/10/2026): ele repete o segundo (depois da receita bruta e dos impostos). Nas visões
   // com um só (Despesas, Extra-Operacional, RN e Leben, a ROL do Consolidado no topo), ele fica.
   const linhasDaTabela = useMemo(() => semPrimeiroTotalDaRol(dados.linhas), [dados.linhas]);
   const niveis = useNiveisDRE(linhasDaTabela, "sig.resultados.nivel", estatico?.nivel, estatico ? undefined : "recolhida");
-  const linhasEscolhidas = estatico?.linhas;
+  // As linhas escolhidas de uma tabela fixa: as do CSM, do CSC e das receitas, nas agrupadas, na base Custos de Serviços Agrupados.
+  const linhasEscolhidas = estatico?.linhas && agrupa ? codigosAgrupados(estatico.linhas) : estatico?.linhas;
   const escolhidas = useMemo(() => (linhasEscolhidas ? new Set(linhasEscolhidas) : null), [linhasEscolhidas]);
+  // O R$/m³ (02/12/2026, pedido do Adão): sem ele no Consolidado (a visão consolidada: também a aba Departamentos e as tabelas dos
+  // Relatórios Executivos) e nas linhas de produto e de obra que não são Estrutura, Alveolares, Estacas e Montagem, a não ser que a
+  // tela decida (`semUnitario`).
+  const daLinha = (recebidos as Partial<ResultadosDaLinha>).linha;
+  const semUnitarioNaVisao = semUnitario ?? (daLinha ? !linhaComUnitario(daLinha.codigo) : "consolidado" in visao);
   // Sem o R$/m³ em Despesas, no Extra-Operacional, no RN e na Leben (21/10/2026), nem na tabela fixa sem ele (30/10/2026).
-  const comUnitario = !semUnitario && !("unidade" in visao && (visao.unidade === 4 || visao.unidade === 5 || visao.unidade === 6 || visao.unidade === 7)) && (estatico?.colunas?.unitario ?? true);
+  const comUnitario =
+    !semUnitarioNaVisao && !("unidade" in visao && (visao.unidade === 4 || visao.unidade === 5 || visao.unidade === 6 || visao.unidade === 7)) && (estatico?.colunas?.unitario ?? true);
   // Na edição, as contas da linha que a caixa dela marca: ela mesma (se se edita) e as editáveis abaixo dela.
   const contasDaLinha = (l: LinhaResultado) => (edicao ? [l, ...niveis.abaixo(l)].filter(edicao.editavel).map((x) => x.codigo) : []);
   const [consulta, setConsulta] = useState<{ linha: LinhaResultado; mes: MesRelatorio } | null>(null);
@@ -428,7 +454,9 @@ export function TabelaResultados({
         }
         corpo={niveis.linhas.filter((l) => niveis.visivel(l) && (!escolhidas || escolhidas.has(l.codigo))).map((l) => {
             const destaque = l.tipo !== "ITEM";
-            const fundo = fundoDaLinha(l);
+            // O fundo pelo nível da linha (02/12/2026): os totais dos grupos um tom acima das atribuições.
+            const nivelDaLinha = niveis.nivelDa(l);
+            const fundo = fundoDaLinha(l, nivelDaLinha);
             const td = "px-1.5 py-1.5 text-right whitespace-nowrap";
             const pct = `${td} text-xs ${destaque ? "text-gray-700" : "text-gray-500"}`;
             const clicavel = abre(l);
@@ -437,7 +465,7 @@ export function TabelaResultados({
             const pctOrcado = `${td} text-xs ${destaque ? "text-gray-700" : "text-gray-500"}`;
             // O orçado (valor, % e R$/m³, no cinza, ou na escala da cor do cenário) e, nos totais, a variação contra o
             // realizado (no amarelo da linha).
-            const celulasDoOrcado = (l: LinhaResultado, r: Celula, o: Celula | undefined, variacao: boolean, fundoDo = doOrcado.fundo(l), separar = false) => (
+            const celulasDoOrcado = (l: LinhaResultado, r: Celula, o: Celula | undefined, variacao: boolean, fundoDo = doOrcado.fundo(l, nivelDaLinha), separar = false) => (
               <>
                 <td className={`${td} ${fundoDo} ${separar ? "border-l border-gray-200" : ""}`}>{orcadoDa(l, o?.valor ?? undefined)}</td>
                 <td className={`${pctOrcado} ${fundoDo}`}>{o ? fracao(l, o.pct, temPct(l)) : ""}</td>
@@ -480,6 +508,7 @@ export function TabelaResultados({
                     <span className="truncate" title={l.descricao}>
                       {l.descricao}
                     </span>
+                    {/* Nas linhas agrupadas (o CS e as receitas de serviços, 07/12/2026), as contas das linhas de origem juntas (o servidor as junta). */}
                     {acaoDaLinha ? acaoDaLinha(l) : null}
                   </span>
                 </td>
@@ -492,7 +521,8 @@ export function TabelaResultados({
                   const editaMes = !!edicao && edicao.editavel(l);
                   const marcado = editaMes && edicao!.linhasMarcadas.has(l.codigo) && edicao!.mesesMarcados.has(i);
                   // O extrato da aba Linhas (02/12/2026): o valor de um mês fechado abre os movimentos dele (os volumes, não).
-                  const abreExtrato = !!aoAbrirMes && !editaMes && !abreMes && m.apurado && c.valor !== null && !/^[PS](\.|$)/.test(l.codigo);
+                  // Só no recorte do usuário (02/12/2026, pedido do Adão): o servidor diz, em podeDetalhar, os valores que ele consulta.
+                  const abreExtrato = !!aoAbrirMes && !editaMes && !abreMes && m.apurado && c.valor !== null && !/^[PS](\.|$)/.test(l.codigo) && l.podeDetalhar !== false;
                   return (
                     <Fragment key={i}>
                       <td
@@ -506,7 +536,7 @@ export function TabelaResultados({
                       {i === referencia && unitarioNoMes ? <td className={`${pct} ${fundo}`}>{unitario(l, c.unitario)}</td> : null}
                       {i === referencia && comOrcadoNoMes
                         ? comparados
-                          ? comparados.map((x) => <Fragment key={x.chave}>{celulasDoOrcado(l, c, x.celulas(l)?.mes, false, x.estilo.fundo(l), true)}</Fragment>)
+                          ? comparados.map((x) => <Fragment key={x.chave}>{celulasDoOrcado(l, c, x.celulas(l)?.mes, false, x.estilo.fundo(l, nivelDaLinha), true)}</Fragment>)
                           : celulasDoOrcado(l, c, l.orcado?.mes, false)
                         : null}
                     </Fragment>
@@ -520,10 +550,10 @@ export function TabelaResultados({
                   </>
                 )}
                 {/* Com as cores do comparado (21/11/2026, pedido do Adão): o rótulo e o fundo da coluna do total dele. */}
-                {comIndiceDeComparacao ? celulaDoIndice(indicesDoCenario!.comparacao![l.codigo], doOrcado.fundo(l)) : null}
+                {comIndiceDeComparacao ? celulaDoIndice(indicesDoCenario!.comparacao![l.codigo], doOrcado.fundo(l, nivelDaLinha)) : null}
                 {comOrcado
                   ? comparados
-                    ? comparados.map((x) => <Fragment key={x.chave}>{celulasDoOrcado(l, l.total, x.celulas(l)?.total, true, x.estilo.fundo(l), true)}</Fragment>)
+                    ? comparados.map((x) => <Fragment key={x.chave}>{celulasDoOrcado(l, l.total, x.celulas(l)?.total, true, x.estilo.fundo(l, nivelDaLinha), true)}</Fragment>)
                     : celulasDoOrcado(l, l.total, l.orcado?.total, true)
                   : null}
               </tr>
@@ -565,26 +595,67 @@ export function TabelaResultados({
 /** Os centros de custo: a lista dos agrupamentos à esquerda, como na DRE, e a tabela do escolhido. */
 const chaveCentros = (ano: number, ate: number) => ["relatorios", "resultados", ano, ate, "centros"];
 
-/** O centro escolhido vale enquanto existir no período; senão, o primeiro da lista. */
+/**
+ * Os agrupadores dos movimentos sem centro de custo na lista dos centros (02/12/2026, pedido do Adão; antes, a aba Sem Centros de Custo),
+ * no início dela, em maiúsculas: "S/ CENTRO DE CUSTO (MATRIZ)"… A chave deles leva o prefixo, para não se confundir com um centro.
+ */
+const PREFIXO_SEM_CENTRO = "sem:";
+const SUFIXO_SEM_CENTRO: Record<string, string> = {
+  PRODUCAO_MATRIZ: "MATRIZ",
+  PRODUCAO_FILIAL: "FILIAL",
+  DVV_MATRIZ: "DVV MATRIZ",
+  DVV_FILIAL: "DVV FILIAL",
+  SERVICOS: "SERVIÇOS",
+  LOGISTICA: "LOGÍSTICA",
+  TECNICO: "TÉCNICO",
+  COMERCIAL: "COMERCIAL",
+  ADMINISTRATIVO: "ADMINISTRATIVO",
+};
+const nomeSemCentro = (g: { codigo: string; nome: string }) => `S/ CENTRO DE CUSTO (${SUFIXO_SEM_CENTRO[g.codigo] ?? g.nome.toUpperCase()})`;
+
+/** Um item da lista dos centros: um agrupamento de centros ou um agrupador sem centro de custo. */
+type ItemDosCentros = { chave: string; nome: string; grupo: string | null; semCentro: string | null };
+
+/**
+ * O item escolhido na lista dos centros: o escolhido, enquanto existir no período; senão, o primeiro da lista (os agrupadores sem
+ * centro de custo vêm antes, para quem os vê). A lista e o escolhido, também para o Exportar.
+ */
 function useCentroEscolhido(ano: number, ate: number, ativo: boolean, escolhido: string | null) {
+  const { user } = useAuth();
+  // Os movimentos sem centro de custo não aparecem para o Coordenador (só os centros dele).
+  const comSemCentros = !user?.acesso.recorteCentro || !!user.acesso.recorteDepartamento;
   const grupos = useQuery({ queryKey: chaveCentros(ano, ate), queryFn: () => relatoriosService.centros(ano, ate), enabled: ativo });
-  const lista = grupos.data?.grupos ?? [];
-  return { grupos, lista, grupo: (escolhido && lista.some((g) => g.grupo === escolhido) ? escolhido : lista[0]?.grupo) ?? null };
+  const semCentros = useQuery({ queryKey: ["relatorios", "resultados", ano, ate, "sem_centros"], queryFn: () => relatoriosService.semCentros(ano, ate), enabled: ativo && comSemCentros });
+  const itens: ItemDosCentros[] = [
+    ...(comSemCentros ? (semCentros.data?.grupos ?? []) : []).map((g) => ({ chave: `${PREFIXO_SEM_CENTRO}${g.codigo}`, nome: nomeSemCentro(g), grupo: null, semCentro: g.codigo })),
+    ...(grupos.data?.grupos ?? []).map((g) => ({ chave: g.grupo, nome: g.grupo, grupo: g.grupo, semCentro: null })),
+  ];
+  const atual = (escolhido ? itens.find((i) => i.chave === escolhido) : undefined) ?? itens[0] ?? null;
+  const carregando = grupos.isPending || (comSemCentros && semCentros.isPending);
+  return { grupos, semCentros, itens, atual, carregando, erro: grupos.error ?? (comSemCentros ? semCentros.error : null) };
 }
 
 function VisaoCentros({ ano, ate, escolhido, onEscolher }: { ano: number; ate: number; escolhido: string | null; onEscolher: (g: string) => void }) {
   const [busca, setBusca] = useState("");
-  const { grupos, lista, grupo } = useCentroEscolhido(ano, ate, true, escolhido);
+  const { itens, atual, carregando, erro } = useCentroEscolhido(ano, ate, true, escolhido);
+  const grupo = atual?.grupo ?? null;
+  const semCentro = atual?.semCentro ?? null;
   const centro = useQuery({
     queryKey: ["relatorios", "resultados", ano, ate, "centros", grupo],
     queryFn: () => relatoriosService.centro(ano, ate, grupo!),
     enabled: grupo !== null,
   });
-  if (grupos.isError) return <Erro erro={grupos.error} padrao="Erro ao carregar os centros de custo." />;
-  if (grupos.isPending) return <Carregando />;
-  if (lista.length === 0) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhum centro de custo com valor no período.</p>;
+  const doSemCentro = useQuery({
+    queryKey: ["relatorios", "resultados", ano, ate, "sem_centros", semCentro],
+    queryFn: () => relatoriosService.semCentro(ano, ate, semCentro!),
+    enabled: semCentro !== null,
+  });
+  if (erro) return <Erro erro={erro} padrao="Erro ao carregar os centros de custo." />;
+  if (carregando) return <Carregando />;
+  if (itens.length === 0) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhum centro de custo com valor no período.</p>;
   const t = busca.trim().toLowerCase();
-  const filtrados = lista.filter((g) => !t || g.grupo.toLowerCase().includes(t));
+  const filtrados = itens.filter((i) => !t || i.nome.toLowerCase().includes(t));
+  const consulta = semCentro !== null ? doSemCentro : centro;
   return (
     <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
       <div className="rounded-sm border border-gray-200 bg-white">
@@ -592,16 +663,16 @@ function VisaoCentros({ ano, ate, escolhido, onEscolher }: { ano: number; ate: n
           <CampoBusca rotulo="Buscar centro de custo" valor={busca} onMudar={setBusca} placeholder="Centro de Custo…" largura="w-full" />
         </div>
         <ul className="max-h-[60vh] overflow-y-auto py-1" aria-label="Centros de custo">
-          {filtrados.map((g) => (
-            <li key={g.grupo}>
+          {filtrados.map((i) => (
+            <li key={i.chave}>
               <button
                 type="button"
-                onClick={() => onEscolher(g.grupo)}
-                aria-current={g.grupo === grupo ? "true" : undefined}
-                className={`flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm ${g.grupo === grupo ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
+                onClick={() => onEscolher(i.chave)}
+                aria-current={i.chave === atual?.chave ? "true" : undefined}
+                className={`flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm ${i.semCentro ? "font-bold" : ""} ${i.chave === atual?.chave ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
               >
-                <span className="min-w-0 truncate" title={g.grupo}>
-                  {g.grupo}
+                <span className="min-w-0 truncate" title={i.nome}>
+                  {i.nome}
                 </span>
               </button>
             </li>
@@ -610,77 +681,25 @@ function VisaoCentros({ ano, ate, escolhido, onEscolher }: { ano: number; ate: n
         </ul>
       </div>
       <div className="min-w-0">
-        {centro.isError ? (
-          <Erro erro={centro.error} padrao="Erro ao carregar o centro de custo." />
-        ) : centro.isPending ? (
+        {consulta.isError ? (
+          <Erro erro={consulta.error} padrao="Erro ao carregar o centro de custo." />
+        ) : consulta.isPending || !consulta.data || !atual ? (
           <Carregando />
+        ) : semCentro !== null ? (
+          <TabelaResultados key={atual.chave} dados={doSemCentro.data!} titulo={atual.nome} visao={{ semCentro }} nomeVisao={atual.nome} />
         ) : (
           <TabelaResultados
-            key={grupo ?? ""}
-            dados={centro.data}
+            key={atual.chave}
+            dados={centro.data!}
             titulo={grupo ?? ""}
             visao={{ grupo: grupo! }}
             nomeVisao={grupo ?? ""}
-            aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data.centros ?? []} periodo="no período" />}
+            aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data!.centros ?? []} periodo="no período" />}
           />
         )}
       </div>
     </div>
   );
-}
-
-/**
- * Os movimentos sem centro de custo (14/10/2026): os lançamentos das contas de mão de obra e de gastos gerais (MOD, MOI,
- * GGD, GGI e GGC) sem centro do cadastro, como na referência dos cenários analíticos, por departamento (e filial). A
- * lista à esquerda, como os centros, e a tabela do escolhido.
- */
-function VisaoSemCentros({ ano, ate, escolhido, onEscolher: setEscolhido }: { ano: number; ate: number; escolhido: string | null; onEscolher: (g: string) => void }) {
-  const { lista, codigo } = useSemCentroEscolhido(ano, ate, true, escolhido);
-  const grupos = lista.data?.grupos ?? [];
-  const nome = grupos.find((g) => g.codigo === codigo)?.nome ?? "";
-  const grupo = useQuery({ queryKey: ["relatorios", "resultados", ano, ate, "sem_centros", codigo], queryFn: () => relatoriosService.semCentro(ano, ate, codigo!), enabled: codigo !== null });
-  if (lista.isError) return <Erro erro={lista.error} padrao="Erro ao carregar os movimentos sem centro de custo." />;
-  if (lista.isPending) return <Carregando />;
-  if (grupos.length === 0) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhum movimento sem centro de custo no período.</p>;
-  return (
-    <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-      <div className="rounded-sm border border-gray-200 bg-white">
-        <ul className="max-h-[60vh] overflow-y-auto py-1" aria-label="Grupos sem centro de custo">
-          {grupos.map((g) => (
-            <li key={g.codigo}>
-              <button
-                type="button"
-                onClick={() => setEscolhido(g.codigo)}
-                aria-current={g.codigo === codigo ? "true" : undefined}
-                className={`flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm ${g.codigo === codigo ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
-              >
-                <span className="min-w-0 truncate" title={g.nome}>
-                  {g.nome}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="min-w-0">
-        {grupo.isError ? (
-          <Erro erro={grupo.error} padrao="Erro ao carregar os movimentos sem centro de custo." />
-        ) : grupo.isPending ? (
-          <Carregando />
-        ) : (
-          <TabelaResultados key={codigo ?? ""} dados={grupo.data} titulo={nome} visao={{ semCentro: codigo! }} nomeVisao={nome} />
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** O grupo sem centro escolhido (o primeiro da lista, sem escolha): a lista e o código, também para o Exportar. */
-function useSemCentroEscolhido(ano: number, ate: number, ativo: boolean, escolhido: string | null) {
-  const lista = useQuery({ queryKey: ["relatorios", "resultados", ano, ate, "sem_centros"], queryFn: () => relatoriosService.semCentros(ano, ate), enabled: ativo });
-  const grupos = lista.data?.grupos ?? [];
-  const codigo = (escolhido && grupos.some((g) => g.codigo === escolhido) ? escolhido : grupos[0]?.codigo) ?? null;
-  return { lista, codigo };
 }
 
 /** A linha escolhida (a primeira da lista, sem escolha), a mesma nas abas Linhas e Rateios das Linhas: a lista e o id, também para o Exportar. */
@@ -860,39 +879,14 @@ function VisaoDepartamentos({ ano, ate, comparaCom }: { ano: number; ate: number
   return (
     <div className="space-y-3">
       {consulta.data.orcadoSemCentros ? (
-        <p className="rounded-sm border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600">
+        // No destaque padrão (02/12/2026, pedido do Adão), com a borda esquerda amarelo-ouro.
+        <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
           O cenário do orçado, {consulta.data.orcadoSemCentros}, é sintético e não tem centros de custo: as linhas dos centros ficam sem o orçado.
         </p>
       ) : null}
       <TabelaResultados dados={consulta.data} titulo="Resultados · Departamentos" visao={{ consolidado: true }} nomeVisao="Departamentos" />
     </div>
   );
-}
-
-/** Os Custos Operacionais do período (26/11/2026), com o comparado da Comparação Padrão: a tabela e o Exportar da aba. */
-const useCustosOperacionais = (ano: number, ate: number, comparaCom: MarcacaoComparavel, ativo = true) =>
-  useQuery({
-    queryKey: ["relatorios", "resultados", ano, ate, "custos_operacionais", comparaCom],
-    queryFn: () => relatoriosService.custosOperacionais(ano, ate, comparaCom),
-    enabled: ativo,
-  });
-
-/**
- * A aba Custos Operacionais (26/11/2026, pedido do Adão): os custos de produção (Matriz e Filial) e de serviços em R$/dia (÷ 20
- * dias por mês) e em R$/m³ (÷ a Produção ou a Montagem), com a média de cada trimestre e a Média Mensal dos meses fechados e,
- * contra a Média Mensal do cenário da Comparação Padrão (também com a PROVA escolhida), a Diferença e o Atingimento.
- */
-function VisaoCustosOperacionais({ ano, ate, comparaCom }: { ano: number; ate: number; comparaCom: MarcacaoComparavel }) {
-  const consulta = useCustosOperacionais(ano, ate, comparaCom);
-  if (consulta.isError) return <Erro erro={consulta.error} padrao="Erro ao carregar os custos operacionais." />;
-  if (consulta.isPending) return <Carregando />;
-  return <TabelaCustosOperacionais dados={consulta.data} titulo="Resultados · Custos Operacionais" />;
-}
-
-/** O Exportar da aba Custos Operacionais, com os dados da tela. */
-function ExportarCustosDaTela({ ano, ate, comparaCom }: { ano: number; ate: number; comparaCom: MarcacaoComparavel }) {
-  const { data } = useCustosOperacionais(ano, ate, comparaCom);
-  return <ExportarCustosOperacionais dados={data} titulo={`Resultados ${ano} · Custos Operacionais`} />;
 }
 
 export function ResultadosContent() {
@@ -902,12 +896,12 @@ export function ResultadosContent() {
   useRegistrarAcessoTela("/relatorios/resultados");
   const exercicios = useExercicios();
   const { user } = useAuth();
-  // Os movimentos sem centro de custo não aparecem para o Coordenador (só os centros dele).
+  // Os movimentos sem centro de custo (no início da lista dos centros) não aparecem para o Coordenador (só os centros dele).
   const comSemCentros = !user?.acesso.recorteCentro || user.acesso.recorteDepartamento;
-  // As abas que o perfil lê (14/10/2026).
+  // Todas as abas para quem lê a tela (02/12/2026, pedido do Adão): o servidor dá todas com a leitura dela; o recorte vale nos extratos.
   const { hasPermission } = usePermissions();
   const le = (aba: string) => hasPermission(`relatorio_resultados.${aba}:ler`);
-  const visoes = VISOES.filter((v) => !v.foraDaTela && (v.chave !== "sem_centros" || comSemCentros) && le(v.aba));
+  const visoes = VISOES.filter((v) => !v.foraDaTela && le(v.aba));
   const [anoEscolhido, setAno] = useState<number | null>(null);
   const [ateEscolhido, setAte] = useState<number | null>(null);
   const [visaoEscolhida, setVisao] = useAbaLembrada("visao", "0");
@@ -918,10 +912,7 @@ export function ResultadosContent() {
   const meses = ano ? exercicios.mesesDe(ano) : [];
   // O mês escolhido vale se foi apurado no exercício; senão, o último apurado.
   const ate = ateEscolhido && meses.includes(ateEscolhido) ? ateEscolhido : meses[meses.length - 1];
-  const { grupo } = useCentroEscolhido(ano ?? 0, ate ?? 0, visao === "centros" && !!ano && !!ate, escolhido);
-  // O grupo sem centro escolhido fica aqui, como o centro: o Exportar dele vai para a linha das abas.
-  const [semCentro, setSemCentro] = useState<string | null>(null);
-  const { codigo: semCentroEscolhido } = useSemCentroEscolhido(ano ?? 0, ate ?? 0, visao === "sem_centros" && !!ano && !!ate, semCentro);
+  const { atual: centroAtual } = useCentroEscolhido(ano ?? 0, ate ?? 0, visao === "centros" && !!ano && !!ate, escolhido);
   // A linha escolhida (26/10/2026): a mesma nas abas Linhas e Rateios das Linhas.
   const [linha, setLinha] = useState<string | null>(null);
   const nasLinhas = visao === "linhas" || visao === "rateios_linhas";
@@ -936,21 +927,19 @@ export function ResultadosContent() {
   };
   // O Exportar (14/10/2026: na altura do título, com as opções de todas as abas): o que está na tela (a visão, o centro,
   // o grupo sem centro escolhidos) e os "todos" de cada aba que o perfil lê.
-  const veSemCentrosNaAba = comSemCentros && le("sem_centros");
+  const veSemCentrosNaAba = comSemCentros && le("centros");
   const atual: OpcaoExportar | null =
     visao === "centros"
-      ? grupo
-        ? { chave: "atual", excel: "Centro de Custo Atual", pdf: "Centro de Custo Atual", params: { ...periodo, grupo } }
-        : null
-      : visao === "sem_centros"
-          ? semCentroEscolhido
-            ? { chave: "atual", excel: "Sem Centro de Custo Atual", pdf: "Sem Centro de Custo Atual", params: { ...periodo, visao: "sem_centros", grupo: semCentroEscolhido } }
-            : null
-          : nasLinhas
+      ? centroAtual?.semCentro
+        ? { chave: "atual", excel: "Centro de Custo Atual", pdf: "Centro de Custo Atual", params: { ...periodo, visao: "sem_centros", grupo: centroAtual.semCentro } }
+        : centroAtual?.grupo
+          ? { chave: "atual", excel: "Centro de Custo Atual", pdf: "Centro de Custo Atual", params: { ...periodo, grupo: centroAtual.grupo } }
+          : null
+      : nasLinhas
             ? linhaEscolhida
               ? { chave: "atual", excel: "Linha Atual", pdf: "Linha Atual", params: { ...periodo, visao, linha: linhaEscolhida } }
               : null
-          : visao && visao !== "impostos" && visao !== "custos_operacionais"
+          : visao && visao !== "impostos"
             ? { chave: "atual", excel: "Visão Atual", pdf: "Visão Atual", params: { ...periodo, visao, ...daComparacao } }
             : null;
   const opcoesExportar: OpcaoExportar[] = [
@@ -963,7 +952,7 @@ export function ResultadosContent() {
           { chave: "centros_arquivos", excel: "Todos os Centros de Custo (um arquivo por centro)", pdf: null, params: { ...periodo, escopo: "centros_arquivos" } },
         ]
       : []),
-    ...(veSemCentrosNaAba ? [{ chave: "sem_centros", excel: "Todas Sem Centro de Custo (uma por aba)", pdf: "Todas Sem Centro de Custo (uma por página)", params: { ...periodo, escopo: "sem_centros" } }] : []),
+    ...(veSemCentrosNaAba ? [{ chave: "sem_centros", excel: "Todos os S/ Centro de Custo (um por aba)", pdf: "Todos os S/ Centro de Custo (um por página)", params: { ...periodo, escopo: "sem_centros" } }] : []),
     ...(le("linhas") ? [{ chave: "linhas", excel: "Todas as Linhas (uma por aba)", pdf: "Todas as Linhas (uma por página)", params: { ...periodo, escopo: "linhas" } }] : []),
     // Os Rateios das Linhas, fora da tela (27/10/2026): a aba não está no catálogo dos perfis, e ninguém a lê.
     ...(le("rateios_linhas") && !VISOES.find((v) => v.chave === "rateios_linhas")?.foraDaTela
@@ -978,19 +967,7 @@ export function ResultadosContent() {
         comoUsar={
           <ul>
             <li>Escolha o exercício e o mês até onde ver; só as competências fechadas aparecem (os meses abertos ou em conferência ficam de fora).</li>
-            <li>Escolha a visão nas abas: Consolidado, cada unidade, Custos Operacionais, Departamentos, Centros de Custo (com a lista dos centros à esquerda), Sem Centros de Custo, Linhas (com a lista das linhas à esquerda, por unidade) ou Impostos (os Créditos de Impostos). As obras estão no Realizado por Obra. Aparecem só as abas que o seu perfil lê (Controle de Usuários / Perfis).</li>
-            <li>
-              Em Custos Operacionais, os custos de produção (Matriz e Filial) e de serviços, um por linha: em R$/dia, a soma do custo nos meses ÷ 20
-              dias por mês (num trimestre inteiro, ÷ 60; com menos meses fechados, ÷ 20 por mês fechado); em R$/m³, a soma do custo ÷ a soma da
-              Produção do Pré-Fabricado (nos de produção) ou da Montagem do Pré-Fabricado (nos de montagem) dos mesmos meses. As colunas trazem a
-              média de cada trimestre (com os meses fechados até o mês escolhido; o trimestre sem nenhum fica com o traço) e a Média Mensal (todos
-              os meses fechados); passe o mouse no rótulo para ver os meses de cada uma. A Diferença (a Média Mensal menos a do comparado) e o
-              Atingimento (a Média Mensal ÷ a do comparado − 100%, com o sinal) comparam com a Média Mensal do cenário da Comparação Padrão nos
-              mesmos meses (também com a PROVA escolhida); passe o mouse nelas para ver a Média Mensal do comparado. Os Outros Gastos Gerais
-              Variáveis são os Gastos Gerais Variáveis sem as Madeiras e Madeirites, que têm linha própria na Matriz e na Montagem. Em Serviços, a
-              mão de obra e os gastos gerais diretos e indiretos somam a Montagem e a Complementar; os materiais aplicados, as madeiras, os outros
-              gastos gerais variáveis e a depreciação são só os da Montagem. Nesta aba, o “Exportar” baixa a tabela em Excel ou PDF.
-            </li>
+            <li>Escolha a visão nas abas: Consolidado, cada unidade, Departamentos, Centros de Custo (com a lista dos centros à esquerda), Linhas (com a lista das linhas à esquerda, por unidade) ou Impostos (os Créditos de Impostos). As obras estão no Realizado por Obra; os Custos Operacionais, no Painel de Bordo (aba Custos Operacionais). Todas as abas aparecem para quem lê a tela; o recorte do seu perfil (os departamentos, os centros de custo e as informações sensíveis, em Controle de Usuários / Perfis) vale nos extratos das movimentações.</li>
             <li>
               Em Departamentos, a DRE do Consolidado, com os mesmos totais, mas, de Custo de Produto Vendido até Despesas Administrativas, cada
               departamento com centros de custo (Custos de Produção, Montagem, Complementares, Logística, Técnicas, Comerciais e Administrativas) mostra
@@ -1007,38 +984,52 @@ export function ResultadosContent() {
               lançamentos; as demais, como no Consolidado.
             </li>
             <li>
-              Em Linhas, a DRE de cada linha de produto e de obra, da receita à Margem de Contribuição, com o % e o R$/m³ da unidade dela. A lista traz só as
+              Em Linhas, a DRE de cada linha de produto e de obra, da receita à Margem de Contribuição, com o % e, só nas linhas Estrutura, Alveolares,
+              Estacas e Montagem, o R$/m³ da unidade dela. A lista traz só as
               linhas das unidades (Matriz, Filial e Serviços) que o seu perfil lê. Os valores são os gravados na etapa Linhas do Fechamento Mensal; uma
               competência fechada antes da etapa aparece sem valor até alguém gravar as linhas dela lá. O valor de um mês (menos os volumes) abre o Extrato
               da Linha: os movimentos que o formaram, por conta, centro de custo e filial, com o passo de cada um, e os do Rateio sem Tarefa destacados. No
-              alto, em destaque, quanto a linha recebeu no período pelos Rateios sem Tarefa. Quem tem recorte por departamento ou por centro de custo não vê a
-              aba.
+              alto, em destaque, quanto a linha recebeu no período pelos Rateios sem Tarefa. No extrato, “Balancete” (na coluna Ações) abre os movimentos do
+              balancete da conta, no centro de custo e na filial do grupo, como nos extratos das demais abas: com os Itens e o Contestar, pelas regras das
+              Contestações de Gastos. O extrato segue o recorte do seu perfil: os itens fora dele não abrem, e os totais mostram só os movimentos que você
+              consulta (um destaque avisa).
             </li>
             <li>
-              Em Sem Centros de Custo, os lançamentos do balancete que deveriam ter um centro de custo e não têm um do cadastro, pela regra da
-              referência dos cenários analíticos: os das contas de mão de obra direta e indireta e de gastos gerais diretos, indiretos e comerciais
-              (os de obra, nos centros 1.98 e 1.99, também entram). A lista à esquerda traz Produção (Matriz e Filial), Despesas Variáveis de Venda
-              (Matriz e Filial), Serviços, Logística, Técnico, Comercial e Administrativo — só os que têm lançamento no período —, pelo departamento
-              da conta na DRE e, na Produção e na DVV, pela filial do lançamento. Clique no valor de um mês para ver os lançamentos; no Balancete de um lançamento sem centro de custo, só os movimentos da
+              Em Centros de Custo, a lista começa pelos agrupadores sem centro de custo, em maiúsculas e negrito — S/ CENTRO DE CUSTO (MATRIZ), (FILIAL),
+              (DVV MATRIZ), (DVV FILIAL), (SERVIÇOS), (LOGÍSTICA), (TÉCNICO), (COMERCIAL) e (ADMINISTRATIVO), só os que têm lançamento no período —: os
+              lançamentos do balancete que deveriam ter um centro de custo e não têm um do cadastro, pela regra da referência dos cenários analíticos (os
+              das contas de mão de obra direta e indireta e de gastos gerais diretos, indiretos e comerciais; os de obra, nos centros 1.98 e 1.99, também
+              entram), pelo departamento da conta na DRE e, na produção (Matriz e Filial) e na DVV, pela filial do lançamento. Clique no valor de um mês para ver os lançamentos; no Balancete de um lançamento sem centro de custo, só os movimentos da
               conta sem centro (os dos outros centros ficam de fora; desmarque a caixa para ver todos). Os Gastos Gerais
-              Variáveis ficam de fora (nos cenários, vêm das premissas). “Exportar” baixa o grupo na tela ou todos (um por aba no Excel, um por página no PDF); o Coordenador não vê a aba.
+              Variáveis ficam de fora (nos cenários, vêm das premissas). “Exportar” baixa o agrupador na tela (Centro de Custo Atual) ou todos (Todos os S/ Centro de Custo: um por aba no Excel, um por página no PDF); o Coordenador não vê esses agrupadores.
             </li>
-            <li>Em Impostos (os Créditos de Impostos), uma tabela por unidade (Matriz e Filial), no padrão do Consolidado: no alto, o Total e, embaixo, cada grupo (Matérias Primas e Gastos Gerais Variáveis, com o Frete e Descarga) com as contas dele; cada mês fechado do exercício, até o mês escolhido, tem o Creditado (R$) e o Estornado (R$), cada um com o % (sobre o valor da conta na unidade); o % do Total e dos grupos é sobre a soma das contas; um traço é o mês sem os créditos importados (Fechamento Mensal › Resultados › Impostos). O menu de níveis, a seta de cada grupo e a seta dos meses anteriores funcionam como nas demais abas. Nesta aba, o “Exportar” baixa as duas tabelas em Excel ou PDF. No recorte por departamento ou por centro de custo, a aba não aparece.</li>
+            <li>Em Impostos (os Créditos de Impostos), uma tabela por unidade (Matriz e Filial), no padrão do Consolidado: no alto, o Total e, embaixo, cada grupo (Matérias Primas e Gastos Gerais Variáveis, com o Frete e Descarga) com as contas dele; cada mês fechado do exercício, até o mês escolhido, tem o Creditado (R$) e o Estornado (R$), cada um com o % (sobre o valor da conta na unidade); o % do Total e dos grupos é sobre a soma das contas; um traço é o mês sem os créditos importados (Fechamento Mensal › Resultados › Impostos). O menu de níveis, a seta de cada grupo e a seta dos meses anteriores funcionam como nas demais abas; recolhidos os meses, o Creditado e o Estornado ficam com a mesma largura, e a sobra vai para a descrição. O filtro ao lado do nome da unidade escolhe as contas que aparecem (o Total e os grupos ficam, com os valores inteiros), e as divisas dos rótulos ajustam a largura das colunas, como nas demais tabelas. Nesta aba, o “Exportar” baixa as duas tabelas em Excel ou PDF.</li>
             <li>O botão de seta ao lado do menu de níveis recolhe (seta para a esquerda) ou expande (seta para a direita) os meses anteriores ao escolhido. Recolhidos, a tabela mostra só as contas, o mês (realizado e orçado), os totais (realizado e orçado) e as variações; a escolha fica guardada neste navegador.</li>
             <li>A barra de rolagem lateral (a do navegador, como na tabela de Indicadores) fica presa no pé da janela enquanto a tabela está na tela; também dá para rolar com Shift + roda do mouse.</li>
             <li>Expandida, role a tabela para os lados até o mês escolhido: dele em diante, o orçado do mês, os totais, o orçado total e as variações cabem na tela. As descrições mais longas terminam em reticências; passe o mouse para lê-las inteiras.</li>
             <li>No menu de níveis (a seta antes do título da tabela), escolha Totais, Atribuições ou Contas (Produção e Serviços, os volumes, aparece em todos: recolhido em Totais e Atribuições, aberto em Contas); a seta de cada total ou atribuição (e a de Produção e Serviços) abre e fecha só aquele grupo.</li>
-            <li>A tabela rola para os lados: a descrição e os rótulos ficam presos. O mês de referência (o último) e o total do exercício trazem também o valor por m³.</li>
+            <li>
+              A tabela rola para os lados: a descrição e os rótulos ficam presos. Nas unidades, nos centros de custo e nas linhas Estrutura, Alveolares,
+              Estacas e Montagem, o mês de referência (o último) e o total do exercício trazem também o valor por m³ (R$/m³); o Consolidado, a aba
+              Departamentos, Despesas, Extra-Operacional, RN, Leben e as demais linhas ficam sem ele.
+            </li>
+            <li>
+              As linhas da DRE seguem uma escala de amarelo até o dos rótulos: as contas em branco; as atribuições (Mão de Obra Direta, Gastos Gerais
+              Indiretos, Impostos Operacionais…) num amarelo claro; os totais (PS, ROB, IRB, CP, CS (CSM e CSC onde aparecem separados), DVV, DL, DT, DC, DA, DML, RFC, RFNC, DFC e
+              DFNC) um tom acima; e as linhas de resultado (ROL, CPV, MB, MC, DFO, EBITDA, EBIT, NOPAT, RF, DF e RL) num amarelo mais forte, mais claro
+              que o dos rótulos. As colunas do orçado seguem a mesma escala em cinza, e as dos cenários da PROVA, na cor de cada um. O Exportar leva as
+              mesmas cores.
+            </li>
             <li>
               “Comparação”, ao lado do período, abre o modal Comparação de Resultados Empresariais, com os cenários marcados (Forecast, Orçamento,
               Anterior e Vendido, nos Cenários Sintéticos e Analíticos), de qualquer exercício (num cenário de outro exercício, valem os mesmos meses dele): escolha o
               tipo, Padrão ou PROVA, e os cenários, e clique em Aplicar. O botão mostra a escolha: o nome da marcação, na Padrão, ou PROVA, com as cores
-              dos cenários. A escolha fica guardada neste navegador e vale também no Painel de Bordo (os cards e a aba Indicadores), que tem o mesmo
+              dos cenários. A escolha fica guardada neste navegador e vale também no Painel de Bordo (os cards e as abas Variações, Indicadores e Custos Operacionais), que tem o mesmo
               botão: mudar numa tela muda a outra, que recarrega sozinha.
             </li>
             <li>
               Na Comparação Padrão (um cenário; de início, a primeira marcação que houver, nessa ordem), nas unidades e no Consolidado, as colunas de
-              rótulo preto trazem o orçado (valor, % e R$/m³): depois do mês de referência, o do mês; depois do total, o acumulado de janeiro até ele.
+              rótulo preto trazem o orçado (valor, % e R$/m³; no Consolidado, sem o R$/m³): depois do mês de referência, o do mês; depois do total, o acumulado de janeiro até ele.
               Depois do orçado acumulado, a variação: Diferença (realizado − orçado), Atingimento (realizado ÷ orçado − 100%, com o sinal: 106,5%
               aparece como +6,5%, e 92,5%, como -7,5%) e Eficiência (% realizado − % orçado, em pontos percentuais). Fora do Orçamento, as colunas trazem o nome da marcação (PREVISÃO AGO/26…). Sem cenário, zero.
               Aparecem as linhas com o realizado em algum mês e as que têm o orçado diferente de zero no cenário comparado (na PROVA, em algum
@@ -1051,7 +1042,7 @@ export function ResultadosContent() {
               Vendido em ouro forte e o Anterior em ouro fraco —, com as linhas nos tons mais fracos dela. Passe o mouse no rótulo para ver o nome do
               cenário. Os centros de custo e as linhas não têm orçado.
             </li>
-            <li>Clique no valor de um mês, numa linha com lupa, para ver os lançamentos de origem daquele mês (ou, nas linhas de volume, as listas somadas por obra); clicar na descrição abre o mês de referência. Nas linhas de Receita Bruta e Líquida de Frete, de Montagem e Complementar, a parte da receita prévia traz no extrato a tabela dos itens importados na Receita Prévia (os valores e, nos serviços, o andamento de cada medição), com uma aba por origem quando há mais de uma; nas demais receitas (Pré-Fabricado e Devoluções e Inventários), o botão abre a memória de cálculo.</li>
+            <li>Clique no valor de um mês, numa linha com lupa, para ver os lançamentos de origem daquele mês (ou, nas linhas de volume, as listas somadas por obra, com o “Exportar” no canto de baixo, à direita: a tabela em Excel, com o total); clicar na descrição abre o mês de referência. Nas linhas de Receita Bruta e Líquida de Frete, de Montagem e Complementar, a parte da receita prévia traz no extrato a tabela dos itens importados na Receita Prévia (os valores e, nos serviços, o andamento de cada medição), com uma aba por origem quando há mais de uma; nas demais receitas (Pré-Fabricado e Devoluções e Inventários), o botão abre a memória de cálculo.</li>
             <li>
               No extrato, clique na conta de um lançamento contábil para ver o balancete dela no mês (o modal Balancete): os movimentos do
               balancete importado no fechamento, com a emissão, o cliente ou fornecedor e o histórico de cada um. Abre no centro
@@ -1065,7 +1056,8 @@ export function ResultadosContent() {
               rodapé, à direita): a contestação leva só o valor deles para o novo centro de custo e/ou a nova conta (o item já contestado mostra o número
               da contestação). Quando nenhum item está na conta e no centro de custo do movimento (a nota ou a requisição lançada no balancete em outra
               conta, como num pagamento a fornecedor), os itens ficam sem a caixa, e um aviso diz onde eles estão: conteste o movimento inteiro no
-              Balancete. “Voltar aos Movimentos” (à esquerda) volta ao Balancete.
+              Balancete. “Voltar aos Movimentos” (à esquerda) volta ao Balancete. “Exportar”, no canto de baixo, à direita, baixa em Excel os itens que
+              o modal mostra: as notas fiscais numa aba e as requisições em outra, com o total.
             </li>
             <li>
               “Regras de Rateio”, no canto de baixo do extrato, mostra as regras de rateio vigentes no mês: em cada chave (Projeto, Produção,
@@ -1109,8 +1101,8 @@ export function ResultadosContent() {
             </li>
             <li>
               “Exportar”, ao lado do período, baixa em Excel (todas as colunas) ou PDF (A4 deitada: cada mês com a participação embaixo, e o total com o %
-              e o R$/m³) o que está na tela (a Visão — também Departamentos —, o Centro de Custo, o Sem Centro de Custo ou a Linha Atual) e, de qualquer aba, todas as unidades,
-              todos os centros de custo, todas sem centro de custo e todas as linhas (uma por aba ou por
+              e o R$/m³; as colunas R$/m³ só onde a tela as tem) o que está na tela (a Visão — também Departamentos —, o Centro de Custo — também um agrupador S/ Centro de Custo — ou a Linha Atual) e, de qualquer aba, todas as unidades,
+              todos os centros de custo, todos os S/ Centro de Custo e todas as linhas (uma por aba ou por
               página). Nas unidades e no Consolidado, o arquivo traz as mesmas linhas da tela, pela comparação escolhida (o orçado não vai
               ao arquivo). Em Excel, também um arquivo por centro de
               custo, num ZIP, com o departamento e o centro no nome de cada arquivo. Ainda em Excel, marque “Incluir a Aba Detalhes” antes de
@@ -1124,16 +1116,18 @@ export function ResultadosContent() {
         }
         sobre={
           <>
+            <NotaCustosDeServicosAgrupados />
             <p>
               As visões da DRE mês a mês no exercício: o valor e a participação (%) de
-              cada mês e o total do exercício; o mês de referência e o total trazem também o valor unitário (R$/m³). Os valores são os apurados (congelados) de cada
+              cada mês e o total do exercício; o mês de referência e o total trazem também o valor unitário (R$/m³), menos no Consolidado (e na aba Departamentos),
+              em Despesas, no Extra-Operacional, no RN, na Leben e nas linhas que não são Estrutura, Alveolares, Estacas e Montagem. Os valores são os apurados (congelados) de cada
               competência fechada: as abertas e em conferência não entram em Resultados Empresariais.
             </p>
             <p>
               A participação é sobre a ROB nas receitas e nos impostos; sobre a Receita Líquida do Pré-Fabricado nos custos de produção
               (também na Filial); sobre a Receita Líquida de Montagem e a Complementar nos custos de serviços; sobre a Receita Líquida de Frete
               no Frete e Descarga (em Serviços, onde ele é o frete dos complementares — só o rateio COMPLEMENTAR —, sobre a Receita Líquida
-              Complementar); e sobre a ROL no resto. O valor unitário divide a receita e os custos do pré-fabricado pela produção (m³) e os
+              {AGRUPA_CUSTOS_DE_SERVICOS ? " de Serviços, a de Montagem mais a Complementar" : " Complementar"}); e sobre a ROL no resto. O valor unitário divide a receita e os custos do pré-fabricado pela produção (m³) e os
               de montagem pela montagem (m³). Em Despesas, no Extra-Operacional, no RN, na Leben e nos centros de custo, as bases são as do Consolidado.
             </p>
             <p>
@@ -1142,10 +1136,9 @@ export function ResultadosContent() {
               rateio LEBEN. Cada unidade mostra as linhas que a Estrutura da DRE dá a ela, com zero nos meses em que a linha não tem valor apurado.
             </p>
             <p>
-              Em Custos Operacionais, os custos de produção (Matriz e Filial) e de serviços por dia de trabalho (20 dias por mês) ou por m³
-              produzido ou montado, com a média de cada trimestre e a Média Mensal dos meses fechados, comparada à do cenário comparado.
+              Nos centros de custo, cada mês mostra o mesmo recorte da DRE: os custos e despesas de mão de obra, gastos gerais e depreciação. No início
+              da lista, os agrupadores S/ Centro de Custo: os lançamentos que deveriam ter um centro de custo e não têm, por departamento e filial.
             </p>
-            <p>Nos centros de custo, cada mês mostra o mesmo recorte da DRE: os custos e despesas de mão de obra, gastos gerais e depreciação.</p>
             <p>
               Em Departamentos, o Consolidado com cada departamento de custos e despesas aberto só pelos centros de custo: o valor de cada centro no
               departamento, pela regra da apuração; os totais são os do Consolidado.
@@ -1193,11 +1186,8 @@ export function ResultadosContent() {
             {/* O Pesquisar (11/11/2026, pedido do Adão), antes do Exportar: os movimentos de um fornecedor ou de uma conta. */}
             {visoes.length ? <PesquisarResultados ano={ano} ate={ate} /> : null}
             {/* Na aba Impostos (03/11/2026), o Exportar leva a tabela dela. */}
-            {/* Na aba Custos Operacionais (26/11/2026), o Exportar leva a tabela dela, como na Impostos. */}
             {visao === "impostos" ? (
               <ExportarImpostos ano={ano} ate={ate} />
-            ) : visao === "custos_operacionais" ? (
-              <ExportarCustosDaTela ano={ano} ate={ate} comparaCom={comparacao.comparaCom} />
             ) : opcoesExportar.length && visoes.length ? <ExportarRelatorio
                 caminho="resultados"
                 opcoes={opcoesExportar}
@@ -1228,14 +1218,10 @@ export function ResultadosContent() {
             <VisaoDepartamentos ano={ano} ate={ate} comparaCom={comparacao.comparaCom} />
           ) : visao === "centros" ? (
             <VisaoCentros ano={ano} ate={ate} escolhido={escolhido} onEscolher={setEscolhido} />
-          ) : visao === "sem_centros" ? (
-            <VisaoSemCentros ano={ano} ate={ate} escolhido={semCentro} onEscolher={setSemCentro} />
           ) : nasLinhas ? (
             <VisaoLinhas ano={ano} ate={ate} escolhida={linha} onEscolher={setLinha} rateios={visao === "rateios_linhas"} />
           ) : visao === "impostos" ? (
             <VisaoImpostos ano={ano} ate={ate} />
-          ) : visao === "custos_operacionais" ? (
-            <VisaoCustosOperacionais ano={ano} ate={ate} comparaCom={comparacao.comparaCom} />
           ) : (
             <VisaoUnidade ano={ano} ate={ate} visao={Number(visao)} nome={VISOES.find((v) => v.chave === visao)!.nome} comparaCom={comparacao.comparaCom} prova={comparacao.prova} />
           )}

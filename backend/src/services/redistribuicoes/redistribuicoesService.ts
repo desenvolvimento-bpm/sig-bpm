@@ -6,6 +6,7 @@ import { auditar } from "../auditoriaService.js";
 import { classificacaoService } from "../classificacao/classificacaoService.js";
 import type { AtribuicaoCusto } from "../../generated/prisma/enums.js";
 import { atribuicaoCabeNoCentro, chaveDoFornecedor, filialDoDepartamento, movimentoNoDepartamento } from "../classificacao/regrasClassificacao.js";
+import { siglaNaTela } from "../../lib/siglaNaTela.js";
 
 /**
  * As Redistribuições de Gastos (13/11/2026, pedido do Adão; Cadastros Gerais / Controladoria): os movimentos dos
@@ -57,7 +58,8 @@ export function nomeDaRedistribuicao(texto: string) {
   if (nome.length > 120) throw new RegraRedistribuicaoError(400, "O nome da redistribuição passa de 120 caracteres.");
   return nome;
 }
-export const rotuloDaLinha = (l: { grupoSigla: string | null; atribuicao: string | null; descricao: string }) => [l.grupoSigla, l.atribuicao, l.descricao].filter(Boolean).join(" · ");
+/** O rótulo de uma conta da DRE, com a sigla do grupo como a tela a chama (03/12/2026: CP no lugar de CPP). */
+export const rotuloDaLinha = (l: { grupoSigla: string | null; atribuicao: string | null; descricao: string }) => [siglaNaTela(l.grupoSigla), l.atribuicao, l.descricao].filter(Boolean).join(" · ");
 
 export const LINHA_SEL = { id: true, codigo: true, descricao: true, grupo: true, grupoSigla: true, atribuicao: true, tipo: true, ativo: true, unidades: { select: { unidadeNegocio: { select: { codigo: true } } } } } as const;
 export type LinhaDaRegra = Prisma.LinhaDREGetPayload<{ select: typeof LINHA_SEL }>;

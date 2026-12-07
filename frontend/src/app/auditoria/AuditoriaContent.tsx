@@ -131,7 +131,8 @@ export function AuditoriaContent() {
           <ul>
             <li>
               Informe o período em De e Até, à direita do título, e use os filtros nos rótulos das colunas. O menu de cada rótulo limpa o filtro da coluna (Limpar Filtro de) ou os de todas
-              as colunas (Limpar Todos os Filtros).
+              as colunas (Limpar Todos os Filtros). Com uma pesquisa digitada no menu, marque “Adicionar seleção atual ao filtro” para somar os resultados marcados ao filtro que já
+              havia, em vez de substituí-lo.
             </li>
             <li>Marque “Incluir Acessos às Telas”, ao lado do período, para ver também as visitas às telas.</li>
             <li>Clique numa linha para ver cada campo alterado, com o antes e o depois.</li>

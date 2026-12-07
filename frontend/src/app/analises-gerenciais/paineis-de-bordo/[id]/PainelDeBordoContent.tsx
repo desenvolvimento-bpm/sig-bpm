@@ -9,6 +9,7 @@ import { PAINEIS_DE_BORDO, ProvedorDoProcesso } from "@/app/analises-gerenciais/
 
 import { BarraDoPainel } from "../components/BarraDoPainel";
 import { ConfiguracoesDoPainel } from "../components/ConfiguracoesDoPainel";
+import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
 
 /**
  * Um painel de bordo (31/10/2026, pedido do Adão): a mesma tela dos Relatórios Executivos (o editor, a apresentação, o PDF
@@ -27,12 +28,15 @@ export function PainelDeBordoContent() {
         configuracoes={(painel, excluir) => <ConfiguracoesDoPainel painelId={painel.id} excluir={excluir} />}
         comoUsar={<ComoUsarDoPainel />}
         sobre={(painel) => (
-          <p>
-            O painel de bordo {painel.nome}, de {painel.automatica ? `${painel.rotuloMes} (a competência automática: a última fechada)` : painel.rotuloMes}: na tela Painel de Bordo, as abas (as páginas) com os cards do Painel de Bordo e dos
-            Indicadores de Resultados Empresariais, as tabelas de Resultados, as anotações dos pontos positivos, negativos e de atenção, os textos, o
-            sumário, as imagens, os vídeos e as imagens de fundo, que se apresentam em tela inteira e se exportam em PDF, como os Relatórios Executivos.
-            Criado por {painel.criadoPor}.
-          </p>
+          <>
+            <p>
+              O painel de bordo {painel.nome}, de {painel.automatica ? `${painel.rotuloMes} (a competência automática: a última fechada)` : painel.rotuloMes}: na tela Painel de Bordo, as abas (as páginas) com os cards do Painel de Bordo e dos
+              Indicadores de Resultados Empresariais, as tabelas de Resultados, as anotações dos pontos positivos, negativos e de atenção, os textos, o
+              sumário, as imagens, os vídeos e as imagens de fundo, que se apresentam em tela inteira e se exportam em PDF, como os Relatórios Executivos.
+              Criado por {painel.criadoPor}.
+            </p>
+            <NotaCustosDeServicosAgrupados exportar={false} />
+          </>
         )}
       />
     </ProvedorDoProcesso>

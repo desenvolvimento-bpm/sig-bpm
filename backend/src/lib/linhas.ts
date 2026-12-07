@@ -37,3 +37,10 @@ export const LINHAS_DE_MONTAGEM: ReadonlySet<string> = new Set(["MONTAGEM", "VED
  */
 export const LINHA_COM_O_RESTO_DA_MONTAGEM = "MONTAGEM";
 
+
+/**
+ * As linhas com a coluna R$/m³ nas DREs das linhas (02/12/2026, pedido do Adão), pelo Código: a aba Linhas dos Resultados Empresariais,
+ * a etapa Linhas do Fechamento Mensal e as abas das linhas do Realizado por Obra, nas telas e nos Exportar. As demais linhas (e o
+ * Consolidado) ficam sem ela.
+ */
+export const LINHAS_COM_UNITARIO: ReadonlySet<string> = new Set(["ESTRUTURA", "ALVEOLARES", "ESTACAS", "MONTAGEM"]);

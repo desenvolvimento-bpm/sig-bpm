@@ -191,6 +191,7 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
           editavel={pode}
           item={["conta", "contas"]}
           cabecalho="CONTA"
+          titulosFortes
           aoGravar={(alteracoes, origem) => cenariosService.gravarMensais(id, "BASE", alteracoes, origem)}
           mensagem={(n) => `${n} ${plural(n, "valor", "valores")} da depreciação base ${plural(n, "gravado", "gravados")}; a DRE fica pendente de recálculo (Resultados / Recalcular).`}
         />

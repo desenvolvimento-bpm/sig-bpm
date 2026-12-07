@@ -43,6 +43,8 @@ export type Campo = {
   ajudaAoLado?: boolean;
   /** A lista com busca (`BuscaNaLista`, 13/11/2026), para as listas longas: o fornecedor e o centro das Reclassificações › Por Fornecedor. */
   busca?: boolean;
+  /** Siglas dos grupos da DRE (03/12/2026): a tabela e o campo calculado as mostram como a tela as chama (CP no lugar de CPP, lib/siglaNaTela). */
+  siglaDaDRE?: boolean;
   opcoes?: Opcao[];
 };
 /** `trava` (13/11/2026): por que o cadastro inteiro não se edita agora (o Lançamento Inicial com competências fechadas), ou nula. */

@@ -28,6 +28,135 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 07/12/2026, pedidos do Adão (de 02/12 a 07/12/2026): os Custos de Serviços agrupados (CS) com o extrato somado, a sigla CP, os
+  // indicadores "(CP)", as Regras de Rateio dos cenários no modelo dos Cadastros Gerais (Etapa 3), os Custos Operacionais no Painel de
+  // Bordo, as abas dos Resultados pela tela, a Metodologia dos cards, o Exportar dos modais com extratos e os ajustes de 02/12.
+  {
+    publicada: "2026-12-07T10:00",
+    processo: TODO_O_SIG,
+    itens: [
+      "O subtotal dos custos de produção se chama CUSTOS DE PRODUÇÃO (CP), com a sigla CP nas telas e nos arquivos. Os indicadores passaram a Custos de Produção: Matriz (CP), Custos de Produção: Filial (CP) e Custos de Produção: Total (CP); um arquivo importado com os nomes antigos é recusado, com o nome novo na mensagem.",
+      "Nos filtros dos rótulos das tabelas, com uma pesquisa digitada no menu, marque “Adicionar seleção atual ao filtro” para somar os resultados marcados ao filtro que já havia, em vez de substituí-lo.",
+      "O menu lateral fica aberto ou fechado do jeito que você o deixou, em todas as telas.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T10:00",
+    processo: "Resultados Empresariais",
+    tela: "Resultados",
+    rota: RESULTADOS,
+    itens: [
+      "Nas DREs do Consolidado, de Serviços, dos grupos de centros de custo e das linhas de Serviços, os Custos de Serviços: Montagem (CSM) e Complementares (CSC) aparecem somados num só departamento, CUSTOS DE SERVIÇOS (CS), e as receitas de montagem e complementar na Receita Bruta de Serviços e na Receita Líquida de Serviços. O % do CS é sobre a Receita Líquida de Serviços, e o R$/m³, sobre a Montagem (m³). Os arquivos do Exportar saem agrupados, como a tela.",
+      "O valor de uma linha agrupada abre o extrato com os lançamentos das linhas de origem somados; o Balancete e o Contestar de cada lançamento funcionam como nas outras linhas.",
+      "A tela mostra todas as abas a quem a lê; o recorte do perfil vale nos extratos das movimentações.",
+      "Na aba Linhas, o Extrato da Linha segue o recorte do seu perfil, e o botão Balancete (na coluna Ações) abre os movimentos da conta, com os Itens e o Contestar.",
+      "A aba Sem Centros de Custo saiu: os agrupadores S/ CENTRO DE CUSTO ficam no início da lista da aba Centros de Custo, em negrito.",
+      "O R$/m³ saiu do Consolidado e da aba Departamentos; na aba Linhas, só as linhas Estrutura, Alveolares, Estacas e Montagem o têm. Os totais da DRE ganharam cores mais fortes, nas telas e nos arquivos do Exportar.",
+      "A aba Custos Operacionais passou para o Painel de Bordo.",
+      "Nas listas por obra das linhas de volume e nos Itens do Movimento, “Exportar”, no canto de baixo do modal, à direita, baixa as tabelas em Excel.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T10:00",
+    processo: "Resultados Empresariais",
+    tela: "Painel de Bordo",
+    rota: PAINEL,
+    itens: [
+      "A aba Custos Operacionais (que estava nos Resultados), com a coluna Unidade (R$/dia ou R$/m³) e a Média Mensal do comparado com o nome da marcação dele (Média Orçada, Prevista, Anterior ou Vendida); na Comparação PROVA, uma média por cenário.",
+      "Cada card tem o botão Metodologia (o ícone “i”): a conta do indicador, o comportamento e os valores usados no Atual e no Acumulado, com os do comparado.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T10:00",
+    processo: "Fechamento Mensal",
+    tela: "Resultados",
+    rota: DRE,
+    itens: [
+      "Nas abas Consolidado e Serviços, o CSM e o CSC aparecem somados no CUSTOS DE SERVIÇOS (CS), e as receitas de montagem e complementar nas receitas de serviços, como nos Resultados Empresariais. O valor de uma linha agrupada abre o extrato com os lançamentos das linhas de origem somados.",
+      "A aba Sem Centros de Custo saiu: os agrupadores S/ CENTRO DE CUSTO ficam no início da lista da aba Centros de Custo.",
+      "Na aba Impostos, o rótulo Conta filtra as contas, e as colunas têm larguras fixas.",
+      "Nas listas por obra das linhas de volume e nos Itens do Movimento (do Balancete), “Exportar”, no canto de baixo do modal, à direita, baixa as tabelas em Excel, com o total.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T10:00",
+    processo: "Fechamento Mensal",
+    tela: "Prévias",
+    rota: "/competencias/0000-00/receita-previa",
+    itens: ["Na memória de cálculo da Receita, “Exportar”, no canto de baixo do modal, à direita, baixa um Excel com uma aba por origem, com todos os itens e o total."],
+  },
+  {
+    publicada: "2026-12-07T10:00",
+    processo: "Cenários Analíticos",
+    tela: "Configurações",
+    rota: "/cenarios/analiticos/0/configuracoes",
+    itens: [
+      "A aba Regras de Rateio usa o modelo dos Cadastros Gerais (Paramétrico, Resultados, Fixo e Unidade), com o mesmo modal, e cada centro de custo da aba Centros de Custo escolhe a Regra de Rateio dele. As regras dos cenários foram convertidas com os mesmos valores, e o Trazer Novos traz as regras novas do cadastro.",
+      "“Nova Unidade”, na aba Unidades, inclui uma unidade só no cenário.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T10:00",
+    processo: "Cenários Analíticos",
+    tela: "Premissas",
+    rota: "/cenarios/analiticos/0/premissas",
+    itens: [
+      "As tabelas Matriz, Filial e Serviços têm os níveis Totais, Linhas e Unitários, e o Quadro de Lotação, as colunas Unidade, Departamento e Centro de Custo.",
+      "Os títulos das seções (MATRIZ, FILIAL, SERVIÇOS e DESPESAS) ficam no amarelo das linhas de resultado da DRE.",
+      "Na aba Centros de Custo, cada grupo mostra a Regra de Rateio dele; o grupo com centros de regras de destinos diferentes na DRE tem um asterisco e o aviso.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T10:00",
+    processo: "Cenários Analíticos",
+    tela: "Resultados",
+    rota: "/cenarios/analiticos/0/resultados",
+    itens: [
+      "O CSM e o CSC aparecem somados no CUSTOS DE SERVIÇOS (CS), e as receitas de montagem e complementar nas receitas de serviços, nas abas Consolidado, Serviços e Centros de Custo e no Exportar; as Contas do Balancete de uma linha agrupada mostram as das duas linhas de origem.",
+      "Na aba Departamentos, o aviso fica no destaque da tabela.",
+      "A aba Custos Operacionais passou para o Painel de Bordo do cenário.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T10:00",
+    processo: "Cenários Sintéticos",
+    tela: "Resultados",
+    rota: "/cenarios/sinteticos/0/resultados",
+    itens: [
+      "O CSM e o CSC aparecem somados no CUSTOS DE SERVIÇOS (CS), e as receitas de montagem e complementar nas receitas de serviços. Na edição da aba Serviços, essas linhas se editam como as outras, e o valor vai às contas de origem.",
+      "A aba Custos Operacionais passou para o Painel de Bordo do cenário.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T10:00",
+    processo: "Realizado por Obra",
+    tela: "Resultados",
+    rota: "/realizado-por-obra/resultados",
+    itens: ["O CSM e o CSC aparecem somados no CUSTOS DE SERVIÇOS (CS), e as receitas de montagem e complementar nas receitas de serviços, na tela e no Exportar."],
+  },
+  {
+    publicada: "2026-12-07T10:00",
+    processo: "Cadastros Gerais",
+    tela: "Controladoria",
+    rota: "/cadastros/linhas",
+    itens: [
+      "No modal Tarefas (Correspondência Tarefa × Linha), os rótulos das colunas filtram e ordenam, como no Excel, e “Incluir Tarefa” leva a tabela até a tarefa nova, já com o cursor no nome dela. Quais movimentos pedem tarefa está no Sobre esta Tela.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T10:00",
+    processo: "Contestações de Gastos",
+    tela: "Contestações",
+    rota: "/contestacoes-de-gastos/solicitadas",
+    itens: ["Nos Itens do Movimento, “Exportar”, no canto de baixo do modal, à direita, baixa os itens em Excel."],
+  },
+  {
+    publicada: "2026-12-07T10:00",
+    processo: "Central de Conectividade",
+    tela: "APIs",
+    rota: "/central-de-conectividade/biblioteca-de-apis",
+    itens: ["A API dos Custos Operacionais traz a aba do Painel de Bordo, com a Unidade e a Média Mensal do comparado com o nome da marcação dele."],
+  },
   // 02/12/2026, pedido do Adão: a Correspondência Tarefa × Linha por coluna (a unidade e o departamento do custo), os Rateios sem Tarefa
   // só na unidade, a Sem Tarefa só das tarefas sem linha e o extrato das linhas; o centro sem Regra de Rateio segue a conta; a Média de
   // Referência em fórmula no Exportar das Premissas.

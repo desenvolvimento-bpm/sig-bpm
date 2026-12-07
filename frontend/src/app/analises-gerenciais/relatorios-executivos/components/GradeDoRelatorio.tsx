@@ -1124,13 +1124,13 @@ function BotaoDoZoom({ zoom, botao, desabilitado, onEscolher }: { zoom: number; 
 /**
  * O card com o Zoom (30/10/2026, pedido do Adão): o conteúdo inteiro (os textos, os valores e o gráfico) maior, na mesma
  * proporção, no mesmo bloco — montado numa área menor (1/zoom do bloco) e ampliado até o tamanho dele. O que não couber,
- * o usuário resolve aumentando o bloco. A Metodologia em até metade da largura dos valores (22/10/2026), quebrando as linhas.
+ * o usuário resolve aumentando o bloco. A Metodologia fica no modal do botão à direita do nome (02/12/2026).
  */
 function CardComZoom({ zoom = 1, children }: { zoom?: number; children: React.ReactNode }) {
-  if (zoom === 1) return <div className="h-full [&_[data-metodologia]]:max-w-[50%]">{children}</div>;
+  if (zoom === 1) return <div className="h-full">{children}</div>;
   return (
     <div className="h-full overflow-hidden">
-      <div className="origin-top-left [&_[data-metodologia]]:max-w-[50%]" style={{ width: `${100 / zoom}%`, height: `${100 / zoom}%`, transform: `scale(${zoom})` }}>
+      <div className="origin-top-left" style={{ width: `${100 / zoom}%`, height: `${100 / zoom}%`, transform: `scale(${zoom})` }}>
         {children}
       </div>
     </div>
@@ -1556,7 +1556,7 @@ function ConteudoDoBloco({
     if (!item) return indisponivel(`O card ${b.titulo} (${b.quadro}) não está mais no Painel de Bordo.`);
     const comparacoes = cenarios?.flatMap((c): ComparacaoDoCard[] => {
       const p = item.prova?.[c.marcacao];
-      return p ? [{ rotulo: c.rotulo, cor: c.cor, dica: `${c.rotulo} (${c.cenario})`, ...p }] : [];
+      return p ? [{ rotulo: c.rotulo, cor: c.cor, dica: `${c.rotulo} (${c.cenario})`, marcacao: c.marcacao, ...p }] : [];
     });
     const card = (
       <CardDoPainel
@@ -1581,14 +1581,16 @@ function ConteudoDoBloco({
   const ate = dados.indicadores.ate;
   // O card do indicador é o card do Painel de Bordo (22/10/2026), com a formatação do indicador: "Atual" e "Acumulado" com a
   // unidade entre parênteses, os valores sem ela, o destaque do desvio, o gráfico (o modo do ícone) e, à direita do nome,
-  // o grupo e o comportamento. Nos percentuais, a escala dos gráficos em % (antes, em fração: 0,05 no lugar de 5).
+  // o botão Metodologia (02/12/2026: a Metodologia, o grupo e o comportamento no modal). Nos percentuais, a escala dos gráficos em % (antes, em fração: 0,05 no lugar de 5).
   const modo = modoDoGrafico(b);
   const daSerie = dados.indicadores.meses.slice(0, ate).map((m, k) => ({ mes: m.rotulo.split("/")[0], realizado: i.meses[k] ?? null, orcado: i.orcado[k] ?? null }));
   const f: FormatacaoDoCard = { unidade: i.unidade, formatar: (v) => valor(i, v), formatarCurto: (v) => valorCurto(i, v), fatorDaEscala: fatorDaEscalaDa(i.unidade) };
   const item: ItemPainel = {
     titulo: i.nome,
     sigla: "",
-    metodologia: i.grupo,
+    // A Metodologia e o grupo do indicador no modal do botão Metodologia (02/12/2026; antes, o grupo à direita do nome).
+    metodologia: i.metodologia,
+    grupo: i.grupo,
     sentido: i.sentido as ItemPainel["sentido"],
     formato: "PCT",
     formatoAcumulado: "PCT",
@@ -1607,6 +1609,7 @@ function ConteudoDoBloco({
         rotulo: c.rotulo,
         cor: c.cor,
         dica: `${c.rotulo} (${c.cenario})`,
+        marcacao: c.marcacao,
         mes: blocoComparado(i.meses[ate - 1] ?? null, p.orcado[ate - 1] ?? null, i.sentido),
         acumulado: blocoComparado(i.total, p.totalOrcado, i.sentido),
         serie: p.orcado.slice(0, ate),

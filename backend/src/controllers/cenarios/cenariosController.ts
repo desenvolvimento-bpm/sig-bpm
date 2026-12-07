@@ -254,10 +254,16 @@ export const cenariosController = {
     return c ? responder(response, () => cenariosService.departamentosDosResultados(c, usuario(request))) : undefined;
   },
 
-  /** A aba Custos Operacionais dos Resultados (26/11/2026): os custos em R$/dia e R$/m³ do cenário, por trimestre. */
-  custosOperacionaisDosResultados(request: Request, response: Response) {
+  /**
+   * A aba Custos Operacionais do Painel de Bordo (26/11/2026; de início, nos Resultados; 02/12/2026: no Painel de Bordo): os custos
+   * em R$/dia e R$/m³ do cenário, por trimestre, de janeiro até ?ate=1..12 (o Período do painel; dezembro, sem ele).
+   */
+  custosOperacionaisDoPainel(request: Request, response: Response) {
     const c = id(request, response);
-    return c ? responder(response, () => cenariosService.custosOperacionais(c, usuario(request))) : undefined;
+    if (!c) return;
+    const ate = z.coerce.number().int().min(1).max(12).default(12).safeParse(request.query.ate || undefined);
+    if (!ate.success) return response.status(400).json({ error: "Mês inválido." });
+    return responder(response, () => cenariosService.custosOperacionais(c, usuario(request), ate.data));
   },
 
   /** A aba Centros de Custo dos Resultados (19/11/2026): os grupos de centros com valor no cenário. */
@@ -949,14 +955,23 @@ export const cenariosController = {
     return c ? responder(response, () => cenariosService.unidadesDoCenario(c, usuario(request))) : undefined;
   },
 
-  /** Grava uma unidade da cópia: { nome, ordem, ativo }. */
+  /** Inclui (POST, 02/12/2026: a Nova Unidade, só no cenário) ou altera (PUT /:unidadeId) uma unidade da cópia: { nome, ordem, ativo }. */
   gravarUnidadeDoCenario(request: Request, response: Response) {
     const c = id(request, response);
     if (!c) return;
+    const unidade = request.params.unidadeId === undefined ? null : idSchema.safeParse(request.params.unidadeId);
+    const corpo = z.object({ nome: z.string().trim().min(1).max(120), ordem: z.number().int().min(0).max(9999).nullable(), ativo: z.boolean() }).safeParse(request.body);
+    if ((unidade && !unidade.success) || !corpo.success) return response.status(400).json({ error: "Dados da unidade inválidos." });
+    return responder(response, () => cenariosService.gravarUnidadeDoCenario(c, unidade ? unidade.data! : null, corpo.data, usuario(request)));
+  },
+
+  /** Exclui uma unidade incluída só no cenário (02/12/2026). */
+  excluirUnidadeDoCenario(request: Request, response: Response) {
+    const c = id(request, response);
+    if (!c) return;
     const unidade = idSchema.safeParse(request.params.unidadeId);
-    const corpo = z.object({ nome: z.string().trim().min(1).max(120), ordem: z.number().int().min(0).max(9999), ativo: z.boolean() }).safeParse(request.body);
-    if (!unidade.success || !corpo.success) return response.status(400).json({ error: "Dados da unidade inválidos." });
-    return responder(response, () => cenariosService.gravarUnidadeDoCenario(c, unidade.data, corpo.data, usuario(request)));
+    if (!unidade.success) return response.status(400).json({ error: "Unidade inválida." });
+    return responder(response, () => cenariosService.excluirUnidadeDoCenario(c, unidade.data, usuario(request)));
   },
 
   /** A aba Benefícios Padrão (21/11/2026): os benefícios do cenário. */
@@ -997,58 +1012,58 @@ export const cenariosController = {
     return responder(response, () => cenariosService.aplicarBeneficiosNoQuadro(c, corpo.data, usuario(request)));
   },
 
-  /** A aba Regras de Rateio (21/11/2026): a cópia das regras do cenário, as opções e os avisos. */
+  /** A aba Regras de Rateio (21/11/2026; 03/12/2026, no modelo das Regras de Rateio unificadas): as regras, as listas do modal e os avisos. */
   regrasDoCenario(request: Request, response: Response) {
     const c = id(request, response);
     return c ? responder(response, () => cenariosService.regrasDoCenarioAba(c, usuario(request))) : undefined;
   },
 
-  /** Inclui (POST) ou altera (PUT /:regraId) uma regra paramétrica do cenário: { rotulo, chave, origemDoVolume, inicio, fim }. */
+  /** Uma regra do cenário para o modal (03/12/2026), no formato da aba dos Cadastros Gerais. */
+  regraDoCenario(request: Request, response: Response) {
+    const c = id(request, response);
+    if (!c) return;
+    const regra = idSchema.safeParse(request.params.regraId);
+    if (!regra.success) return response.status(400).json({ error: "Regra inválida." });
+    return responder(response, () => cenariosService.regraDoCenario(c, regra.data, usuario(request)));
+  },
+
+  /**
+   * Inclui (POST) ou altera (PUT /:regraId) uma regra do cenário (03/12/2026): o corpo do modal da aba dos Cadastros Gerais —
+   * { nome, tipo, resultado, vigenciaInicio: "AAAA-MM", vigenciaFim, ativo, parametrico: [{ unidadeId, chave, origemDoVolume }],
+   * fixo: [{ unidadeId, percentual, linhas: [{ linhaId, percentual }] }] }. Devolve { id }.
+   */
   gravarRegraDoCenario(request: Request, response: Response) {
     const c = id(request, response);
     if (!c) return;
     const regra = request.params.regraId === undefined ? null : idSchema.safeParse(request.params.regraId);
+    const curto = z.string().max(80).nullish();
+    const percentual = z.union([z.number().finite(), z.string().max(30)]).nullish();
     const corpo = z
-      .object({ rotulo: z.string().trim().min(1, "Dê um rótulo à regra.").max(200), chave: z.string().min(1).max(40), origemDoVolume: z.string().min(1).max(80), inicio: z.string().min(1).max(30), fim: z.string().max(30).nullable() })
+      .object({
+        nome: z.string().max(200).nullish(),
+        tipo: curto,
+        resultado: curto,
+        vigenciaInicio: z.string().max(30).nullish(),
+        vigenciaFim: z.string().max(30).nullish(),
+        ativo: z.boolean().optional(),
+        parametrico: z.array(z.object({ unidadeId: curto, chave: curto, origemDoVolume: curto })).max(100).optional(),
+        fixo: z
+          .array(z.object({ unidadeId: curto, percentual, linhas: z.array(z.object({ linhaId: curto, percentual })).max(200).optional() }))
+          .max(50)
+          .optional(),
+      })
       .safeParse(request.body);
-    if ((regra && !regra.success) || !corpo.success) return response.status(400).json({ error: corpo.success ? "Regra inválida." : (corpo.error.issues[0]?.message ?? "Regra inválida.") });
+    if ((regra && !regra.success) || !corpo.success) return response.status(400).json({ error: "Regra inválida: confira o Rótulo, o Tipo, a vigência e os itens." });
     return responder(response, () => cenariosService.gravarRegraDoCenario(c, regra ? regra.data! : null, corpo.data, usuario(request)));
   },
 
-  /** Exclui uma regra paramétrica do cenário. */
+  /** Exclui uma regra do cenário (a em uso por centros do cenário fica). Devolve { id }. */
   excluirRegraDoCenario(request: Request, response: Response) {
     const c = id(request, response);
     if (!c) return;
     const regra = idSchema.safeParse(request.params.regraId);
     if (!regra.success) return response.status(400).json({ error: "Regra inválida." });
     return responder(response, () => cenariosService.excluirRegraDoCenario(c, regra.data, usuario(request)));
-  },
-
-  /** Grava um conjunto de percentuais fixos do cenário: { chave, inicioAnterior, inicio, fim, percentuais: { destino: % }, rotulo }. */
-  gravarFixosDoCenario(request: Request, response: Response) {
-    const c = id(request, response);
-    if (!c) return;
-    const corpo = z
-      .object({
-        chave: z.string().min(1).max(40),
-        inicioAnterior: z.string().max(30).nullable(),
-        inicio: z.string().min(1).max(30),
-        fim: z.string().max(30).nullable(),
-        percentuais: z.record(z.string().max(20), z.number().finite()),
-        rotulo: z.string().max(200).nullable().optional().transform((r) => r ?? null),
-      })
-      .safeParse(request.body);
-    if (!corpo.success) return response.status(400).json({ error: "Percentuais fixos inválidos." });
-    return responder(response, () => cenariosService.gravarFixosDoCenario(c, corpo.data, usuario(request)));
-  },
-
-  /** Exclui um conjunto de percentuais fixos do cenário: ?chave=&inicio=AAAA-MM-DD. */
-  excluirFixosDoCenario(request: Request, response: Response) {
-    const c = id(request, response);
-    if (!c) return;
-    const q = z.object({ chave: z.string().min(1).max(40), inicio: z.string().min(10).max(10) }).safeParse(request.query);
-    if (!q.success) return response.status(400).json({ error: "Conjunto inválido." });
-    return responder(response, () => cenariosService.excluirFixosDoCenario(c, q.data.chave, q.data.inicio, usuario(request)));
   },
 
   /** A cópia dos centros de custo do cenário, com os grupos e as opções. */
@@ -1071,7 +1086,9 @@ export const cenariosController = {
         nomeControladoria: texto,
         departamento: texto,
         atribuicao: z.enum(["DIRETA", "INDIRETA"]).nullable(),
-        balde: z.string().max(40).nullable(),
+        // A Regra de Rateio do centro (03/12/2026): com ela, o balde é o da regra (o do corpo fica de lado).
+        balde: z.string().max(40).nullable().optional(),
+        regraId: idSchema.nullable().optional(),
         unidadeNegocioId: idSchema.nullable(),
         ativo: z.boolean(),
         confirmar: z.boolean().optional(),

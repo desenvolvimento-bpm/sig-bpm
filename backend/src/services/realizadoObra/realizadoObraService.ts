@@ -416,7 +416,11 @@ async function resultadosDaVenda(venda: Venda, pedida: number | null, acesso: Ac
   };
   const comVendido = versoes.length > 0 && !vendido.indisponivel;
   const linhasDasAbas = linhasDoCadastro.filter((l) => realizado.has(l.id) || doVendido.valores.has(l.id));
-  const abas = [{ chave: "consolidado", nome: "Consolidado", unidade: null as number | null }, ...linhasDasAbas.map((l) => ({ chave: l.id, nome: l.nome, unidade: l.unidade as number | null }))];
+  // O Código de cada linha (02/12/2026): a tela decide por ele as abas com o R$/m³ (Estrutura, Alveolares, Estacas e Montagem).
+  const abas = [
+    { chave: "consolidado", nome: "Consolidado", codigo: null as string | null, unidade: null as number | null },
+    ...linhasDasAbas.map((l) => ({ chave: l.id, nome: l.nome, codigo: l.codigo as string | null, unidade: l.unidade as number | null })),
+  ];
   const apurado = meses.map((m) => m.competenciaId !== null);
   const ultimo = meses[meses.length - 1];
   // O centro de obra de cada mês (o de mais lançamentos) e, sem lançamento no mês, o do período.
@@ -450,6 +454,7 @@ async function resultadosDaVenda(venda: Venda, pedida: number | null, acesso: Ac
       return {
         chave: a.chave,
         nome: a.nome,
+        codigo: a.codigo,
         unidade: a.unidade,
         nomeUnidade: a.unidade ? nomeDaUnidade(a.unidade) : null,
         composicao: Object.fromEntries(

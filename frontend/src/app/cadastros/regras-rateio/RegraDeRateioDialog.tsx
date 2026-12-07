@@ -24,8 +24,42 @@ export type EntidadeDasRegras = "regras-rateio" | "rateios-sem-tarefa";
 type Tipo = "PARAMETRICO" | "RESULTADOS" | "FIXO" | "UNIDADE";
 type LinhaParametrica = { unidadeId: string; chave: string; origemDoVolume: string };
 type UnidadeFixa = { unidadeId: string; texto: string; linhas: Record<string, string> };
+type CamposDaRegra = Array<{ nome: string; opcoes?: Opcao[] }>;
 
-const NOMES_DO_TIPO: Record<Tipo, string> = { PARAMETRICO: "Paramétrico", RESULTADOS: "Resultados", FIXO: "Fixo", UNIDADE: "Unidade" };
+export const NOMES_DO_TIPO: Record<Tipo, string> = { PARAMETRICO: "Paramétrico", RESULTADOS: "Resultados", FIXO: "Fixo", UNIDADE: "Unidade" };
+
+/**
+ * De onde o modal lê as regras e para onde as grava (03/12/2026, Etapa 3 da reformulação dos rateios): sem ela, as Regras de Rateio
+ * dos Cadastros Gerais (edicaoService); com ela, as de outro lugar — a cópia das regras de um cenário analítico —, com o mesmo
+ * formulário. `chaveDaConsulta`: o começo das chaves da definição e do registro; `aoMudar`: as invalidações depois de gravar ou excluir.
+ */
+export type FonteDasRegras = {
+  chaveDaConsulta: readonly unknown[];
+  definicao: () => Promise<{ campos: CamposDaRegra }>;
+  ler: (id: string) => Promise<Registro>;
+  gravar: (id: string | null, corpo: Record<string, unknown>) => Promise<unknown>;
+  excluir: (id: string) => Promise<unknown>;
+  aoMudar: () => void;
+  textos: {
+    /** O título do modal: o da regra aberta e o da nova. */
+    titulo: { existente: string; nova: string };
+    /** A descrição do modal, sob o título. */
+    descricao: string;
+    /** Os avisos depois de gravar e de excluir. */
+    gravada: string;
+    excluida: string;
+    /** "Em uso por N centros de custo…". */
+    emUso: (centros: number) => string;
+    /** O texto das regras das chaves de sempre (o Tipo e a Chave não mudam). */
+    daChave: (nomeDaChave: string) => string;
+    /** A explicação do tipo Unidade. */
+    unidade: string;
+    /** O aviso da regra que a DRE ainda não divide entre as unidades. */
+    semDestinoNaDRE: string;
+    /** A pergunta da confirmação de Excluir. */
+    exclusao: (nome: string, registro: Registro) => string;
+  };
+};
 /** As linhas de montagem de Serviços (pelo Código): as da Montagem na DRE; as demais, da Complementar. */
 const LINHAS_DE_MONTAGEM = new Set(["MONTAGEM", "VEDAÇÃO"]);
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}%`;
@@ -44,29 +78,60 @@ const opcoesDe = (campos: Array<{ nome: string; opcoes?: Opcao[] }> | undefined,
  * também entre as linhas da unidade); Resultados: a Receita Bruta ou a Líquida; Fixo: Unidade e Percentual, somando 100%, e, nas
  * unidades com linhas, a tabela das linhas logo abaixo, somando 100% na unidade (a linha recebe o da unidade × o dela); Unidade:
  * a unidade da filial do movimento e, nas linhas, a tarefa. Nas regras das chaves de sempre, o Tipo e a Chave não mudam.
+ * Com `fonte` (03/12/2026), o mesmo modal lê e grava as regras de outro lugar (a cópia das regras de um cenário analítico).
  */
-export function RegraDeRateioDialog({ entidade, id, pode, onFechar }: { entidade: EntidadeDasRegras; id: string | null; pode: boolean; onFechar: () => void }) {
-  const def = useQuery({ queryKey: ["edicao", entidade, "definicao"], queryFn: () => edicaoService.definicao(entidade) });
-  const registro = useQuery({ queryKey: ["edicao", entidade, "registro", id], queryFn: () => edicaoService.ler(entidade, id!), enabled: !!id });
+export function RegraDeRateioDialog({
+  entidade,
+  id,
+  pode,
+  onFechar,
+  fonte,
+}: {
+  entidade: EntidadeDasRegras;
+  id: string | null;
+  pode: boolean;
+  onFechar: () => void;
+  fonte?: FonteDasRegras;
+}) {
+  const def = useQuery({
+    queryKey: fonte ? [...fonte.chaveDaConsulta, "definicao"] : ["edicao", entidade, "definicao"],
+    queryFn: (): Promise<{ campos: CamposDaRegra }> => (fonte ? fonte.definicao() : edicaoService.definicao(entidade)),
+  });
+  const registro = useQuery({
+    queryKey: fonte ? [...fonte.chaveDaConsulta, "registro", id] : ["edicao", entidade, "registro", id],
+    queryFn: () => (fonte ? fonte.ler(id!) : edicaoService.ler(entidade, id!)),
+    enabled: !!id,
+  });
   const semTarefa = entidade === "rateios-sem-tarefa";
-  const titulo = semTarefa ? (id ? "Rateio sem Tarefa" : "Novo Rateio sem Tarefa") : id ? "Regra de Rateio" : "Nova Regra de Rateio";
+  const titulo = fonte
+    ? id
+      ? fonte.textos.titulo.existente
+      : fonte.textos.titulo.nova
+    : semTarefa
+      ? id
+        ? "Rateio sem Tarefa"
+        : "Novo Rateio sem Tarefa"
+      : id
+        ? "Regra de Rateio"
+        : "Nova Regra de Rateio";
+  const descricao = fonte
+    ? fonte.textos.descricao
+    : semTarefa
+      ? "Os movimentos dos centros de obra sem tarefa com linha na unidade vão às linhas pelo Rateio sem Tarefa da Origem deles: Produção (os custos da Matriz e da Filial), Serviços (os de Serviços) ou Despesas (as despesas variáveis de venda)."
+      : "Depois da tarefa, o custo vai às linhas pela regra do centro de custo; nos centros de obra, pelo Rateio sem Tarefa; depois, pela regra da conta. A regra também diz o destino do custo na DRE.";
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent avisoAoSair className="max-h-[92vh] overflow-y-auto rounded-sm sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{titulo}</DialogTitle>
-          <DialogDescription>
-            {semTarefa
-              ? "Os movimentos dos centros de obra sem tarefa com linha na unidade vão às linhas pelo Rateio sem Tarefa da Origem deles: Produção (os custos da Matriz e da Filial), Serviços (os de Serviços) ou Despesas (as despesas variáveis de venda)."
-              : "Depois da tarefa, o custo vai às linhas pela regra do centro de custo; nos centros de obra, pelo Rateio sem Tarefa; depois, pela regra da conta. A regra também diz o destino do custo na DRE."}
-          </DialogDescription>
+          <DialogDescription>{descricao}</DialogDescription>
         </DialogHeader>
         {def.isError || registro.isError ? (
           <Erro erro={mensagemDeErro(def.error ?? registro.error, "Erro ao carregar a regra.")} />
         ) : def.isPending || (id && registro.isPending) ? (
           <div className="h-64 animate-pulse rounded-sm bg-gray-100" />
         ) : (
-          <Formulario entidade={entidade} campos={def.data!.campos} registro={id ? (registro.data ?? null) : null} pode={pode} onFechar={onFechar} />
+          <Formulario entidade={entidade} campos={def.data!.campos} registro={id ? (registro.data ?? null) : null} pode={pode} onFechar={onFechar} fonte={fonte} />
         )}
       </DialogContent>
     </Dialog>
@@ -79,12 +144,14 @@ function Formulario({
   registro,
   pode,
   onFechar,
+  fonte,
 }: {
   entidade: EntidadeDasRegras;
-  campos: Array<{ nome: string; opcoes?: Opcao[] }>;
+  campos: CamposDaRegra;
   registro: Registro | null;
   pode: boolean;
   onFechar: () => void;
+  fonte?: FonteDasRegras;
 }) {
   const queryClient = useQueryClient();
   const semTarefa = entidade === "rateios-sem-tarefa";
@@ -217,13 +284,28 @@ function Formulario({
     toast.success(`${semTarefa ? "Rateio sem Tarefa" : "Regra de Rateio"} gravado${semTarefa ? "" : "a"}.${efeito ? ` ${efeito}` : ""}`);
     onFechar();
   };
+  // Com a fonte (a cópia das regras de um cenário), as invalidações e os avisos são os dela.
+  const aoMudarNaFonte = (texto: string) => {
+    fonte!.aoMudar();
+    toast.success(texto);
+    onFechar();
+  };
   const gravar = useMutation({
-    mutationFn: () => (registro ? edicaoService.atualizar(entidade, registro.id, corpo()) : edicaoService.criar(entidade, corpo())),
-    onSuccess: aoGravar,
+    mutationFn: async () => {
+      if (!fonte) return registro ? edicaoService.atualizar(entidade, registro.id, corpo()) : edicaoService.criar(entidade, corpo());
+      await fonte.gravar(registro?.id ?? null, corpo());
+      return null;
+    },
+    onSuccess: (e) => (e ? aoGravar(e) : aoMudarNaFonte(fonte!.textos.gravada)),
   });
   const apagar = useMutation({
-    mutationFn: () => edicaoService.excluir(entidade, registro!.id),
+    mutationFn: async () => {
+      if (!fonte) return edicaoService.excluir(entidade, registro!.id);
+      await fonte.excluir(registro!.id);
+      return null;
+    },
     onSuccess: (e) => {
+      if (!e) return aoMudarNaFonte(fonte!.textos.excluida);
       queryClient.invalidateQueries({ queryKey: ["edicao", entidade] });
       atualizarCompetencia(queryClient);
       const efeito = textoDoEfeito(e);
@@ -316,10 +398,14 @@ function Formulario({
         </div>
       </div>
       {chaveDaRegra ? (
-        <p className="text-xs text-gray-500">
-          Regra da chave {chaves.find((c) => c.valor === chaveDaRegra)?.rotulo ?? chaveDaRegra}: o Tipo e a Chave não mudam. Os centros e as contas dela seguem, em cada mês, a regra
-          da chave vigente nele; o destino usado em apurações não sai (encerre a vigência e crie outra regra).
-        </p>
+        fonte ? (
+          <p className="text-xs text-gray-500">{fonte.textos.daChave(chaves.find((c) => c.valor === chaveDaRegra)?.rotulo ?? chaveDaRegra)}</p>
+        ) : (
+          <p className="text-xs text-gray-500">
+            Regra da chave {chaves.find((c) => c.valor === chaveDaRegra)?.rotulo ?? chaveDaRegra}: o Tipo e a Chave não mudam. Os centros e as contas dela seguem, em cada mês, a regra
+            da chave vigente nele; o destino usado em apurações não sai (encerre a vigência e crie outra regra).
+          </p>
+        )
       ) : null}
 
       {tipo === "PARAMETRICO" ? (
@@ -494,21 +580,25 @@ function Formulario({
         <section className="space-y-1">
           <h3 className="text-sm font-bold text-gray-900">Unidade da Filial do Movimento</h3>
           <p className="text-sm text-gray-600">
-            Cada movimento vai à unidade da filial dele: a filial 1 à Matriz, a filial 2 à Filial. Nas linhas, pela tarefa das requisições e das notas fiscais; o que a
-            tarefa não leva segue o próximo passo (nos centros de obra, o Rateio sem Tarefa; depois, a regra da conta e o volume da unidade).
+            {fonte
+              ? fonte.textos.unidade
+              : "Cada movimento vai à unidade da filial dele: a filial 1 à Matriz, a filial 2 à Filial. Nas linhas, pela tarefa das requisições e das notas fiscais; o que a tarefa não leva segue o próximo passo (nos centros de obra, o Rateio sem Tarefa; depois, a regra da conta e o volume da unidade)."}
           </p>
         </section>
       ) : null}
 
       {semDestinoNaDRE ? (
         <p className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-3 py-2 text-sm text-gray-700">
-          A DRE ainda não divide uma regra assim (várias unidades, ou Resultados) entre as unidades: ela vale nas linhas, e os centros de custo e as contas só a
-          escolhem quando a DRE passar a dividi-la.
+          {fonte
+            ? fonte.textos.semDestinoNaDRE
+            : "A DRE ainda não divide uma regra assim (várias unidades, ou Resultados) entre as unidades: ela vale nas linhas, e os centros de custo e as contas só a escolhem quando a DRE passar a dividi-la."}
         </p>
       ) : null}
       {r && !semTarefa ? (
         <p className="text-xs text-gray-500">
-          Em uso por {r.centros ?? 0} {plural(r.centros ?? 0, "centro", "centros")} de custo e {r.contas ?? 0} {plural(r.contas ?? 0, "conta", "contas")}.
+          {fonte
+            ? fonte.textos.emUso(r.centros ?? 0)
+            : `Em uso por ${r.centros ?? 0} ${plural(r.centros ?? 0, "centro", "centros")} de custo e ${r.contas ?? 0} ${plural(r.contas ?? 0, "conta", "contas")}.`}
         </p>
       ) : null}
       <label className="flex h-9 items-center gap-2 text-sm text-gray-900">
@@ -536,7 +626,11 @@ function Formulario({
       {excluindo && registro ? (
         <ConfirmacaoDialog
           titulo={semTarefa ? "Excluir o Rateio sem Tarefa" : "Excluir a Regra de Rateio"}
-          descricao={`Excluir ${semTarefa ? "o Rateio sem Tarefa" : "a Regra de Rateio"} ${nome || r?.nome}? A regra usada em apurações não se exclui: encerre a vigência.`}
+          descricao={
+            fonte
+              ? fonte.textos.exclusao(nome || r?.nome || "", registro)
+              : `Excluir ${semTarefa ? "o Rateio sem Tarefa" : "a Regra de Rateio"} ${nome || r?.nome}? A regra usada em apurações não se exclui: encerre a vigência.`
+          }
           pendente={apagar.isPending}
           onConfirmar={() => apagar.mutate(undefined, { onSettled: () => setExcluindo(false) })}
           onFechar={() => setExcluindo(false)}

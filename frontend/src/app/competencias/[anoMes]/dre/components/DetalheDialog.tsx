@@ -39,8 +39,9 @@ const fatorTexto = (f: string) => (f === "-1" ? "sinal trocado" : `× ${Number(f
 /**
  * As linhas de Receita Bruta e Líquida de Frete, de Montagem e Complementar (23/11/2026, pedidos do Adão): a parte da receita prévia
  * mostra no extrato a tabela dos itens importados (os valores e, nos serviços, o andamento), no lugar do botão da memória de cálculo.
+ * Também as de Serviços (07/12/2026: as receitas de montagem e complementar agrupadas).
  */
-const RECEITAS_COM_A_MEMORIA = new Set(["RBF", "RLF", "RBM", "RLM", "RBC", "RLC"]);
+const RECEITAS_COM_A_MEMORIA = new Set(["RBF", "RLF", "RBM", "RLM", "RBC", "RLC", "RBS", "RLS"]);
 export const mostraAMemoria = (linha: string) => RECEITAS_COM_A_MEMORIA.has(linha.split(".")[1] ?? "");
 
 function Bloco({
@@ -223,7 +224,8 @@ export function DetalheDialog({ anoMes, linha, visao, onFechar, rotuloMes, nota 
   const fecha = data?.somaOrigens !== null && data?.somaOrigens !== undefined && Math.abs(Number(data.somaOrigens) - Number(data.valor ?? 0)) <= 0.05;
 
   if (documentos) {
-    return <BalanceteDialog anoMes={anoMes} linha={linha} visao={visao} lancamento={documentos} rotuloMes={rotuloMes} onVoltar={() => setDocumentos(null)} />;
+    // Num extrato agrupado (07/12/2026: o CS e as receitas de serviços), o Balancete e o Contestar são os da linha de origem do lançamento.
+    return <BalanceteDialog anoMes={anoMes} linha={documentos.linha ?? linha} visao={visao} lancamento={documentos} rotuloMes={rotuloMes} onVoltar={() => setDocumentos(null)} />;
   }
   if (memoria) {
     return <MemoriaCalculoDialog anoMes={anoMes} unidade={memoria.unidade} natureza={memoria.natureza} obra={memoria.obra} onFechar={() => setMemoria(null)} />;

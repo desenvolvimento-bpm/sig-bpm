@@ -288,7 +288,8 @@ export function PerfilDialog({ opcoes, editando, onFechar }: Props) {
               recortes valem por cima: com recorte por departamento (ou por centro de custo), o Fechamento Mensal não mostra Classificação,
               Lançamentos, Prévias › Receita, Totais › Rateios, Prévias › Estoque e Conferência, nem o Controle de Usuários mostra a Auditoria (essas telas e abas mostram lançamentos de
               todos os departamentos); com recorte por setor, o Fechamento Mensal mostra só Competências, Importações e Listas. O Realizado por
-              Obra não tem recorte: com Ler, o usuário vê a tela inteira, qualquer que seja o recorte.
+              Obra não tem recorte: com Ler, o usuário vê a tela inteira, qualquer que seja o recorte. A tela Resultados dos Resultados
+              Empresariais não tem abas aqui: com Ler, todas as abas aparecem, e o recorte vale nos extratos das movimentações.
             </li>
           </ul>
         </div>

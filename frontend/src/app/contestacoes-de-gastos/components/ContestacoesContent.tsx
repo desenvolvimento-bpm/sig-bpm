@@ -204,7 +204,8 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
               total que muda de centro e/ou de conta, competência por competência. A contestação é uma só: a coluna Competência mostra da primeira à
               última, o Valor é o total, e “Ver Movimentos”, no menu da coluna Ações, lista cada um (a emissão, o
               histórico e o valor), com a correção dele. Com o ID do movimento no RM (a coluna ID do Balancete (Lista)), o botão Itens abre os itens da
-              requisição ou da nota fiscal dele (as abas Requisições (Lista) e Notas Fiscais (Lista) importadas).
+              requisição ou da nota fiscal dele (as abas Requisições (Lista) e Notas Fiscais (Lista) importadas), e o “Exportar”, no canto de baixo dele, à
+              direita, baixa esses itens em Excel.
             </li>
             <li>
               Para contestar só alguns itens de um movimento: no balancete da conta, o botão Itens abre os itens da requisição ou da nota fiscal; marque

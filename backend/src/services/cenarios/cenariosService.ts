@@ -11,13 +11,14 @@ import { caminhoDoArquivo, diretorioUploads } from "../importacoes/arquivosImpor
 import { INDICADORES_DAS_LISTAS } from "../relatorios/catalogoIndicadores.js";
 import { carregarNomesDoSistema, nomesAntigos } from "../relatorios/indicadoresDoSistema.js";
 import { basesDoConsolidado, COD } from "../relatorios/basesResultados.js";
+import { basesDosServicos } from "../relatorios/custosDeServicosAgrupados.js";
 import { codigosDaUnidade, estrutura, montar } from "../relatorios/resultadosService.js";
 import { montarDepartamentos } from "../relatorios/departamentosDaDRE.js";
 import { estrutura as estruturaDRE } from "../dre/dreService.js";
 import { contasDaUnidade, ErroEdicao, gravarValores, linhasDaUnidade, linhasDoConsolidado, recalcular, UNIDADES, type Alteracao } from "./edicaoCenario.js";
 import { indicadoresService } from "../relatorios/indicadoresService.js";
 import { calcularCenario, rotuloDaComparacao, rotuloDoComparado, type CalculoDoCenario } from "./indicadoresDoCenario.js";
-import { montarCustosOperacionais, serieDoCenario } from "../relatorios/custosOperacionais.js";
+import { montarCustosOperacionais, rotuloDaMedia, serieDoCenario } from "../relatorios/custosOperacionais.js";
 import {
   ABA_CONSOLIDADO,
   abaDaPlanilha,
@@ -190,13 +191,15 @@ import { ROTULO_DO_TIPO, TIPOS_DO_COLABORADOR, type TipoDoColaborador } from "..
 import { assinaturaDasRegras, avisosDosRateios, bloqueioPorRateios, mesesDoAno, percentuaisPelasRegras, regrasDeRateio, type RegraDoMes } from "../volumes/vigenciaDosRateios.js";
 import {
   abaDasRegras,
-  excluirConjuntoFixo,
-  excluirRegraParametrica,
-  gravarConjuntoFixo,
-  gravarRegraParametrica,
+  excluirRegra,
+  gravarRegra,
+  lerRegra,
   RegraDoCenarioError,
+  regraDoBalde,
   regrasDoCenario as regrasDeRateioDoCenario,
+  regrasParaOsCentros,
 } from "./regrasDoCenario.js";
+import { semEfeitoNaDRE } from "../rateios/regrasDeRateio.js";
 import { comNomesDosIndicadores, indicadoresParaReferencias, nomeDaReferencia, referenciaDoNome } from "../relatorios/referenciasDosIndicadores.js";
 
 /**
@@ -326,6 +329,12 @@ function exigirEditavel(c: { nome: string; marcacao: MarcacaoCenario | null; ver
 }
 
 /** O cenário, se o usuário o alcança; o particular de outro usuário é "não encontrado". */
+/** O exercício da referência realizada do cenário (Configurações / Referência); null sem ela ou com a referência de outro cenário. */
+const anoDaReferencia = (c: { referenciaDetalhe: unknown }) => {
+  const d = c.referenciaDetalhe as { tipo?: string; ano?: number } | null;
+  return d?.tipo === "REALIZADO" && typeof d.ano === "number" ? d.ano : null;
+};
+
 async function obterOuFalhar(id: string, usuario: Usuario) {
   const c = await getPrismaClient().cenario.findUnique({ where: { id } });
   if (!c || !alcanca(c, usuario)) throw new CenarioError(404, "Cenário não encontrado.");
@@ -1445,7 +1454,8 @@ export type DadosDaLinhaDoQuadro = { unidadeNegocioId: string; vinculo: TipoDoCo
 const INCLUIR_DO_QUADRO = {
   unidadeNegocio: { select: { nome: true } },
   funcao: { select: { nome: true } },
-  centroCusto: { select: { codigoRM: true, nomeRM: true, origemId: true } },
+  // O departamento do centro na cópia do cenário (02/12/2026, pedido do Adão: a coluna Departamento da aba Quadro de Lotação).
+  centroCusto: { select: { codigoRM: true, nomeRM: true, origemId: true, departamento: true } },
   meses: true,
 } satisfies Prisma.CenarioLotacaoInclude;
 const rotuloDoCentro = (c: { codigoRM: string | null; nomeRM: string }) => `${c.codigoRM ? `${c.codigoRM} - ` : ""}${c.nomeRM}`;
@@ -1460,7 +1470,7 @@ async function cadastrosDoQuadro(cenarioId: string) {
   const prisma = getPrismaClient();
   const [grupos, unidades, funcoes, centros] = await Promise.all([
     gruposDoCenario(cenarioId),
-    prisma.cenarioUnidade.findMany({ where: { cenarioId }, orderBy: [{ ordem: "asc" }, { unidadeNegocio: { codigo: "asc" } }], select: { unidadeNegocioId: true, nome: true, ativo: true } }),
+    prisma.cenarioUnidade.findMany({ where: { cenarioId, unidadeNegocioId: { not: null } }, orderBy: [{ ordem: "asc" }, { unidadeNegocio: { codigo: "asc" } }], select: { unidadeNegocioId: true, nome: true, ativo: true } }),
     prisma.colaboradorFuncao.findMany({ where: { ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.cenarioCentroCusto.findMany({ where: { cenarioId }, orderBy: [{ codigoRM: { sort: "asc", nulls: "last" } }, { nomeRM: "asc" }], select: { id: true, origemId: true, codigoRM: true, nomeRM: true, ativo: true } }),
   ]);
@@ -1979,6 +1989,9 @@ export const cenariosService = {
     const periodos = { mes: [cen.doMes(ate), comp.doMes(ate)] as [Valor, Valor], acumulado: [cen.acumulado, comp.acumulado] as [Valor, Valor] };
     const quadros = await quadrosDoPainel();
     const serie = Array.from({ length: ate }, (_, k) => ({ rotulo: MESES[k], realizado: cen.doMes(k + 1), orcado: comp.doMes(k + 1) }));
+    // A unidade de cada indicador (02/12/2026: os termos da Metodologia, no modal do card).
+    const unidades = new Map([...(doComparado?.indicadores ?? []), ...doCenario.indicadores].map((i) => [i.indicador.nome, i.indicador.unidade]));
+    const unidadeDe = (n: string) => unidades.get(n) ?? null;
     return {
       ano: c.ano,
       ate,
@@ -1990,8 +2003,8 @@ export const cenariosService = {
       comparado: comparadoDaResposta(comparado),
       abas: [
         // Os itens do cadastro do Painel de Bordo (17/10/2026).
-        { chave: "resultados", titulo: "Resultados", quadros: montarPainel(quadros.resultados, periodos, serie) },
-        { chave: "performance", titulo: "Performance", quadros: montarPainel(quadros.performance, periodos, serie) },
+        { chave: "resultados", titulo: "Resultados", quadros: montarPainel(quadros.resultados, periodos, serie, [], unidadeDe) },
+        { chave: "performance", titulo: "Performance", quadros: montarPainel(quadros.performance, periodos, serie, [], unidadeDe) },
       ],
     };
   },
@@ -2980,20 +2993,23 @@ export const cenariosService = {
   },
 
   /**
-   * A aba Custos Operacionais da tela Resultados (26/11/2026, pedido do Adão; sintéticos e analíticos), como a de Resultados
-   * Empresariais (custosOperacionais.ts): os custos de produção e de serviços do cenário em R$/dia e em R$/m³ (a Demanda do
-   * cenário), com a média de cada trimestre e a Média Mensal dos 12 meses e, com um cenário comparado, a Média Mensal dele
-   * (os 12 meses dele), para a Diferença e o Atingimento.
+   * A aba Custos Operacionais do Painel de Bordo (26/11/2026, pedido do Adão; sintéticos e analíticos; de início, na tela Resultados
+   * — 02/12/2026: no Painel de Bordo, depois de Indicadores), como a de Resultados Empresariais (custosOperacionais.ts): os custos
+   * de produção e de serviços do cenário em R$/dia e em R$/m³ (a Demanda do cenário), com a média de cada trimestre e a Média
+   * Mensal de janeiro até o Período do painel (`ate`; sem ele, os 12 meses) e, com um cenário comparado, a Média Mensal dele nos
+   * mesmos meses (a Média Orçada, Prevista… pela marcação dele), para a Diferença e o Atingimento.
    */
-  async custosOperacionais(id: string, usuario: Usuario = SISTEMA) {
+  async custosOperacionais(id: string, usuario: Usuario = SISTEMA, ate = 12) {
     const c = await obterOuFalhar(id, usuario);
     const comparado = await comparadoDe(c);
     const [serie, doComparado] = await Promise.all([serieDoCenario(id), comparado ? serieDoCenario(comparado.id) : null]);
     return {
       ano: c.ano,
-      ate: 12,
-      comparado: comparado ? { rotulo: rotuloDaComparacao({ cenarioId: comparado.id }, comparado), nome: comparado.nome } : null,
-      ...montarCustosOperacionais(c.ano, 12, serie, doComparado ? { serie: doComparado, meses: Array.from({ length: 12 }, (_, k) => k) } : null),
+      ate,
+      comparado: comparado
+        ? { rotulo: rotuloDaComparacao({ cenarioId: comparado.id }, comparado), nome: comparado.nome, marcacao: comparado.marcacao, rotuloDaMedia: rotuloDaMedia(comparado.marcacao) }
+        : null,
+      ...montarCustosOperacionais(c.ano, ate, serie, doComparado ? { serie: doComparado, meses: Array.from({ length: ate }, (_, k) => k) } : null),
     };
   },
 
@@ -3053,9 +3069,10 @@ export const cenariosService = {
         : analitico
           ? comparadoDaResposta(comparado)
           : {
-              // O rótulo é o do comparado (pela marcação dele, ou COMPARADO TOTAL/AA, com o exercício dele; pedido do Adão, 22/11 e
-              // 23/11/2026); a dica diz de onde vem.
+              // O rótulo (02/12/2026, pedido do Adão): RITMO REALIZADO/AA, com o exercício da referência realizada (sem ela, o do
+              // comparado), porque os valores são a Média de Referência, e não o comparado; a dica diz de onde vem.
               ...comparadoDaResposta(comparado)!,
+              rotulo: `RITMO REALIZADO/${String(anoDaReferencia(c) ?? comparado.ano).slice(2)}`,
               dica: `A Média de Referência de cada conta do grupo × 12 (Configurações / Referência), no lugar do cenário comparado (${comparado.nome}), que é sintético e não tem centros de custo.`,
             };
     return {
@@ -3070,6 +3087,9 @@ export const cenariosService = {
       comparadoSemCentros: comparado && !totais ? { nome: comparado.nome, ano: comparado.ano } : null,
       // Os valores do grupo com os reajustes da DRE (22/11/2026): a tela avisa.
       reajustado: d.reajustado,
+      // As bases do Consolidado do cenário (e do comparado analítico) para o CS agrupado (03/12/2026, pedido do Adão:
+      // custosDeServicosAgrupados.ts): a tabela do grupo não tem as receitas de montagem e complementar nem a montagem.
+      basesDosServicos: basesDosServicos(d.consolidado.valores, d.consolidado.comValor, doComparado?.consolidado ?? null),
       // Sem as seções (os volumes), como os centros de Resultados Empresariais.
       linhas: montar(linhas, "centros", d.consolidado.comValor, d.valores, d.consolidado.valores, ACESSO_TOTAL, totais ? new Set(totais.keys()) : undefined)
         .filter((l) => l.tipo !== "SECAO")
@@ -3677,6 +3697,8 @@ export const cenariosService = {
         centro: rotuloDoCentro(l.centroCusto),
         // Só o nome (21/11/2026, pedido do Adão: a coluna Centro de Custo da tabela, sem o código RM).
         nomeDoCentro: l.centroCusto.nomeRM,
+        // O departamento do centro, o da cópia do cenário (02/12/2026, pedido do Adão: a coluna Departamento, antes do Centro de Custo).
+        departamento: l.centroCusto.departamento,
         // O grupo do centro (null: fora dos grupos do cenário; a linha não conta).
         grupo: cad.grupoDoCentro.get(l.centroCustoId)?.grupo ?? null,
         // Os Benefícios de cada mês (21/11/2026): o valor e os Benefícios Padrão aplicados (ou o valor digitado na importação).
@@ -4385,10 +4407,10 @@ export const cenariosService = {
           // A unidade e o centro pelas cópias do cenário (20/11/2026, Cadastros por cenário).
           (async () => {
             const [unidades, centros] = await Promise.all([
-              getPrismaClient().cenarioUnidade.findMany({ where: { cenarioId: id }, select: { unidadeNegocioId: true, nome: true, unidadeNegocio: { select: { codigo: true } } } }),
+              getPrismaClient().cenarioUnidade.findMany({ where: { cenarioId: id, unidadeNegocioId: { not: null } }, select: { unidadeNegocioId: true, nome: true, unidadeNegocio: { select: { codigo: true } } } }),
               getPrismaClient().cenarioCentroCusto.findMany({ where: { cenarioId: id }, select: { id: true, codigoRM: true, nomeRM: true, ativo: true } }),
             ]);
-            return resolvedorDeColaboradores(getPrismaClient(), { unidades: unidades.map((u) => ({ id: u.unidadeNegocioId, codigo: u.unidadeNegocio.codigo, nome: u.nome })), centros });
+            return resolvedorDeColaboradores(getPrismaClient(), { unidades: unidades.flatMap((u) => (u.unidadeNegocioId && u.unidadeNegocio ? [{ id: u.unidadeNegocioId, codigo: u.unidadeNegocio.codigo, nome: u.nome }] : [])), centros });
           })(),
           cadastrosDoQuadro(id),
           getPrismaClient().cenarioLotacao.findMany({
@@ -5244,12 +5266,51 @@ export const cenariosService = {
     });
     return {
       editavel: !c.marcacao && !c.versaoSalvaEm,
-      unidades: us.map((u) => ({ id: u.id, codigo: u.unidadeNegocio.codigo, nome: u.nome, nomeNosCadastros: u.unidadeNegocio.nome, ordem: u.ordem, ativo: u.ativo })),
+      // A unidade incluída só no cenário (02/12/2026): sem código e sem o nome nos Cadastros Gerais.
+      unidades: us.map((u) => ({
+        id: u.id,
+        codigo: u.unidadeNegocio?.codigo ?? null,
+        nome: u.nome,
+        nomeNosCadastros: u.unidadeNegocio?.nome ?? null,
+        ordem: u.ordem,
+        ativo: u.ativo,
+        doCenario: !u.unidadeNegocioId,
+      })),
     };
   },
 
-  /** Grava uma unidade da cópia do cenário: o nome (único no cenário), a ordem e a situação. */
-  async gravarUnidadeDoCenario(id: string, unidadeId: string, dados: { nome: string; ordem: number; ativo: boolean }, usuario: Usuario) {
+  /**
+   * Inclui (sem `unidadeId`; 02/12/2026, pedido do Adão: o botão Nova Unidade) ou altera uma unidade da cópia do cenário: o nome
+   * (único no cenário), a ordem (sem ela, na inclusão, a última posição) e a situação. A incluída vale só no cenário: sem a
+   * unidade dos Cadastros Gerais, fica fora da DRE e das listas dos outros cadastros do cenário.
+   */
+  async gravarUnidadeDoCenario(id: string, unidadeId: string | null, dados: { nome: string; ordem: number | null; ativo: boolean }, usuario: Usuario) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirQuemCriou(c, usuario);
+    exigirAnalitico(c);
+    exigirEditavel(c);
+    const prisma = getPrismaClient();
+    const antes = unidadeId ? await prisma.cenarioUnidade.findFirst({ where: { id: unidadeId, cenarioId: id } }) : null;
+    if (unidadeId && !antes) throw new CenarioError(404, "Unidade não encontrada no cenário.");
+    const nome = dados.nome.trim();
+    if (!nome) throw new CenarioError(400, "Dê um nome à unidade.");
+    const mesmoNome = await prisma.cenarioUnidade.findFirst({ where: { cenarioId: id, ...(unidadeId ? { id: { not: unidadeId } } : {}), nome: { equals: nome, mode: "insensitive" } } });
+    if (mesmoNome) throw new CenarioError(409, `Já há a unidade ${mesmoNome.nome} no cenário.`);
+    if (antes) {
+      await prisma.cenarioUnidade.update({ where: { id: antes.id }, data: { nome, ativo: dados.ativo, ...(dados.ordem !== null ? { ordem: dados.ordem } : {}) } });
+      await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "ALTERACAO", entidade: "cenario_unidade", entidadeId: antes.id, antes, depois: dados, metadados: { cenario: c.nome } });
+    } else {
+      const ultima = await prisma.cenarioUnidade.aggregate({ where: { cenarioId: id }, _max: { ordem: true } });
+      const criada = await prisma.cenarioUnidade.create({
+        data: { cenarioId: id, unidadeNegocioId: null, nome, ordem: dados.ordem ?? (ultima._max.ordem ?? 0) + 1, ativo: dados.ativo },
+      });
+      await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "CRIACAO", entidade: "cenario_unidade", entidadeId: criada.id, depois: criada, metadados: { cenario: c.nome } });
+    }
+    return this.unidadesDoCenario(id, usuario);
+  },
+
+  /** Exclui uma unidade incluída só no cenário (02/12/2026); as copiadas dos Cadastros Gerais não se excluem (inative-as). */
+  async excluirUnidadeDoCenario(id: string, unidadeId: string, usuario: Usuario) {
     const c = await obterOuFalhar(id, usuario);
     exigirQuemCriou(c, usuario);
     exigirAnalitico(c);
@@ -5257,12 +5318,9 @@ export const cenariosService = {
     const prisma = getPrismaClient();
     const antes = await prisma.cenarioUnidade.findFirst({ where: { id: unidadeId, cenarioId: id } });
     if (!antes) throw new CenarioError(404, "Unidade não encontrada no cenário.");
-    const nome = dados.nome.trim();
-    if (!nome) throw new CenarioError(400, "Dê um nome à unidade.");
-    const mesmoNome = await prisma.cenarioUnidade.findFirst({ where: { cenarioId: id, id: { not: unidadeId }, nome: { equals: nome, mode: "insensitive" } } });
-    if (mesmoNome) throw new CenarioError(409, `Já há a unidade ${mesmoNome.nome} no cenário.`);
-    await prisma.cenarioUnidade.update({ where: { id: unidadeId }, data: { nome, ordem: dados.ordem, ativo: dados.ativo } });
-    await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "ALTERACAO", entidade: "cenario_unidade", entidadeId: unidadeId, antes, depois: dados, metadados: { cenario: c.nome } });
+    if (antes.unidadeNegocioId) throw new CenarioError(409, "A unidade veio dos Cadastros Gerais: não se exclui do cenário (desmarque Ativa para tirá-la de uso).");
+    await prisma.cenarioUnidade.delete({ where: { id: antes.id } });
+    await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "EXCLUSAO", entidade: "cenario_unidade", entidadeId: antes.id, antes, metadados: { cenario: c.nome } });
     return this.unidadesDoCenario(id, usuario);
   },
 
@@ -5274,13 +5332,15 @@ export const cenariosService = {
     const c = await obterOuFalhar(id, usuario);
     exigirAnalitico(c);
     const prisma = getPrismaClient();
-    const [centros, unidades, linhas, deps] = await Promise.all([
+    const [centros, unidades, linhas, deps, regras] = await Promise.all([
       prisma.cenarioCentroCusto.findMany({ where: { cenarioId: id }, orderBy: [{ codigoRM: { sort: "asc", nulls: "last" } }, { nomeRM: "asc" }] }),
-      prisma.cenarioUnidade.findMany({ where: { cenarioId: id }, include: { unidadeNegocio: { select: { codigo: true } } }, orderBy: [{ ordem: "asc" }, { unidadeNegocio: { codigo: "asc" } }] }),
+      prisma.cenarioUnidade.findMany({ where: { cenarioId: id, unidadeNegocioId: { not: null } }, include: { unidadeNegocio: { select: { codigo: true } } }, orderBy: [{ ordem: "asc" }, { unidadeNegocio: { codigo: "asc" } }] }),
       prisma.cenarioLotacao.groupBy({ by: ["centroCustoId"], where: { cenarioId: id }, _count: { _all: true } }),
       departamentosDosCentros(prisma),
+      regrasParaOsCentros(prisma, id),
     ]);
     const nomeDaUnidade = new Map(unidades.map((u) => [u.unidadeNegocioId, u.nome]));
+    const nomeDaRegra = new Map(regras.map((r) => [r.id, r.nome]));
     const doQuadro = new Map(linhas.map((l) => [l.centroCustoId, l._count._all]));
     const departamentos = [...new Set([...deps.keys(), ...centros.flatMap((x) => (x.departamento ? [x.departamento] : []))])].sort((a, b) => a.localeCompare(b, "pt-BR"));
     return {
@@ -5296,6 +5356,9 @@ export const cenariosService = {
         departamento: x.departamento,
         atribuicao: x.atribuicao,
         balde: x.balde,
+        /** A Regra de Rateio do centro no cenário (03/12/2026, Etapa 3 da reformulação dos rateios): o balde é o dela. */
+        regraId: x.cenarioRateioId,
+        regra: x.cenarioRateioId ? (nomeDaRegra.get(x.cenarioRateioId) ?? null) : null,
         unidadeNegocioId: x.unidadeNegocioId,
         unidade: x.unidadeNegocioId ? (nomeDaUnidade.get(x.unidadeNegocioId) ?? null) : null,
         ativo: x.ativo,
@@ -5306,6 +5369,8 @@ export const cenariosService = {
       opcoes: {
         departamentos,
         baldes: BALDES.map(([valor, rotulo]) => ({ valor, rotulo })),
+        // As regras do cenário com destino na DRE (03/12/2026): a lista de escolha usa as ativas.
+        regras: regras.filter((r) => r.balde).map((r) => ({ valor: r.id, rotulo: r.nome, balde: r.balde, ativo: r.ativo })),
         unidades: unidades.map((u) => ({ id: u.unidadeNegocioId, nome: u.nome })),
       },
     };
@@ -5326,7 +5391,10 @@ export const cenariosService = {
       nomeControladoria: string | null;
       departamento: string | null;
       atribuicao: "DIRETA" | "INDIRETA" | null;
-      balde: string | null;
+      /** O balde (a tela de antes); com `regraId`, o da regra. */
+      balde?: string | null;
+      /** A Regra de Rateio do cenário (03/12/2026); nula, o centro fica sem regra e sem balde. */
+      regraId?: string | null;
       unidadeNegocioId: string | null;
       ativo: boolean;
     },
@@ -5348,7 +5416,25 @@ export const cenariosService = {
     }
     const nomeRM = dados.nomeRM.trim();
     if (!nomeRM) throw new CenarioError(400, "Dê o nome do centro de custo (o nome no RM).");
-    if (dados.balde && !BALDES.some(([b]) => b === dados.balde)) throw new CenarioError(400, `Rateio ${dados.balde} desconhecido.`);
+    // A Regra de Rateio do centro (03/12/2026, Etapa 3 da reformulação dos rateios): uma das regras do cenário com destino na DRE, e o
+    // balde é o dela. Sem a regra no corpo (a tela de antes), o balde do corpo; a regra fica a de antes, se o balde não mudou, ou a
+    // do balde (regraDoBalde).
+    let regraDoCentro: { id: string | null; balde: string | null };
+    if (dados.regraId !== undefined) {
+      const r = dados.regraId ? await prisma.cenarioRateio.findFirst({ where: { id: dados.regraId, cenarioId: id } }) : null;
+      if (dados.regraId && !r) throw new CenarioError(400, "Regra de Rateio inexistente no cenário.");
+      if (r && !r.ativo && r.id !== atual?.cenarioRateioId) throw new CenarioError(400, `A Regra de Rateio ${r.nome} está inativa: escolha outra.`);
+      const sem = r ? semEfeitoNaDRE({ escopo: "GERAL", balde: r.balde }) : null;
+      if (r && sem) throw new CenarioError(400, `${r.nome}: ${sem}`);
+      regraDoCentro = { id: r?.id ?? null, balde: r?.balde ?? null };
+    } else {
+      const balde = dados.balde ?? null;
+      if (balde && !BALDES.some(([b]) => b === balde)) throw new CenarioError(400, `Rateio ${balde} desconhecido.`);
+      regraDoCentro = {
+        id: atual?.cenarioRateioId && atual.balde === balde ? atual.cenarioRateioId : (regraDoBalde(await regrasParaOsCentros(prisma, id), balde)?.id ?? null),
+        balde,
+      };
+    }
     if (dados.unidadeNegocioId && !(await prisma.cenarioUnidade.findFirst({ where: { cenarioId: id, unidadeNegocioId: dados.unidadeNegocioId } }))) {
       throw new CenarioError(400, "A unidade dedicada não é uma das unidades do cenário.");
     }
@@ -5367,7 +5453,8 @@ export const cenariosService = {
       departamentoSigla: siglaDoDepartamento,
       atribuicao: dados.atribuicao,
       atribuicaoSigla: dados.atribuicao ? dados.atribuicao.slice(0, 3) : null,
-      balde: (dados.balde as Prisma.CenarioCentroCustoCreateInput["balde"]) ?? null,
+      balde: regraDoCentro.balde as Prisma.CenarioCentroCustoCreateInput["balde"],
+      cenarioRateioId: regraDoCentro.id,
       unidadeNegocioId: dados.unidadeNegocioId,
       ativo: dados.ativo,
     };
@@ -5476,7 +5563,7 @@ export const cenariosService = {
       },
       { timeout: 120_000 },
     );
-    if (trazidos.unidades.length || trazidos.centros.length || trazidos.departamentos.length || trazidos.redistribuicoes.length || trazidos.regras.length) {
+    if (trazidos.unidades.length || trazidos.centros.length || trazidos.departamentos.length || trazidos.redistribuicoes.length || trazidos.regras.length || trazidos.conflitos.length) {
       const partes = [
         trazidos.unidades.length ? `${trazidos.unidades.length} ${trazidos.unidades.length === 1 ? "unidade" : "unidades"}` : "",
         trazidos.departamentos.length ? `${trazidos.departamentos.length} ${trazidos.departamentos.length === 1 ? "departamento" : "departamentos"}` : "",
@@ -5484,7 +5571,9 @@ export const cenariosService = {
         trazidos.redistribuicoes.length ? `${trazidos.redistribuicoes.length} ${trazidos.redistribuicoes.length === 1 ? "redistribuição de gastos" : "redistribuições de gastos"}` : "",
         trazidos.regras.length ? `${trazidos.regras.length} ${trazidos.regras.length === 1 ? "regra de rateio" : "regras de rateio"}` : "",
       ].filter(Boolean);
-      await this.registrarCadastroNoHistorico(id, usuario, `Cadastros do cenário (Configurações): ${partes.join(" e ")} dos Cadastros Gerais`);
+      // As regras de chave que não vieram (03/12/2026: a vigência sobreposta à de outra regra da chave no cenário), com o motivo.
+      const trazido = partes.length ? `${partes.join(" e ")} dos Cadastros Gerais` : "nada novo dos Cadastros Gerais";
+      await this.registrarCadastroNoHistorico(id, usuario, `Cadastros do cenário (Configurações): ${trazido}${trazidos.conflitos.length ? `. ${trazidos.conflitos.join(" ")}` : ""}`);
       await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "ALTERACAO", entidade: "cenario", entidadeId: id, metadados: { cenario: c.nome, trazerNovos: trazidos } });
     }
     return trazidos;
@@ -5648,60 +5737,63 @@ export const cenariosService = {
   },
 
   // Cadastros por cenário (21/11/2026, pedido do Adão): a aba Regras de Rateio das Configurações dos analíticos, depois de Centros
-  // de Custo (regrasDoCenario.ts): a cópia das regras de Cadastros Gerais com que o cenário calcula os rateios. Edita como as
-  // outras cópias (a Edição das Configurações, com o cenário em aberto); cada mudança fica pendente do Recalcular da DRE
-  // do cenário e fica no Histórico (aba Alterações).
+  // de Custo (regrasDoCenario.ts): a cópia das Regras de Rateio dos Cadastros Gerais com que o cenário calcula os rateios — desde
+  // 03/12/2026 (Etapa 3 da reformulação dos rateios), no modelo das Regras de Rateio unificadas, editada pelo mesmo modal da aba dos
+  // Cadastros Gerais. Edita como as outras cópias (a Edição das Configurações, com o cenário em aberto); cada mudança fica pendente
+  // do Recalcular da DRE do cenário e fica no Histórico (aba Alterações).
 
-  /** A aba Regras de Rateio: as regras da cópia, os conjuntos fixos, as opções do Novo Rateio e os avisos do exercício. */
+  /** A aba Regras de Rateio: as regras do cenário, as listas do modal e os avisos do exercício. */
   async regrasDoCenarioAba(id: string, usuario: Usuario = SISTEMA) {
     const c = await obterOuFalhar(id, usuario);
     exigirAnalitico(c);
     return { editavel: !c.marcacao && !c.versaoSalvaEm, ...(await abaDasRegras(getPrismaClient(), id, c.ano)) };
   },
 
-  /** Grava uma mudança nas regras do cenário (`mudar`, na transação) e recalcula a DRE, com o registro no Histórico. */
-  async mudarRegrasDoCenario(id: string, usuario: Usuario, mudar: (tx: Prisma.TransactionClient) => Promise<string>) {
+  /** Uma regra do cenário para o modal (o formato da aba dos Cadastros Gerais). */
+  async regraDoCenario(id: string, regraId: string, usuario: Usuario = SISTEMA) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirAnalitico(c);
+    const r = await lerRegra(getPrismaClient(), id, regraId);
+    if (!r) throw new CenarioError(404, "Regra não encontrada no cenário.");
+    return r;
+  },
+
+  /**
+   * Grava uma mudança nas regras do cenário (`mudar`, na transação), pendente do Recalcular, com o registro no Histórico. Quando
+   * centros mudam de balde com a regra (`centros`), os grupos mudam: as linhas calculadas das premissas se refazem, como na
+   * gravação de um centro.
+   */
+  async mudarRegrasDoCenario(id: string, usuario: Usuario, mudar: (tx: Prisma.TransactionClient) => Promise<{ id: string; descricao: string; centros?: number }>) {
     const c = await obterOuFalhar(id, usuario);
     exigirQuemCriou(c, usuario);
     exigirAnalitico(c);
     exigirEditavel(c);
-    const descricao = await daRegra(() =>
+    const feito = await daRegra(() =>
       getPrismaClient().$transaction(
         async (tx) => {
           const d = await mudar(tx);
-          await alteradoSemRecalcular(tx, id, "configuracoes", false);
+          await alteradoSemRecalcular(tx, id, "configuracoes", (d.centros ?? 0) > 0);
           return d;
         },
         { timeout: 120_000 },
       ),
     );
-    await this.registrarCadastroNoHistorico(id, usuario, descricao);
-    await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "ALTERACAO", entidade: "cenario_regra_rateio", entidadeId: id, metadados: { cenario: c.nome, regras: descricao } });
-    return this.regrasDoCenarioAba(id, usuario);
+    await this.registrarCadastroNoHistorico(id, usuario, feito.descricao);
+    await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "ALTERACAO", entidade: "cenario_regra_rateio", entidadeId: feito.id, metadados: { cenario: c.nome, cenarioId: id, regras: feito.descricao } });
+    return { id: feito.id };
   },
 
-  /** Inclui (regraId nulo) ou altera uma regra paramétrica do cenário. */
-  async gravarRegraDoCenario(id: string, regraId: string | null, dados: { rotulo: string; chave: string; origemDoVolume: string; inicio: string; fim: string | null }, usuario: Usuario) {
-    return this.mudarRegrasDoCenario(id, usuario, (tx) => gravarRegraParametrica(tx, id, regraId, dados));
+  /**
+   * Inclui (regraId nulo) ou altera uma regra do cenário: o corpo do modal da aba dos Cadastros Gerais ({ nome, tipo, resultado,
+   * vigenciaInicio, vigenciaFim, ativo, parametrico, fixo }).
+   */
+  async gravarRegraDoCenario(id: string, regraId: string | null, dados: Record<string, unknown>, usuario: Usuario) {
+    return this.mudarRegrasDoCenario(id, usuario, (tx) => gravarRegra(tx, id, regraId, dados));
   },
 
-  /** Exclui uma regra paramétrica do cenário. */
+  /** Exclui uma regra do cenário (a em uso por centros do cenário fica). */
   async excluirRegraDoCenario(id: string, regraId: string, usuario: Usuario) {
-    return this.mudarRegrasDoCenario(id, usuario, (tx) => excluirRegraParametrica(tx, id, regraId));
-  },
-
-  /** Grava um conjunto de percentuais fixos do cenário (novo, ou o de inicioAnterior). */
-  async gravarFixosDoCenario(
-    id: string,
-    dados: { chave: string; inicioAnterior: string | null; inicio: string; fim: string | null; percentuais: Record<string, number>; rotulo: string | null },
-    usuario: Usuario,
-  ) {
-    return this.mudarRegrasDoCenario(id, usuario, (tx) => gravarConjuntoFixo(tx, id, dados));
-  },
-
-  /** Exclui um conjunto de percentuais fixos do cenário. */
-  async excluirFixosDoCenario(id: string, chave: string, inicio: string, usuario: Usuario) {
-    return this.mudarRegrasDoCenario(id, usuario, (tx) => excluirConjuntoFixo(tx, id, chave, inicio));
+    return this.mudarRegrasDoCenario(id, usuario, (tx) => excluirRegra(tx, id, regraId));
   },
 
   // Cadastros por cenário, etapa 2 (20/11/2026): as abas Departamentos e Redistribuições de Gastos das Configurações dos
@@ -5714,7 +5806,7 @@ export const cenariosService = {
     const prisma = getPrismaClient();
     const [ds, unidades, grupos, usos] = await Promise.all([
       prisma.cenarioDepartamento.findMany({ where: { cenarioId: id }, orderBy: [{ ordem: "asc" }, { nome: "asc" }] }),
-      prisma.cenarioUnidade.findMany({ where: { cenarioId: id }, include: { unidadeNegocio: { select: { codigo: true } } }, orderBy: [{ ordem: "asc" }, { unidadeNegocio: { codigo: "asc" } }] }),
+      prisma.cenarioUnidade.findMany({ where: { cenarioId: id, unidadeNegocioId: { not: null } }, include: { unidadeNegocio: { select: { codigo: true } } }, orderBy: [{ ordem: "asc" }, { unidadeNegocio: { codigo: "asc" } }] }),
       gruposDaDREParaDepartamentos(),
       prisma.cenarioRedistribuicao.groupBy({ by: ["departamentoId"], where: { cenarioId: id, departamentoId: { not: null } }, _count: { _all: true } }),
     ]);
@@ -5806,7 +5898,7 @@ export const cenariosService = {
       prisma.cenarioDepartamento.findMany({ where: { cenarioId: id, ativo: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }], include: { unidadeNegocio: { select: { codigo: true } } } }),
       prisma.linhaDRE.findMany({ where: { tipo: "ITEM", ativo: true }, orderBy: { ordem: "asc" }, select: LINHA_SEL }),
       prisma.cenarioCentroCusto.findMany({ where: { cenarioId: id, ativo: true }, orderBy: [{ codigoRM: { sort: "asc", nulls: "last" } }, { nomeRM: "asc" }], select: { id: true, codigoRM: true, nomeRM: true, nomeControladoria: true, departamento: true, atribuicao: true, balde: true } }),
-      prisma.cenarioUnidade.findMany({ where: { cenarioId: id }, orderBy: { unidadeNegocio: { codigo: "asc" } }, select: { unidadeNegocioId: true, nome: true, unidadeNegocio: { select: { codigo: true } } } }),
+      prisma.cenarioUnidade.findMany({ where: { cenarioId: id, unidadeNegocioId: { not: null } }, orderBy: { unidadeNegocio: { codigo: "asc" } }, select: { unidadeNegocioId: true, nome: true, unidadeNegocio: { select: { codigo: true } } } }),
     ]);
     const nomeDaUnidade = new Map(unidades.map((u) => [u.unidadeNegocioId, u.nome]));
     return {
@@ -5840,7 +5932,7 @@ export const cenariosService = {
           nome: `${d.nome} (${nomeDaUnidade.get(d.unidadeNegocioId) ?? ""})`,
           linhas: linhas.filter((l) => linhaDoDepartamento(l, d)).map((l) => l.id),
         })),
-        unidades: unidades.map((u) => ({ codigo: u.unidadeNegocio.codigo, nome: u.nome })),
+        unidades: unidades.flatMap((u) => (u.unidadeNegocio ? [{ codigo: u.unidadeNegocio.codigo, nome: u.nome }] : [])),
         linhas: linhas.map(opcaoDaLinha),
         centros: centros.map((x) => ({ ...opcaoDoCentro(x), detalhe: [x.nomeControladoria, x.departamento, x.balde].filter(Boolean).join(" · ") || null })),
       },

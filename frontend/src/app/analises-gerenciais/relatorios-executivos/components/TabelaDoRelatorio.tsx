@@ -15,6 +15,7 @@ import { VISOES_DA_TABELA, type Bloco, type ColunasDaTabela, type VisaoDaTabela 
 import { comCor, ehProva, ESTILOS_NA_TABELA, listaDosCenarios } from "./cenariosDoProva";
 import { useProcesso } from "./processo";
 import { useNomesDasUnidades } from "@/hooks/useNomesDasUnidades";
+import { agrupaNaVisaoNumero, agruparResultados, codigosAgrupados } from "@/lib/custosDeServicosAgrupados";
 
 type BlocoTabela = Extract<Bloco, { tipo: "TABELA" }>;
 /**
@@ -156,14 +157,23 @@ export function ConfigurarTabelaDialog({
   const [nivel, setNivel] = useState<Nivel>(inicial?.nivel ?? 1);
   const [recolhido, setRecolhido] = useState(inicial?.recolhido ?? true);
   const [colunas, setColunas] = useState<ColunasDaTabela>(inicial?.colunas ?? TODAS_AS_COLUNAS);
-  // Despesas, Extra-Operacional, RN e Leben não têm o R$/m³.
-  const semUnitario = visao === 4 || visao === 5 || visao === 6 || visao === 7;
+  // O Consolidado (02/12/2026, pedido do Adão), Despesas, Extra-Operacional, RN e Leben não têm o R$/m³.
+  const semUnitario = visao === 0 || visao === 4 || visao === 5 || visao === 6 || visao === 7;
   // As linhas marcadas; null: todas (as da visão, mesmo as que entrarem depois).
-  const [marcadas, setMarcadas] = useState<Set<string> | null>(inicial?.linhas ? new Set(inicial.linhas) : null);
+  // Na base Custos de Serviços Agrupados (01/12/2026), as do CSM, do CSC e das receitas do Consolidado e de Serviços, nas agrupadas
+  // (como na tabela).
+  const [marcadas, setMarcadas] = useState<Set<string> | null>(
+    inicial?.linhas ? new Set(agrupaNaVisaoNumero(inicial.visao ?? 0) ? codigosAgrupados(inicial.linhas) : inicial.linhas) : null,
+  );
   const consulta = useResultados(relatorioId, visao);
   // Os cenários da Comparação PROVA (os que a consulta traz).
   const marcados = consulta.data?.prova ?? [];
-  const linhas = useMemo(() => (consulta.data ? linhasDaDRE(semPrimeiroTotalDaRol(consulta.data.linhas)) : []), [consulta.data]);
+  // Na base Custos de Serviços Agrupados (01/12/2026), o Consolidado e Serviços com o CS e as receitas de serviços, como na tabela.
+  const linhas = useMemo(() => {
+    if (!consulta.data) return [];
+    const dados = agrupaNaVisaoNumero(visao) ? agruparResultados(consulta.data) : consulta.data;
+    return linhasDaDRE(semPrimeiroTotalDaRol(dados.linhas));
+  }, [consulta.data, visao]);
   const { nivel: nivelDa, acima } = useMemo(() => estrutura(linhas), [linhas]);
   const marcada = (c: string) => marcadas === null || marcadas.has(c);
   // Marcar ou desmarcar uma linha leva junto as de baixo dela (as do grupo).
@@ -238,7 +248,7 @@ export function ConfigurarTabelaDialog({
                   <label
                     key={c.chave}
                     className={`flex items-start gap-2 rounded-sm border border-gray-200 px-2.5 py-2 text-sm ${desabilitada ? "text-gray-400" : "cursor-pointer hover:bg-gray-50"}`}
-                    title={desabilitada ? "Despesas, Extra-Operacional, RN e Leben não têm o R$/m³" : undefined}
+                    title={desabilitada ? "O Consolidado, Despesas, Extra-Operacional, RN e Leben não têm o R$/m³" : undefined}
                   >
                     <input
                       type="checkbox"

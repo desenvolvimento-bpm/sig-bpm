@@ -8,6 +8,7 @@ import { GRUPOS_SEM_CENTRO, nomeDoGrupoSemCentro, semCentroService, type GrupoSe
 import { linhasDoCentro, prefixoDaAtribuicao } from "../dre/recorteCentros.js";
 import { baseDoPercentual, baseDoUnitario, basesDoConsolidado, COD, GRUPOS_DE_VOLUME, type VisaoResultados } from "./basesResultados.js";
 import { centrosNaDRE } from "./centrosNaDRE.js";
+import { basesDosServicos } from "./custosDeServicosAgrupados.js";
 import { montarDepartamentos } from "./departamentosDaDRE.js";
 import { centrosNaDREDoCenario } from "../cenarios/premissasCenario.js";
 import { gruposDoCenario } from "../cenarios/centrosCenario.js";
@@ -348,6 +349,9 @@ export const resultadosService = {
       centros: [...centros.values()].sort((a, b) => (a.codigoRM ?? "").localeCompare(b.codigoRM ?? "")),
       meses: meses.map(({ mes, rotulo, competenciaId }) => ({ mes, rotulo, apurado: competenciaId !== null })),
       linhas: montar(linhas, "centros", apurado, valores, consolidado, acesso).filter((l) => l.tipo !== "SECAO"),
+      // As bases do Consolidado para o CS agrupado (03/12/2026, pedido do Adão: custosDeServicosAgrupados.ts): a tabela do grupo não
+      // tem as receitas de montagem e complementar nem a montagem.
+      basesDosServicos: basesDosServicos(consolidado, apurado),
     };
   },
 

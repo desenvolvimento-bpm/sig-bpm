@@ -1,11 +1,13 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
-import { ACESSO_TOTAL } from "../acesso/acesso.js";
+import { ACESSO_TOTAL, type Acesso } from "../acesso/acesso.js";
+import { podeVerLinhaNoCentro, podeVerMovimentos, podeVerSensiveis } from "../acesso/recorteDepartamento.js";
 import { auditar } from "../auditoriaService.js";
 import { codigoQueVale, ehCentroDeObra } from "../classificacao/centrosObra.js";
 import { manualNoSinalDoBalancete, VOLUMES_DA_DRE } from "../dre/apuracaoUnidades.js";
 import { avaliarExpressao, codigosDaExpressao } from "../dre/expressao.js";
 import { mesesDoExercicio, montar, type LinhaEstrutura } from "../relatorios/resultadosService.js";
+import { codigosDeOrigem } from "../relatorios/custosDeServicosAgrupados.js";
 import {
   alocar,
   chaveDoGravado,
@@ -744,6 +746,15 @@ async function periodo(ano: number, ate?: number, soOMes = false) {
 
 const descricaoDaLinha = (l: LinhaDoNegocio) => ({ id: l.id, codigo: l.codigo, nome: l.nome, unidade: l.unidade, nomeUnidade: nomeDaUnidade(l.unidade), ativo: l.ativo });
 
+/**
+ * Um item da DRE cujos movimentos o usuário consulta nos extratos das linhas (02/12/2026): sem o acesso às informações sensíveis, nenhum da
+ * Mão de Obra Direta e Indireta; o Gestor, os dos departamentos dele; o Coordenador, os que ele consulta nos centros dele (o centro recorta).
+ */
+function itemNoRecorte(acesso: Acesso, item: { grupoSigla: string; codigo: string; atribuicaoSigla: string | null }) {
+  if (!podeVerSensiveis(acesso, item)) return false;
+  return podeVerMovimentos(acesso, item) || (acesso.recorteCentro && podeVerLinhaNoCentro(acesso, item));
+}
+
 export const resultadosLinhaService = {
   /**
    * A etapa Linhas da apuração (26/10/2026): divide a DRE apurada de cada unidade entre as linhas dela e grava o valor de
@@ -908,7 +919,7 @@ export const resultadosLinhaService = {
    * A DRE de uma linha mês a mês, da receita à Margem de Contribuição (a aba Linhas), ou só os custos dela que não vieram
    * dos centros de obra, sobre os volumes (`rateios`: a aba Rateios das Linhas, o que os Resultados por Obra levam às obras).
    */
-  async linha(ano: number, ate: number | undefined, linhaId: string, rateios: boolean, unidades: number[], soOMes = false) {
+  async linha(ano: number, ate: number | undefined, linhaId: string, rateios: boolean, unidades: number[], soOMes = false, acesso: Acesso = ACESSO_TOTAL) {
     const doCadastro = (await linhasDoNegocio()).find((x) => x.id === linhaId && unidades.includes(x.unidade));
     if (!doCadastro) throw new RegraLinhasError(404, "A linha não existe ou não é de uma unidade que o seu perfil lê.");
     const l = descricaoDaLinha(doCadastro);
@@ -929,7 +940,13 @@ export const resultadosLinhaService = {
       ano,
       ate: p.ultimo,
       meses: p.meses.map(({ mes, rotulo, apurado }) => ({ mes, rotulo, apurado })),
-      linhas: montar(est.filter((x) => s.has(x.codigo)), l.unidade as 1 | 2 | 3, p.meses.map((m) => m.apurado), valores, valores, ACESSO_TOTAL).map((x) => ({ ...x, podeDetalhar: false })),
+      // O extrato de cada valor no recorte do usuário (02/12/2026, pedido do Adão: a aba visível a todos, os extratos recortados): o item que ele
+      // consulta, como no Consolidado (o departamento dele; o Coordenador, nos centros dele; as informações sensíveis); os totais abrem com só os
+      // movimentos do recorte. Os volumes não abrem.
+      linhas: montar(est.filter((x) => s.has(x.codigo)), l.unidade as 1 | 2 | 3, p.meses.map((m) => m.apurado), valores, valores, ACESSO_TOTAL).map((x) => {
+        const e = est.find((y) => y.codigo === x.codigo);
+        return { ...x, podeDetalhar: !rateios && !x.volume && (x.tipo !== "ITEM" || (!!e && itemNoRecorte(acesso, e))) };
+      }),
       linha: l,
       semLinhas: p.semLinhas,
       rateioSemTarefa: Number(semTarefa._sum.valor ?? 0),
@@ -944,13 +961,19 @@ export const resultadosLinhaService = {
    * passo de cada um (a Tarefa, a Regra do Centro, o Rateio sem Tarefa, a Regra da Conta, o Volume da Unidade). São as origens gravadas
    * com as linhas, congeladas com o fechamento.
    */
-  async extrato(ano: number, mes: number, linhaId: string, codigo: string, unidades: number[]) {
+  async extrato(ano: number, mes: number, linhaId: string, codigo: string, unidades: number[], acesso: Acesso = ACESSO_TOTAL) {
     const prisma = getPrismaClient();
     const doCadastro = (await linhasDoNegocio()).find((x) => x.id === linhaId && unidades.includes(x.unidade));
     if (!doCadastro) throw new RegraLinhasError(404, "A linha não existe ou não é de uma unidade que o seu perfil lê.");
     const c = await prisma.competencia.findUnique({ where: { ano_mes: { ano, mes } }, select: { id: true } });
     if (!c) throw new RegraLinhasError(404, `A competência ${rotulo(ano, mes)} não existe.`);
-    const itens = await prisma.linhaDRE.findMany({ where: { tipo: "ITEM", OR: [{ codigo }, { codigo: { startsWith: `${codigo}.` } }] }, select: { id: true, codigo: true, descricao: true } });
+    // Uma linha agrupada dos Custos de Serviços (07/12/2026, pedido do Adão: o CS e as receitas de serviços): os itens das de origem
+    // somados (cada movimento leva o item dele, para o Balancete).
+    const procurados = codigosDeOrigem(codigo) ?? [codigo];
+    const itens = await prisma.linhaDRE.findMany({
+      where: { tipo: "ITEM", OR: procurados.flatMap((x) => [{ codigo: x }, { codigo: { startsWith: `${x}.` } }]) },
+      select: { id: true, codigo: true, descricao: true, grupoSigla: true, atribuicaoSigla: true },
+    });
     const doItem = new Map(itens.map((i) => [i.id, i]));
     const [origens, gravado, temOrigem] = await Promise.all([
       prisma.resultadoLinhaOrigem.findMany({ where: { competenciaId: c.id, linhaId, linhaDREId: { in: itens.map((i) => i.id) } } }),
@@ -972,9 +995,27 @@ export const resultadosLinhaService = {
       const nome = centro.get(codigoCentro) ?? (/^1\.9[89]\./.test(codigoCentro) ? obraDoNumero.get(numeroDaObra(codigoCentro)) : null);
       return nome ? `${codigoCentro} ${nome}` : codigoCentro;
     };
-    const linhas = origens
+    // O recorte do usuário (02/12/2026, pedido do Adão): só os movimentos dos itens que ele consulta (o departamento dele, as informações
+    // sensíveis) e, no recorte por centro de custo, só os dos centros dele.
+    const comRecorte = acesso.recorteDepartamento || acesso.recorteCentro || !acesso.informacoesSensiveis;
+    const centrosDele = acesso.recorteCentro
+      ? new Set((await prisma.centroCusto.findMany({ where: { id: { in: acesso.centros } }, select: { codigoRM: true } })).flatMap((x) => (x.codigoRM ? [x.codigoRM] : [])))
+      : null;
+    const noRecorte = (o: (typeof origens)[number]) => {
+      const item = doItem.get(o.linhaDREId);
+      if (!item || !itemNoRecorte(acesso, item)) return false;
+      return !centrosDele || podeVerMovimentos(acesso, item) || (!!o.codigoCentro && centrosDele.has(o.codigoCentro));
+    };
+    const vistas = comRecorte ? origens.filter(noRecorte) : origens;
+    const linhas = vistas
       .map((o) => ({
         item: doItem.get(o.linhaDREId)?.descricao ?? "",
+        // O que o Balancete do movimento pede (02/12/2026): o item da DRE, a conta do balancete, o centro e a filial.
+        codigoDoItem: doItem.get(o.linhaDREId)?.codigo ?? codigo,
+        reduzido: o.reduzido,
+        descricaoDaConta: o.reduzido ? (conta.get(o.reduzido) ?? "") : null,
+        codigoCentro: o.codigoCentro,
+        nomeDoCentro: o.codigoCentro ? (centro.get(o.codigoCentro) ?? null) : null,
         passo: o.nivel,
         rotuloDoPasso: ROTULO_DO_NIVEL[o.nivel as Nivel] ?? o.nivel,
         conta: o.reduzido ? `${o.reduzido} ${conta.get(o.reduzido) ?? ""}`.trim() : o.nivel === "RECEITA" || o.nivel === "UNIDADE" ? "Receita Prévia" : null,
@@ -995,6 +1036,9 @@ export const resultadosLinhaService = {
       gravado: Number(gravado._sum.valor ?? 0),
       // A competência gravada antes das origens (02/12/2026): sem o extrato até a etapa Linhas dela ser gravada de novo.
       semExtrato: temOrigem === 0,
+      // Fora do recorte do usuário ficaram movimentos (o total é só o dos que ele vê).
+      recortado: vistas.length < origens.length,
+      unidade: doCadastro.unidade,
     };
   },
 

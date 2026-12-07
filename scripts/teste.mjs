@@ -4,11 +4,16 @@
 // A base teste Pré-Contestações (16/11/2026): outro teste, com a cópia da produção de 10/11/2026 22:08 (antes de processar
 // as contestações) no esquema pre_contestacoes. Telas na porta 3300, backend na 3301, o backend/.env.pre-contestacoes, e a
 // sua própria compilação (backend/dist-pre-contestacoes e frontend/.next-pre-contestacoes), etiqueta e cookie.
+// A base teste Custos de Serviços Agrupados (01/12/2026): outro teste, com a cópia da produção de 01/12/2026 15:05 no esquema
+// servicos_agrupados, em que as DREs consolidadas mostram o CSM e o CSC somados no CS (só na tela). Telas na porta 3400,
+// backend na 3401, o backend/.env.servicos-agrupados e a sua compilação (backend/dist-servicos-agrupados e
+// frontend/.next-servicos-agrupados), etiqueta e cookie.
 // Uso (na pasta sig-bpm):
 //   npm run teste:construir   confere os tipos (backend e frontend) e gera a versão de teste do código de agora (o backend
 //                             em backend/dist, as telas em frontend/.next); com erro de tipos, não gera nada
 //   npm run teste             inicia o teste a partir do que foi gerado
 //   npm run pre-contestacoes:construir e npm run pre-contestacoes   o mesmo, para a base teste Pré-Contestações
+//   npm run servicos-agrupados:construir e npm run servicos-agrupados   o mesmo, para a base teste Custos de Serviços Agrupados
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -28,6 +33,14 @@ const AMBIENTES = {
     env: ".env.pre-contestacoes",
     dist: "dist-pre-contestacoes",
     next: ".next-pre-contestacoes",
+  },
+  "servicos-agrupados": {
+    comando: "servicos-agrupados",
+    porta: 3400,
+    portaDoBackend: 3401,
+    env: ".env.servicos-agrupados",
+    dist: "dist-servicos-agrupados",
+    next: ".next-servicos-agrupados",
   },
 };
 const nomeDoAmbiente = process.argv.find((a) => a.startsWith("--ambiente="))?.slice("--ambiente=".length) ?? "teste";

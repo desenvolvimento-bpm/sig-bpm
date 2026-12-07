@@ -3,6 +3,7 @@ import { Prisma, type BaldeAlocacao } from "../../../generated/prisma/client.js"
 import { abasDaConta, combinacoesDaConta } from "../../dre/apuracaoUnidades.js";
 import { avaliarExpressao, codigosDaExpressao } from "../../dre/expressao.js";
 import { chaveDaLinha } from "../../../lib/linhas.js";
+import { siglaNaTela } from "../../../lib/siglaNaTela.js";
 import { LINHAS_TOTAIS } from "../../volumes/totaisOperacao.js";
 import {
   baldeDosItens,
@@ -104,6 +105,11 @@ export type Campo = {
   ajudaAoLado?: boolean;
   /** A lista com busca (13/11/2026: o fornecedor e o centro imperativo das Reclassificações › Por Fornecedor), para as listas longas. */
   busca?: boolean;
+  /**
+   * Os valores são siglas dos grupos da DRE (03/12/2026, pedido do Adão: CP no lugar de CPP nas telas): a tabela e o campo calculado
+   * as mostram como a tela as chama (lib/siglaNaTela); o dado continua com a sigla do cadastro.
+   */
+  siglaDaDRE?: boolean;
   opcoes?: (db: Db) => Promise<Opcao[]>;
 };
 
@@ -285,13 +291,13 @@ async function exigirAbaQueLeia(db: Db, linhaId: string, balde: string | null) {
   const sugestoes = combinacoesDaConta(escolhida, ativas.filter((l) => /\(/.test(l.grupo)), BALDES.map(([b]) => b).filter((b) => b !== "LEBEN"))
     .filter((c) => regraDoBalde.has(c.balde))
     .map((c) => ({
-      rotulo: `${c.linha.grupoSigla} › ${c.linha.atribuicao ?? "—"} › ${c.linha.descricao} · Regra de Rateio ${regraDoBalde.get(c.balde)!.nome}`,
+      rotulo: `${siglaNaTela(c.linha.grupoSigla)} › ${c.linha.atribuicao ?? "—"} › ${c.linha.descricao} · Regra de Rateio ${regraDoBalde.get(c.balde)!.nome}`,
       detalhe: `lida em ${lidaEm(c.abas)}`,
       valores: { departamento: c.linha.grupo, linhaDREId: c.linha.id, rateioId: regraDoBalde.get(c.balde)!.id },
     }));
   throw new RegraCadastroError(
     400,
-    `Nenhuma aba de resultado lê a linha “${escolhida.descricao}” (${escolhida.grupoSigla}) com o destino ${balde ?? "vazio"} da Regra de Rateio: os lançamentos que seguem a regra da conta (de obras, de centros fora do cadastro e sem centro) ficariam fora do resultado, com a pendência Sem Aba de Resultado. ${sugestoes.length ? "Escolha uma das combinações que alguma aba lê:" : "Nenhuma regra faz uma aba ler esta linha: escolha outra Linha do DRE."}`,
+    `Nenhuma aba de resultado lê a linha “${escolhida.descricao}” (${siglaNaTela(escolhida.grupoSigla)}) com o destino ${balde ?? "vazio"} da Regra de Rateio: os lançamentos que seguem a regra da conta (de obras, de centros fora do cadastro e sem centro) ficariam fora do resultado, com a pendência Sem Aba de Resultado. ${sugestoes.length ? "Escolha uma das combinações que alguma aba lê:" : "Nenhuma regra faz uma aba ler esta linha: escolha outra Linha do DRE."}`,
     sugestoes,
   );
 }
@@ -335,7 +341,7 @@ const centros: DefinicaoCadastro = {
       tipo: "opcao",
       opcoes: async (db) => [...(await departamentos(db)).keys()].sort().map((d) => ({ valor: d, rotulo: d })),
     },
-    { nome: "departamentoSigla", rotulo: "Sigla do departamento", tipo: "texto", derivado: true },
+    { nome: "departamentoSigla", rotulo: "Sigla do departamento", tipo: "texto", derivado: true, siglaDaDRE: true },
     { nome: "atribuicao", rotulo: "Atribuição", tipo: "opcao", opcoes: opcoesFixas([["DIRETA", "DIRETA"], ["INDIRETA", "INDIRETA"]]) },
     {
       nome: "rateioId",
@@ -497,7 +503,8 @@ const contas: DefinicaoCadastro = {
         { valor: SEM_RESULTADO, rotulo: "Sem Resultado" },
         ...(await linhasDasContas(db)).map((l) => ({
           valor: l.id,
-          rotulo: `${l.grupoSigla} › ${l.atribuicao ?? "—"} › ${l.descricao}`,
+          // A sigla do grupo como a tela a mostra (03/12/2026: CP no lugar de CPP).
+          rotulo: `${siglaNaTela(l.grupoSigla)} › ${l.atribuicao ?? "—"} › ${l.descricao}`,
           grupos: [l.grupo],
           chave: `${l.atribuicao ?? ""}|${l.descricao}`.toUpperCase(),
         })),
@@ -1085,6 +1092,10 @@ const linhas: DefinicaoCadastro = {
     // Os percentuais por linha dos rateios fixos (26/10/2026).
     const fixos = await db.regraRateioLinha.count({ where: { linhaId: id } });
     if (fixos) return `A linha está nos percentuais por linha de ${fixos} ${plural(fixos, "regra", "regras")} de rateio fixo (Regras de Rateio): passe o percentual dela a outra linha antes.`;
+    // As Regras de Rateio dos cenários analíticos (03/12/2026): os itens do Fixo e os percentuais por linha das chaves.
+    const [nosItens, nasChaves] = await Promise.all([db.cenarioRateioItem.count({ where: { linhaId: id } }), db.cenarioRegraRateioLinha.count({ where: { linhaId: id } })]);
+    if (nosItens + nasChaves)
+      return `A linha está em ${nosItens + nasChaves} ${plural(nosItens + nasChaves, "item", "itens")} das Regras de Rateio dos cenários analíticos (Configurações / Regras de Rateio): passe o percentual dela a outra linha nos cenários antes, ou inative-a.`;
     // Os resultados gravados pela etapa Linhas da apuração (26/10/2026).
     const r = await db.resultadoLinha.groupBy({ by: ["competenciaId"], where: { linhaId: id } });
     return r.length ? `A linha tem resultados gravados em ${r.length} ${plural(r.length, "competência", "competências")} (a etapa Linhas): inative-a em vez de excluir.` : null;
@@ -1139,7 +1150,7 @@ async function itensDaFormula(db: Db): Promise<Opcao[]> {
   const centros = await centrosDoQuadro(db);
   const tiposDeMovimentacao = await db.colaboradorTipoMovimentacao.findMany({ orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { nome: true } });
   return [
-    ...linhas.map((l) => ({ valor: `DRE|${l.codigo}`, rotulo: `${l.grupoSigla} › ${l.descricao}${l.tipo === "ITEM" ? "" : " (total)"}`, grupos: ["DRE"] })),
+    ...linhas.map((l) => ({ valor: `DRE|${l.codigo}`, rotulo: `${siglaNaTela(l.grupoSigla)} › ${l.descricao}${l.tipo === "ITEM" ? "" : " (total)"}`, grupos: ["DRE"] })),
     ...TOTALIZADORES_DAS_LISTAS.map((t) => ({ valor: `LISTA|${t.codigo}`, rotulo: t.rotulo, grupos: ["LISTA"] })),
     // O "Comercial e Administrativo" saiu do montador em 06/11/2026: as opções ficam só para mostrar os itens já gravados.
     ...[...INDICADORES_DAS_LISTAS].map((n) => ({ valor: `IND|${n}`, rotulo: n, grupos: ["IND"] })),
@@ -1431,8 +1442,8 @@ export { TOTAIS_DAS_LISTAS, UNIDADE_DO_DESTINO };
 
 const OPCOES_DO_TIPO: Array<[string, string]> = Object.entries(NOME_DO_TIPO);
 const OPCOES_DA_ORIGEM: Array<[string, string]> = Object.entries(NOME_DA_ORIGEM);
-const mesTexto = (d: Date | null) => (d ? `${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}` : null);
-const mesIso = (d: Date | null) => (d ? `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}` : null);
+export const mesTexto = (d: Date | null) => (d ? `${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}` : null);
+export const mesIso = (d: Date | null) => (d ? `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}` : null);
 
 /**
  * As Regras de Rateio e os Rateios sem Tarefa (02/12/2026, pedido do Adão; regrasDeRateio.ts): a lista de cada aba sai daqui; a
@@ -1647,6 +1658,18 @@ function definicaoDasRegras(escopo: "GERAL" | "SEM_TAREFA"): DefinicaoCadastro {
 }
 const regrasDeRateio = definicaoDasRegras("GERAL");
 const rateiosSemTarefa = definicaoDasRegras("SEM_TAREFA");
+
+/** Os campos das listas do modal das Regras de Rateio (os itens e o Resultado), pelo nome. */
+const CAMPOS_DO_MODAL_DAS_REGRAS = ["tipo", "unidadeId", "linhaId", "chave", "origemDoVolume", "resultado"];
+/**
+ * As listas do modal das Regras de Rateio com as opções da aba dos Cadastros Gerais (03/12/2026, pedido do Adão: a aba Regras de
+ * Rateio das Configurações dos analíticos usa o mesmo modal): o Tipo, a Unidade, a Linha, a Chave, o Destino e o Resultado.
+ */
+export async function camposDoModalDasRegras(db: Db) {
+  return Promise.all(
+    regrasDeRateio.campos.filter((c) => CAMPOS_DO_MODAL_DAS_REGRAS.includes(c.nome)).map(async (c) => ({ nome: c.nome, opcoes: c.opcoes ? await c.opcoes(db) : [] })),
+  );
+}
 
 // --------------------------------------------------------- tipos de movimento
 // ------------------------------------------------------------ painel de bordo
@@ -1890,6 +1913,8 @@ const departamentosDoCadastro: DefinicaoCadastro = {
       rotulo: "Departamentos da DRE",
       tipo: "multipla",
       naTabela: true,
+      // Na tabela, pelas siglas, como a tela as chama (03/12/2026: CP); no formulário, pelos nomes dos grupos.
+      siglaDaDRE: true,
       opcoes: async (db) => [...(await gruposDaDRE(db)).values()].map((g) => ({ valor: g.sigla, rotulo: g.nome })),
       ajuda: "Os grupos da DRE do departamento, entre os que têm linhas na unidade dele; cada grupo fica num departamento só da unidade.",
     },

@@ -33,11 +33,12 @@ relatoriosRoutes.get("/resultados/pesquisa/contas", autenticacao, verificarPermi
 relatoriosRoutes.get("/resultados/pesquisa/fornecedores", autenticacao, verificarPermissao("relatorio_resultados:ler"), asyncHandler(c.fornecedoresDaPesquisa));
 // A aba Impostos (Créditos de Impostos, 03/11/2026, pedido do Adão; de início, Almoxarifado): os créditos de impostos de cada mês.
 relatoriosRoutes.get("/resultados/impostos", autenticacao, verificarPermissao("relatorio_resultados.impostos:ler"), asyncHandler(c.impostos));
-// A aba Custos Operacionais (26/11/2026, pedido do Adão): os custos de produção e de serviços em R$/dia e R$/m³, por trimestre.
-relatoriosRoutes.get("/resultados/custos-operacionais", autenticacao, verificarPermissao("relatorio_resultados.custos_operacionais:ler"), asyncHandler(c.custosOperacionais));
 // Os indicadores: a tela Indicadores dos Resultados Empresariais ou, na etapa do Fechamento Mensal (?etapa=1), a dela.
 relatoriosRoutes.get("/indicadores/exportar", autenticacao, verificarAlgumaPermissao("relatorio_painel.indicadores:ler", "totais.indicadores:ler"), asyncHandler(c.exportarIndicadores));
 relatoriosRoutes.get("/indicadores", autenticacao, verificarAlgumaPermissao("relatorio_painel.indicadores:ler", "totais.indicadores:ler"), asyncHandler(c.indicadores));
 relatoriosRoutes.get("/painel", autenticacao, verificarPermissao("relatorio_painel:ler"), asyncHandler(c.painel));
+// A aba Custos Operacionais do Painel de Bordo (26/11/2026, pedido do Adão; 02/12/2026: saiu de Resultados, depois de Indicadores):
+// os custos de produção e de serviços em R$/dia e R$/m³, por trimestre.
+relatoriosRoutes.get("/painel/custos-operacionais", autenticacao, verificarPermissao("relatorio_painel.custos_operacionais:ler"), asyncHandler(c.custosOperacionais));
 // O Compara Com (21/10/2026): os cenários marcados do exercício.
 relatoriosRoutes.get("/comparaveis", autenticacao, verificarAlgumaPermissao("relatorio_resultados:ler", "relatorio_painel:ler"), asyncHandler(c.comparaveis));

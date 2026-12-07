@@ -8,6 +8,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import type { Coluna } from "@/lib/filtrosDeTabela";
+import { siglaNaTela } from "@/lib/siglaNaTela";
 
 import { BaldeBadge } from "@/components/shared/BaldeBadge";
 import { CadastroShell } from "../components/CadastroShell";
@@ -137,9 +138,9 @@ export function CentrosCustoContent() {
             <td className="px-4 py-3 text-sm text-gray-600">
               <div className="max-w-64 truncate" title={item.departamento ?? undefined}>
               {item.departamento ?? "—"}
-              {/* A sigla só quando o nome não a traz ("DESPESAS ADMINISTRATIVAS (DA)" já traz). */}
-              {item.departamentoSigla && !item.departamento?.includes(`(${item.departamentoSigla})`) ? (
-                <span className="ml-1 text-xs text-gray-400">({item.departamentoSigla})</span>
+              {/* A sigla só quando o nome não a traz ("DESPESAS ADMINISTRATIVAS (DA)" já traz); como a tela a chama (03/12/2026: CP, e não CPP). */}
+              {item.departamentoSigla && !item.departamento?.includes(`(${siglaNaTela(item.departamentoSigla)})`) ? (
+                <span className="ml-1 text-xs text-gray-400">({siglaNaTela(item.departamentoSigla)})</span>
               ) : null}
               </div>
             </td>

@@ -6,7 +6,7 @@ import { orcamentoDoExercicio, type CenariosDoProva } from "./orcamento.js";
 import type { MarcacaoCenario } from "../../generated/prisma/enums.js";
 import { rotuloDaComparacao, type Comparacao } from "../cenarios/indicadoresDoCenario.js";
 import { quadrosDoPainel } from "./cadastroPainel.js";
-import { sinal, vsOrcado, type ItemPainel, type QuadroPainel, type Valor } from "./painelDeBordo.js";
+import { indicadoresDaFormula, sinal, vsOrcado, type ItemPainel, type QuadroPainel, type Valor } from "./painelDeBordo.js";
 import { mesesDoExercicio } from "./resultadosService.js";
 import { formulaPorExtenso } from "./formulaIndicador.js";
 
@@ -42,10 +42,35 @@ type Periodos = { mes: [Valor, Valor]; acumulado: [Valor, Valor]; comOrcado?: { 
 type ComparadoDoPainel = { marcacao: MarcacaoCenario; periodos: Periodos; serie: Valor[] };
 
 /**
- * Os quadros do painel; exportada para o Painel de Bordo dos cenários (13/10/2026: o cenário × o comparado). Com
- * `comparados` (31/10/2026), cada item traz também, em `prova`, o realizado contra cada um desses cenários.
+ * Os termos da Metodologia de um item (02/12/2026, pedido do Adão: o modal da Metodologia do card): os indicadores da fórmula
+ * e do percentual, cada um com a unidade e os valores que as contas do item usam — no Atual, o do mês; no Acumulado, o
+ * acumulado dele —, do realizado, do orçado e de cada cenário dos cards PROVA. Os mesmos valores do `bloco` (sem mudar nenhum).
  */
-export function montarPainel(quadros: QuadroPainel[], periodos: Periodos, serie: MesDaSerie[], comparados: ComparadoDoPainel[] = []) {
+function termosDoItem(i: ItemPainel, periodos: Periodos, comparados: ComparadoDoPainel[], unidadeDe: (nome: string) => string | null) {
+  const nomes = [...new Set([...indicadoresDaFormula(i.formula), ...indicadoresDaFormula(i.base?.formula)])];
+  return nomes.map((nome) => ({
+    nome,
+    unidade: unidadeDe(nome),
+    mes: { realizado: periodos.mes[0](nome), orcado: periodos.mes[1](nome) },
+    acumulado: { realizado: periodos.acumulado[0](nome), orcado: periodos.acumulado[1](nome) },
+    ...(comparados.length
+      ? { prova: Object.fromEntries(comparados.map((c) => [c.marcacao, { mes: c.periodos.mes[1](nome), acumulado: c.periodos.acumulado[1](nome) }])) }
+      : {}),
+  }));
+}
+
+/**
+ * Os quadros do painel; exportada para o Painel de Bordo dos cenários (13/10/2026: o cenário × o comparado). Com
+ * `comparados` (31/10/2026), cada item traz também, em `prova`, o realizado contra cada um desses cenários. `unidadeDe`
+ * (02/12/2026): a unidade de cada indicador, nos termos da Metodologia.
+ */
+export function montarPainel(
+  quadros: QuadroPainel[],
+  periodos: Periodos,
+  serie: MesDaSerie[],
+  comparados: ComparadoDoPainel[] = [],
+  unidadeDe: (nome: string) => string | null = () => null,
+) {
   return quadros.map((q) => ({
     titulo: q.titulo,
     itens: q.itens.map((i) => ({
@@ -55,6 +80,9 @@ export function montarPainel(quadros: QuadroPainel[], periodos: Periodos, serie:
       sigla: i.sigla,
       // A Metodologia por extenso (21/10/2026), que o card mostra no lugar da abreviação.
       metodologia: metodologiaPorExtenso(i.formula),
+      // O percentual sob o realizado por extenso e os termos das fórmulas (02/12/2026: o modal da Metodologia do card).
+      percentual: i.base ? metodologiaPorExtenso(i.base.formula) : null,
+      termos: termosDoItem(i, periodos, comparados, unidadeDe),
       sentido: i.sentido,
       formato: i.formato,
       // O mesmo formato no Atual e no Acumulado (21/10/2026; a coluna formato_acumulado do cadastro não vale mais).
@@ -146,6 +174,8 @@ export const painelService = {
         serie: doCenario.map((m): Valor => (n) => m.get(n) ?? 0),
       };
     });
+    // A unidade de cada indicador (02/12/2026: os termos da Metodologia, no modal do card).
+    const unidadeDe = (n: string) => porNome.get(n)?.unidade ?? null;
     return {
       ano,
       ate: ultimo,
@@ -159,8 +189,8 @@ export const painelService = {
       mesesSemMeta: meses.filter((m) => orcamento.mesesSemValor.includes(m.mes)).map((m) => `${MESES[m.mes - 1]}/${ano}`),
       abas: [
         // Os itens do cadastro do Painel de Bordo (17/10/2026; antes, fixos no código).
-        { chave: "resultados", titulo: "Resultados", quadros: montarPainel(quadros.resultados, periodos, serie, comparados) },
-        { chave: "performance", titulo: "Performance", quadros: montarPainel(quadros.performance, periodos, serie, comparados) },
+        { chave: "resultados", titulo: "Resultados", quadros: montarPainel(quadros.resultados, periodos, serie, comparados, unidadeDe) },
+        { chave: "performance", titulo: "Performance", quadros: montarPainel(quadros.performance, periodos, serie, comparados, unidadeDe) },
       ],
     };
   },

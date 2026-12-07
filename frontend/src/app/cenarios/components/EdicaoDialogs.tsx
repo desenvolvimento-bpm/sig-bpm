@@ -127,7 +127,8 @@ type GravarValor<V> = (valor: V, replicar: boolean, reajuste: { modo: Reajuste; 
  * A edição de um valor (uma conta num mês): o valor atual, o reajuste (percentual ou absoluto) e o valor recalculado,
  * que também se digita direto (o reajuste acompanha). A chave replica o valor recalculado aos meses seguintes. Não
  * olha as caixas marcadas. Com `permiteVazio` (16/11/2026: os Indicadores Manuais dos cenários, em que o mês em branco é
- * sem valor, e não zero), o Valor Recalculado em branco grava o mês em branco, e o `atual` nulo é o mês em branco.
+ * sem valor, e não zero), o Valor Recalculado em branco grava o mês em branco, e o `atual` nulo é o mês em branco. `nota`
+ * (03/12/2026): um aviso logo abaixo do título (as linhas agrupadas da DRE dos sintéticos: para onde vai o valor).
  */
 export function ValorDialog({
   conta,
@@ -139,9 +140,11 @@ export function ValorDialog({
   onGravar,
   onFechar,
   permiteVazio = false,
+  nota,
 }: {
   conta: string;
   rotuloMes: string;
+  nota?: string;
   /** Os rótulos dos meses depois deste (para a chave de replicar). */
   mesesSeguintes: string[];
   gravando: boolean;
@@ -191,6 +194,7 @@ export function ValorDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
+          {nota ? <p className="text-xs text-gray-600">{nota}</p> : null}
           <div className="space-y-1.5">
             <Label htmlFor="valor-atual">Valor Atual</Label>
             <Input id="valor-atual" value={atual === null ? "" : comDuasCasas(atual)} placeholder="Em branco" readOnly className="rounded-sm bg-gray-50 text-right text-gray-700" />

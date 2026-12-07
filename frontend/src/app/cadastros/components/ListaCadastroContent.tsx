@@ -9,6 +9,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import type { Coluna } from "@/lib/filtrosDeTabela";
+import { siglaNaTela } from "@/lib/siglaNaTela";
 
 import { edicaoService, type Campo, type Registro } from "../services/edicaoService";
 import { registroAtivo, useApenasAtivas } from "./ApenasAtivas";
@@ -23,7 +24,9 @@ export function textoDoCampo(c: Campo, v: unknown): string | null {
   if (c.tipo === "booleano") return v ? "Sim" : "Não";
   if (c.tipo === "opcao") return c.opcoes?.find((o) => o.valor === String(v))?.rotulo ?? String(v);
   // A múltipla escolha (12/11/2026): os valores com vírgula e espaço (as siglas dos Departamentos da DRE, os códigos das unidades).
-  if (c.tipo === "multipla" && Array.isArray(v)) return v.length ? v.map(String).join(", ") : null;
+  // As siglas dos grupos da DRE como a tela as chama (03/12/2026, pedido do Adão: CP no lugar de CPP); o dado não muda.
+  if (c.tipo === "multipla" && Array.isArray(v)) return v.length ? v.map((x) => (c.siglaDaDRE ? siglaNaTela(String(x)) : String(x))).join(", ") : null;
+  if (c.siglaDaDRE) return siglaNaTela(String(v));
   // Os valores em reais com "R$" e duas casas (os preços da Tabela de Estacas, 12/10/2026).
   if (c.tipo === "decimal" && c.moeda) return `R$ ${Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   if (c.tipo === "decimal") return Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });

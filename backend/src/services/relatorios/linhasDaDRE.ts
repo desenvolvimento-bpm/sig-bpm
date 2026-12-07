@@ -26,7 +26,25 @@ const LINHAS_DE_RESULTADO = new Set([
   "RL.RESULTADO_LIQUIDO_RL",
 ]);
 
-/** O fundo da linha: as contas sem fundo, os totais em amarelo claro e as linhas de resultado num amarelo mais forte. */
-export type FundoDaDRE = "item" | "total" | "resultado";
-export const fundoDaDRE = (l: { codigo: string; tipo: string }): FundoDaDRE =>
-  l.tipo === "ITEM" ? "item" : LINHAS_DE_RESULTADO.has(l.codigo) ? "resultado" : "total";
+/**
+ * O fundo da linha (02/12/2026, pedido do Adão: um tom acima, como nas telas): as contas sem fundo, as atribuições no amarelo claro, os
+ * totais dos grupos (PS, ROB, IRB, CPP, CSM, CSC, DVV, DL, DT, DC, DA, DML, RFC, RFNC, DFC e DFNC) no amarelo de antes das linhas de
+ * resultado e as linhas de resultado num amarelo mais forte, mais claro que o dos rótulos.
+ */
+export type FundoDaDRE = "item" | "atribuicao" | "total" | "resultado";
+
+/**
+ * O fundo de cada linha das `linhas` (a tabela inteira): o total de um grupo é o nível 0 da estrutura, como nas telas (NiveisDRE.tsx,
+ * `estrutura`) — o código de duas partes ("CPP.CUSTOS_…") ou o de três partes sem o total de duas do mesmo grupo
+ * ("DFNC.DFNC.DESPESAS_…"); o de três partes de um grupo com total é atribuição ("CPP.MOD.MAO_…").
+ */
+export function fundosDaDRE(linhas: Array<{ codigo: string; tipo: string }>) {
+  const partes = (c: string) => c.split(".");
+  const grupos = new Set(linhas.filter((l) => l.tipo !== "ITEM" && partes(l.codigo).length === 2).map((l) => partes(l.codigo)[0]));
+  return (l: { codigo: string; tipo: string }): FundoDaDRE => {
+    if (l.tipo === "ITEM") return "item";
+    if (LINHAS_DE_RESULTADO.has(l.codigo)) return "resultado";
+    const p = partes(l.codigo);
+    return p.length > 2 && grupos.has(p[0]) ? "atribuicao" : "total";
+  };
+}

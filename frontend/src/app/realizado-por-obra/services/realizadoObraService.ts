@@ -38,7 +38,16 @@ export type Composicao = { direto: number; rateio: number; creditos: number };
  * Uma aba dos Resultados da obra: o Consolidado ou uma linha, com a DRE no formato da tabela de Resultados e a composição de
  * cada item em cada mês.
  */
-export type AbaDaObra = { chave: string; nome: string; unidade: number | null; nomeUnidade: string | null; composicao: Record<string, Array<Composicao | null>>; dados: Resultados };
+/** `codigo` (02/12/2026): o Código da linha da aba (no Consolidado, nulo), que decide o R$/m³ da tabela. */
+export type AbaDaObra = {
+  chave: string;
+  nome: string;
+  codigo?: string | null;
+  unidade: number | null;
+  nomeUnidade: string | null;
+  composicao: Record<string, Array<Composicao | null>>;
+  dados: Resultados;
+};
 export type ResultadosDaObra = {
   obra: ObraDoRealizado | null;
   versao: number;
