@@ -126,6 +126,22 @@ export async function linhasDoCadastro(): Promise<LinhaDoCadastro[]> {
     .map((l) => ({ codigo: l.codigo, nome: l.nome, unidade: l.unidadeNegocio!.codigo as UnidadePremissa, medida: l.unidadeMedida || "und" }));
 }
 
+/**
+ * Os volumes de uma linha nos doze meses (07/12/2026, a aba Linhas dos Resultados dos analíticos): a produção (ou a demanda), as pistas,
+ * a expedição, a metalurgia e a armadura consumidas, os acompanhamentos (Serviços) e o destino dela (Matriz, Filial, Montagem ou
+ * Complementar): as bases das Regras de Rateio entre as linhas.
+ */
+export type VolumesDaLinha = {
+  destino: string;
+  medida: string;
+  volume: number[];
+  pistas: number[] | null;
+  expedicao: number[];
+  metalurgia: number[];
+  armadura: number[];
+  acompanhamentos: number[] | null;
+};
+
 /** Uma linha da tabela: uma premissa (digitada) ou um cálculo. */
 export type LinhaPremissa = {
   chave: string;
@@ -284,7 +300,17 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
     return lista;
   };
   const dias = premissa("DIAS_UTEIS", (m) => diasUteis(ano, m));
+  // Os valores e as bases de cada linha (07/12/2026, pedido do Adão: a aba Linhas dos Resultados dos analíticos, linhasDoCenario.ts): o que
+  // as premissas dão a cada linha, antes de somar na unidade.
+  const porLinha = new Map<string, Map<string, number[]>>();
+  const volumesDaLinha = new Map<string, VolumesDaLinha>();
   for (const l of daUnidade) {
+    const daLinha = new Map<string, number[]>();
+    porLinha.set(l.codigo, daLinha);
+    const somarNaLinha = (codigo: string, mes: number, v: number) => {
+      somar(codigo, mes, v);
+      acumular(daLinha, codigo, mes, v);
+    };
     const demanda = premissa(`DEMANDA:${l.codigo}`);
     let volume: number[];
     if (pistas(l)) {
@@ -292,7 +318,7 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
       const qtd = demanda.map((d, k) => d * dias[k]);
       valores.set(`VOLUME_PISTAS:${l.codigo}`, qtd);
       volume = qtd.map((p, k) => p * porPista[k]);
-      meses.forEach((m) => somar(C.PRODUCAO_PISTAS, m, qtd[m - 1]));
+      meses.forEach((m) => somarNaLinha(C.PRODUCAO_PISTAS, m, qtd[m - 1]));
     } else {
       volume = demanda.map((d, k) => d * dias[k]);
     }
@@ -323,22 +349,32 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
     const acompanhamentos = l.unidade === 3 ? premissa(`ACOMPANHAMENTO:${l.codigo}`).map((a, k) => a * dias[k]) : null;
     if (acompanhamentos) valores.set(`VOLUME_ACOMPANHAMENTO:${l.codigo}`, acompanhamentos);
     const destino = destinoDaLinha(l);
+    volumesDaLinha.set(l.codigo, {
+      destino,
+      medida: l.medida,
+      volume,
+      pistas: valores.get(`VOLUME_PISTAS:${l.codigo}`)?.map((x) => x ?? 0) ?? null,
+      expedicao,
+      metalurgia,
+      armadura,
+      acompanhamentos,
+    });
     // Os volumes da DRE: a produção (m³) e a expedição (a da Expedição Diária, 20/11/2026; antes, igual à produção) nas
     // fábricas, a metalurgia consumida pelas linhas da unidade, a montagem e os acompanhamentos em Serviços. E as bases dos
     // rateios dos centros de custo.
     for (const m of meses) {
       const v = volume[m - 1];
       if (l.unidade !== 3 && (l.medida === "m³" || pistas(l))) {
-        somar(C.PRODUCAO_M3, m, v);
-        somar(C.EXPEDICAO_M3, m, expedicao[m - 1]);
+        somarNaLinha(C.PRODUCAO_M3, m, v);
+        somarNaLinha(C.EXPEDICAO_M3, m, expedicao[m - 1]);
         base("PRODUCAO", destino, m, v);
         // A base do rateio de Projeto é a Liberação de Projetos dos Indicadores Manuais (projetosCenario.ts).
-      } else if (l.unidade === 3 && l.codigo === "MONTAGEM") somar(C.MONTAGEM_M3, m, v);
-      somar(C.METALURGIA_KG, m, metalurgia[m - 1]);
+      } else if (l.unidade === 3 && l.codigo === "MONTAGEM") somarNaLinha(C.MONTAGEM_M3, m, v);
+      somarNaLinha(C.METALURGIA_KG, m, metalurgia[m - 1]);
       base("METALURGIA", destino, m, metalurgia[m - 1]);
       base("ARMADURA", destino, m, armadura[m - 1]);
       if (acompanhamentos) {
-        somar(C.ACOMPANHAMENTO_D, m, acompanhamentos[m - 1]);
+        somarNaLinha(C.ACOMPANHAMENTO_D, m, acompanhamentos[m - 1]);
         base("ACOMPANHAMENTO", destino, m, acompanhamentos[m - 1]);
       }
     }
@@ -358,8 +394,8 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
       for (const m of meses) {
         const bruta = baseDaReceita[m - 1] * unitario[m - 1];
         brutaDoMes[m - 1] += bruta;
-        somar(c, m, bruta);
-        somar(LIQUIDA_DA_BRUTA[c], m, bruta * (1 - impostos[m - 1] / 100));
+        somarNaLinha(c, m, bruta);
+        somarNaLinha(LIQUIDA_DA_BRUTA[c], m, bruta * (1 - impostos[m - 1] / 100));
         liquida[m - 1] += unitario[m - 1] * (1 - impostos[m - 1] / 100);
         brutaMedia[m - 1] += unitario[m - 1];
       }
@@ -379,14 +415,14 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
         valores.set(k, brutaMedia.map((b, i) => (b * pct[i]) / 100));
         const pctRef = referencia.get(`COMISSOES:${l.codigo}`);
         referencia.set(k, pctRef !== null && pctRef !== undefined && brutaRef !== null ? (brutaRef * pctRef) / 100 : null);
-        for (const m of meses) somar(c.codigo, m, comissao[m - 1]);
+        for (const m of meses) somarNaLinha(c.codigo, m, comissao[m - 1]);
         continue;
       }
       const unitario = premissa(k);
       // A Variação do Estoque (20/11/2026, pedido do Adão): o custo unitário × o Volume de Estoque (a produção menos a
       // expedição); o Frete e Descarga (27/11/2026), × a base do frete; as demais contas, × o volume produzido.
       const baseDoCusto = c.codigo === C.VARIACAO_ESTOQUE && estoque ? estoque : CONTAS_PELA_EXPEDICAO.has(c.codigo) ? baseDoFrete : volume;
-      for (const m of meses) somar(c.codigo, m, baseDoCusto[m - 1] * unitario[m - 1]);
+      for (const m of meses) somarNaLinha(c.codigo, m, baseDoCusto[m - 1] * unitario[m - 1]);
     }
   }
   // O resultado da tabela em R$.
@@ -395,7 +431,7 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
     const r = resultadoDaConta(codigo);
     if (r) lista.forEach((v, k) => (valores.get(r)![k]! += v));
   }
-  return { valores, referencia, dre, bases };
+  return { valores, referencia, dre, bases, porLinha, volumesDaLinha };
 }
 
 /**
@@ -408,6 +444,9 @@ export function calcularPremissas(est: LinhaEstrutura[], linhas: LinhaDoCadastro
   // As contas de cada tabela ("unidade|venda|código", 21/11/2026): os reajustes dos Custos de Produção por venda.
   const porVenda = new Map<string, number[]>();
   const bases = new Map<string, number[]>();
+  // As linhas (07/12/2026): "unidade|código da linha" → as contas dela, e os volumes dela, somados nas vendas (Global e Mercantil).
+  const contasDasLinhas = new Map<string, Map<string, number[]>>();
+  const volumesDasLinhas = new Map<string, VolumesDaLinha>();
   const juntar = (m: Map<string, number[]>, k: string, lista: number[]) => {
     const s = m.get(k) ?? Array<number>(12).fill(0);
     lista.forEach((x, i) => (s[i] += x));
@@ -421,9 +460,34 @@ export function calcularPremissas(est: LinhaEstrutura[], linhas: LinhaDoCadastro
         juntar(porVenda, `${u}|${v}|${codigo}`, lista);
       }
       for (const [chave, lista] of r.bases) juntar(bases, chave, lista);
+      for (const [codigo, contas] of r.porLinha) {
+        const k = `${u}|${codigo}`;
+        const daLinha = contasDasLinhas.get(k) ?? new Map<string, number[]>();
+        for (const [conta, lista] of contas) juntar(daLinha, conta, lista);
+        contasDasLinhas.set(k, daLinha);
+      }
+      for (const [codigo, vl] of r.volumesDaLinha) {
+        const k = `${u}|${codigo}`;
+        const antes = volumesDasLinhas.get(k);
+        const mais = (a: number[] | null, b: number[] | null) => (a && b ? a.map((x, i) => x + b[i]) : (a ?? b));
+        volumesDasLinhas.set(
+          k,
+          antes
+            ? {
+                ...antes,
+                volume: mais(antes.volume, vl.volume)!,
+                pistas: mais(antes.pistas, vl.pistas),
+                expedicao: mais(antes.expedicao, vl.expedicao)!,
+                metalurgia: mais(antes.metalurgia, vl.metalurgia)!,
+                armadura: mais(antes.armadura, vl.armadura)!,
+                acompanhamentos: mais(antes.acompanhamentos, vl.acompanhamentos),
+              }
+            : { ...vl, volume: [...vl.volume], expedicao: [...vl.expedicao], metalurgia: [...vl.metalurgia], armadura: [...vl.armadura] },
+        );
+      }
     }
   }
-  return { somas, porVenda, bases, juntar };
+  return { somas, porVenda, bases, juntar, contasDasLinhas, volumesDasLinhas };
 }
 
 /**

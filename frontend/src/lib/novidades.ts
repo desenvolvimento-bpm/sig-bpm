@@ -31,6 +31,30 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 07/12/2026, versão 1.10.0, pedidos do Adão da noite: a aba Linhas dos Resultados dos analíticos (com a Composição do Valor e o comparativo
+  // com um comparado analítico) e o Departamento em todas as unidades dos investimentos.
+  {
+    publicada: "2026-12-07T17:45",
+    versao: "1.10.0",
+    processo: "Cenários Analíticos",
+    tela: "Resultados",
+    rota: "/cenarios/analiticos/0/resultados",
+    itens: [
+      "Nova aba Linhas, depois de Centros de Custo: a DRE de cada linha de produto e de obra, da receita à Margem de Contribuição, pelos critérios da aba Linhas de Resultados Empresariais, com as premissas e as regras do cenário. O que as Premissas dão a cada linha fica nela, e os grupos de centros de custo vão às linhas pela Regra de Rateio do grupo (sem ela, pela regra da conta e, por último, pelo volume da unidade).",
+      "O valor de um mês abre a Composição do Valor: as partes que o formaram (a premissa da linha, cada centro de custo e investimento, com a regra que o dividiu entre as linhas, e o ajuste à DRE gravada), com o Exportar no canto do modal.",
+      "Com um cenário comparado analítico, a aba Linhas traz o comparativo (o total da linha no comparado, a Diferença, o Atingimento e a Eficiência). O Exportar baixa a linha atual ou todas as linhas, em Excel ou PDF.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T17:45",
+    versao: "1.10.0",
+    processo: "Cenários Analíticos",
+    tela: "Premissas",
+    rota: "/cenarios/analiticos/0/premissas",
+    itens: [
+      "Na aba Investimentos, o campo Departamento aparece em todas as unidades (Produção na Matriz e na Filial, Serviços em Serviços, escolhido em Despesas), e o Centro de Custo mostra só os centros do Departamento; também na lista e na planilha.",
+    ],
+  },
   // 07/12/2026, versão 1.9.0, pedidos do Adão do mesmo dia: a versão do SIG, a tela Premissas do Realizado por Obra (Rateios por
   // Linha e Créditos e Estornos), as cores dos totais e dos grupos de indicadores, os Cargos, a Depreciação do Patrimônio nos centros
   // de custo dos analíticos, o Centro de Custo dos investimentos e os textos da lista Quadro de Lotação.

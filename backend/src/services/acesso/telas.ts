@@ -123,12 +123,13 @@ function telasDoCenario(base: string, analitico: boolean): TelaDoCatalogo[] {
     // A aba Centros de Custo dos analíticos (19/11/2026, pedido do Adão), depois das unidades; os perfis que leem a tela a
     // herdaram (as migrações 20261119100000 e 20261119110000), e cada um vê só os grupos do seu recorte. A aba Departamentos
     // (23/11/2026, pedido do Adão), antes dela: os perfis que leem o Consolidado e os Centros de Custo a herdaram (migração
-    // 20261123100000).
+    // 20261123100000). A aba Linhas (07/12/2026, pedido do Adão), depois de Centros de Custo: a DRE de cada linha pelos critérios da aba
+    // Linhas de Resultados Empresariais; os perfis que leem os Centros de Custo a herdaram (migração 20261207220000).
     {
       codigo: `${base}_resultados`,
       nome: "Resultados",
       abas: analitico
-        ? [...UNIDADES, { codigo: "departamentos", nome: "Departamentos" }, { codigo: "centros", nome: "Centros de Custo" }]
+        ? [...UNIDADES, { codigo: "departamentos", nome: "Departamentos" }, { codigo: "centros", nome: "Centros de Custo" }, { codigo: "linhas", nome: "Linhas" }]
         : [...UNIDADES, { codigo: "manuais", nome: "Indicadores Manuais" }],
     },
     // A aba Indicadores no Painel de Bordo, depois de Performance (19/10/2026; antes, a tela Indicadores e, por um dia, a
