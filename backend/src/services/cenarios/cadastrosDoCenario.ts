@@ -280,13 +280,15 @@ const doGrupo = (grupo: string) => PREFIXOS_DO_GRUPO.map((t) => `${t}|${grupo}|`
 
 /**
  * Leva os valores do grupo `de` para o nome `para` (o renomear do grupo, a decisão do Adão): os valores dos centros, as premissas
- * da unidade 0 (o Quadro de Lotação, os encargos e os benefícios do grupo), as justificativas e as realocações. O Quadro de
- * Lotação vai junto pelos centros.
+ * da unidade 0 (o Quadro de Lotação, os encargos e os benefícios do grupo), o Centro de Custo dos investimentos, as justificativas e
+ * as realocações. O Quadro de Lotação vai junto pelos centros.
  */
 export async function renomearValoresDoGrupo(tx: Tx, cenarioId: string, de: string, para: string) {
   if (de === para) return;
   await tx.cenarioCentro.updateMany({ where: { cenarioId, grupo: de }, data: { grupo: para } });
   await tx.cenarioPremissa.updateMany({ where: { cenarioId, unidade: 0, chave: de }, data: { chave: para } });
+  // O Centro de Custo dos investimentos (07/12/2026).
+  await tx.cenarioInvestimento.updateMany({ where: { cenarioId, centroCusto: de }, data: { centroCusto: para } });
   const prefixos = doGrupo(de);
   const justificativas = await tx.cenarioPremissaJustificativa.findMany({ where: { cenarioId, OR: prefixos.map((p) => ({ chave: { startsWith: p } })) } });
   for (const j of justificativas) {
@@ -300,6 +302,8 @@ export async function renomearValoresDoGrupo(tx: Tx, cenarioId: string, de: stri
 export async function apagarValoresDoGrupo(tx: Tx, cenarioId: string, grupo: string) {
   await tx.cenarioCentro.deleteMany({ where: { cenarioId, grupo } });
   await tx.cenarioPremissa.deleteMany({ where: { cenarioId, unidade: 0, chave: grupo } });
+  // Os investimentos do grupo ficam sem Centro de Custo (07/12/2026).
+  await tx.cenarioInvestimento.updateMany({ where: { cenarioId, centroCusto: grupo }, data: { centroCusto: null } });
   await tx.cenarioPremissaJustificativa.deleteMany({ where: { cenarioId, OR: doGrupo(grupo).map((p) => ({ chave: { startsWith: p } })) } });
   await trocarNasRealocacoes(tx, cenarioId, (g) => (g === grupo ? null : g));
 }

@@ -121,7 +121,9 @@ export function CenarioPainelContent() {
               Na aba Indicadores, todos os indicadores do cenário mês a mês e acumulados, com a coluna Comparado Acum. (o acumulado do cenário
               comparado): os que saem da DRE do cenário e os Indicadores Manuais (os quadros de lotação e os do Comercial e do Administrativo, que
               se digitam {analitico ? "na tela Premissas, aba Indicadores Manuais" : "na tela Resultados, aba Indicadores Manuais"}), com as
-              eficiências calculadas e os importados. É o orçado de Resultados Empresariais quando o cenário é o marcado como Orçamento. Clique num
+              eficiências calculadas e os importados. É o orçado de Resultados Empresariais quando o cenário é o marcado como Orçamento. As faixas
+              com os nomes dos grupos (Produção, Serviços, Logística, Técnico, Comercial, Administrativo, Geral e Metas Estratégicas (GME)) ficam no
+              amarelo das linhas de resultado das DREs (ROL, CPV, MB…) e, na coluna do comparado, no cinza delas. Clique num
               indicador para ver o gráfico dele (o cenário e o comparado), no Tipo e com os Rótulos do Configurar Gráficos daqui.
             </li>
             <li>

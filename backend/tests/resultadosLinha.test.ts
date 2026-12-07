@@ -19,6 +19,7 @@ import {
   type Passo,
 } from "../src/services/resultadosLinha/alocacaoNasLinhas.js";
 import { motivosDaSemTarefa, parteDasTarefas } from "../src/services/resultadosLinha/divergenciasDasTarefas.js";
+import { itensDoTotal, type LinhaDRE } from "../src/services/resultadosLinha/resultadosLinhaService.js";
 
 const soma = (xs: Array<{ valor: number }>) => xs.reduce((s, x) => s + x.valor, 0);
 
@@ -139,17 +140,58 @@ describe("Resultados por Linha (26/10/2026)", () => {
     // Só a tela marcada: as abas dela vêm junto (02/12/2026, pedido do Adão), com ou sem recorte.
     const matriz = ["relatorio_resultados", "linhas_mes"].map((chave) => ({ chave, acao: "EDITAR" as const }));
     const sem = permissoesDasRotas(matriz, { recorteSetor: false, recorteDepartamento: false });
-    for (const p of ["relatorio_resultados.linhas:ler", "relatorio_resultados.impostos:ler", "relatorio_resultados.consolidado:ler", "linhas_mes:ler", "linhas_mes:editar"]) assert.ok(sem.includes(p), p);
+    for (const p of ["relatorio_resultados.linhas:ler", "relatorio_resultados.centros:ler", "relatorio_resultados.consolidado:ler", "linhas_mes:ler", "linhas_mes:editar"]) assert.ok(sem.includes(p), p);
     for (const recorte of [{ recorteDepartamento: true }, { recorteDepartamento: false, recorteCentro: true }]) {
       const com = permissoesDasRotas(matriz, { recorteSetor: false, ...recorte });
-      for (const p of ["relatorio_resultados:ler", "relatorio_resultados.linhas:ler", "relatorio_resultados.impostos:ler", "relatorio_resultados.centros:ler"]) assert.ok(com.includes(p), p);
+      for (const p of ["relatorio_resultados:ler", "relatorio_resultados.linhas:ler", "relatorio_resultados.departamentos:ler", "relatorio_resultados.centros:ler"]) assert.ok(com.includes(p), p);
       assert.ok(!com.includes("linhas_mes:ler"));
     }
   });
 
-  it("os Rateios das Linhas ficam fora da tela (27/10/2026): fora do catálogo, nenhuma matriz os alcança", () => {
+  it("os Rateios das Linhas ficam fora dos Resultados Empresariais: são a aba Rateios por Linha das Premissas do Realizado por Obra (07/12/2026)", () => {
     for (const c of ["relatorio_resultados.rateios_obras", "relatorio_resultados.rateios_linhas"]) assert.ok(!chaveValida(c), c);
     const matriz = ["relatorio_resultados", "relatorio_resultados.rateios_linhas"].map((chave) => ({ chave, acao: "EDITAR" as const }));
     assert.ok(!permissoesDasRotas(matriz, { recorteSetor: false, recorteDepartamento: false }).includes("relatorio_resultados.rateios_linhas:ler"));
+    assert.ok(chaveValida("realizado_obra_premissas.rateios_linhas"));
+    const premissas = permissoesDasRotas([{ chave: "realizado_obra_premissas", acao: "LER" }], { recorteSetor: false, recorteDepartamento: true });
+    assert.ok(premissas.includes("realizado_obra_premissas.rateios_linhas:ler"));
+  });
+});
+
+describe("O extrato de um total das linhas (07/12/2026)", () => {
+  const linha = (codigo: string, tipo: string, expressao: string | null = null): LinhaDRE =>
+    ({ codigo, tipo, expressao, grupo: "", grupoSigla: codigo.split(".")[0], atribuicaoSigla: null, descricao: codigo, unidades: [1], id: codigo }) as unknown as LinhaDRE;
+  const est = [
+    linha("ROL.RLPF", "ITEM"),
+    linha("RO.RECEITA_OPERACIONAL_LIQUIDA_ROL", "TOTAL", "ROL.RLPF"),
+    linha("CPP.MOD.REMUNERACOES_CLT", "ITEM"),
+    linha("CPP.MOD.ENCARGOS", "ITEM"),
+    linha("CPP.MOD.MAO_DE_OBRA_DIRETA", "SUBTOTAL", "CPP.MOD.REMUNERACOES_CLT + CPP.MOD.ENCARGOS"),
+    linha("CPP.MP.CIMENTO", "ITEM"),
+    linha("CPP.CUSTOS_DE_PRODUCAO_CPP", "SUBTOTAL", "CPP.MOD.MAO_DE_OBRA_DIRETA + CPP.MP.CIMENTO"),
+    linha("CPV.CUSTO_DE_PRODUTO_VENDIDO_CPV", "TOTAL", "CPP.CUSTOS_DE_PRODUCAO_CPP"),
+    linha("MB.MARGEM_BRUTA_MB", "TOTAL", "RO.RECEITA_OPERACIONAL_LIQUIDA_ROL - CPV.CUSTO_DE_PRODUTO_VENDIDO_CPV"),
+  ];
+  const porCodigo = new Map(est.map((l) => [l.codigo, l]));
+
+  it("os itens de um subtotal pela expressão (os códigos dos itens não começam pelo do total)", () => {
+    assert.deepEqual([...itensDoTotal("CPP.MOD.MAO_DE_OBRA_DIRETA", porCodigo)], [
+      ["CPP.MOD.REMUNERACOES_CLT", 1],
+      ["CPP.MOD.ENCARGOS", 1],
+    ]);
+    assert.deepEqual([...itensDoTotal("CPV.CUSTO_DE_PRODUTO_VENDIDO_CPV", porCodigo)].sort(), [
+      ["CPP.MOD.ENCARGOS", 1],
+      ["CPP.MOD.REMUNERACOES_CLT", 1],
+      ["CPP.MP.CIMENTO", 1],
+    ]);
+  });
+
+  it("o sinal de cada item no total (MB = ROL − CPV) e o item, ele mesmo", () => {
+    const mb = itensDoTotal("MB.MARGEM_BRUTA_MB", porCodigo);
+    assert.equal(mb.get("ROL.RLPF"), 1);
+    assert.equal(mb.get("CPP.MP.CIMENTO"), -1);
+    assert.equal(mb.get("CPP.MOD.ENCARGOS"), -1);
+    assert.deepEqual([...itensDoTotal("CPP.MP.CIMENTO", porCodigo)], [["CPP.MP.CIMENTO", 1]]);
+    assert.equal(itensDoTotal("NAO.EXISTE", porCodigo).size, 0);
   });
 });

@@ -270,7 +270,7 @@ export function formulaDoQuadro(d: NonNullable<LinhaDaPlanilha["doQuadro"]>, q: 
   // As linhas fixas ($): a fórmula copiada para outra célula continua na mesma faixa da aba.
   const faixa = (c: string) => `${aba}!${c}$${q.primeira}:${c}$${q.ultima}`;
   const texto = (x: string) => `"${x.replace(/"/g, '""')}"`;
-  // As colunas da aba (a partir de A): Unidade, Tipo, Função e Centro de Custo.
+  // As colunas da aba (a partir de A): Unidade, Tipo, Cargo e Centro de Custo.
   const [tipo, centro] = [faixa(coluna(1)), faixa(coluna(3))];
   const centros = d.centros.length
     ? `((${d.centros.map((c) => `(${centro}=${texto(c)})+(LEFT(${centro},${c.length + 3})=${texto(`${c} - `)})`).join("+")})>0)`
@@ -494,6 +494,11 @@ export type InvestimentoLido = {
   vidaUtil: number;
   /** O Departamento (12/11/2026): só nos de Despesas (um dos cinco do patrimônio); sem ele, nulo. */
   departamento: DepartamentoAcesso | null;
+  /**
+   * O Centro de Custo (07/12/2026): o nome de um grupo de centros do cenário, como na planilha (a importação o confere com os grupos
+   * do cenário); em branco, null; sem a coluna (os arquivos de antes), undefined: o investimento fica com o do cenário.
+   */
+  centroCusto?: string | null;
 };
 /** Os campos de uma linha do Quadro de Lotação lida (09/11/2026): os textos dos cadastros, como no Lançamento Inicial. */
 export type CamposDoQuadro = { unidade: string; tipo: string; funcao: string; centro: string };
@@ -541,6 +546,8 @@ const COLUNA_NOME_REFERENCIA = "Nome de Referência";
 const COLUNA_CONDICAO = "Condição de Pagamento";
 /** O Departamento dos investimentos de Despesas (12/11/2026): opcional na leitura (os arquivos de antes não o têm). */
 const COLUNA_DEPARTAMENTO = "Departamento";
+/** O Centro de Custo dos investimentos (07/12/2026): opcional na leitura (os arquivos de antes não o têm). */
+const COLUNA_CENTRO = "Centro de Custo";
 /** Os departamentos do patrimônio (o Departamento de um investimento de Despesas), com os nomes da planilha. */
 const DEPARTAMENTOS_DO_INVESTIMENTO: Array<{ chave: DepartamentoAcesso; nome: string }> = [
   { chave: "LOGISTICA", nome: "Logística" },
@@ -549,11 +556,13 @@ const DEPARTAMENTOS_DO_INVESTIMENTO: Array<{ chave: DepartamentoAcesso; nome: st
   { chave: "ADMINISTRATIVO", nome: "Administrativo" },
   { chave: "EXTRA_OPERACIONAL", nome: "Extra-Operacional" },
 ];
+/** A ordem da tela (07/12/2026, pedido do Adão): o Departamento, o Centro de Custo e a Conta, nesta ordem, depois da Unidade. */
 const COLUNAS_INVESTIMENTOS: Array<[string, number]> = [
   [COLUNA_NOME_REFERENCIA, 30],
   ["Unidade", 18],
-  ["Conta", 36],
   [COLUNA_DEPARTAMENTO, 20],
+  [COLUNA_CENTRO, 30],
+  ["Conta", 36],
   ["Descrição", 40],
   [COLUNA_CONDICAO, 30],
   ["Mês de Início (1 a 12)", 12],
@@ -563,7 +572,7 @@ const COLUNAS_INVESTIMENTOS: Array<[string, number]> = [
   ["Depreciação Mensal", 16],
 ];
 /** As colunas dos campos (sem a Depreciação Mensal, uma fórmula). */
-const CAMPOS_INVESTIMENTOS = COLUNAS_INVESTIMENTOS.slice(0, 10).map(([c]) => c);
+const CAMPOS_INVESTIMENTOS = COLUNAS_INVESTIMENTOS.slice(0, COLUNAS_INVESTIMENTOS.length - 1).map(([c]) => c);
 /** As linhas em branco, com as fórmulas e as listas, para incluir investimentos novos na planilha. */
 const LINHAS_NOVAS = 30;
 
@@ -581,7 +590,7 @@ export function abaDeInvestimentos(investimentos: InvestimentoDaPlanilha[], iden
   const nomeDaUnidade = (u: number) => CONTAS_DEPRECIACAO.find((c) => c.unidade === u)?.nomeUnidade ?? "";
   const rotuloDaConta = (u: number) => CONTAS_DEPRECIACAO.find((c) => c.unidade === u)?.rotulo ?? "";
   const formulas = (r: number) => ({
-    depreciacao: `IF(OR(H${r}="",J${r}="",J${r}=0),"",(H${r}-IF(I${r}="",0,I${r}))/J${r})`,
+    depreciacao: `IF(OR(I${r}="",K${r}="",K${r}=0),"",(I${r}-IF(J${r}="",0,J${r}))/K${r})`,
   });
   const nomeDoDepartamento = (d: DepartamentoAcesso | null) => DEPARTAMENTOS_DO_INVESTIMENTO.find((x) => x.chave === d)?.nome ?? null;
   const linhas: Celula[][] = [
@@ -590,12 +599,12 @@ export function abaDeInvestimentos(investimentos: InvestimentoDaPlanilha[], iden
     [
       {
         valor:
-          "Altere os investimentos, apague os que saem ou inclua novos nas linhas em branco e importe o arquivo em Premissas / Importar Valores: esta aba substitui os seus investimentos (os que você incluiu) — os seus que não estão aqui saem do cenário; com o Nome de Referência de um investimento do cenário, ele é atualizado; com um nome novo, é incluído (o nome não se repete no cenário). Os investimentos de outros usuários que você apagar daqui continuam no cenário. O Departamento vale só em Despesas e Extra (Logística, Técnico, Comercial, Administrativo ou Extra-Operacional; em branco, é dos cinco). A Depreciação Mensal é uma fórmula e não se importa.",
+          "Altere os investimentos, apague os que saem ou inclua novos nas linhas em branco e importe o arquivo em Premissas / Importar Valores: esta aba substitui os seus investimentos (os que você incluiu) — os seus que não estão aqui saem do cenário; com o Nome de Referência de um investimento do cenário, ele é atualizado; com um nome novo, é incluído (o nome não se repete no cenário). Os investimentos de outros usuários que você apagar daqui continuam no cenário. O Departamento vale só em Despesas e Extra (Logística, Técnico, Comercial, Administrativo ou Extra-Operacional; em branco, é dos cinco). O Centro de Custo é o nome de um grupo da aba Centros de Custo das Premissas (em branco, sem centro). A Depreciação Mensal é uma fórmula e não se importa.",
         estilo: ESTILO.informacao,
       },
     ],
     [],
-    COLUNAS_INVESTIMENTOS.map(([c], k) => cab(c, k >= 6)),
+    COLUNAS_INVESTIMENTOS.map(([c], k) => cab(c, k >= CAMPOS_INVESTIMENTOS.indexOf("Mês de Início (1 a 12)"))),
   ];
   investimentos.forEach((i, k) => {
     const r = PRIMEIRA_LINHA + k;
@@ -603,8 +612,9 @@ export function abaDeInvestimentos(investimentos: InvestimentoDaPlanilha[], iden
     linhas.push([
       { valor: i.nomeReferencia },
       { valor: nomeDaUnidade(i.unidade) },
-      { valor: rotuloDaConta(i.unidade) },
       { valor: i.unidade === 4 ? nomeDoDepartamento(i.departamento) : null },
+      { valor: i.centroCusto ?? null },
+      { valor: rotuloDaConta(i.unidade) },
       { valor: i.descricao },
       { valor: i.condicaoPagamento },
       { valor: i.inicio },
@@ -618,7 +628,7 @@ export function abaDeInvestimentos(investimentos: InvestimentoDaPlanilha[], iden
     const r = PRIMEIRA_LINHA + investimentos.length + k;
     const f = formulas(r);
     linhas.push([
-      ...Array.from({ length: 10 }, (): Celula => ({ valor: null })),
+      ...CAMPOS_INVESTIMENTOS.map((): Celula => ({ valor: null })),
       { valor: null, estilo: ESTILO.itemNumero, formula: f.depreciacao },
     ]);
   }
@@ -631,14 +641,15 @@ export function abaDeInvestimentos(investimentos: InvestimentoDaPlanilha[], iden
     linhaCabecalho: 5,
     rodape: `Premissas · ${ABA_INVESTIMENTOS}`,
     paisagem: true,
-    // O Nome de Referência, a Unidade, a Conta, o Departamento e a Descrição presos ao rolar para os lados (11/11/2026, pedido do Adão).
-    congelarColunas: 5,
+    // O Nome de Referência, a Unidade, o Departamento, o Centro de Custo, a Conta e a Descrição presos ao rolar para os lados (11/11/2026,
+    // pedido do Adão). O Centro de Custo sem a lista suspensa (os grupos passam do limite de 255 caracteres das listas do Excel).
+    congelarColunas: 6,
     validacoes: [
       { celulas: intervalo("B"), lista: CONTAS_DEPRECIACAO.map((c) => c.nomeUnidade) },
-      { celulas: intervalo("C"), lista: [...new Set(CONTAS_DEPRECIACAO.map((c) => c.rotulo))] },
-      { celulas: intervalo("D"), lista: DEPARTAMENTOS_DO_INVESTIMENTO.map((d) => d.nome) },
-      { celulas: intervalo("G"), inteiro: [1, 12] },
-      { celulas: intervalo("J"), inteiro: [1, 600] },
+      { celulas: intervalo("C"), lista: DEPARTAMENTOS_DO_INVESTIMENTO.map((d) => d.nome) },
+      { celulas: intervalo("E"), lista: [...new Set(CONTAS_DEPRECIACAO.map((c) => c.rotulo))] },
+      { celulas: intervalo("H"), inteiro: [1, 12] },
+      { celulas: intervalo("K"), inteiro: [1, 600] },
     ],
   };
 }
@@ -648,12 +659,12 @@ function lerInvestimentos(nome: string, linhas: Array<{ numero: number; celulas:
   const rotulos = linhas[i].celulas.map((c) => String(c ?? "").trim());
   const col = (rotulo: string) => rotulos.indexOf(rotulo);
   const iCampos = CAMPOS_INVESTIMENTOS.map((c) => col(c));
-  const obrigatorias = CAMPOS_INVESTIMENTOS.filter((c) => c !== COLUNA_CONDICAO && c !== COLUNA_DEPARTAMENTO);
+  const obrigatorias = CAMPOS_INVESTIMENTOS.filter((c) => c !== COLUNA_CONDICAO && c !== COLUNA_DEPARTAMENTO && c !== COLUNA_CENTRO);
   if (obrigatorias.some((c) => col(c) < 0)) {
     r.erros.push(`A aba ${nome} não tem as colunas do padrão (${obrigatorias.map((c) => `“${c}”`).join(", ")}).`);
     return;
   }
-  const [iNome, iUnidade, iConta, iDepartamento, iDescricao, iCondicao, iInicio, iTotal, iPosUso, iVida] = iCampos;
+  const [iNome, iUnidade, iDepartamento, iCentro, iConta, iDescricao, iCondicao, iInicio, iTotal, iPosUso, iVida] = iCampos;
   const texto = (v: ValorCelula | undefined) => (v === null || v === undefined ? "" : String(v).trim());
   const nomes = new Set<string>();
   r.abas.push(nome);
@@ -734,6 +745,8 @@ function lerInvestimentos(nome: string, linhas: Array<{ numero: number; celulas:
       valorPosUso: posUso ?? 0,
       vidaUtil: vida!,
       departamento: unidade.unidade === 4 ? (departamento?.chave ?? null) : null,
+      // O Centro de Custo (07/12/2026): o texto da célula; a importação o confere com os grupos do cenário.
+      centroCusto: iCentro < 0 ? undefined : texto(c[iCentro]).slice(0, 200) || null,
     });
   }
 }
@@ -745,14 +758,18 @@ const DEPARTAMENTOS_DO_ARQUIVO = "Departamentos do arquivo:";
 const CAMPOS_DO_QUADRO: Array<[keyof CamposDoQuadro, string, number]> = [
   ["unidade", "Unidade", 16],
   ["tipo", "Tipo", 11],
-  ["funcao", "Função", 30],
+  ["funcao", "Cargo", 30],
   ["centro", "Centro de Custo", 40],
 ];
+/** Os rótulos de antes dos campos (07/12/2026: a Função virou Cargo), que a importação ainda aceita nos arquivos exportados antes. */
+const ROTULOS_DE_ANTES: Record<string, string> = { Função: "Cargo" };
+const rotuloAtual = (x: string) => ROTULOS_DE_ANTES[x] ?? x;
 /**
  * Os rótulos da aba Quadro de Lotação sem o Código da Linha: os campos no começo, a partir da Unidade (o arquivo exportado
  * até 16/11/2026 tem a Senioridade no meio deles).
  */
-const rotulosDoQuadro = (cs: string[]) => cs[0] === CAMPOS_DO_QUADRO[0][1] && CAMPOS_DO_QUADRO.every(([, c]) => cs.slice(0, CAMPOS_DO_QUADRO.length + 1).includes(c));
+const rotulosDoQuadro = (cs: string[]) =>
+  cs[0] === CAMPOS_DO_QUADRO[0][1] && CAMPOS_DO_QUADRO.every(([, c]) => cs.slice(0, CAMPOS_DO_QUADRO.length + 1).map(rotuloAtual).includes(c));
 /**
  * As colunas de cada mês (o mês antes: "JAN/26 · Colaboradores"); o Salário Total é uma fórmula. Os Benefícios (21/11/2026, pedido
  * do Adão), depois do Salário Total: o valor da linha no mês, que se digita (os arquivos de antes, sem a coluna, ainda valem).
@@ -775,7 +792,7 @@ export type LinhaDoQuadroDaPlanilha = {
 
 /**
  * A aba Quadro de Lotação (09/11/2026, etapa 4 da Gestão de Colaboradores): as linhas da aba do cenário, com a Unidade, o
- * Tipo, a Função e o Centro de Custo (pelo código, como no Lançamento Inicial) e, em cada mês, os
+ * Tipo, o Cargo e o Centro de Custo (pelo código, como no Lançamento Inicial) e, em cada mês, os
  * Colaboradores, o Salário Bruto e a Insalubridade / Periculosidade da linha (17/11/2026: os de todos os colaboradores dela) e o
  * Salário Total (a soma, em fórmula); no fim, o Custo no Ano (a soma do Salário Total dos doze meses, em fórmula). Abaixo, linhas em branco para as linhas
  * novas. Sem o Código da Linha (11/11/2026, pedido do Adão): na importação, as linhas da aba substituem as do cenário nos
@@ -809,7 +826,7 @@ export function abaDoQuadroDeLotacao(
     [
       {
         valor:
-          "Altere as linhas, apague as que saem ou inclua novas nas linhas em branco e importe o arquivo em Premissas / Importar Valores: as linhas desta aba substituem as do Quadro de Lotação do cenário nos departamentos do arquivo (a linha 4; não a altere) — as que não estão aqui saem. A Unidade, o Tipo (CLT, PJ, Aprendiz ou Estagiário), a Função e o Centro de Custo (o código) são os dos cadastros, como no Lançamento Inicial. Em cada mês, os Colaboradores e o Salário Bruto e a Insalubridade / Periculosidade da linha (os valores de todos os colaboradores dela, não de cada um); o Salário Total e o Custo no Ano são fórmulas (em amarelo) e não se importam. Os Benefícios, depois do Salário Total, são os da linha no mês (os Benefícios Padrão aplicados × os colaboradores, no SIG): digite o valor para mudá-lo — com outro valor, ele fica digitado no lugar dos Benefícios Padrão aplicados; igual, eles ficam (e seguem os colaboradores). Nos centros de custo deste arquivo, a linha Benefícios Padrão de cada grupo soma esta coluna das linhas dos centros dele. Nos centros de custo deste arquivo, as Remunerações CLT e PJ de todos os grupos e, nos grupos com linhas aqui, os colaboradores e os Salários dos Aprendizes e dos Estagiários são fórmulas sobre esta aba (o Centro de Custo pelo código ou “código - nome”): incluir ou mudar as linhas muda os centros e os Encargos." +
+          "Altere as linhas, apague as que saem ou inclua novas nas linhas em branco e importe o arquivo em Premissas / Importar Valores: as linhas desta aba substituem as do Quadro de Lotação do cenário nos departamentos do arquivo (a linha 4; não a altere) — as que não estão aqui saem. A Unidade, o Tipo (CLT, PJ, Aprendiz ou Estagiário), o Cargo e o Centro de Custo (o código) são os dos cadastros, como no Lançamento Inicial. Em cada mês, os Colaboradores e o Salário Bruto e a Insalubridade / Periculosidade da linha (os valores de todos os colaboradores dela, não de cada um); o Salário Total e o Custo no Ano são fórmulas (em amarelo) e não se importam. Os Benefícios, depois do Salário Total, são os da linha no mês (os Benefícios Padrão aplicados × os colaboradores, no SIG): digite o valor para mudá-lo — com outro valor, ele fica digitado no lugar dos Benefícios Padrão aplicados; igual, eles ficam (e seguem os colaboradores). Nos centros de custo deste arquivo, a linha Benefícios Padrão de cada grupo soma esta coluna das linhas dos centros dele. Nos centros de custo deste arquivo, as Remunerações CLT e PJ de todos os grupos e, nos grupos com linhas aqui, os colaboradores e os Salários dos Aprendizes e dos Estagiários são fórmulas sobre esta aba (o Centro de Custo pelo código ou “código - nome”): incluir ou mudar as linhas muda os centros e os Encargos." +
           (referencia ? ` A coluna ${referencia.rotulo}, depois do Centro de Custo, ${referencia.explicacao} e não se importa.` : ""),
         estilo: ESTILO.informacao,
       },
@@ -883,7 +900,8 @@ export function abaDoQuadroDeLotacao(
  * não contam). Sem o Código da Linha (11/11/2026), também os departamentos do arquivo (a linha antes dos rótulos).
  */
 function lerQuadroDeLotacao(nome: string, linhas: Array<{ numero: number; celulas: ValorCelula[] }>, i: number, r: ArquivoLido) {
-  const rotulos = linhas[i].celulas.map((c) => String(c ?? "").trim());
+  // A Função dos arquivos de antes vale como o Cargo (07/12/2026).
+  const rotulos = linhas[i].celulas.map((c) => rotuloAtual(String(c ?? "").trim()));
   const comCodigo = rotulos[0] === COLUNA_CODIGO_DA_LINHA;
   if (!comCodigo) {
     const linha = linhas.slice(0, i).map((l) => String(l.celulas[0] ?? "").trim()).find((t) => t.startsWith(DEPARTAMENTOS_DO_ARQUIVO));
@@ -974,7 +992,7 @@ function rotulosQueFaltam(titulo: string, textos: string[]): string[] {
       : chaveSemAcento(aba) === chaveSemAcento(NOME_DA_ABA.quadro)
         ? CAMPOS_DO_QUADRO.map(([, c]) => c)
         : ["Und.", COLUNA_MEDIA, COLUNA_JUSTIFICATIVA];
-  const tem = new Set(textos);
+  const tem = new Set(textos.map(rotuloAtual));
   return esperados.filter((c) => !tem.has(c));
 }
 

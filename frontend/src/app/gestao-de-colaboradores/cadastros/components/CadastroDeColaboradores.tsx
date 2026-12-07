@@ -23,6 +23,7 @@ import { edicaoService, mensagemDeErro, type Registro } from "@/app/cadastros/se
 
 import { QuadrosPorDepartamentoEUnidade } from "../../components/QuadrosPorDepartamentoEUnidade";
 import type { TipoImportacaoColaboradores } from "../services/colaboradoresService";
+import { ExportarCargos } from "./ExportarCargos";
 import { ImportarColaboradoresDialog } from "./ImportarColaboradoresDialog";
 
 const ACOES: Coluna<Registro> = { chave: "acoes", rotulo: "Ações", semFiltro: true, classe: "w-20" };
@@ -36,25 +37,32 @@ type Props = {
   titulo: string;
   descricao: string;
   comoUsar: ReactNode;
-  /** O registro, com o artigo, nas confirmações: "a função", "o colaborador". */
+  /** O registro, com o artigo, nas confirmações: "o cargo", "o colaborador". */
   oRegistro: string;
-  /** A aba que importa planilha (Funções e Lançamento Inicial). */
+  /** A aba que importa planilha (Cargos e Lançamento Inicial). */
   importar?: TipoImportacaoColaboradores;
   /**
    * O Lançamento Inicial: sem a caixa Apenas Ativas e sem Inativar (os registros não se inativam), com os quadros de destaque
    * por Unidade e por Departamento acima da tabela (18/11/2026).
    */
   lancamentoInicial?: boolean;
+  /**
+   * Os Cargos (07/12/2026, pedido do Adão): o Exportar com todos os campos do modal, do servidor (`ExportarCargos`: o Excel que volta
+   * pelo Importar e o PDF com uma ficha por cargo), no lugar do Exportar da tabela.
+   */
+  exportarCargos?: boolean;
+  /** O que o Exportar da aba tem de próprio, no fim do item dele no Como Usar. */
+  comoExportar?: ReactNode;
 };
 
 /**
- * Uma aba da tela Cadastros da Gestão de Colaboradores (06/11/2026, pedido do Adão): a caixa Apenas Ativas, o Importar
- * (nas abas que importam planilha) e o Novo na altura do título; na última coluna, o menu Ações — Editar, Inativar (ou
+ * Uma aba da tela Cadastros da Gestão de Colaboradores (06/11/2026, pedido do Adão): a caixa Apenas Ativas, o Novo e o
+ * Importar (nas abas que importam planilha; depois do Novo desde 07/12/2026) na altura do título; na última coluna, o menu Ações — Editar, Inativar (ou
  * Reativar) e Excluir, que só vale no registro sem uso em outras telas (o motivo aparece ao passar o mouse). Com a trava
  * do cadastro (13/11/2026: o Lançamento Inicial com competências fechadas na Gestão de Colaboradores), sem o Importar, o
  * Novo e o menu Ações (desde 18/11/2026, pedido do Adão, sem o destaque do motivo e sem o do quadro do início).
  */
-export function CadastroDeColaboradores({ entidade, aba, rota, titulo, descricao, comoUsar, oRegistro, importar, lancamentoInicial }: Props) {
+export function CadastroDeColaboradores({ entidade, aba, rota, titulo, descricao, comoUsar, oRegistro, importar, lancamentoInicial, exportarCargos, comoExportar }: Props) {
   const semAtivo = lancamentoInicial;
   useRegistrarAcessoTela(rota);
   const queryClient = useQueryClient();
@@ -71,7 +79,7 @@ export function CadastroDeColaboradores({ entidade, aba, rota, titulo, descricao
   const campos = useMemo(() => (def.data?.campos ?? []).filter((c) => c.tipo !== "multipla" && c.tipo !== "formula" && c.naTabela !== false), [def.data]);
   const colunas = useMemo(() => [...campos.map(colunaDoCampo), ...(pode ? [ACOES] : [])], [campos, pode]);
   const ativas = useApenasAtivas(lista.data, registroAtivo);
-  // O nome do registro nas confirmações e no menu: o Nome; no Lançamento Inicial, a função e o centro de custo.
+  // O nome do registro nas confirmações e no menu: o Nome; no Lançamento Inicial, o cargo e o centro de custo.
   const nomeDo = (r: Registro) => {
     if (typeof r.nome === "string") return r.nome;
     const texto = (nome: string) => {
@@ -82,7 +90,7 @@ export function CadastroDeColaboradores({ entidade, aba, rota, titulo, descricao
   };
   const tabela = useTabelaFiltravel(ativas.itens, colunas, { porPaginaInicial: 50 });
 
-  // Outras abas mostram este cadastro nas listas (as funções nas classificações…): tudo da edição se atualiza.
+  // Outras abas mostram este cadastro nas listas (os cargos no Lançamento Inicial…): tudo da edição se atualiza.
   const depois = () => void queryClient.invalidateQueries({ queryKey: ["edicao"] });
   const mudar = useMutation({
     mutationFn: ({ registro, acao }: { registro: Registro; acao: "excluir" | "inativar" | "reativar" }) =>
@@ -98,23 +106,31 @@ export function CadastroDeColaboradores({ entidade, aba, rota, titulo, descricao
   return (
     <CadastroShell
       titulo={titulo}
-      exportar={<ExportarTabela titulo={`Gestão de Colaboradores · ${titulo}`} colunas={colunas.filter((c) => c.chave !== "acoes")} linhas={tabela.filtradas} />}
+      exportar={
+        exportarCargos ? (
+          <ExportarCargos ids={tabela.filtradas.map((r) => r.id)} />
+        ) : (
+          <ExportarTabela titulo={`Gestão de Colaboradores · ${titulo}`} colunas={colunas.filter((c) => c.chave !== "acoes")} linhas={tabela.filtradas} />
+        )
+      }
+      comoExportar={comoExportar}
       descricao={descricao}
       comoUsar={comoUsar}
       apenasAtivas={semAtivo ? undefined : ativas.controle}
       acoes={
         pode ? (
+          // O Importar depois do Novo (07/12/2026, pedido do Adão).
           <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" className={botaoPrimario} onClick={() => setEditando(null)}>
+              <Plus className="size-4" />
+              Novo
+            </Button>
             {importar ? (
               <Button type="button" className={botaoPrimario} onClick={() => setImportando(true)}>
                 <FileUp className="size-4" />
                 Importar
               </Button>
             ) : null}
-            <Button type="button" className={botaoPrimario} onClick={() => setEditando(null)}>
-              <Plus className="size-4" />
-              Novo
-            </Button>
           </div>
         ) : null
       }

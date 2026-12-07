@@ -113,7 +113,7 @@ const mesDoQuadroImportadoSchema = mesDoQuadroSchema.extend({
 const linhaDoQuadroSchema = z.object({
   unidadeNegocioId: z.string().uuid("Escolha a unidade."),
   vinculo: z.enum(["CLT", "PJ", "APRENDIZ", "ESTAGIARIO"], { message: "O tipo é CLT, PJ, Aprendiz ou Estagiário." }),
-  funcaoId: z.string().uuid("Escolha a função."),
+  funcaoId: z.string().uuid("Escolha o cargo."),
   centroCustoId: z.string().uuid("Escolha o centro de custo."),
 });
 
@@ -124,6 +124,14 @@ const departamentoDoInvestimentoSchema = z
   .enum(["LOGISTICA", "TECNICO", "COMERCIAL", "ADMINISTRATIVO", "EXTRA_OPERACIONAL"])
   .nullish()
   .transform((x) => x ?? null);
+
+/** O Centro de Custo de um investimento (07/12/2026): o nome de um grupo de centros do cenário; vazio, null; sem o campo, undefined. */
+const centroDoInvestimentoSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .nullish()
+  .transform((x) => (x === undefined ? undefined : x || null));
 
 const usuario = (request: Request) => {
   const a = request.user!.acesso;
@@ -352,6 +360,8 @@ export const cenariosController = {
         vidaUtil: z.number().int().min(1, "A vida útil é de pelo menos 1 mês.").max(600),
         // O Departamento dos investimentos de Despesas e Extra (12/11/2026).
         departamento: departamentoDoInvestimentoSchema,
+        // O Centro de Custo (07/12/2026): o nome de um grupo de centros do cenário; em branco, nenhum.
+        centroCusto: centroDoInvestimentoSchema.transform((x) => x ?? null),
       })
       .safeParse(request.body);
     if (!corpo.success) return response.status(400).json({ error: corpo.error.issues[0]?.message ?? "Investimento inválido." });
@@ -610,6 +620,8 @@ export const cenariosController = {
       valorPosUso: z.number().finite().min(0),
       vidaUtil: z.number().int().min(1).max(600),
       departamento: departamentoDoInvestimentoSchema,
+      // O Centro de Custo (07/12/2026), como a análise devolveu; sem ele, o investimento fica com o que tem.
+      centroCusto: centroDoInvestimentoSchema,
     });
     const corpo = z
       .object({

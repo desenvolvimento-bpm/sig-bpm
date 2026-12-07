@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 
 import request from "supertest";
 
 import { app } from "../src/app.js";
 import { getPrismaClient } from "../src/config/prisma.js";
+import { FORMATO_DA_VERSAO, lerVersao } from "../src/config/versao.js";
 import { signToken } from "../src/lib/jwt.js";
 
 /**
@@ -22,6 +26,31 @@ describe("GET /health", () => {
     assert.equal(response.body.data.status, "ok");
     assert.equal(typeof response.body.data.totvs.configured, "boolean");
     assert.equal(response.body.data.totvs.mode, "mock");
+  });
+
+  it("traz a versão do SIG, a do versao.json da raiz (MAIOR.MENOR.CORREÇÃO)", async () => {
+    const response = await request(app).get("/health");
+    const arquivo = JSON.parse(readFileSync(new URL("../../versao.json", import.meta.url), "utf8")) as { versao: string };
+
+    assert.match(arquivo.versao, FORMATO_DA_VERSAO);
+    assert.equal(response.body.data.versao, arquivo.versao);
+  });
+
+  it("a versão fora do formato ou sem o arquivo fica nula", () => {
+    const pasta = mkdtempSync(join(tmpdir(), "versao-"));
+    try {
+      writeFileSync(join(pasta, "certa.json"), JSON.stringify({ versao: "1.15.2" }));
+      writeFileSync(join(pasta, "dois-numeros.json"), JSON.stringify({ versao: "1.15" }));
+      writeFileSync(join(pasta, "data.json"), JSON.stringify({ versao: "2026.12.07.2" }));
+      writeFileSync(join(pasta, "numero.json"), JSON.stringify({ versao: 1.15 }));
+      assert.equal(lerVersao(join(pasta, "certa.json")), "1.15.2");
+      assert.equal(lerVersao(join(pasta, "dois-numeros.json")), null);
+      assert.equal(lerVersao(join(pasta, "data.json")), null);
+      assert.equal(lerVersao(join(pasta, "numero.json")), null);
+      assert.equal(lerVersao(join(pasta, "nao-existe.json")), null);
+    } finally {
+      rmSync(pasta, { recursive: true, force: true });
+    }
   });
 });
 

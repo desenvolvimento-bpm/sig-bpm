@@ -4,11 +4,14 @@ import { navGrupos, permissaoDaTela } from "./navigation-config";
  * As Novidades (24/10/2026, pedido do Adão): o resumo do que cada publicação trouxe, para os usuários, no modal
  * Novidades (o menu do usuário e o sino ao lado do nome). Cada registro é de uma publicação, um processo (o link do menu
  * lateral) e uma tela; o modal junta os registros por dia, processo e tela. O usuário vê só os das telas que alcança (a
- * permissão da `rota`, a mesma do menu); sem `rota`, todos. A cada publicação, os registros dela entram aqui, no alto.
+ * permissão da `rota`, a mesma do menu); sem `rota`, todos. A cada publicação, os registros dela entram aqui, no alto,
+ * com a `versao` que a publicação põe no versao.json.
  */
 export type Novidade = {
   /** Quando foi publicada (a data e a hora da tag), "AAAA-MM-DDTHH:MM": a ordem e o que o usuário ainda não viu. */
   publicada: string;
+  /** A versão da publicação (a do versao.json da raiz, "1.8.0"; desde a 1.0.0, de 26/11/2026), no título do dia no modal. */
+  versao?: string;
   /** O processo (o link do menu lateral) ou "Todo o SIG". */
   processo: string;
   /** A tela do processo; sem ela, o processo todo. */
@@ -28,11 +31,151 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 07/12/2026, versão 1.9.0, pedidos do Adão do mesmo dia: a versão do SIG, a tela Premissas do Realizado por Obra (Rateios por
+  // Linha e Créditos e Estornos), as cores dos totais e dos grupos de indicadores, os Cargos, a Depreciação do Patrimônio nos centros
+  // de custo dos analíticos, o Centro de Custo dos investimentos e os textos da lista Quadro de Lotação.
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: TODO_O_SIG,
+    itens: [
+      "No pé do menu lateral, a versão do SIG em uso: o segundo número sobe nas publicações com novidades, e o terceiro, nas só de correções. Nas Novidades, cada dia mostra as versões publicadas nele.",
+      "Com o SIG aberto durante uma publicação, uma faixa azul avisa que há uma versão nova, com o botão Recarregar.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: "Realizado por Obra",
+    tela: "Premissas",
+    rota: "/realizado-por-obra/premissas",
+    itens: [
+      "Nova tela Premissas, depois de Resultados, com as abas Rateios por Linha e Créditos e Estornos.",
+      "Rateios por Linha: a DRE de cada linha só com os custos que se dividem entre todas as obras dela (sem a receita e sem o que os centros de custo das obras levaram direto à obra pela tarefa), com o % sobre a receita líquida da linha. O valor de um mês abre o Extrato do Rateio, com o Balancete de cada movimento; o Exportar baixa a linha atual, todas as linhas ou a imagem da tabela.",
+      "Créditos e Estornos: os créditos e os estornos de impostos de cada mês fechado, por unidade (a antiga aba Impostos dos Resultados Empresariais), com o Exportar.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: "Resultados Empresariais",
+    tela: "Resultados",
+    rota: RESULTADOS,
+    itens: [
+      "A aba Impostos passou para Realizado por Obra › Premissas, com o nome Créditos e Estornos.",
+      "Na aba Linhas, saíram o destaque e os textos dos Rateios sem Tarefa. O valor de um total (como CP, Mão de Obra Direta ou Margem Bruta) abre o extrato com os movimentos dos itens dele, com o sinal de cada um.",
+      "Na aba Departamentos, o orçado de um cenário analítico traz a Depreciação do Patrimônio de cada departamento, pela parte dos centros de custo dele.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: "Resultados Empresariais",
+    tela: "Painel de Bordo",
+    rota: PAINEL,
+    itens: [
+      "Na tabela de indicadores, as faixas dos grupos (PRODUÇÃO, SERVIÇOS, LOGÍSTICA, TÉCNICO, COMERCIAL, ADMINISTRATIVO, GERAL e GME) ficam no amarelo das linhas de resultado das DREs, também no Exportar.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: "Fechamento Mensal",
+    tela: "Prévias",
+    rota: "/competencias/0000-00/receita-previa",
+    itens: [
+      "Na Receita, as linhas de totais (ROB, IRB, ROL e, na Filial, o CP) ficam no amarelo das linhas de resultado das DREs.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: "Fechamento Mensal",
+    tela: "Totais",
+    rota: "/competencias/0000-00/indicadores",
+    itens: [
+      "Na tabela de indicadores, as faixas dos grupos (PRODUÇÃO, SERVIÇOS, LOGÍSTICA, TÉCNICO, COMERCIAL, ADMINISTRATIVO, GERAL e GME) ficam no amarelo das linhas de resultado das DREs, também no Exportar.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: "Fechamento Mensal",
+    tela: "Listas",
+    rota: "/competencias/0000-00/listas",
+    itens: [
+      "Os textos da lista Quadro de Lotação e do relatório da importação dela não dizem mais que ela alimenta os Cenários Analíticos: os colaboradores deles vêm do Quadro de Lotação da Gestão de Colaboradores.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: "Cadastros Auxiliares",
+    tela: "Gestão de Colaboradores",
+    rota: "/gestao-de-colaboradores/cadastros/funcoes",
+    itens: [
+      "A aba Funções passou a se chamar Cargos, e “Função” virou “Cargo” na Gestão de Colaboradores, nos Cenários Analíticos e nos Perfis.",
+      "O modal do cargo ganhou o CBO, o Superior Imediato, a Data de Elaboração / Revisão e a Revisão (o botão Gravar como Revisão soma 1 a ela), a Missão do Cargo, as Principais Atribuições, a Matriz de Diferenciação por Senioridade e as Competências Comportamentais.",
+      "O Importar, logo depois de Novo, traz os campos do modal (uma coluna que falta na planilha mantém o valor gravado); o Exportar baixa os cargos em Excel ou, em PDF, uma ficha por cargo.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: "Gestão de Colaboradores",
+    tela: "Quadro de Lotação",
+    rota: "/gestao-de-colaboradores/quadro-de-lotacao",
+    itens: [
+      "A coluna e o campo Função passaram a se chamar Cargo.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: "Cenários Analíticos",
+    tela: "Premissas",
+    rota: "/cenarios/analiticos/0/premissas",
+    itens: [
+      "Na aba Investimentos, o novo campo Centro de Custo (depois do Departamento, também na planilha): a depreciação do investimento vai para o centro de custo escolhido.",
+      "Na aba Quadro de Lotação, a coluna Função passou a se chamar Cargo, também na planilha (o Importar Valores aceita a coluna com o nome antigo).",
+    ],
+  },
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: "Cenários Analíticos",
+    tela: "Resultados",
+    rota: "/cenarios/analiticos/0/resultados",
+    itens: [
+      "Nas abas Centros de Custo e Departamentos, cada grupo de centros de custo traz a sua parte da Depreciação do Patrimônio: a dos investimentos com o Centro de Custo dele vai inteira para ele, e o resto se divide pela participação do grupo nessa conta no realizado da Referência.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: "Cenários Analíticos",
+    tela: "Painel de Bordo",
+    rota: "/cenarios/analiticos/0/painel",
+    itens: [
+      "Na tabela de indicadores, as faixas dos grupos (PRODUÇÃO, SERVIÇOS, LOGÍSTICA, TÉCNICO, COMERCIAL, ADMINISTRATIVO, GERAL e GME) ficam no amarelo das linhas de resultado das DREs, também no Exportar.",
+    ],
+  },
+  {
+    publicada: "2026-12-07T16:30",
+    versao: "1.9.0",
+    processo: "Cenários Sintéticos",
+    tela: "Painel de Bordo",
+    rota: "/cenarios/sinteticos/0/painel",
+    itens: [
+      "Na tabela de indicadores, as faixas dos grupos (PRODUÇÃO, SERVIÇOS, LOGÍSTICA, TÉCNICO, COMERCIAL, ADMINISTRATIVO, GERAL e GME) ficam no amarelo das linhas de resultado das DREs, também no Exportar.",
+    ],
+  },
   // 07/12/2026, pedidos do Adão (de 02/12 a 07/12/2026): os Custos de Serviços agrupados (CS) com o extrato somado, a sigla CP, os
   // indicadores "(CP)", as Regras de Rateio dos cenários no modelo dos Cadastros Gerais (Etapa 3), os Custos Operacionais no Painel de
   // Bordo, as abas dos Resultados pela tela, a Metodologia dos cards, o Exportar dos modais com extratos e os ajustes de 02/12.
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: TODO_O_SIG,
     itens: [
       "O subtotal dos custos de produção se chama CUSTOS DE PRODUÇÃO (CP), com a sigla CP nas telas e nos arquivos. Os indicadores passaram a Custos de Produção: Matriz (CP), Custos de Produção: Filial (CP) e Custos de Produção: Total (CP); um arquivo importado com os nomes antigos é recusado, com o nome novo na mensagem.",
@@ -42,6 +185,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: "Resultados Empresariais",
     tela: "Resultados",
     rota: RESULTADOS,
@@ -58,6 +202,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: "Resultados Empresariais",
     tela: "Painel de Bordo",
     rota: PAINEL,
@@ -68,6 +213,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: "Fechamento Mensal",
     tela: "Resultados",
     rota: DRE,
@@ -80,6 +226,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: "Fechamento Mensal",
     tela: "Prévias",
     rota: "/competencias/0000-00/receita-previa",
@@ -87,6 +234,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: "Cenários Analíticos",
     tela: "Configurações",
     rota: "/cenarios/analiticos/0/configuracoes",
@@ -97,6 +245,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
     rota: "/cenarios/analiticos/0/premissas",
@@ -108,6 +257,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: "Cenários Analíticos",
     tela: "Resultados",
     rota: "/cenarios/analiticos/0/resultados",
@@ -119,6 +269,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: "Cenários Sintéticos",
     tela: "Resultados",
     rota: "/cenarios/sinteticos/0/resultados",
@@ -129,6 +280,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: "Realizado por Obra",
     tela: "Resultados",
     rota: "/realizado-por-obra/resultados",
@@ -136,6 +288,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
     rota: "/cadastros/linhas",
@@ -145,6 +298,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: "Contestações de Gastos",
     tela: "Contestações",
     rota: "/contestacoes-de-gastos/solicitadas",
@@ -152,6 +306,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-07T10:00",
+    versao: "1.8.0",
     processo: "Central de Conectividade",
     tela: "APIs",
     rota: "/central-de-conectividade/biblioteca-de-apis",
@@ -162,6 +317,7 @@ export const NOVIDADES: Novidade[] = [
   // Referência em fórmula no Exportar das Premissas.
   {
     publicada: "2026-12-02T17:40",
+    versao: "1.7.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
     rota: "/cadastros/linhas",
@@ -172,6 +328,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-02T17:40",
+    versao: "1.7.0",
     processo: "Cadastros Gerais",
     tela: "Contábil",
     rota: "/cadastros/centros-custo",
@@ -179,6 +336,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-02T17:40",
+    versao: "1.7.0",
     processo: "Fechamento Mensal",
     tela: "Linhas",
     rota: "/competencias/0000-00/linhas",
@@ -190,6 +348,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-02T17:40",
+    versao: "1.7.0",
     processo: "Resultados Empresariais",
     tela: "Resultados",
     rota: RESULTADOS,
@@ -200,6 +359,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-02T17:40",
+    versao: "1.7.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
     rota: "/cenarios/analiticos/0/premissas",
@@ -211,6 +371,7 @@ export const NOVIDADES: Novidade[] = [
   // etapa Linhas pela ordem nova (a tarefa, a regra do centro, o Rateio sem Tarefa nas obras, a regra da conta).
   {
     publicada: "2026-12-02T13:50",
+    versao: "1.6.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
     rota: "/cadastros/regras-rateio",
@@ -222,6 +383,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-02T13:50",
+    versao: "1.6.0",
     processo: "Fechamento Mensal",
     tela: "Linhas",
     rota: "/competencias/0000-00/linhas",
@@ -234,6 +396,7 @@ export const NOVIDADES: Novidade[] = [
   // 01/12/2026, pedido do Adão (regras do TI, Eduardo): a integração com a Ferramenta de Planejamento (o Resultado Vendido).
   {
     publicada: "2026-12-01T17:00",
+    versao: "1.5.0",
     processo: "Central de Conectividade",
     tela: "Externo",
     rota: "/central-de-conectividade/externo",
@@ -244,6 +407,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-01T17:00",
+    versao: "1.5.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
     rota: "/cenarios/analiticos/0/premissas",
@@ -256,6 +420,7 @@ export const NOVIDADES: Novidade[] = [
   // 01/12/2026, pedidos do Adão: a receita de montagem nas linhas de Serviços e a armadura da Fundação nos analíticos.
   {
     publicada: "2026-12-01T15:30",
+    versao: "1.4.0",
     processo: "Fechamento Mensal",
     tela: "Linhas",
     rota: "/competencias/0000-00/linhas",
@@ -265,6 +430,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-12-01T15:30",
+    versao: "1.4.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
     rota: "/cenarios/analiticos/0/premissas",
@@ -276,6 +442,7 @@ export const NOVIDADES: Novidade[] = [
   // 30/11/2026, pedido do Adão: a referência do frete pela expedição (Matriz e Filial) e pela demanda (Serviços).
   {
     publicada: "2026-11-30T11:20",
+    versao: "1.3.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
     rota: "/cenarios/analiticos/0/premissas",
@@ -289,6 +456,7 @@ export const NOVIDADES: Novidade[] = [
   // nome atual e as movimentações das fórmulas dos indicadores pelo ID.
   {
     publicada: "2026-11-30T10:15",
+    versao: "1.2.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
     rota: "/cenarios/analiticos/0/premissas",
@@ -300,6 +468,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-30T10:15",
+    versao: "1.2.0",
     processo: "Cenários Analíticos",
     tela: "Configurações",
     rota: "/cenarios/analiticos/0/configuracoes",
@@ -309,6 +478,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-30T10:15",
+    versao: "1.2.0",
     processo: "Relatórios Executivos",
     tela: "Relatório Executivo",
     rota: RE,
@@ -318,6 +488,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-30T10:15",
+    versao: "1.2.0",
     processo: "Painéis e Apresentações",
     tela: "Painel de Bordo",
     rota: "/analises-gerenciais/paineis-de-bordo",
@@ -327,6 +498,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-30T10:15",
+    versao: "1.2.0",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
     rota: "/gestao-de-colaboradores/cadastros/movimentacoes",
@@ -337,6 +509,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-30T10:15",
+    versao: "1.2.0",
     processo: "Cadastros Gerais",
     tela: "Analítico",
     rota: "/cadastros/estrutura-indicadores",
@@ -347,6 +520,7 @@ export const NOVIDADES: Novidade[] = [
   // 27/11/2026, pedido do TI (GLPI #312): a API pelo http://sig.bpm.interno e o endereço de quem chama as APIs.
   {
     publicada: "2026-11-30T09:45",
+    versao: "1.1.1",
     processo: "Central de Conectividade",
     tela: "APIs",
     rota: "/central-de-conectividade/biblioteca-de-apis",
@@ -358,11 +532,13 @@ export const NOVIDADES: Novidade[] = [
   // 27/11/2026: Despesas e Extra-Operacional em duas unidades, a unidade Leben, a aba Custos Operacionais, o RN completo nos analíticos, o Realizado por Obra sem recorte (sem a aba Obras de Resultados), o Aplicar ao Recalcular e as versões nas Configurações dos cenários, os calculados em amarelo e os Encargos novos nas Premissas, e os Arquivos Gerais antes da Central de Conectividade.
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: TODO_O_SIG,
     itens: ["No menu lateral, os Arquivos Gerais passam a ser o primeiro processo da Controladoria, antes da Central de Conectividade."],
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Fechamento Mensal",
     tela: "DRE",
     rota: DRE,
@@ -373,6 +549,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Fechamento Mensal",
     tela: "Lançamentos Manuais",
     rota: "/competencias/0000-00/lancamentos-manuais",
@@ -382,6 +559,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Fechamento Mensal",
     tela: "Conferência",
     rota: "/competencias/0000-00/conferencia-planilha",
@@ -389,6 +567,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Resultados Empresariais",
     tela: "Resultados",
     rota: RESULTADOS,
@@ -401,6 +580,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Resultados Empresariais",
     tela: "Painel de Bordo",
     rota: PAINEL,
@@ -408,6 +588,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Realizado por Obra",
     tela: "Resultados",
     rota: "/realizado-por-obra/resultados",
@@ -417,6 +598,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Controle de Usuários",
     tela: "Usuários",
     rota: "/usuarios",
@@ -424,6 +606,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Controle de Usuários",
     tela: "Perfis",
     rota: "/perfis",
@@ -435,6 +618,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Cadastros Gerais",
     tela: "Contábil",
     rota: "/cadastros/unidades",
@@ -442,6 +626,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Central de Conectividade",
     tela: "APIs",
     rota: "/central-de-conectividade/biblioteca-de-apis",
@@ -452,6 +637,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Relatórios Executivos",
     tela: "Relatório Executivo",
     rota: RE,
@@ -459,6 +645,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Cenários Sintéticos",
     tela: "Configurações",
     rota: "/cenarios/sinteticos/0/configuracoes",
@@ -466,6 +653,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Cenários Sintéticos",
     tela: "Resultados",
     rota: "/cenarios/sinteticos/0/resultados",
@@ -477,6 +665,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Cenários Analíticos",
     tela: "Configurações",
     rota: "/cenarios/analiticos/0/configuracoes",
@@ -487,6 +676,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
     rota: "/cenarios/analiticos/0/premissas",
@@ -498,6 +688,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-27T12:45",
+    versao: "1.1.0",
     processo: "Cenários Analíticos",
     tela: "Resultados",
     rota: "/cenarios/analiticos/0/resultados",
@@ -512,6 +703,7 @@ export const NOVIDADES: Novidade[] = [
   // 26/11/2026: a aba Realizado por Obra nas APIs, as Assessorias e Consultorias da DA no RN (Fechamento Mensal, Resultados Empresariais e Cenários Analíticos) e os custos de Serviços da referência dos analíticos pela Alocação nas Linhas.
   {
     publicada: "2026-11-26T15:35",
+    versao: "1.0.0",
     processo: "Central de Conectividade",
     tela: "APIs",
     rota: "/central-de-conectividade/biblioteca-de-apis",
@@ -522,6 +714,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-26T15:35",
+    versao: "1.0.0",
     processo: "Fechamento Mensal",
     tela: "Resultados",
     rota: DRE,
@@ -533,6 +726,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-26T15:35",
+    versao: "1.0.0",
     processo: "Resultados Empresariais",
     tela: "Resultados",
     rota: RESULTADOS,
@@ -543,6 +737,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-26T15:35",
+    versao: "1.0.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
     rota: "/cenarios/analiticos/0/premissas",
@@ -553,6 +748,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-26T15:35",
+    versao: "1.0.0",
     processo: "Cenários Analíticos",
     tela: "Resultados",
     rota: "/cenarios/analiticos/0/resultados",
@@ -562,6 +758,7 @@ export const NOVIDADES: Novidade[] = [
   },
   {
     publicada: "2026-11-26T15:35",
+    versao: "1.0.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
     rota: "/cadastros/linhas",

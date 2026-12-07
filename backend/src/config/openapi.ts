@@ -86,6 +86,8 @@ export const openApiSpec = {
             type: "object",
             properties: {
               status: { type: "string", example: "ok" },
+              versao: { type: "string", nullable: true, example: "1.8.0", description: "A versão do SIG (MAIOR.MENOR.CORREÇÃO)." },
+              publicacao: { type: "boolean", description: "Publicação em andamento (o SIG só para consulta)." },
               totvs: {
                 type: "object",
                 properties: {

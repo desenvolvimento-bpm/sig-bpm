@@ -23,7 +23,6 @@ import type { VisaoDetalhe } from "../../competencias/[anoMes]/dre/services/dreS
 import { ExportarRelatorio, type OpcaoExportar } from "../components/ExportarRelatorio";
 import { SeletorPeriodo, useExercicios } from "../components/SeletorPeriodo";
 import { TabelaEstatica, TabelaLarga } from "../components/TabelaLarga";
-import { ExportarImpostos, VisaoImpostos } from "./VisaoImpostos";
 import { PesquisarResultados } from "./PesquisarResultados";
 import { ExtratoDaLinhaDialog } from "./ExtratoDaLinhaDialog";
 import {
@@ -31,6 +30,7 @@ import {
   mensagemDeErro,
   relatoriosService,
   type Celula,
+  type ExtratoDaLinha,
   type LinhaDoNegocio,
   type LinhaResultado,
   type MesRelatorio,
@@ -61,14 +61,10 @@ const TODAS_AS_VISOES: Array<{ chave: string; aba: string; nome: string; foraDaT
   { chave: "departamentos", aba: "departamentos", nome: "Departamentos" },
   { chave: "centros", aba: "centros", nome: "Centros de Custo" },
   // Os movimentos que deveriam ter centro de custo e não têm ficam no início da lista dos Centros de Custo (02/12/2026, pedido do Adão).
-  // As linhas de produto e de obra (26/10/2026), gravadas na etapa Linhas da apuração: a DRE de cada uma e o rateado dela.
+  // As linhas de produto e de obra (26/10/2026), gravadas na etapa Linhas da apuração: a DRE de cada uma.
   { chave: "linhas", aba: "linhas", nome: "Linhas" },
-  // Os Rateios das Linhas (antes, Rateios por Obras): os custos de cada linha que não vieram dos centros de obra, sobre os
-  // volumes. Fora da tela desde 27/10/2026 (pedido do Adão), com o código guardado para o processo Resultados por Obra.
-  { chave: "rateios_linhas", aba: "rateios_linhas", nome: "Rateios das Linhas", foraDaTela: true },
-  // Os Créditos de Impostos de cada mês fechado (03/11/2026, pedido do Adão; de início, Almoxarifado; antes, nas
-  // Configurações do Realizado por Obra).
-  { chave: "impostos", aba: "impostos", nome: "Impostos" },
+  // Os Rateios das Linhas (fora da tela desde 27/10/2026) são a aba Rateios por Linha da tela Premissas do Realizado por Obra desde
+  // 07/12/2026 (pedido do Adão), e a aba Impostos (os Créditos de Impostos, 03/11/2026) foi para lá no mesmo dia, como Créditos e Estornos.
 ];
 
 const Carregando = () => <div className="h-64 animate-pulse rounded-sm bg-gray-100" />;
@@ -702,7 +698,7 @@ function VisaoCentros({ ano, ate, escolhido, onEscolher }: { ano: number; ate: n
   );
 }
 
-/** A linha escolhida (a primeira da lista, sem escolha), a mesma nas abas Linhas e Rateios das Linhas: a lista e o id, também para o Exportar. */
+/** A linha escolhida (a primeira da lista, sem escolha) na aba Linhas: a lista e o id, também para o Exportar. */
 function useLinhaEscolhida(ano: number, ate: number, ativo: boolean, escolhida: string | null) {
   const lista = useQuery({ queryKey: ["relatorios", "resultados", ano, ate, "linhas"], queryFn: () => relatoriosService.linhas(ano, ate), enabled: ativo });
   const linhas = lista.data?.linhas ?? [];
@@ -710,35 +706,39 @@ function useLinhaEscolhida(ano: number, ate: number, ativo: boolean, escolhida: 
   return { lista, id };
 }
 
+/** O aviso das competências fechadas antes da etapa Linhas, sem as linhas gravadas (a aba Linhas e a Rateios por Linha das Premissas). */
+export function AvisoSemLinhas({ semLinhas }: { semLinhas: string[] }) {
+  return semLinhas.length ? (
+    <div className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
+      {semLinhas.length === 1 ? "A competência" : "As competências"} {semLinhas.join(", ")} {semLinhas.length === 1 ? "foi fechada" : "foram fechadas"} antes da
+      etapa Linhas e {semLinhas.length === 1 ? "aparece" : "aparecem"} sem valor: grave as linhas em Fechamento Mensal › competência › Linhas.
+    </div>
+  ) : null;
+}
+
 /**
- * As linhas de produto e de obra (26/10/2026): a lista à esquerda, por unidade, e a DRE da escolhida, da receita à Margem
- * de Contribuição (a aba Linhas) ou só os custos dela que não vieram dos centros de obra, sobre os volumes (`rateios`: a
- * aba Rateios das Linhas). Os valores são os gravados na etapa Linhas da apuração de cada competência fechada.
+ * As linhas de produto e de obra (26/10/2026): a lista à esquerda, por unidade, e a DRE da escolhida, da receita à Margem de Contribuição
+ * (a aba Linhas). Os valores são os gravados na etapa Linhas da apuração de cada competência fechada.
  */
-function VisaoLinhas({ ano, ate, escolhida, onEscolher, rateios }: { ano: number; ate: number; escolhida: string | null; onEscolher: (l: string) => void; rateios: boolean }) {
+function VisaoLinhas({ ano, ate, escolhida, onEscolher }: { ano: number; ate: number; escolhida: string | null; onEscolher: (l: string) => void }) {
   const { lista, id } = useLinhaEscolhida(ano, ate, true, escolhida);
   const linhas = lista.data?.linhas ?? [];
-  const linha = useQuery({ queryKey: ["relatorios", "resultados", ano, ate, "linhas", id, rateios], queryFn: () => relatoriosService.linha(ano, ate, id!, rateios), enabled: id !== null });
+  const linha = useQuery({ queryKey: ["relatorios", "resultados", ano, ate, "linhas", id, false], queryFn: () => relatoriosService.linha(ano, ate, id!, false), enabled: id !== null });
   if (lista.isError) return <Erro erro={lista.error} padrao="Erro ao carregar as linhas." />;
   if (lista.isPending) return <Carregando />;
   if (linhas.length === 0) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhuma linha das unidades que o seu perfil lê.</p>;
-  const semLinhas = lista.data?.semLinhas ?? [];
   return (
     <div className="space-y-4">
-      {semLinhas.length ? (
-        <div className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
-          {semLinhas.length === 1 ? "A competência" : "As competências"} {semLinhas.join(", ")} {semLinhas.length === 1 ? "foi fechada" : "foram fechadas"} antes da
-          etapa Linhas e {semLinhas.length === 1 ? "aparece" : "aparecem"} sem valor: grave as linhas em Fechamento Mensal › competência › Linhas.
-        </div>
-      ) : null}
-      <PainelDeLinhas linhas={linhas} id={id} onEscolher={onEscolher} linha={linha} rateios={rateios} />
+      <AvisoSemLinhas semLinhas={lista.data?.semLinhas ?? []} />
+      <PainelDeLinhas linhas={linhas} id={id} onEscolher={onEscolher} linha={linha} />
     </div>
   );
 }
 
 /**
- * A lista das linhas à esquerda, por unidade, e a DRE da escolhida: a aba Linhas (e a Rateios das Linhas) dos Resultados
- * Empresariais e, com um mês só (`soOMes`, 27/10/2026), a etapa Linhas do Fechamento Mensal.
+ * A lista das linhas à esquerda, por unidade, e a DRE da escolhida: a aba Linhas dos Resultados Empresariais, com um mês só (`soOMes`,
+ * 27/10/2026) a etapa Linhas do Fechamento Mensal e, com `rateios` (07/12/2026), a aba Rateios por Linha das Premissas do Realizado por
+ * Obra (o extrato pelo `buscarExtrato` dela).
  */
 export function PainelDeLinhas({
   linhas,
@@ -747,6 +747,7 @@ export function PainelDeLinhas({
   linha,
   rateios = false,
   soOMes = false,
+  buscarExtrato,
 }: {
   linhas: LinhaDoNegocio[];
   id: string | null;
@@ -754,13 +755,19 @@ export function PainelDeLinhas({
   linha: UseQueryResult<ResultadosDaLinha>;
   rateios?: boolean;
   soOMes?: boolean;
+  /** O extrato de um valor (sem ele, o da aba Linhas dos Resultados Empresariais; nos `rateios`, só com ele). */
+  buscarExtrato?: (ano: number, mes: number, linha: string, codigo: string) => Promise<ExtratoDaLinha>;
 }) {
   const unidades = [...new Set(linhas.map((l) => l.unidade))];
   const escolhidaAgora = linhas.find((l) => l.id === id);
   // O extrato de um valor (02/12/2026, pedido do Adão): o item (ou o total) e o mês clicados.
   const [extrato, setExtrato] = useState<{ linha: LinhaResultado; mes: MesRelatorio } | null>(null);
-  const recebido = !rateios && linha.data ? (linha.data.rateioSemTarefa ?? 0) : 0;
-  const semExtrato = !rateios && linha.data ? (linha.data.mesesSemExtrato ?? []) : [];
+  // O destaque dos Rateios sem Tarefa (02/12/2026) só na etapa Linhas do Fechamento Mensal: saiu da aba Linhas dos Resultados Empresariais
+  // em 07/12/2026 (pedido do Adão), com o destaque deles no extrato.
+  const comRateioSemTarefa = soOMes && !rateios;
+  const recebido = comRateioSemTarefa && linha.data ? (linha.data.rateioSemTarefa ?? 0) : 0;
+  const semExtrato = comRateioSemTarefa && linha.data ? (linha.data.mesesSemExtrato ?? []) : [];
+  const abreExtrato = !rateios || !!buscarExtrato;
   return (
       <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
         <div className="rounded-sm border border-gray-200 bg-white">
@@ -796,8 +803,8 @@ export function PainelDeLinhas({
             <Carregando />
           ) : (
             <div className="space-y-4">
-              {/* O que a linha recebeu pelos Rateios sem Tarefa (02/12/2026, pedido do Adão), em destaque. */}
-              {!rateios && Math.abs(recebido) >= 0.005 ? (
+              {/* O que a linha recebeu pelos Rateios sem Tarefa (02/12/2026, pedido do Adão), em destaque: só no Fechamento Mensal. */}
+              {comRateioSemTarefa && Math.abs(recebido) >= 0.005 ? (
                 <div className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
                   <p className="font-medium text-gray-900">Rateios sem Tarefa</p>
                   <p className="mt-1">
@@ -813,12 +820,12 @@ export function PainelDeLinhas({
               <TabelaResultados
                 key={`${id}-${rateios}`}
                 dados={linha.data}
-                titulo={rateios ? `Rateios das Linhas · ${escolhidaAgora.nome}` : `${escolhidaAgora.nome} · ${escolhidaAgora.nomeUnidade}`}
+                titulo={`${escolhidaAgora.nome} · ${escolhidaAgora.nomeUnidade}`}
                 visao={{ unidade: escolhidaAgora.unidade }}
                 nomeVisao={escolhidaAgora.nome}
                 consultas={false}
                 soOMes={soOMes}
-                aoAbrirMes={rateios ? undefined : (l, m) => setExtrato({ linha: l, mes: m })}
+                aoAbrirMes={abreExtrato ? (l, m) => setExtrato({ linha: l, mes: m }) : undefined}
               />
             </div>
           )}
@@ -832,6 +839,9 @@ export function PainelDeLinhas({
             nomeDaLinha={escolhidaAgora.nome}
             codigo={extrato.linha.codigo}
             descricao={extrato.linha.descricao}
+            destacaSemTarefa={comRateioSemTarefa}
+            rateios={rateios}
+            buscar={buscarExtrato}
             onFechar={() => setExtrato(null)}
           />
         ) : null}
@@ -913,9 +923,9 @@ export function ResultadosContent() {
   // O mês escolhido vale se foi apurado no exercício; senão, o último apurado.
   const ate = ateEscolhido && meses.includes(ateEscolhido) ? ateEscolhido : meses[meses.length - 1];
   const { atual: centroAtual } = useCentroEscolhido(ano ?? 0, ate ?? 0, visao === "centros" && !!ano && !!ate, escolhido);
-  // A linha escolhida (26/10/2026): a mesma nas abas Linhas e Rateios das Linhas.
+  // A linha escolhida (26/10/2026) na aba Linhas.
   const [linha, setLinha] = useState<string | null>(null);
-  const nasLinhas = visao === "linhas" || visao === "rateios_linhas";
+  const nasLinhas = visao === "linhas";
   const { id: linhaEscolhida } = useLinhaEscolhida(ano ?? 0, ate ?? 0, nasLinhas && !!ano && !!ate, linha);
   const periodo = { ano, ate };
   const comparacao = useComparaCom(ano ?? null);
@@ -939,7 +949,7 @@ export function ResultadosContent() {
             ? linhaEscolhida
               ? { chave: "atual", excel: "Linha Atual", pdf: "Linha Atual", params: { ...periodo, visao, linha: linhaEscolhida } }
               : null
-          : visao && visao !== "impostos"
+          : visao
             ? { chave: "atual", excel: "Visão Atual", pdf: "Visão Atual", params: { ...periodo, visao, ...daComparacao } }
             : null;
   const opcoesExportar: OpcaoExportar[] = [
@@ -954,10 +964,6 @@ export function ResultadosContent() {
       : []),
     ...(veSemCentrosNaAba ? [{ chave: "sem_centros", excel: "Todos os S/ Centro de Custo (um por aba)", pdf: "Todos os S/ Centro de Custo (um por página)", params: { ...periodo, escopo: "sem_centros" } }] : []),
     ...(le("linhas") ? [{ chave: "linhas", excel: "Todas as Linhas (uma por aba)", pdf: "Todas as Linhas (uma por página)", params: { ...periodo, escopo: "linhas" } }] : []),
-    // Os Rateios das Linhas, fora da tela (27/10/2026): a aba não está no catálogo dos perfis, e ninguém a lê.
-    ...(le("rateios_linhas") && !VISOES.find((v) => v.chave === "rateios_linhas")?.foraDaTela
-      ? [{ chave: "rateios_linhas", excel: "Rateios das Linhas de Todas as Linhas (uma por aba)", pdf: "Rateios das Linhas de Todas as Linhas (uma por página)", params: { ...periodo, escopo: "rateios_linhas" } }]
-      : []),
   ];
 
   return (
@@ -967,7 +973,7 @@ export function ResultadosContent() {
         comoUsar={
           <ul>
             <li>Escolha o exercício e o mês até onde ver; só as competências fechadas aparecem (os meses abertos ou em conferência ficam de fora).</li>
-            <li>Escolha a visão nas abas: Consolidado, cada unidade, Departamentos, Centros de Custo (com a lista dos centros à esquerda), Linhas (com a lista das linhas à esquerda, por unidade) ou Impostos (os Créditos de Impostos). As obras estão no Realizado por Obra; os Custos Operacionais, no Painel de Bordo (aba Custos Operacionais). Todas as abas aparecem para quem lê a tela; o recorte do seu perfil (os departamentos, os centros de custo e as informações sensíveis, em Controle de Usuários / Perfis) vale nos extratos das movimentações.</li>
+            <li>Escolha a visão nas abas: Consolidado, cada unidade, Departamentos, Centros de Custo (com a lista dos centros à esquerda) ou Linhas (com a lista das linhas à esquerda, por unidade). As obras estão no Realizado por Obra, e as premissas delas (os rateios de cada linha e os créditos e estornos de impostos), na tela Premissas dele; os Custos Operacionais, no Painel de Bordo (aba Custos Operacionais). Todas as abas aparecem para quem lê a tela; o recorte do seu perfil (os departamentos, os centros de custo e as informações sensíveis, em Controle de Usuários / Perfis) vale nos extratos das movimentações.</li>
             <li>
               Em Departamentos, a DRE do Consolidado, com os mesmos totais, mas, de Custo de Produto Vendido até Despesas Administrativas, cada
               departamento com centros de custo (Custos de Produção, Montagem, Complementares, Logística, Técnicas, Comerciais e Administrativas) mostra
@@ -980,7 +986,9 @@ export function ResultadosContent() {
               depreciação). As Despesas Variáveis de Venda, sem centros, e do Lucro Operacional em diante, as linhas são as do Consolidado. O orçado
               é o da Comparação Padrão (também com a PROVA escolhida): cada grupo do cenário entra no centro com os mesmos centros de custo, pelo
               Código RM, mesmo com outro nome no cenário; um grupo do cenário com centros de mais de um centro daqui fica numa linha própria, com o
-              nome dele. O de um cenário sintético não tem centros, e as linhas dos centros ficam sem ele. As linhas dos centros não abrem os
+              nome dele. No orçado, a depreciação de cada investimento com Centro de Custo (Premissas do cenário, aba Investimentos) entra no grupo
+              dele, e o resto da Depreciação do Patrimônio (a da unidade Despesas, sem centro) entra nos grupos pela participação de cada um na mesma
+              conta do realizado da Referência do cenário. O de um cenário sintético não tem centros, e as linhas dos centros ficam sem ele. As linhas dos centros não abrem os
               lançamentos; as demais, como no Consolidado.
             </li>
             <li>
@@ -988,8 +996,7 @@ export function ResultadosContent() {
               Estacas e Montagem, o R$/m³ da unidade dela. A lista traz só as
               linhas das unidades (Matriz, Filial e Serviços) que o seu perfil lê. Os valores são os gravados na etapa Linhas do Fechamento Mensal; uma
               competência fechada antes da etapa aparece sem valor até alguém gravar as linhas dela lá. O valor de um mês (menos os volumes) abre o Extrato
-              da Linha: os movimentos que o formaram, por conta, centro de custo e filial, com o passo de cada um, e os do Rateio sem Tarefa destacados. No
-              alto, em destaque, quanto a linha recebeu no período pelos Rateios sem Tarefa. No extrato, “Balancete” (na coluna Ações) abre os movimentos do
+              da Linha: os movimentos que o formaram, por conta, centro de custo e filial, com o passo de cada um. No extrato, “Balancete” (na coluna Ações) abre os movimentos do
               balancete da conta, no centro de custo e na filial do grupo, como nos extratos das demais abas: com os Itens e o Contestar, pelas regras das
               Contestações de Gastos. O extrato segue o recorte do seu perfil: os itens fora dele não abrem, e os totais mostram só os movimentos que você
               consulta (um destaque avisa).
@@ -1003,7 +1010,6 @@ export function ResultadosContent() {
               conta sem centro (os dos outros centros ficam de fora; desmarque a caixa para ver todos). Os Gastos Gerais
               Variáveis ficam de fora (nos cenários, vêm das premissas). “Exportar” baixa o agrupador na tela (Centro de Custo Atual) ou todos (Todos os S/ Centro de Custo: um por aba no Excel, um por página no PDF); o Coordenador não vê esses agrupadores.
             </li>
-            <li>Em Impostos (os Créditos de Impostos), uma tabela por unidade (Matriz e Filial), no padrão do Consolidado: no alto, o Total e, embaixo, cada grupo (Matérias Primas e Gastos Gerais Variáveis, com o Frete e Descarga) com as contas dele; cada mês fechado do exercício, até o mês escolhido, tem o Creditado (R$) e o Estornado (R$), cada um com o % (sobre o valor da conta na unidade); o % do Total e dos grupos é sobre a soma das contas; um traço é o mês sem os créditos importados (Fechamento Mensal › Resultados › Impostos). O menu de níveis, a seta de cada grupo e a seta dos meses anteriores funcionam como nas demais abas; recolhidos os meses, o Creditado e o Estornado ficam com a mesma largura, e a sobra vai para a descrição. O filtro ao lado do nome da unidade escolhe as contas que aparecem (o Total e os grupos ficam, com os valores inteiros), e as divisas dos rótulos ajustam a largura das colunas, como nas demais tabelas. Nesta aba, o “Exportar” baixa as duas tabelas em Excel ou PDF.</li>
             <li>O botão de seta ao lado do menu de níveis recolhe (seta para a esquerda) ou expande (seta para a direita) os meses anteriores ao escolhido. Recolhidos, a tabela mostra só as contas, o mês (realizado e orçado), os totais (realizado e orçado) e as variações; a escolha fica guardada neste navegador.</li>
             <li>A barra de rolagem lateral (a do navegador, como na tabela de Indicadores) fica presa no pé da janela enquanto a tabela está na tela; também dá para rolar com Shift + roda do mouse.</li>
             <li>Expandida, role a tabela para os lados até o mês escolhido: dele em diante, o orçado do mês, os totais, o orçado total e as variações cabem na tela. As descrições mais longas terminam em reticências; passe o mouse para lê-las inteiras.</li>
@@ -1151,19 +1157,9 @@ export function ResultadosContent() {
             </p>
             <p>
               Nos custos, cada lançamento vai às linhas da unidade dele por esta ordem: a tarefa das requisições e das notas fiscais, pela linha da coluna
-              do custo (Cadastros Gerais › Controladoria › Linhas › Tarefas: Produção, DVV ou Serviços, de cada unidade); no resto, a Regra de Rateio do
-              centro de custo; nos centros de obra, o Rateio sem Tarefa da Origem (Produção, Serviços ou Despesas); a Regra de Rateio da conta e, por
-              último, o volume da unidade. As regras ficam em Cadastros Gerais › Controladoria › Regras de Rateio e Rateios sem Tarefa. O custo de um
-              centro de obra sem tarefa com linha na coluna (os documentos com a tarefa vazia ou com tarefa sem linha, ou o lançamento sem documento no
-              mês) vai pelo Rateio sem Tarefa da Origem dele, só entre as linhas da unidade: a soma das linhas continua a DRE da unidade. A parte das
-              tarefas sem linha é a Sem Tarefa que a etapa Divergências do Fechamento Mensal aponta (uma por unidade e conta); o total que cada linha
-              recebeu pelos Rateios sem Tarefa aparece em destaque na aba Linhas.
-            </p>
-            <p>
-              Em Impostos (os Créditos de Impostos), em cada unidade (Matriz e Filial), as contas de Matérias Primas, de Gastos Gerais Variáveis da Produção e o
-              Frete e Descarga, com o Creditado e o Estornado de cada mês fechado, em R$ e em % sobre o valor da conta na unidade (Fechamento Mensal ›
-              Resultados › Impostos). O Realizado por Obra usa esses percentuais nos custos dessas contas: na venda mercantil, sem o Estornado; na venda global, sem o
-              Estornado e com o Creditado reaplicado.
+              do custo (Cadastros Gerais › Controladoria › Linhas › Tarefas: Produção, DVV ou Serviços, de cada unidade); no resto, as Regras de Rateio
+              (Cadastros Gerais › Controladoria) e, por último, o volume da unidade: a soma das linhas de uma unidade continua a DRE dela. A parte de
+              cada linha que se divide entre as obras está no Realizado por Obra › Premissas › Rateios por Linha.
             </p>
           </>
         }
@@ -1185,10 +1181,7 @@ export function ResultadosContent() {
             <SeletorComparaCom comparacao={comparacao} />
             {/* O Pesquisar (11/11/2026, pedido do Adão), antes do Exportar: os movimentos de um fornecedor ou de uma conta. */}
             {visoes.length ? <PesquisarResultados ano={ano} ate={ate} /> : null}
-            {/* Na aba Impostos (03/11/2026), o Exportar leva a tabela dela. */}
-            {visao === "impostos" ? (
-              <ExportarImpostos ano={ano} ate={ate} />
-            ) : opcoesExportar.length && visoes.length ? <ExportarRelatorio
+            {opcoesExportar.length && visoes.length ? <ExportarRelatorio
                 caminho="resultados"
                 opcoes={opcoesExportar}
                 padrao={`Resultados ${ano}`}
@@ -1219,9 +1212,7 @@ export function ResultadosContent() {
           ) : visao === "centros" ? (
             <VisaoCentros ano={ano} ate={ate} escolhido={escolhido} onEscolher={setEscolhido} />
           ) : nasLinhas ? (
-            <VisaoLinhas ano={ano} ate={ate} escolhida={linha} onEscolher={setLinha} rateios={visao === "rateios_linhas"} />
-          ) : visao === "impostos" ? (
-            <VisaoImpostos ano={ano} ate={ate} />
+            <VisaoLinhas ano={ano} ate={ate} escolhida={linha} onEscolher={setLinha} />
           ) : (
             <VisaoUnidade ano={ano} ate={ate} visao={Number(visao)} nome={VISOES.find((v) => v.chave === visao)!.nome} comparaCom={comparacao.comparaCom} prova={comparacao.prova} />
           )}

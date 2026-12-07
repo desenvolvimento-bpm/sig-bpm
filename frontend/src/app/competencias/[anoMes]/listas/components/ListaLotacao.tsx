@@ -35,9 +35,11 @@ const COLUNAS: Coluna<CentroDaLotacao>[] = [
 
 /**
  * A aba Quadro de Lotação das Listas (19/10/2026): os colaboradores do mês por centro de custo (CLT e PJ), importados da
- * aba de mesmo nome do LISTAS REALIZADO (OPERAÇÃO). É a referência do quadro de lotação realizado dos grupos de centros
- * nos Cenários Analíticos; não entra na apuração nem nos indicadores de quadro de lotação do mês (aba Administrativo).
- * Só leitura: corrige-se no arquivo, reimportado em Importações.
+ * aba de mesmo nome do LISTAS REALIZADO (OPERAÇÃO) ou apurados da Gestão de Colaboradores (o Apurar da linha Quadro de
+ * Lotação em Importações). Só consulta: não entra na apuração, nos indicadores de quadro de lotação do mês (aba
+ * Administrativo) nem nos Cenários Analíticos (os colaboradores deles vêm só do QL Realizado da Gestão de Colaboradores,
+ * 12/11/2026). O Grupo no Cadastro é o Nome Controladoria de um centro ativo com o mesmo nome (lotacaoDosCentros.ts).
+ * Só leitura: corrige-se no arquivo, reimportado em Importações, ou apurando de novo.
  */
 export function ListaLotacao() {
   const { anoMes } = useParams<{ anoMes: string }>();
@@ -59,20 +61,24 @@ export function ListaLotacao() {
         comoUsar={
           <ul>
             <li>Escolha a lista nas abas e use os filtros nos rótulos das colunas.</li>
-            <li>A faixa acima da tabela traz os colaboradores do mês: o Total, CLT e PJ, e quantos centros de custo.</li>
-            <li>A lista vem da importação do mês e não se digita: corrija o arquivo e reimporte em Importações.</li>
+            <li>A faixa de indicadores traz os colaboradores do mês: o Total, CLT e PJ, e quantos centros de custo.</li>
             <li>
-              O Grupo no Cadastro é o grupo de centros de custo (o nome da Controladoria) que recebe os colaboradores nos Cenários Analíticos; “Sem grupo”
-              fica fora do cenário até o nome ganhar par no cadastro Centros de Custo.
+              A lista não se digita: vem da importação da aba {ABA} ou do Apurar da linha Quadro de Lotação em Importações (a Gestão de Colaboradores).
+              Para corrigi-la, reimporte o arquivo ou apure de novo em Importações, com a competência aberta.
+            </li>
+            <li>
+              O Grupo no Cadastro é o Nome Controladoria do cadastro Centros de Custo igual ao Centro de Custo da linha (sem diferença de acentos,
+              maiúsculas e espaços repetidos), entre os centros ativos. “Sem grupo” é um nome sem par no cadastro: confira a grafia no arquivo, por
+              exemplo o espaço antes do parêntese, e reimporte.
             </li>
           </ul>
         }
         sobre={
           <p>
-            Os colaboradores do mês por centro de custo, CLT e PJ, importados da aba {ABA}. São a referência do quadro de lotação realizado dos grupos de
-            centros de custo nos Cenários Analíticos (os totais e as Médias de Referência saem desta lista). Não entram na apuração e não mudam os
-            indicadores de quadro de lotação do mês, que seguem a aba Indicadores (Admin.) (aba Administrativo). De 01 a 08/2026, a lista entrou por uma
-            carga retroativa, sem reabrir as competências.
+            Os colaboradores do mês por centro de custo, CLT e PJ, importados da aba {ABA} ou apurados da Gestão de Colaboradores. A lista é só de
+            consulta: não entra na apuração, não muda os indicadores de quadro de lotação do mês, que seguem a aba Indicadores (Admin.) (aba
+            Administrativo), e não alimenta os Cenários Analíticos, cujos colaboradores vêm do QL Realizado da Gestão de Colaboradores. De 01 a 08/2026,
+            a lista entrou por uma carga retroativa, sem reabrir as competências.
           </p>
         }
       />
@@ -90,8 +96,8 @@ export function ListaLotacao() {
 
       {d && semGrupo.length > 0 ? (
         <p className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-2 text-sm text-gray-700">
-          Sem grupo no cadastro Centros de Custo: {semGrupo.map((c) => c.centroCusto).join(", ")}. Esses colaboradores ficam fora do quadro de lotação dos
-          Cenários Analíticos.
+          Sem grupo no cadastro Centros de Custo: {semGrupo.map((c) => c.centroCusto).join(", ")}. O nome não corresponde ao Nome Controladoria de
+          nenhum centro ativo: confira a grafia no arquivo, por exemplo o espaço antes do parêntese, e reimporte o mês.
         </p>
       ) : null}
 

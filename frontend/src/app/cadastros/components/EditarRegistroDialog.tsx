@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FlaskConical, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -78,9 +78,116 @@ function valorDaSoma(c: Campo, valores: Record<string, unknown>) {
   return ns.length ? ns.reduce((a, b) => a + b, 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
 }
 
-/** As opções do campo: as do valor escolhido no campo que o filtra, quando há um (11/10/2026). */
-const opcoesVisiveis = (c: Campo, valores: Record<string, unknown>) =>
-  c.filtradoPor ? (c.opcoes ?? []).filter((o) => !o.grupos || o.grupos.includes(String(valores[c.filtradoPor!] ?? ""))) : (c.opcoes ?? []);
+/**
+ * As opções do campo: as do valor escolhido no campo que o filtra, quando há um (11/10/2026); sem o próprio registro, no campo
+ * `semOProprio`, e sem as `soSeEscolhida` que não são a escolhida nem a gravada (07/12/2026: o Superior Imediato dos Cargos).
+ */
+const opcoesVisiveis = (c: Campo, valores: Record<string, unknown>, registro?: Registro | null) =>
+  (c.opcoes ?? []).filter(
+    (o) =>
+      (!c.filtradoPor || !o.grupos || o.grupos.includes(String(valores[c.filtradoPor] ?? ""))) &&
+      !(c.semOProprio && registro && o.valor === registro.id) &&
+      !(o.soSeEscolhida && o.valor !== valores[c.nome] && o.valor !== registro?.[c.nome]),
+  );
+
+/** Um bloco do formulário: um campo; os campos de uma `mesmaLinha`, lado a lado; ou uma matriz, com as linhas e as colunas. */
+type Bloco =
+  | { tipo: "campo"; chave: string; campo: Campo }
+  | { tipo: "linha"; chave: string; campos: Campo[] }
+  | { tipo: "matriz"; chave: string; titulo: string; colunas: string[]; linhas: Array<{ titulo: string; campos: Campo[] }> };
+
+/** Os campos em blocos (07/12/2026): os seguidos de uma mesma linha ou de uma mesma matriz ficam juntos. */
+function blocosDoFormulario(campos: Campo[]): Bloco[] {
+  const blocos: Bloco[] = [];
+  for (const c of campos) {
+    const ultimo = blocos[blocos.length - 1];
+    if (c.matriz) {
+      const m = c.matriz;
+      const bloco = ultimo?.tipo === "matriz" && ultimo.titulo === m.grupo ? ultimo : null;
+      if (!bloco) {
+        blocos.push({ tipo: "matriz", chave: `matriz:${m.grupo}`, titulo: m.grupo, colunas: [m.coluna], linhas: [{ titulo: m.linha, campos: [c] }] });
+        continue;
+      }
+      if (!bloco.colunas.includes(m.coluna)) bloco.colunas.push(m.coluna);
+      const linha = bloco.linhas.find((l) => l.titulo === m.linha);
+      if (linha) linha.campos.push(c);
+      else bloco.linhas.push({ titulo: m.linha, campos: [c] });
+    } else if (c.mesmaLinha) {
+      if (ultimo?.tipo === "linha" && ultimo.chave === `linha:${c.mesmaLinha}`) ultimo.campos.push(c);
+      else blocos.push({ tipo: "linha", chave: `linha:${c.mesmaLinha}`, campos: [c] });
+    } else blocos.push({ tipo: "campo", chave: c.nome, campo: c });
+  }
+  return blocos;
+}
+
+/** O marcador do início dos parágrafos (07/12/2026: as Principais Atribuições e as Competências Comportamentais dos Cargos). */
+const MARCADOR = "▪";
+/** O começo de uma linha colada que vira o marcador: os espaços e um "•", "▪" ou "■", ou um "-" ou "*" seguido de espaço. */
+const INICIO_COM_MARCADOR = /^[ \t]*(?:[•▪■][ \t]*|[-*][ \t]+)?/;
+
+/**
+ * O texto com o marcador no início de cada parágrafo (07/12/2026, pedido do Adão): o primeiro caractere digitado no campo vazio
+ * entra com o marcador; o Enter abre o parágrafo seguinte com ele, e o Shift+Enter quebra a linha sem ele; o texto colado ganha
+ * o marcador em cada linha (um "•", "-" ou "*" do começo vira o marcador). Apagar o marcador de um parágrafo vale.
+ */
+function TextoComMarcadores({ id, valor, onMuda, travado, linhas }: { id: string; valor: string; onMuda: (v: string) => void; travado: boolean; linhas: number }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  // A posição do cursor depois da troca do texto feita aqui (o React o levaria para o fim).
+  const cursor = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (cursor.current !== null && ref.current) {
+      ref.current.setSelectionRange(cursor.current, cursor.current);
+      cursor.current = null;
+    }
+  }, [valor]);
+  const inserir = (el: HTMLTextAreaElement, texto: string) => {
+    const [a, b] = [el.selectionStart, el.selectionEnd];
+    cursor.current = a + texto.length;
+    onMuda(el.value.slice(0, a) + texto + el.value.slice(b));
+  };
+  return (
+    <textarea
+      ref={ref}
+      id={id}
+      value={valor}
+      disabled={travado}
+      rows={linhas}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        inserir(e.currentTarget, e.currentTarget.value.trim() ? `\n${MARCADOR} ` : `${MARCADOR} `);
+      }}
+      onPaste={(e) => {
+        e.preventDefault();
+        const el = e.currentTarget;
+        const antes = el.value.slice(0, el.selectionStart);
+        // A primeira linha colada no começo de uma linha vazia ganha o marcador; no meio do texto (ou depois do marcador), continua.
+        const noComeco = antes.slice(antes.lastIndexOf("\n") + 1) === "";
+        const coladas = e.clipboardData
+          .getData("text/plain")
+          .replace(/\r\n?/g, "\n")
+          .split("\n")
+          .map((l, i) => {
+            if (i === 0 && !noComeco) return l;
+            const t = l.replace(INICIO_COM_MARCADOR, "").trimEnd();
+            return t ? `${MARCADOR} ${t}` : "";
+          });
+        inserir(el, coladas.join("\n"));
+      }}
+      onChange={(e) => {
+        const v = e.target.value;
+        // O primeiro caractere no campo vazio: com o marcador antes.
+        if (!valor.trim() && v.trim() && !v.trimStart().startsWith(MARCADOR)) {
+          cursor.current = (e.target.selectionStart ?? v.length) + MARCADOR.length + 1;
+          onMuda(`${MARCADOR} ${v.trimStart()}`);
+          return;
+        }
+        onMuda(v);
+      }}
+      className="w-full rounded-sm border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 disabled:bg-gray-50"
+    />
+  );
+}
 
 function CampoForm({
   c,
@@ -91,6 +198,8 @@ function CampoForm({
   opcoes,
   semFiltro,
   valoresDaMetodologia,
+  rotulo,
+  rotuloClasse,
 }: {
   c: Campo;
   valor: unknown;
@@ -103,6 +212,9 @@ function CampoForm({
   semFiltro?: string;
   /** Os valores acumulados dos itens da Metodologia (11/11/2026). */
   valoresDaMetodologia?: ValoresDaMetodologia;
+  /** O rótulo no lugar do do campo e a classe dele (07/12/2026: na Matriz, o nível, escondido na tela larga). */
+  rotulo?: string;
+  rotuloClasse?: string;
 }) {
   // Travado: calculado, só na criação, ou campo-chave de um registro com movimentos (11/10/2026).
   const travado = c.derivado || (editando && c.somenteNaCriacao) || comMovimento;
@@ -119,8 +231,8 @@ function CampoForm({
   }
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>
-        {c.rotulo}
+      <Label htmlFor={id} className={rotuloClasse}>
+        {rotulo ?? c.rotulo}
         {c.obrigatorio && !travado ? <span className="text-red-700"> *</span> : null}
       </Label>
       {c.tipo === "formula" ? (
@@ -168,13 +280,15 @@ function CampoForm({
             );
           })}
         </div>
+      ) : c.tipo === "texto" && c.multilinha && c.marcadores ? (
+        <TextoComMarcadores id={id} valor={String(valor ?? "")} onMuda={onMuda} travado={travado} linhas={c.linhas ?? 4} />
       ) : c.tipo === "texto" && c.multilinha ? (
-        // O texto longo (06/11/2026: as Competências e as Atividades das funções).
+        // O texto longo (06/11/2026: as Atividades dos cargos); com `linhas`, o médio (07/12/2026: 2 linhas na Matriz dos Cargos).
         <textarea
           id={id}
           value={String(valor ?? "")}
           disabled={travado}
-          rows={4}
+          rows={c.linhas ?? 4}
           onChange={(e) => onMuda(e.target.value)}
           className="w-full rounded-sm border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 disabled:bg-gray-50"
         />
@@ -245,14 +359,17 @@ function Formulario({ def, registro, entidade, onFechar }: { def: DefinicaoCadas
     if (entidade === "unidades") void queryClient.invalidateQueries({ queryKey: CHAVE_DOS_NOMES_DAS_UNIDADES });
     onFechar();
   };
+  // `comoRevisao` (07/12/2026: o Gravar como Revisão dos Cargos): o servidor soma um à revisão e grava o dia.
   const salvar = useMutation({
-    mutationFn: () => {
+    mutationFn: (comoRevisao: boolean) => {
       const enviar = Object.fromEntries(
         def.campos.filter((c) => !c.derivado && c.noFormulario !== false && !registro?.__travas?.campos.includes(c.nome)).map((c) => [c.nome, valores[c.nome]]),
       );
+      if (comoRevisao) enviar.__comoRevisao = true;
       return registro ? edicaoService.atualizar(entidade, registro.id, enviar) : edicaoService.criar(entidade, enviar);
     },
-    onSuccess: (r) => concluir(registro ? `${def.titulo} atualizado.` : `${def.titulo} criado.`, r),
+    onSuccess: (r, comoRevisao) =>
+      concluir(comoRevisao ? `${def.titulo} gravado como Revisão ${String(r.registro.revisao ?? "")}.` : registro ? `${def.titulo} atualizado.` : `${def.titulo} criado.`, r),
     onError: (e) => {
       setConfirmaNome(false);
       const sugestoes = sugestoesDoErro(e);
@@ -260,6 +377,35 @@ function Formulario({ def, registro, entidade, onFechar }: { def: DefinicaoCadas
       else toast.error(mensagemDeErro(e, "Não foi possível gravar."));
     },
   });
+  /** Um campo do formulário; `rotulo`: o rótulo no lugar do do campo (na Matriz, o nível). */
+  const campo = (c: Campo, extra?: { rotulo?: string; rotuloClasse?: string }) => (
+    <CampoForm
+      c={c}
+      valor={c.soma ? valorDaSoma(c, valores) : valores[c.nome]}
+      editando={!!registro}
+      comMovimento={!!travas?.campos.includes(c.nome)}
+      opcoes={opcoesVisiveis(c, valores, registro)}
+      semFiltro={c.filtradoPor && !valores[c.filtradoPor] ? def.campos.find((x) => x.nome === c.filtradoPor)?.rotulo : undefined}
+      valoresDaMetodologia={valoresDaMetodologia.data}
+      rotulo={extra?.rotulo}
+      rotuloClasse={extra?.rotuloClasse}
+      onMuda={(v) => {
+        setRecusa(null);
+        setTeste(null);
+        setValores((x) => {
+          const novo = { ...x, [c.nome]: v };
+          // A lista que depende deste campo perde a escolha que não é mais dele; fica a equivalente, quando a
+          // opção tem chave e o novo filtro tem uma de mesma chave (a linha da DRE ao trocar o departamento).
+          for (const d of def.campos.filter((y) => y.filtradoPor === c.nome)) {
+            if (!novo[d.nome] || opcoesVisiveis(d, novo, registro).some((o) => o.valor === novo[d.nome])) continue;
+            const chave = d.opcoes?.find((o) => o.valor === novo[d.nome])?.chave;
+            novo[d.nome] = (chave && opcoesVisiveis(d, novo, registro).find((o) => o.chave === chave)?.valor) || "";
+          }
+          return novo;
+        });
+      }}
+    />
+  );
   const excluir = useMutation({
     mutationFn: () => edicaoService.excluir(entidade, registro!.id),
     onSuccess: (r) => concluir(`${def.titulo} excluído.`, r),
@@ -283,34 +429,54 @@ function Formulario({ def, registro, entidade, onFechar }: { def: DefinicaoCadas
         </div>
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
-        {def.campos.filter((c) => c.noFormulario !== false && (!c.visivelSe || c.visivelSe.valores.includes(String(valores[c.visivelSe.campo] ?? "")))).map((c) => (
-          <div key={c.nome} className={c.larguraInteira || c.tipo === "multipla" || c.tipo === "formula" || c.nome === "expressao" || c.nome === "definicao" ? "sm:col-span-2" : c.tipo === "booleano" ? "self-end" : ""}>
-            <CampoForm
-              c={c}
-              valor={c.soma ? valorDaSoma(c, valores) : valores[c.nome]}
-              editando={!!registro}
-              comMovimento={!!travas?.campos.includes(c.nome)}
-              opcoes={opcoesVisiveis(c, valores)}
-              semFiltro={c.filtradoPor && !valores[c.filtradoPor] ? def.campos.find((x) => x.nome === c.filtradoPor)?.rotulo : undefined}
-              valoresDaMetodologia={valoresDaMetodologia.data}
-              onMuda={(v) => {
-                setRecusa(null);
-                setTeste(null);
-                setValores((x) => {
-                  const novo = { ...x, [c.nome]: v };
-                  // A lista que depende deste campo perde a escolha que não é mais dele; fica a equivalente, quando a
-                  // opção tem chave e o novo filtro tem uma de mesma chave (a linha da DRE ao trocar o departamento).
-                  for (const d of def.campos.filter((y) => y.filtradoPor === c.nome)) {
-                    if (!novo[d.nome] || opcoesVisiveis(d, novo).some((o) => o.valor === novo[d.nome])) continue;
-                    const chave = d.opcoes?.find((o) => o.valor === novo[d.nome])?.chave;
-                    novo[d.nome] = (chave && opcoesVisiveis(d, novo).find((o) => o.chave === chave)?.valor) || "";
-                  }
-                  return novo;
-                });
-              }}
-            />
-          </div>
-        ))}
+        {blocosDoFormulario(def.campos.filter((c) => c.noFormulario !== false && (!c.visivelSe || c.visivelSe.valores.includes(String(valores[c.visivelSe.campo] ?? ""))))).map((b) =>
+          b.tipo === "matriz" ? (
+            // A matriz (07/12/2026: a Matriz de Diferenciação por Senioridade dos Cargos): o título, os níveis no alto (na tela
+            // larga) e uma linha por campo, com uma caixa por nível; na tela estreita, cada caixa com o nível no rótulo.
+            <fieldset key={b.chave} className="space-y-3 rounded-sm border border-gray-200 px-3 pt-2 pb-3 sm:col-span-2">
+              <legend className="px-1 text-sm font-semibold text-gray-900">{b.titulo}</legend>
+              <div className="hidden gap-3 sm:grid sm:grid-cols-3">
+                {b.colunas.map((col) => (
+                  <p key={col} className="text-xs font-semibold text-gray-500">
+                    {col}
+                  </p>
+                ))}
+              </div>
+              {b.linhas.map((l) => (
+                <div key={l.titulo} className="space-y-1.5">
+                  <p className="text-sm font-medium text-gray-900">{l.titulo}</p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {l.campos.map((c) => (
+                      <div key={c.nome}>{campo(c, { rotulo: c.matriz?.coluna, rotuloClasse: "sm:sr-only" })}</div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </fieldset>
+          ) : b.tipo === "linha" ? (
+            // Os campos lado a lado, encostados à esquerda (07/12/2026: a Data de Elaboração / Revisão e a Revisão dos Cargos).
+            <div key={b.chave} className="flex flex-col gap-4 sm:col-span-2 sm:flex-row sm:items-end">
+              {b.campos.map((c) => (
+                <div key={c.nome} className="sm:w-56">
+                  {campo(c)}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div
+              key={b.chave}
+              className={
+                b.campo.larguraInteira || b.campo.tipo === "multipla" || b.campo.tipo === "formula" || b.campo.nome === "expressao" || b.campo.nome === "definicao"
+                  ? "sm:col-span-2"
+                  : b.campo.tipo === "booleano"
+                    ? "self-end"
+                    : ""
+              }
+            >
+              {campo(b.campo)}
+            </div>
+          ),
+        )}
       </div>
       {recusa ? (
         // Rola até o aviso quando ele aparece: com o formulário longo, ficaria abaixo da área visível.
@@ -389,13 +555,19 @@ function Formulario({ def, registro, entidade, onFechar }: { def: DefinicaoCadas
               {testar.isPending ? "Testando…" : "Testar"}
             </Button>
           ) : null}
+          {/* O Gravar como Revisão (07/12/2026, pedido do Adão: os Cargos), só no Editar, ao lado do Gravar. */}
+          {def.revisao && registro ? (
+            <Button type="button" variant="outline" className="rounded-sm" disabled={salvar.isPending} onClick={() => salvar.mutate(true)}>
+              {salvar.isPending && salvar.variables ? "Gravando…" : "Gravar como Revisão"}
+            </Button>
+          ) : null}
           <Button
             type="button"
             disabled={salvar.isPending}
-            onClick={() => (trocaONome ? setConfirmaNome(true) : salvar.mutate())}
+            onClick={() => (trocaONome ? setConfirmaNome(true) : salvar.mutate(false))}
             className="bg-bpm-primary hover:bg-bpm-primary-hover rounded-sm font-bold text-black shadow-sm"
           >
-            {salvar.isPending ? "Gravando…" : "Gravar"}
+            {salvar.isPending && !salvar.variables ? "Gravando…" : "Gravar"}
           </Button>
         </div>
       </DialogFooter>
@@ -412,7 +584,7 @@ function Formulario({ def, registro, entidade, onFechar }: { def: DefinicaoCadas
           acaoPendente="Trocando…"
           destrutiva={false}
           pendente={salvar.isPending}
-          onConfirmar={() => salvar.mutate()}
+          onConfirmar={() => salvar.mutate(false)}
           onFechar={() => setConfirmaNome(false)}
         />
       ) : null}
@@ -427,7 +599,8 @@ export function EditarRegistroDialog({ entidade, id, onFechar }: Props) {
   const pronto = def.data && (id === null || reg.data);
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
-      <DialogContent avisoAoSair className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-2xl">
+      {/* O modal largo (07/12/2026: os Cargos, com a Matriz de Diferenciação por Senioridade). */}
+      <DialogContent avisoAoSair className={`max-h-[90vh] overflow-y-auto rounded-sm ${def.data?.largo ? "sm:max-w-4xl" : "sm:max-w-2xl"}`}>
         <DialogHeader>
           <DialogTitle>{def.data ? `${id ? "Editar" : "Novo Registro:"} ${def.data.titulo}` : "Carregando…"}</DialogTitle>
           {/* O texto do cadastro (14/10/2026: as regras de rateio) ou o de sempre. */}

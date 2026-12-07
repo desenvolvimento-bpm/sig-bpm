@@ -4,6 +4,7 @@ import { Fragment, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { EH_DESENVOLVIMENTO, EH_TESTE } from "@/components/layout/AmbienteDeDesenvolvimento";
 import { BpmLogo } from "@/components/layout/BpmLogo";
 import {
   Sidebar,
@@ -26,6 +27,7 @@ import { useQuery } from "@tanstack/react-query";
 import { competenciasService } from "@/app/competencias/services/competenciasService";
 import { SinalDadosNovos } from "@/components/shared/SinalDadosNovos";
 import { itemAtivo, itemPermitido, navGrupos } from "@/lib/navigation-config";
+import { VERSAO_DO_SIG } from "@/lib/versao";
 
 /**
  * "Apenas Telas Prontas" (14/10/2026): esconde do menu os processos em desenvolvimento. A escolha fica guardada neste
@@ -62,6 +64,24 @@ function useApenasTelasProntas(): [boolean, (v: boolean) => void] {
     ouvintesDasProntas.forEach((avisar) => avisar());
   };
   return [valor, mudar];
+}
+
+/**
+ * A versão do SIG no pé do menu lateral (MAIOR.MENOR.CORREÇÃO, frontend/src/lib/versao.ts). No desenvolvimento e
+ * no teste, a da última publicação, com o nome do ambiente: o código deles tem também o que ainda não foi publicado.
+ */
+function VersaoDoSig() {
+  if (!VERSAO_DO_SIG) return null;
+  const ambiente = EH_TESTE ? "Teste" : EH_DESENVOLVIMENTO ? "Desenvolvimento" : null;
+  const dica = ambiente
+    ? `Última versão publicada: ${VERSAO_DO_SIG}. O ${ambiente.toLowerCase()} tem também as alterações ainda não publicadas.`
+    : `Versão do SIG em uso: o segundo número sobe nas publicações com novidades, e o terceiro, nas só de correções. O que cada versão trouxe está nas Novidades, no menu do usuário.`;
+  return (
+    <p title={dica} className="truncate px-2 pb-1 text-xs text-sidebar-foreground/60">
+      Versão {VERSAO_DO_SIG}
+      {ambiente ? ` · ${ambiente}` : ""}
+    </p>
+  );
 }
 
 export function AppSidebar() {
@@ -152,15 +172,17 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
 
-      {/* Acima do indicador do Next.js (no desenvolvimento, no canto de baixo). Só para quem vê os processos em desenvolvimento. */}
-      {veEmDesenvolvimento ? (
-      <SidebarFooter className={`border-t border-sidebar-border group-data-[collapsible=icon]:hidden ${process.env.NODE_ENV === "development" ? "pb-16" : ""}`}>
-        <label className="flex cursor-pointer items-center gap-2 px-2 py-1 text-xs text-sidebar-foreground/80">
-          <input type="checkbox" checked={apenasProntas} onChange={(e) => setApenasProntas(e.target.checked)} className="size-3.5 accent-[var(--sidebar-primary)]" />
-          Apenas Telas Prontas
-        </label>
+      {/* Acima do indicador do Next.js (no desenvolvimento, no canto de baixo). A caixa Apenas Telas Prontas só para quem vê
+          os processos em desenvolvimento; a versão do SIG para todos. */}
+      <SidebarFooter className={`gap-1 border-t border-sidebar-border group-data-[collapsible=icon]:hidden ${process.env.NODE_ENV === "development" ? "pb-16" : ""}`}>
+        {veEmDesenvolvimento ? (
+          <label className="flex cursor-pointer items-center gap-2 px-2 py-1 text-xs text-sidebar-foreground/80">
+            <input type="checkbox" checked={apenasProntas} onChange={(e) => setApenasProntas(e.target.checked)} className="size-3.5 accent-[var(--sidebar-primary)]" />
+            Apenas Telas Prontas
+          </label>
+        ) : null}
+        <VersaoDoSig />
       </SidebarFooter>
-      ) : null}
 
       <SidebarRail />
     </Sidebar>

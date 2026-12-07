@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 
 import { Destaque, TabelaComDestaque } from "@/app/cenarios/components/DestaqueDaAba";
 
+import { FUNDO_DE_RESULTADO } from "../../dre/components/NiveisDRE";
 import { moeda } from "../../utils/formatacao";
 import {
   ROTULO_LINHA,
@@ -50,9 +51,10 @@ function Linha({
 }) {
   const pct = base === 0 ? null : valor / base;
   return (
-    // Como na DRE: a linha que abre a memória de cálculo leva a lupa e se clica inteira.
+    // Como na DRE: a linha que abre a memória de cálculo leva a lupa e se clica inteira. Os totais (ROB, IRB, ROL e, na Filial, o CP)
+    // no amarelo das linhas de resultado das DREs (07/12/2026, pedido do Adão; antes, cinza-claro).
     <tr
-      className={`${destaque ? "border-t border-gray-200 bg-gray-50" : "border-t border-gray-100"} ${onClick ? "cursor-pointer hover:bg-gray-50" : ""}`}
+      className={`${destaque ? `border-t border-gray-200 ${FUNDO_DE_RESULTADO}` : "border-t border-gray-100"} ${onClick ? "cursor-pointer hover:bg-gray-50" : ""}`}
       onClick={onClick}
       title={onClick ? "Ver a memória de cálculo" : undefined}
     >

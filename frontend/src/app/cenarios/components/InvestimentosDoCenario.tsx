@@ -28,13 +28,15 @@ const paraCampo = (v: number | null | undefined) => (v === null || v === undefin
 const NOME_DA_UNIDADE: Record<number, string> = { 1: "Matriz", 2: "Filial", 3: "Serviços", 4: "Despesas" };
 /**
  * As colunas da lista dos investimentos, com a largura de cada uma (16/11/2026: os rótulos presos ao rolar a página, como nas
- * demais tabelas, numa tabela à parte com as mesmas larguras); a partir do Início, à direita.
+ * demais tabelas, numa tabela à parte com as mesmas larguras); a partir do Início, à direita. Desde 07/12/2026 (pedido do Adão), o
+ * Centro de Custo logo depois do Departamento, e a Conta depois dele.
  */
 const COLUNAS_DA_LISTA: Array<{ rotulo: string; largura: number; direita?: boolean }> = [
   { rotulo: "Nome de Referência", largura: 200 },
   { rotulo: "Unidade", largura: 140 },
-  { rotulo: "Conta", largura: 260 },
   { rotulo: "Departamento", largura: 150 },
+  { rotulo: "Centro de Custo", largura: 220 },
+  { rotulo: "Conta", largura: 260 },
   { rotulo: "Descrição", largura: 280 },
   { rotulo: "Condição de Pagamento", largura: 240 },
   { rotulo: "Início", largura: 110, direita: true },
@@ -51,6 +53,17 @@ const autorDoInvestimento = (i: InvestimentoDoCenario) => i.incluidoPor ?? "—"
 /** O Departamento de um investimento na lista (12/11/2026): só em Despesas; sem ele, os cinco. */
 const departamentoDoInvestimento = (i: InvestimentoDoCenario) =>
   i.unidade !== 4 ? "—" : i.departamento ? NOME_DO_DEPARTAMENTO_DO_INVESTIMENTO[i.departamento] : "Todos";
+
+/** Os grupos da DRE dos Centros de Custo de cada departamento de Despesas (07/12/2026); o Extra-Operacional não tem centros. */
+const GRUPOS_DO_DEPARTAMENTO: Record<DepartamentoDoInvestimento, string[]> = { LOGISTICA: ["DL"], TECNICO: ["DT"], COMERCIAL: ["DC"], ADMINISTRATIVO: ["DA"], EXTRA_OPERACIONAL: [] };
+/**
+ * Os Centros de Custo do modal (07/12/2026): os grupos de centros do cenário da unidade — os de produção (CPP) na Matriz e na
+ * Filial, os de serviços (CSM e CSC) em Serviços e, em Despesas, os do Departamento escolhido (sem ele, os quatro de despesas).
+ */
+function centrosDaUnidade(centros: Dados["centros"], unidade: number, departamento: DepartamentoDoInvestimento | "") {
+  const grupos = unidade === 1 || unidade === 2 ? ["CPP"] : unidade === 3 ? ["CSM", "CSC"] : departamento ? GRUPOS_DO_DEPARTAMENTO[departamento] : ["DL", "DT", "DC", "DA"];
+  return centros.filter((c) => grupos.includes(c.grupoDRE)).map((c) => c.grupo);
+}
 
 /** A confirmação do Excluir Selecionados (15/10/2026): a lista dos marcados e a soma do valor total; a DRE fica pendente de recálculo (21/11/2026). */
 function ExcluirInvestimentosDialog({ id, investimentos, onFechar }: { id: string; investimentos: InvestimentoDoCenario[]; onFechar: (excluiu: boolean) => void }) {
@@ -119,8 +132,9 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
   const colunasDosInvestimentos: ColunaExportavel<InvestimentoDoCenario>[] = [
     { chave: "nome", rotulo: "Nome de Referência", valor: (i) => i.nomeReferencia },
     { chave: "unidade", rotulo: "Unidade", valor: (i) => NOME_DA_UNIDADE[i.unidade] },
-    { chave: "conta", rotulo: "Conta", valor: (i) => dados.contasDosInvestimentos.find((c) => c.unidade === i.unidade)?.rotulo ?? "" },
     { chave: "departamento", rotulo: "Departamento", valor: (i) => departamentoDoInvestimento(i) },
+    { chave: "centro", rotulo: "Centro de Custo", valor: (i) => i.centroCusto ?? "—" },
+    { chave: "conta", rotulo: "Conta", valor: (i) => dados.contasDosInvestimentos.find((c) => c.unidade === i.unidade)?.rotulo ?? "" },
     { chave: "descricao", rotulo: "Descrição", valor: (i) => i.descricao },
     { chave: "condicao", rotulo: "Condição de Pagamento", valor: (i) => i.condicaoPagamento ?? "—" },
     { chave: "inicio", rotulo: "Início", valor: (i) => MESES[i.inicio - 1] },
@@ -267,8 +281,11 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
                         {i.nomeReferencia}
                       </td>
                       <td className="truncate px-3 py-1.5 whitespace-nowrap">{NOME_DA_UNIDADE[i.unidade]}</td>
-                      <td className="truncate px-3 py-1.5 whitespace-nowrap">{dados.contasDosInvestimentos.find((c) => c.unidade === i.unidade)?.rotulo}</td>
                       <td className="truncate px-3 py-1.5 whitespace-nowrap">{departamentoDoInvestimento(i)}</td>
+                      <td className="truncate px-3 py-1.5 whitespace-nowrap" title={i.centroCusto ?? undefined}>
+                        {i.centroCusto ?? "—"}
+                      </td>
+                      <td className="truncate px-3 py-1.5 whitespace-nowrap">{dados.contasDosInvestimentos.find((c) => c.unidade === i.unidade)?.rotulo}</td>
                       <td className="px-3 py-1.5 text-gray-900">{i.descricao}</td>
                       <td className="px-3 py-1.5 text-gray-600">{i.condicaoPagamento ?? "—"}</td>
                       <td className="px-3 py-1.5 text-right whitespace-nowrap">{MESES[i.inicio - 1]}</td>
@@ -311,6 +328,20 @@ function InvestimentoDialog({ id, dados, investimento, onFechar }: { id: string;
   const [unidade, setUnidade] = useState<number>(investimento?.unidade ?? dados.contasDosInvestimentos[0]?.unidade ?? 1);
   // O Departamento dos investimentos de Despesas (12/11/2026; sem ele, é dos cinco).
   const [departamento, setDepartamento] = useState<DepartamentoDoInvestimento | "">(investimento?.departamento ?? "");
+  // O Centro de Custo (07/12/2026): um grupo de centros do cenário, da unidade e do Departamento; em branco, sem centro.
+  const [centro, setCentro] = useState(investimento?.centroCusto ?? "");
+  const opcoesDeCentro = (u: number, d: DepartamentoDoInvestimento | "") => centrosDaUnidade(dados.centros, u, u === 4 ? d : "");
+  // O de antes fica na lista, mesmo fora da unidade (o importado pela planilha).
+  const centros = [...new Set([...opcoesDeCentro(unidade, departamento), ...(centro ? [centro] : [])])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  // Ao trocar a unidade ou o Departamento, o centro que não é deles sai.
+  const mudarUnidade = (u: number) => {
+    setUnidade(u);
+    if (centro && !opcoesDeCentro(u, departamento).includes(centro)) setCentro("");
+  };
+  const mudarDepartamento = (d: DepartamentoDoInvestimento | "") => {
+    setDepartamento(d);
+    if (centro && !opcoesDeCentro(unidade, d).includes(centro)) setCentro("");
+  };
   const [descricao, setDescricao] = useState(investimento?.descricao ?? "");
   const [condicao, setCondicao] = useState(investimento?.condicaoPagamento ?? "");
   const [inicio, setInicio] = useState(investimento?.inicio ?? 1);
@@ -335,13 +366,30 @@ function InvestimentoDialog({ id, dados, investimento, onFechar }: { id: string;
         valorPosUso: (n.posUso as number | null) ?? 0,
         vidaUtil: n.vida as number,
         departamento: unidade === 4 && departamento ? departamento : null,
+        centroCusto: centro || null,
       };
       return investimento ? cenariosService.alterarInvestimento(id, investimento.id, d) : cenariosService.criarInvestimento(id, d);
     },
     onSuccess: (_, apagar) => {
       queryClient.invalidateQueries({ queryKey: ["cenarios"] });
       queryClient.invalidateQueries({ queryKey: ["relatorios"] });
-      toast.success(apagar ? "Investimento excluído; a DRE fica pendente de recálculo (Resultados / Recalcular)." : investimento ? "Investimento alterado; a DRE fica pendente de recálculo (Resultados / Recalcular)." : "Investimento incluído; a DRE fica pendente de recálculo (Resultados / Recalcular).");
+      // A alteração que não muda a depreciação (o Centro de Custo, o nome, a descrição…) não pede o Recalcular (07/12/2026), como no serviço.
+      const mesmaDepreciacao =
+        !!investimento &&
+        investimento.unidade === unidade &&
+        investimento.inicio === inicio &&
+        investimento.vidaUtil === n.vida &&
+        investimento.valorTotal.toFixed(2) === (n.total as number).toFixed(2) &&
+        investimento.valorPosUso.toFixed(2) === ((n.posUso as number | null) ?? 0).toFixed(2);
+      toast.success(
+        apagar
+          ? "Investimento excluído; a DRE fica pendente de recálculo (Resultados / Recalcular)."
+          : mesmaDepreciacao
+            ? "Investimento alterado."
+            : investimento
+              ? "Investimento alterado; a DRE fica pendente de recálculo (Resultados / Recalcular)."
+              : "Investimento incluído; a DRE fica pendente de recálculo (Resultados / Recalcular).",
+      );
       onFechar();
     },
   });
@@ -370,7 +418,7 @@ function InvestimentoDialog({ id, dados, investimento, onFechar }: { id: string;
           <div className="sm:col-span-2">{campo("Nome de Referência", "inv-nome", nome, setNome, { placeholder: "Ex.: Ponte Rolante 2027" })}</div>
           <div className="space-y-1.5">
             <Label htmlFor="inv-unidade">Unidade</Label>
-            <select id="inv-unidade" value={unidade} onChange={(e) => setUnidade(Number(e.target.value))} className={classeSelect}>
+            <select id="inv-unidade" value={unidade} onChange={(e) => mudarUnidade(Number(e.target.value))} className={classeSelect}>
               {dados.contasDosInvestimentos.map((c) => (
                 <option key={c.unidade} value={c.unidade}>
                   {c.nomeUnidade}
@@ -391,10 +439,11 @@ function InvestimentoDialog({ id, dados, investimento, onFechar }: { id: string;
                 ))}
             </select>
           </div>
+          {/* O Departamento em meio modal e, logo depois, o Centro de Custo (07/12/2026, pedido do Adão). */}
           {unidade === 4 ? (
-            <div className="space-y-1.5 sm:col-span-2">
+            <div className="space-y-1.5">
               <Label htmlFor="inv-departamento">Departamento</Label>
-              <select id="inv-departamento" value={departamento} onChange={(e) => setDepartamento(e.target.value as DepartamentoDoInvestimento | "")} className={classeSelect}>
+              <select id="inv-departamento" value={departamento} onChange={(e) => mudarDepartamento(e.target.value as DepartamentoDoInvestimento | "")} className={classeSelect}>
                 <option value="">Todos os Departamentos de Despesas</option>
                 {dados.departamentos.map((d) => (
                   <option key={d} value={d}>
@@ -404,6 +453,17 @@ function InvestimentoDialog({ id, dados, investimento, onFechar }: { id: string;
               </select>
             </div>
           ) : null}
+          <div className="space-y-1.5">
+            <Label htmlFor="inv-centro">Centro de Custo</Label>
+            <select id="inv-centro" value={centro} onChange={(e) => setCentro(e.target.value)} className={classeSelect}>
+              <option value="">Sem Centro de Custo</option>
+              {centros.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="sm:col-span-2">{campo("Descrição", "inv-descricao", descricao, setDescricao)}</div>
           <div className="sm:col-span-2">{campo("Condição de Pagamento", "inv-condicao", condicao, setCondicao, { placeholder: "Ex.: entrada de 30% + 10 parcelas mensais" })}</div>
           <div className="space-y-1.5">

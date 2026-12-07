@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 
-import type { Resultados } from "@/app/relatorios/services/relatoriosService";
+import type { CreditosDosMeses, ExtratoDaLinha, LinhasResultados, Resultados, ResultadosDaLinha } from "@/app/relatorios/services/relatoriosService";
 
 /** A venda dos Resultados (03/11/2026): a obra principal dela, o código (sem a numeração) e o nome. */
 export type ObraDoRealizado = {
@@ -92,6 +92,8 @@ export const rotuloDaVersao = (versao: number) => `VER${String(versao).padStart(
 export const ROTULO_DA_VENDA = { GLOBAL: "Venda Global", MERCANTIL: "Venda Mercantil" } as const;
 
 const base = "/proxy/realizado-por-obra";
+/** O exercício e o último mês (sem ele, o último fechado). */
+const periodo = (ano: number, ate?: number) => ({ ano, ...(ate ? { ate } : {}) });
 export const realizadoObraService = {
   vendas: async () => (await api.get<{ data: VendasDoRealizado }>(`${base}/vendas`)).data.data,
   escolher: async (obraId: string, versao: number) => {
@@ -100,4 +102,16 @@ export const realizadoObraService = {
   resultados: async () => (await api.get<{ data: ResultadosDaObra }>(`${base}/resultados`)).data.data,
   /** `mes`: AAAAMM; `aba`: consolidado ou o id da linha; `codigo`: o subtotal da DRE. */
   memoria: async (mes: number, aba: string, codigo: string) => (await api.get<{ data: MemoriaDoRateio }>(`${base}/memoria`, { params: { mes, aba, codigo } })).data.data,
+  /**
+   * A tela Premissas (07/12/2026): na aba Rateios por Linha, a lista das linhas, o rateado de uma (os custos que ela divide entre as
+   * obras, sobre os volumes) e o extrato de um valor; na aba Créditos e Estornos, os créditos de impostos de cada mês fechado.
+   */
+  premissas: {
+    linhas: async (ano: number, ate: number | undefined) => (await api.get<{ data: LinhasResultados }>(`${base}/premissas/linhas`, { params: periodo(ano, ate) })).data.data,
+    linha: async (ano: number, ate: number | undefined, linha: string) =>
+      (await api.get<{ data: ResultadosDaLinha }>(`${base}/premissas/linhas`, { params: { ...periodo(ano, ate), linha } })).data.data,
+    extrato: async (ano: number, mes: number, linha: string, codigo: string) =>
+      (await api.get<{ data: ExtratoDaLinha }>(`${base}/premissas/linhas/extrato`, { params: { ano, mes, linha, codigo } })).data.data,
+    creditos: async (ano: number, ate: number | undefined) => (await api.get<{ data: CreditosDosMeses }>(`${base}/premissas/creditos`, { params: periodo(ano, ate) })).data.data,
+  },
 };

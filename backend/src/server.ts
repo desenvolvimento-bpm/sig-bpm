@@ -1,5 +1,6 @@
 import { app } from "./app.js";
 import { env } from "./config/env.js";
+import { VERSAO_DO_SIG } from "./config/versao.js";
 import { auditoriaEmSequencia } from "./services/auditoriaService.js";
 import { iniciarSyncCadastros } from "./jobs/cadastrosTotvsSyncJob.js";
 import { carregarNomesDasUnidades } from "./services/cadastros/nomesDasUnidades.js";
@@ -23,7 +24,7 @@ try {
 }
 
 const server = app.listen(env.PORT, () => {
-  logger("info", `Backend BPM rodando na porta ${env.PORT}`);
+  logger("info", `Backend BPM rodando na porta ${env.PORT}${VERSAO_DO_SIG ? ` (versão ${VERSAO_DO_SIG})` : ""}`);
   importacoesService
     .recuperarInterrompidas()
     .then((n) => {

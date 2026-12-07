@@ -114,7 +114,10 @@ export function ReceitaPreviaContent() {
         comoUsar={
           <ul>
             <li>A tela Prévias (Prévias de Receita e Estoque) tem duas abas: Receita (esta, com a receita prévia do mês) e Estoque (o saldo de estoque prévio).</li>
-            <li>Cada quadro (Matriz, Filial e Serviços) mostra a receita bruta, os impostos e a receita líquida, com a abertura em venda global e mercantil.</li>
+            <li>
+              Cada quadro (Matriz, Filial e Serviços) mostra a receita bruta, os impostos e a receita líquida, com a abertura em venda global e mercantil. As
+              linhas de totais (ROB, IRB, ROL e, na Filial, o CP) ficam no amarelo das linhas de resultado das DREs (ROL, CPV, MB…).
+            </li>
             <li>Clique numa linha com lupa para abrir a memória de cálculo, com uma aba por origem (Produção, Expedição, Saídas, Devoluções, Serviços e Lanç. Manuais). Filtre e ordene pelos rótulos das colunas; o total acompanha o filtro. “Exportar”, no canto de baixo do modal, à direita, baixa a memória de cálculo em Excel: uma aba por origem, com todos os itens dela e o total.</li>
             <li>A linha Variação do Estoque abre só as estacas que a movimentam.</li>
             <li>Em Lançamentos Manuais de Receita, “Novo Lançamento” inclui ajustes, que entram na próxima apuração; o lápis os edita e a lixeira os exclui, depois da confirmação num modal; “Exportar”, o último botão do destaque, leva a tabela em Excel ou PDF.</li>

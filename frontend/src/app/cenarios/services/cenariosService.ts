@@ -219,6 +219,8 @@ export type InvestimentoDoCenario = {
   depreciacaoMensal: number;
   /** O Departamento (12/11/2026): só nos de Despesas; sem ele, é dos cinco do patrimônio. */
   departamento: DepartamentoDoInvestimento | null;
+  /** O Centro de Custo (07/12/2026): o nome de um grupo de centros do cenário; sem ele, nulo. */
+  centroCusto: string | null;
   /** Quem o incluiu (19/11/2026; nulo nos de antes sem o registro) e se o usuário o altera e exclui (com recorte, só os seus). */
   incluidoPor: string | null;
   podeAlterar: boolean;
@@ -232,7 +234,7 @@ export const NOME_DO_DEPARTAMENTO_DO_INVESTIMENTO: Record<DepartamentoDoInvestim
   ADMINISTRATIVO: "Administrativo",
   EXTRA_OPERACIONAL: "Extra-Operacional",
 };
-export type DadosDoInvestimento = Pick<InvestimentoDoCenario, "nomeReferencia" | "unidade" | "descricao" | "condicaoPagamento" | "inicio" | "valorTotal" | "valorPosUso" | "vidaUtil" | "departamento">;
+export type DadosDoInvestimento = Pick<InvestimentoDoCenario, "nomeReferencia" | "unidade" | "descricao" | "condicaoPagamento" | "inicio" | "valorTotal" | "valorPosUso" | "vidaUtil" | "departamento" | "centroCusto">;
 export type InvestimentosDoCenario = {
   ano: number;
   meses: Array<{ mes: number; rotulo: string }>;
@@ -242,6 +244,8 @@ export type InvestimentosDoCenario = {
   contasDosInvestimentos: Array<{ unidade: 1 | 2 | 3 | 4; nomeUnidade: string; conta: string; rotulo: string }>;
   /** As opções do Departamento (12/11/2026): os cinco do patrimônio (sem ele, é dos cinco). */
   departamentos: DepartamentoDoInvestimento[];
+  /** As opções do Centro de Custo (07/12/2026): os grupos de centros do cenário, com o grupo da DRE de cada um (CPP, CSM, DA…). */
+  centros: Array<{ grupo: string; grupoDRE: string }>;
   /** Altera e exclui todos (19/11/2026): o Administrador, quem criou o cenário e quem não tem recorte. */
   alteraTodos: boolean;
   depreciacao: LinhaDaPremissa[];

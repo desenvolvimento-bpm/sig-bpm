@@ -148,20 +148,20 @@ export function PremissasContent() {
             <li>
               Na aba Quadro de Lotação, as linhas do quadro do cenário, como as do Lançamento Inicial da Gestão de Colaboradores: a Unidade, o
               Departamento (o do centro de custo, na aba Centros de Custo das Configurações), o Centro de Custo (dos grupos de centros do cenário), o
-              Tipo (CLT, PJ, Aprendiz ou Estagiário) e a Função e, em cada mês, cinco colunas — os
+              Tipo (CLT, PJ, Aprendiz ou Estagiário) e o Cargo e, em cada mês, cinco colunas — os
               Colaboradores, o Salário Bruto e a Insalubridade / Periculosidade da linha (os valores de todos os colaboradores dela, não de cada um), o
               Salário Total (a soma) e os Benefícios (os Benefícios Padrão aplicados à linha × os colaboradores dela; parado sobre o valor, a dica diz
               quais são, ou que o valor foi digitado na importação) —, o Salário Total e os Benefícios, calculados pelo SIG, no amarelo claro das
               atribuições das DREs, com o Total (os Colaboradores, a média do ano; o Salário Bruto, a Insalubridade /
               Periculosidade, o Salário Total e os Benefícios, a soma dos doze meses: o custo da linha no ano) e a Média (a soma ÷ 12) e, na última
               linha, o Total: os colaboradores, a folha e os benefícios de cada mês, do Total e da Média. Os rótulos Unidade, Departamento,
-              Centro de Custo, Tipo e Função ordenam e filtram as linhas, como nas demais tabelas do SIG (o Centro de Custo aparece só com o nome; o
+              Centro de Custo, Tipo e Cargo ordenam e filtram as linhas, como nas demais tabelas do SIG (o Centro de Custo aparece só com o nome; o
               código fica na dica; o centro sem departamento fica com o traço). Com a referência carregada (Configurações /
-              Referência), a coluna da Referência, depois da Função, traz os Colaboradores da linha nela: os do QL Realizado da competência
+              Referência), a coluna da Referência, depois do Cargo, traz os Colaboradores da linha nela: os do QL Realizado da competência
               mais recente da Gestão de Colaboradores (referência realizada) ou os do último mês do Quadro de Lotação do outro cenário (em branco, a
               linha não está na referência). Os salários não têm referência.
               {podeEditar
-                ? " “Nova Entrada” abre o modal com os cadastros e os colaboradores e os salários da linha a partir do mês escolhido; na tabela, clique num valor (os Colaboradores, o Salário Bruto ou a Insalubridade / Periculosidade de um mês) para editá-lo no mesmo modal das outras abas (o Valor Atual, o reajuste e o Valor Recalculado, com a chave “Replicar aos meses posteriores”); cada gravação recalcula os centros de custo, deixa a DRE pendente de recálculo (Resultados / Recalcular) e fica no histórico. Como nas outras abas, as caixas das linhas e as dos meses (no rótulo de cada mês, ou “Marcar Todos os Meses”) marcam valores, e “Limpar Seleção” desmarca tudo; “Replicar Referências”, logo antes de “Nova Entrada”, leva os Colaboradores da referência de cada linha marcada (a coluna da Referência) aos meses marcados, depois da confirmação; os salários e as linhas sem a referência ficam como estão. “Benefícios”, logo depois de “Nova Entrada” (clicável com ao menos uma linha e um mês marcados), abre o modal Benefícios das Linhas Marcadas, com os Benefícios Padrão do cenário (Configurações / Benefícios Padrão), cada um com a caixa (já marcada no que está em todos os valores marcados): “Aplicar” faz dos marcados os benefícios das linhas e dos meses marcados, no lugar dos que havia (sem nenhum marcado, esses meses ficam sem benefícios), e recalcula os centros de custo (a DRE fica pendente de recálculo). Clicar na Unidade, no Departamento, no Centro de Custo, no Tipo ou na Função de uma linha abre o modal Editar Linha do Quadro de Lotação, com os cadastros dela (o Departamento é o do centro de custo escolhido e muda com ele); o menu Ações de cada linha também a edita, ou a exclui."
+                ? " “Nova Entrada” abre o modal com os cadastros e os colaboradores e os salários da linha a partir do mês escolhido; na tabela, clique num valor (os Colaboradores, o Salário Bruto ou a Insalubridade / Periculosidade de um mês) para editá-lo no mesmo modal das outras abas (o Valor Atual, o reajuste e o Valor Recalculado, com a chave “Replicar aos meses posteriores”); cada gravação recalcula os centros de custo, deixa a DRE pendente de recálculo (Resultados / Recalcular) e fica no histórico. Como nas outras abas, as caixas das linhas e as dos meses (no rótulo de cada mês, ou “Marcar Todos os Meses”) marcam valores, e “Limpar Seleção” desmarca tudo; “Replicar Referências”, logo antes de “Nova Entrada”, leva os Colaboradores da referência de cada linha marcada (a coluna da Referência) aos meses marcados, depois da confirmação; os salários e as linhas sem a referência ficam como estão. “Benefícios”, logo depois de “Nova Entrada” (clicável com ao menos uma linha e um mês marcados), abre o modal Benefícios das Linhas Marcadas, com os Benefícios Padrão do cenário (Configurações / Benefícios Padrão), cada um com a caixa (já marcada no que está em todos os valores marcados): “Aplicar” faz dos marcados os benefícios das linhas e dos meses marcados, no lugar dos que havia (sem nenhum marcado, esses meses ficam sem benefícios), e recalcula os centros de custo (a DRE fica pendente de recálculo). Clicar na Unidade, no Departamento, no Centro de Custo, no Tipo ou no Cargo de uma linha abre o modal Editar Linha do Quadro de Lotação, com os cadastros dela (o Departamento é o do centro de custo escolhido e muda com ele); o menu Ações de cada linha também a edita, ou a exclui."
                 : null}{" "}
               O grupo de centros com linhas conta por elas, pelo Tipo, na aba Centros de Custo, os Colaboradores Aprendizes (o Jovem Aprendiz), os
               Colaboradores Estagiários (os estagiários e os bolsistas), os Colaboradores CLT e os PJ, os Salários de cada um dos quatro (a soma do Salário Total das linhas, sem multiplicar pelos colaboradores) e as Remunerações, que não se digitam ali:
@@ -221,7 +221,7 @@ export function PremissasContent() {
               {podeEditar
                 ? " Clique em “Novo Investimento” para incluir um, ou numa linha da lista para editá-lo ou excluí-lo; para excluir vários, marque as caixas da lista (a do rótulo marca todos) e clique em “Excluir Selecionados”. A coluna Incluído Por diz quem incluiu cada um: o Administrador, quem criou o cenário e quem não tem recorte no perfil alteram e excluem todos; quem tem recorte, só os que incluiu (os outros ficam sem a caixa e não abrem; os incluídos antes do registro de quem inclui, sem autor, só os primeiros alteram), também no Importar Valores."
                 : null} Cada investimento
-              tem o Nome de Referência (único no cenário; identifica o investimento na planilha), a unidade (a conta é a de depreciação dela), em Despesas o Departamento (Logística, Técnico, Comercial, Administrativo ou Extra-Operacional; sem ele, é dos cinco), a descrição, a condição de pagamento (texto livre), o mês de início, o valor total, o
+              tem o Nome de Referência (único no cenário; identifica o investimento na planilha), a unidade, em Despesas o Departamento (Logística, Técnico, Comercial, Administrativo ou Extra-Operacional; sem ele, é dos cinco), o Centro de Custo (um grupo de centros do cenário, os da aba Centros de Custo: no modal, os de produção na Matriz e na Filial, os de serviços em Serviços e, em Despesas, os do Departamento escolhido; em branco, sem centro: nos Resultados, nas abas Centros de Custo e Departamentos, a depreciação do investimento entra nesse grupo; sem ele, a de Despesas se reparte pelos grupos com a Depreciação Base, e a do maquinário fica fora deles; alterar só o Centro de Custo, o nome, a descrição ou a condição de pagamento não deixa a DRE pendente de recálculo), a conta (a de depreciação da unidade), a descrição, a condição de pagamento (texto livre), o mês de início, o valor total, o
               valor pós uso e a vida útil em meses; a lista mostra a depreciação mensal, calculada pelo SIG, no amarelo claro.
             </li>
             <li>
@@ -239,7 +239,8 @@ export function PremissasContent() {
                 ? ". Clique no valor de um mês para editá-lo no mesmo modal das outras abas (o Valor Atual, o reajuste e o Valor Recalculado, com a chave “Replicar aos meses posteriores”; em branco, o mês fica sem valor); os valores digitados ficam em amarelo"
                 : ""}
               . Os quadros de lotação não
-              se digitam: saem do Total de Colaboradores dos grupos de centros de custo.
+              se digitam: saem do Total de Colaboradores dos grupos de centros de custo. As faixas com os nomes dos grupos (Comercial, Administrativo,
+              Metas Estratégicas (GME)…) ficam no amarelo das linhas de resultado das DREs (ROL, CPV, MB…).
             </li>
             <li>
               Na aba Rateios, a última, a base de cada mês (das demais abas) e o percentual de cada destino: Produção pelo m³ produzido (abas Matriz e
@@ -252,8 +253,8 @@ export function PremissasContent() {
             </li>
             <li>
               Na aba Verificações, a última, as inconsistências nos valores digitados ou importados, cada uma com a Aba (clique nela para abri-la;
-              nos Centros de Custo, já no grupo), a Linha / Centro de Custo (nas do Quadro de Lotação e dos Centros de Custo, só o nome do centro; a
-              função, o tipo ou a conta vêm no começo da explicação), a Verificação (com a explicação), os Meses, o Responsável e a Situação
+              nos Centros de Custo, já no grupo), a Linha / Centro de Custo (nas do Quadro de Lotação e dos Centros de Custo, só o nome do centro; o
+              cargo, o tipo ou a conta vêm no começo da explicação), a Verificação (com a explicação), os Meses, o Responsável e a Situação
               (Pendente ou De Acordo, em etiqueta). O Responsável é o responsável imediato pela linha ou pelo centro — o Analista cujo recorte o alcança; sem ele, o Coordenador ou o Gente e Gestão;
               sem ele, o Estratégico; sem ele, o Gestor (mais de um só quando são do mesmo nível); sem nenhum, quem alterou os valores por último,
               pelo Histórico (passe o mouse para ver quem alterou e quando). Ele (com Editar na aba Verificações) ou o Administrador dá o De Acordo. Com o Acesso às Informações Por Recorte (Configurações / Cenário), cada um vê as verificações do
@@ -262,14 +263,14 @@ export function PremissasContent() {
               pendentes (e a própria Verificações) mostram o sinal de alerta ao lado do nome. As verificações: nas abas Matriz, Filial e Serviços,
               Valores sem Volume (receitas, impostos, custos ou kg em meses sem volume — no frete, sem expedição; na Variação do Estoque, sem Volume de Estoque —, que não geram
               resultado) e Volume sem Receita (volume sem a Receita Bruta Média); no Quadro de Lotação, Colaboradores sem Salário (uma por centro de
-              custo, com as funções das linhas dele com colaboradores e sem salário em algum mês), Salário sem
+              custo, com os cargos das linhas dele com colaboradores e sem salário em algum mês), Salário sem
               Colaboradores, PJ sem Aumento no Ano (o salário da linha PJ não aumenta em nenhum mês com colaboradores) e Salário que Cai (o salário por
               colaborador cai de um mês para o outro com os mesmos colaboradores); nos Centros de Custo, Salários que Não Variam com os Colaboradores (a
               quantidade de um tipo muda e os salários do grupo não), Quadro de Lotação sem Remunerações e Quadro de Lotação sem Gastos Gerais (o grupo
               com colaboradores e sem salários, ou sem valores nos gastos gerais diretos, indiretos ou comerciais, no mês), Valores Fora da DRE (o
               rateio do grupo não leva o valor a nenhuma unidade: a chave sem base no mês, a conta sem destino) e Mão de Obra das Médias (o grupo
               com as Remunerações e os Encargos do Replicar Médias, sem o Quadro de Lotação: some quando o Quadro de Lotação do grupo muda). Os textos não
-              trazem os valores das remunerações: nas do Quadro de Lotação, só a função; em Valores Fora da DRE, nas contas de mão de obra, só os meses. Cada uma pede a correção dos valores
+              trazem os valores das remunerações: nas do Quadro de Lotação, só o cargo; em Valores Fora da DRE, nas contas de mão de obra, só os meses. Cada uma pede a correção dos valores
               (ela some da lista) ou o De Acordo: marque a caixa das verificações (ou use “Marcar Todas” / “Desmarcar Todas”, que valem para a tabela
               com os filtros) e clique em “De Acordo”; “Retirar Acordo” desfaz. Só o responsável por cada uma (ou o Administrador) a marca; nas
               outras, a caixa fica em cinza. O De Acordo vale enquanto os valores não mudam: mudou, a verificação volta a Pendente, com o aviso. Com
@@ -327,8 +328,9 @@ export function PremissasContent() {
               Benefícios (os da linha no mês, que se digitam: com outro valor, ele fica digitado no lugar dos Benefícios Padrão aplicados; igual, eles
               ficam e seguem os colaboradores), o Custo no Ano em fórmula
               e linhas em branco para as novas; com a referência, depois do Centro de Custo, os colaboradores da linha no QL Realizado da competência
-              mais recente da Gestão de Colaboradores (referência realizada) ou no último mês do Quadro de Lotação do outro cenário (não se importam); ela leva as linhas dos centros dos departamentos marcados. A aba Investimentos traz todos os investimentos do cenário (qualquer departamento), com a Unidade e a Conta em listas suspensas, a Condição de
-              Pagamento e a Depreciação Mensal em fórmula, e linhas em branco para os novos; no Importar Valores, ela substitui os seus investimentos (os
+              mais recente da Gestão de Colaboradores (referência realizada) ou no último mês do Quadro de Lotação do outro cenário (não se importam); ela leva as linhas dos centros dos departamentos marcados. A aba Investimentos traz todos os investimentos do cenário (qualquer departamento), na ordem da tela (Unidade, Departamento, Centro de Custo e Conta),
+              com a Unidade, o Departamento e a Conta em listas suspensas, o Centro de Custo pelo nome do grupo (um da aba Centros de Custo; o arquivo sem a coluna
+              mantém o do cenário), a Condição de Pagamento e a Depreciação Mensal em fórmula, e linhas em branco para os novos; no Importar Valores, ela substitui os seus investimentos (os
               que você incluiu): os seus que não estão nela saem do cenário, os outros entram ou são atualizados pelo Nome de Referência, e os de outros
               usuários ficam (com recorte, alterá-los é recusado). No um centro de custo por aba, a primeira aba, Consolidado, traz a DRE das contas dos centros: cada
               conta somada em todas as abas dos centros (em fórmulas, que acompanham os valores das abas; também os meses da referência), para conferir com a DRE do cenário; o
@@ -354,7 +356,7 @@ export function PremissasContent() {
               dois arquivos com a aba Investimentos, o quadro dos repetidos pede qual vale. Na aba Quadro
               de Lotação, as linhas da planilha substituem as do cenário nos departamentos do arquivo: as iguais ficam, as de mesmos cadastros com
               outros valores são alteradas, as novas entram e as que não estão na planilha saem (a prévia mostra quantas; os cadastros conferidos
-              como no Lançamento Inicial: uma unidade, função ou centro de custo que não existe, ou um tipo fora de CLT, PJ, Aprendiz e Estagiário,
+              como no Lançamento Inicial: uma unidade, cargo ou centro de custo que não existe, ou um tipo fora de CLT, PJ, Aprendiz e Estagiário,
               recusa o arquivo). Os arquivos sem a coluna Benefícios no Quadro de Lotação ou sem a linha Benefícios Padrão nos centros de custo também
               se importam: os benefícios das linhas ficam como estão; os sem as linhas Encargos Trabalhistas, Encargos por Folha e Benefícios por
               Colaborador, ou com os Benefícios Padrão depois dos Adicionais, também (as linhas se acham pelas descrições). “Importar” grava os
@@ -484,10 +486,11 @@ export function PremissasContent() {
               Os quadros de lotação dos indicadores saem do Total de Colaboradores (Aprendizes + Estagiários + CLT + PJ) dos grupos de centros de custo, pela classificação de cada grupo: Direta
               ou Indireta pela atribuição mais comum dos centros dele; Matriz ou Filial pelo rateio (o Unidade e os de rateio, pela filial em que os
               centros mais lançaram); Montagem nos grupos dos custos de montagem; as despesas e os grupos sem atribuição entram só no Quadro de Lotação
-              Total. MO Direta Total e MO Indireta Total são Matriz + Filial, e MO Geral, Direta + Indireta; com eles se calculam as eficiências. Na
-              referência realizada, os Colaboradores CLT e PJ de cada grupo vêm da lista Quadro de Lotação dos meses (Listas do mês): a soma dos centros de custo do grupo em cada mês fechado, e a Média de
-              Referência é a soma nos meses com a lista ÷ o número deles. Os indicadores de quadro de lotação do realizado (os do Administrativo) não
-              entram.
+              Total. MO Direta Total e MO Indireta Total são Matriz + Filial, e MO Geral, Direta + Indireta; com eles se calculam as eficiências. Os
+              colaboradores de cada grupo saem só da aba Quadro de Lotação do cenário (o “Importar Quadro de Lotação Vigente” da Referência, nas
+              Configurações, a preenche com o QL Realizado mais recente da Gestão de Colaboradores). Na referência realizada, os Colaboradores de cada
+              grupo são os do QL Realizado do fim de cada mês com competência no Quadro de Lotação da Gestão de Colaboradores, pelos centros do grupo
+              e pelo Tipo (Aprendizes, Estagiários, CLT e PJ). Os indicadores de quadro de lotação do realizado (os do Administrativo) não entram.
             </p>
             <p>
               A conta Encargos e Benefícios da mão de obra (direta e indireta) de cada grupo é calculada mês a mês, com o INSS e o FGTS também sobre

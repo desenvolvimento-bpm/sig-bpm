@@ -6,7 +6,7 @@ type Db = ReturnType<typeof getPrismaClient>;
 /**
  * A trava do Lançamento Inicial (13/11/2026, pedido do Adão): com alguma competência fechada no Quadro de Lotação da Gestão
  * de Colaboradores, o quadro inicial não muda — nem o Importar, nem o Novo, a edição ou a exclusão de um colaborador, nem a
- * importação das Funções que apagaria o Lançamento Inicial. Devolve o motivo, ou nulo sem competência fechada.
+ * importação dos Cargos que apagaria o Lançamento Inicial. Devolve o motivo, ou nulo sem competência fechada.
  */
 export async function travaDoLancamentoInicial(db: Db): Promise<string | null> {
   const fechadas = await db.colaboradorCompetencia.findMany({ where: { status: "FECHADA" }, orderBy: [{ ano: "asc" }, { mes: "asc" }], select: { ano: true, mes: true } });

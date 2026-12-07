@@ -45,7 +45,7 @@ export function colunasDasMovimentacoes(): Coluna<Movimentacao>[] {
     { chave: "classificacao", rotulo: "Classificação", valor: (m) => m.classificacao },
     { chave: "centro", rotulo: "Centro de Custo", valor: (m) => m.centroCusto },
     { chave: "vinculo", rotulo: "Tipo", valor: (m) => rotuloDoTipo(m.vinculo) },
-    { chave: "funcao", rotulo: "Função", valor: (m) => m.funcao },
+    { chave: "funcao", rotulo: "Cargo", valor: (m) => m.funcao },
     { chave: "motivo", rotulo: "Motivo", valor: (m) => m.motivo },
     { chave: "situacao", rotulo: "Situação", valor: (m) => ROTULO_STATUS[m.status] },
   ];

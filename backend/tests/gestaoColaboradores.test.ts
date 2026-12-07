@@ -4,6 +4,9 @@ import { describe, it } from "node:test";
 import { gerarXlsx, type AbaEscrita } from "../src/lib/xlsxEscrita.js";
 import { CHAVES_DA_MATRIZ } from "../src/services/acesso/telas.js";
 import { chaveDoNome, ImportacaoColaboradoresError, lerCompetencia, lerPlanilha } from "../src/services/colaboradores/importacaoCadastros.js";
+import { ativoDaPlanilha, CAMPOS_DA_MATRIZ, COLUNAS_DOS_CARGOS, paragrafosComMarcador, textoComMarcadores } from "../src/services/colaboradores/camposDosCargos.js";
+import { abaDosCargos, type CargoExportado, pdfDosCargos, quebrar } from "../src/services/colaboradores/exportacaoCargos.js";
+import { largura } from "../src/lib/pdfEscrita.js";
 import { ROTULO_DO_TIPO, tipoDoTexto } from "../src/services/colaboradores/tiposDoColaborador.js";
 import { calcularQuadros, departamentosDoGrupo, indicadoresDoMes } from "../src/services/colaboradores/quadroService.js";
 import { formulaEfetiva, montarIndicador } from "../src/services/relatorios/catalogoIndicadores.js";
@@ -62,7 +65,35 @@ describe("Gestão de Colaboradores (06/11/2026)", () => {
 
   it("a planilha de Funções sem a senioridade (16/11/2026): a coluna Senioridade de uma planilha de antes não é lida", () => {
     const arquivo = gerarXlsx([aba("Funções", [["Função", "Descrição", "Senioridade", "Competências", "Atividades"], ["Analista Contábil", null, "Pleno", null, null]])]);
-    assert.deepEqual(lerPlanilha(arquivo, "funcoes").itens[0].valores, { funcao: "Analista Contábil", descricao: "", competencias: "", atividades: "" });
+    const { itens, presentes } = lerPlanilha(arquivo, "funcoes");
+    assert.equal(itens[0].valores.funcao, "Analista Contábil");
+    assert.ok(!("senioridade" in itens[0].valores));
+    // As colunas de antes (Função, Competências) valem como Cargo e Principais Atribuições.
+    assert.deepEqual([...presentes].sort(), ["atividades", "competencias", "descricao", "funcao"]);
+  });
+
+  it("a planilha de Cargos (07/12/2026): a coluna Cargo, as da descrição do cargo e as da Matriz, com ou sem acento", () => {
+    const arquivo = gerarXlsx([
+      aba("Cargos", [
+        ["Cargo", "CBO", "Superior Imediato", "Missão do Cargo", "Principais Atribuições", "EXPERIENCIA MINIMA EXIGIDA (JUNIOR)", "Autonomia na Execução (Sênior)", "Competências Comportamentais"],
+        ["Analista Contábil", "2522-10", "Coordenador Contábil", "Fechar o mês", "Conciliar\nFechar", "1 ano", "Total", "• Ética"],
+      ]),
+    ]);
+    const { itens, presentes } = lerPlanilha(arquivo, "funcoes");
+    assert.deepEqual([...presentes].sort(), ["autonomiaSenior", "cbo", "competencias", "competenciasComportamentais", "experienciaJunior", "funcao", "missao", "superior"]);
+    const v = itens[0].valores;
+    assert.deepEqual([v.funcao, v.cbo, v.superior, v.missao, v.experienciaJunior, v.autonomiaSenior, v.descricao], ["Analista Contábil", "2522-10", "Coordenador Contábil", "Fechar o mês", "1 ano", "Total", ""]);
+    assert.equal(paragrafosComMarcador(v.competencias), "▪ Conciliar\n▪ Fechar");
+    assert.equal(paragrafosComMarcador(v.competenciasComportamentais), "▪ Ética");
+  });
+
+  it("os marcadores dos Cargos (07/12/2026): na planilha, um por parágrafo; no modal, sem os parágrafos vazios", () => {
+    assert.equal(paragrafosComMarcador("  um\r\n- dois\n\n* três\n▪ quatro\n-5% fica"), "▪ um\n▪ dois\n\n▪ três\n▪ quatro\n▪ -5% fica");
+    assert.equal(paragrafosComMarcador("  \n "), null);
+    assert.equal(textoComMarcadores("▪ um\n▪ \ncontinua\n▪"), "▪ um\ncontinua");
+    assert.equal(textoComMarcadores("▪ "), null);
+    assert.equal(CAMPOS_DA_MATRIZ.length, 15);
+    assert.deepEqual(CAMPOS_DA_MATRIZ.slice(0, 3).map((c) => c.rotulo), ["Experiência Mínima Exigida (Júnior)", "Experiência Mínima Exigida (Pleno)", "Experiência Mínima Exigida (Sênior)"]);
   });
 
   it("o Lançamento Inicial exige as quatro colunas; a competência no formato aaaa-mm", () => {
@@ -201,5 +232,58 @@ describe("Gestão de Colaboradores: as funções e os tipos (16/11/2026: sem as 
     const [nov] = calcularQuadros([{ ano: 2026, mes: 11 }], carga, () => [{ centroCustoId: "A", vinculo: "APRENDIZ", contagem: "POSITIVA", status: "APROVADA", tipo: "Admissão" }]);
     assert.deepEqual(Object.fromEntries(nov.final), { "A|CLT": 2, "A|APRENDIZ": 2, "A|ESTAGIARIO": 1, "A|PJ": 1 });
     assert.equal(indicadoresDoMes(nov).quadroDeLotacao, 6);
+  });
+});
+
+describe("O Exportar dos Cargos (07/12/2026): o Excel volta pelo Importar", () => {
+  const cargo = (nome: string, extra: Record<string, unknown> = {}): CargoExportado => ({
+    id: nome,
+    nome,
+    ativo: true,
+    revisao: 0,
+    dataElaboracao: new Date("2026-12-07T00:00:00Z"),
+    superiorImediato: null,
+    ...extra,
+  });
+  const completo = cargo("Analista Contábil", {
+    cbo: "2522-10",
+    superiorImediato: { nome: "Coordenador Contábil" },
+    revisao: 3,
+    descricao: "Fecha o mês",
+    missao: "Garantir o fechamento\nno prazo",
+    competencias: "▪ Conciliar as contas\n▪ Fechar o mês\ncontinuação",
+    atividades: "Lançamentos",
+    ...Object.fromEntries(CAMPOS_DA_MATRIZ.map((m, k) => [m.nome, `${m.rotulo} ${k}${m.tamanho === "curto" ? "" : "\nsegunda linha"}`])),
+    competenciasComportamentais: "▪ Ética",
+    ativo: false,
+  });
+
+  it("as colunas do arquivo são as do Importar, com os valores como se gravam", () => {
+    const aba = abaDosCargos([completo, cargo("Coordenador Contábil")], "teste");
+    const { itens, presentes } = lerPlanilha(gerarXlsx([aba], "teste"), "funcoes");
+    // Todas as colunas que se importam (a Data e a Revisão, do sistema, não).
+    assert.deepEqual([...presentes].sort(), COLUNAS_DOS_CARGOS.filter((c) => c.importa).map((c) => c.chave).sort());
+    assert.equal(itens.length, 2);
+    const v = itens[0].valores;
+    assert.equal(v.funcao, "Analista Contábil");
+    assert.equal(v.superior, "Coordenador Contábil");
+    assert.equal(v.ativo, "Não");
+    assert.equal(ativoDaPlanilha(v.ativo), false);
+    assert.equal(ativoDaPlanilha(itens[1].valores.ativo), true);
+    // Os textos de várias linhas voltam iguais; os marcadores, também (a linha sem marcador ganha um).
+    assert.equal(v.missao.replace(/\r\n?/g, "\n"), "Garantir o fechamento\nno prazo");
+    for (const m of CAMPOS_DA_MATRIZ) assert.equal(v[m.nome].replace(/\r\n?/g, "\n"), String(completo[m.nome]));
+    assert.equal(paragrafosComMarcador(v.competencias), "▪ Conciliar as contas\n▪ Fechar o mês\n▪ continuação");
+    assert.equal(paragrafosComMarcador(v.competenciasComportamentais), "▪ Ética");
+    // A Data e a Revisão estão no arquivo, como o sistema as mostra.
+    const rotulos = aba.linhas[4].map((c) => c.valor);
+    assert.deepEqual([aba.linhas[5][rotulos.indexOf("Data de Elaboração / Revisão")].valor, aba.linhas[5][rotulos.indexOf("Revisão")].valor], ["07/12/2026", "03"]);
+  });
+
+  it("o PDF: uma ficha por cargo, com as quebras de linha", () => {
+    const pdf = new TextDecoder().decode(pdfDosCargos([completo, cargo("Coordenador Contábil")], "teste").slice(0, 8));
+    assert.ok(pdf.startsWith("%PDF"));
+    assert.deepEqual(quebrar("um dois três", "normal", 9, largura("um dois", "normal", 9) + 1), ["um dois", "três"]);
+    assert.deepEqual(quebrar("a\n\nb", "normal", 9, 100), ["a", "", "b"]);
   });
 });

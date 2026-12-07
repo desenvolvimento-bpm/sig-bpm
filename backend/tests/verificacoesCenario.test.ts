@@ -94,7 +94,7 @@ describe("as Verificações das Premissas (20/11/2026)", () => {
     assert.deepEqual(acabamento.meses, [1, 2, 5]);
     assert.deepEqual(acabamento.origem, { tipo: "QUADRO", linhas: ["q2", "q1"] });
     assert.equal(acabamento.grupo, "ACABAMENTO");
-    assert.match(acabamento.descricao, /nas 2 funções Ajudante \(CLT\); Operador \(CLT\)/);
+    assert.match(acabamento.descricao, /nos 2 cargos Ajudante \(CLT\); Operador \(CLT\)/);
     assert.equal(acabamento.chave, "COLABORADORES_SEM_SALARIO|1.01 - ACABAMENTO");
     assert.deepEqual(doCentro.find((v) => v.alvo === "OUTRO")?.meses, [9]);
     const semColab = linhaQL({ meses: doze((m) => ({ colaboradores: m === 12 ? 0 : 1, salario: 2000 })) });
@@ -102,11 +102,11 @@ describe("as Verificações das Premissas (20/11/2026)", () => {
     assert.deepEqual(salarioSemColab.meses, [12]);
     // Só o nome do centro na coluna; a função e o tipo no começo do texto.
     assert.equal(salarioSemColab.alvo, "ACABAMENTO");
-    assert.match(salarioSemColab.descricao, /^Função Operador \(CLT\): com salário e sem colaboradores/);
+    assert.match(salarioSemColab.descricao, /^Cargo Operador \(CLT\): com salário e sem colaboradores/);
     const pj = linhaQL({ vinculo: "PJ", meses: doze(() => ({ colaboradores: 1, salario: 9000 })) });
     assert.ok(tipos(dados({ quadro: [pj] })).includes("PJ_SEM_AUMENTO"));
     // Sem os valores das remunerações nos textos (23/11/2026, pedido do Adão): só a função.
-    assert.equal(verificar(dados({ quadro: [pj] })).find((v) => v.tipo === "PJ_SEM_AUMENTO")?.descricao, "Função Operador (PJ): o salário não aumenta em nenhum dos 12 meses com colaboradores (Jan a Dez).");
+    assert.equal(verificar(dados({ quadro: [pj] })).find((v) => v.tipo === "PJ_SEM_AUMENTO")?.descricao, "Cargo Operador (PJ): o salário não aumenta em nenhum dos 12 meses com colaboradores (Jan a Dez).");
     const pjComAumento = linhaQL({ vinculo: "PJ", meses: doze((m) => ({ colaboradores: 1, salario: m < 5 ? 9000 : 9500 })) });
     assert.ok(!tipos(dados({ quadro: [pjComAumento] })).includes("PJ_SEM_AUMENTO"));
     const cai = linhaQL({ meses: doze((m) => ({ colaboradores: 1, salario: m === 3 ? 5000 : 3000 })) });

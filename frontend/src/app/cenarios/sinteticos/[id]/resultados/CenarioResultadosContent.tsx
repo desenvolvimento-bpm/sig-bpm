@@ -318,7 +318,9 @@ export function CenarioResultadosContent() {
                 Logística, Técnicas, Comerciais e Administrativas) mostra só os grupos de centros (os da aba Centros de Custo), cada um com o total
                 dele no departamento, sem as atribuições e as contas (Mão de Obra Terceirizada, Matérias Primas, Gastos Gerais, Estoque,
                 Depreciação…). O total de cada departamento é o do Consolidado: a soma dos grupos fica menor que ele pelo que não vem dos centros (as
-                Premissas das unidades, a Depreciação dos Investimentos e, no seu recorte, os grupos que você não vê). O valor de cada grupo segue o
+                Premissas das unidades, a Depreciação Base do maquinário e a dos investimentos de maquinário sem Centro de Custo e, no seu recorte, os
+                grupos que você não vê). A depreciação entra nos grupos como na aba Centros de Custo: a dos investimentos com Centro de Custo no grupo
+                dele, e o resto da Depreciação do Patrimônio, nas Despesas Administrativas, pela participação. O valor de cada grupo segue o
                 rateio do cenário (Configurações / Regras de Rateio: a parte da produção que vai para Serviços, a Montagem dos grupos complementares
                 nos Complementares…), por isso um grupo pode aparecer em mais de um departamento; com a DRE calculada com os reajustes (Aplicar
                 ao Recalcular), com eles. As Despesas Variáveis de Venda, sem centros, e do Lucro Operacional em diante, as linhas são as do Consolidado.
@@ -334,12 +336,19 @@ export function CenarioResultadosContent() {
                 Adicionais na conta Encargos e Benefícios, como na DRE; com a DRE calculada com os reajustes, a caixa Aplicar ao Recalcular, com eles, e os
                 totais batem com o Consolidado), o subtotal de cada atribuição e o total de cada grupo da DRE, com o % sobre
                 as bases do Consolidado do cenário (sem o R$/m³). O ícone ao lado do nome do grupo mostra os centros dele. São os valores antes da parte dos rateios
-                que vai para Serviços (na DRE, nas contas da CSM ou da CSC). A lista traz só os grupos do recorte do seu perfil: todos, os dos seus
+                que vai para Serviços (na DRE, nas contas da CSM ou da CSC). A depreciação de cada investimento com Centro de Custo (Premissas, aba
+                Investimentos) entra inteira no grupo dele, na conta de depreciação da unidade do investimento (a Depreciação do Maquinário de Produção na
+                Matriz e na Filial, a do Maquinário de Serviços em Serviços e a Depreciação do Patrimônio em Despesas), como na DRE do cenário (com os
+                reajustes, quando ela os aplica). O resto da Depreciação do Patrimônio (Despesas Administrativas › Depreciação: a Depreciação Base de
+                Despesas e os investimentos de Despesas sem Centro de Custo) entra no grupo pela participação dele na mesma conta do realizado da
+                Referência do cenário (Configurações / Referência; os centros em que o balancete lança a depreciação), sobre o valor da conta na DRE do
+                cenário; assim, a soma dos grupos dá a conta da DRE. A Depreciação Base do maquinário e os investimentos de maquinário sem Centro de
+                Custo ficam fora dos grupos. A lista soma a depreciação no total de cada grupo. A lista traz só os grupos do recorte do seu perfil: todos, os dos seus
                 departamentos ou os que têm algum centro de custo seu, qualquer que seja o Acesso às Informações do cenário. Com um cenário comparado
                 analítico, o grupo traz também o comparativo, como nas unidades: o total do grupo com os mesmos centros de custo no comparado (pelo
                 Código RM, mesmo com outro nome; o % sobre o Consolidado dele), a Diferença, o Atingimento e a Eficiência. Um comparado sintético não tem centros de custo: no lugar dele, a
                 coluna do comparado (com o rótulo Ritmo Realizado e o exercício da referência, como RITMO REALIZADO/26) traz a Média de Referência de cada conta do grupo (a média do realizado
-                carregada em Configurações / Referência) × 12 — parado sobre o rótulo, a dica diz isso —, sem o % (a referência não tem as bases do Consolidado; a Eficiência fica com o traço). Sem a Média de
+                carregada em Configurações / Referência) × 12 — parado sobre o rótulo, a dica diz isso; a da Depreciação do Patrimônio, a Média de Referência da Depreciação Base de Despesas × 12, na participação do grupo —, sem o % (a referência não tem as bases do Consolidado; a Eficiência fica com o traço). Sem a Média de
                 Referência no cenário, a aba fica sem o comparativo, com o aviso.
               </li>
             ) : null}
@@ -389,7 +398,7 @@ export function CenarioResultadosContent() {
             ) : null}
             <li>
               Use “Exportar” para baixar em Excel ou PDF, como em Resultados Empresariais: a visão atual ou todas as unidades (uma por aba ou por
-              página; nos analíticos, também a aba Departamentos); em Imagem, a Tabela Atual baixa a tabela da tela num PNG, do jeito que está (recolhida ou expandida), inteira.{analitico ? " Nos analíticos, também os centros de custo em Excel (os valores das premissas, sem os reajustes): na aba Centros de Custo, o centro escolhido; todos numa planilha (um por aba) ou um arquivo por centro (num ZIP, com o departamento e o centro no nome de cada arquivo)." : ""}
+              página; nos analíticos, também a aba Departamentos); em Imagem, a Tabela Atual baixa a tabela da tela num PNG, do jeito que está (recolhida ou expandida), inteira.{analitico ? " Nos analíticos, também os centros de custo em Excel (os valores das premissas, sem os reajustes e sem a depreciação): na aba Centros de Custo, o centro escolhido; todos numa planilha (um por aba) ou um arquivo por centro (num ZIP, com o departamento e o centro no nome de cada arquivo)." : ""}
             </li>
             <li>
               As versões (Congelar Versão, Reabrir Versão e Criar Revisão) ficam em Configurações / Cenário, logo depois de “Gravar Configurações”,

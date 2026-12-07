@@ -80,14 +80,38 @@ export const ESTILOS_NA_TABELA: Record<MarcacaoComparavel, EstiloNaTabela> = {
  * As colunas de cada cenário na tabela dos Indicadores com a Comparação PROVA (31/10/2026): o rótulo, a faixa (os grupos e
  * os totais, sem numeração) e as linhas pares, nas mesmas variações da Tabela PROVA; o Orçado, como o orçado de sempre.
  */
-export type EstiloNosIndicadores = { rotulo: string; faixa: string; par: string };
+/**
+ * `grupo` (07/12/2026, pedido do Adão): a faixa dos nomes dos grupos (Produção, Serviços… Metas Estratégicas (GME)), no tom das linhas de
+ * resultado da Tabela PROVA e do orçado (as mesmas classes de ESTILOS_NA_TABELA e de NiveisDRE).
+ */
+export type EstiloNosIndicadores = { rotulo: string; faixa: string; par: string; grupo: string };
 // Nas pares, sem a celula-orcado, que no Escuro deixaria a célula quase branca entre as escuras: o cinza do tema no Orçado
 // e, nos outros, a variação mais fraca deles, escura no Escuro (globals.css).
 export const ESTILOS_NOS_INDICADORES: Record<MarcacaoComparavel, EstiloNosIndicadores> = {
-  PREVISAO: { rotulo: ROTULO.PREVISAO, faixa: "celula-orcado bg-[var(--cor-tabela-previsao-resultado)]", par: "bg-[var(--cor-indicadores-previsao-par)]" },
-  ORCAMENTO_EMPRESARIAL: { rotulo: ROTULO_DO_ORCADO, faixa: "celula-orcado bg-gray-300", par: "bg-gray-100" },
-  RESULTADOS_VENDIDOS: { rotulo: ROTULO.VENDIDO, faixa: "celula-orcado bg-[var(--cor-tabela-vendido-resultado)]", par: "bg-[var(--cor-indicadores-vendido-par)]" },
-  RESULTADOS_ANTERIORES: { rotulo: ROTULO.ANTERIOR, faixa: "celula-orcado bg-[var(--cor-tabela-anterior-resultado)]", par: "bg-[var(--cor-indicadores-anterior-par)]" },
+  PREVISAO: {
+    rotulo: ROTULO.PREVISAO,
+    faixa: "celula-orcado bg-[var(--cor-tabela-previsao-resultado)]",
+    par: "bg-[var(--cor-indicadores-previsao-par)]",
+    grupo: "celula-orcado bg-[color-mix(in_oklab,var(--cor-tabela-previsao-resultado)_80%,var(--cor-grafico-previsao))]",
+  },
+  ORCAMENTO_EMPRESARIAL: {
+    rotulo: ROTULO_DO_ORCADO,
+    faixa: "celula-orcado bg-gray-300",
+    par: "bg-gray-100",
+    grupo: "celula-orcado bg-[color-mix(in_oklab,var(--color-gray-300)_70%,var(--color-gray-400))]",
+  },
+  RESULTADOS_VENDIDOS: {
+    rotulo: ROTULO.VENDIDO,
+    faixa: "celula-orcado bg-[var(--cor-tabela-vendido-resultado)]",
+    par: "bg-[var(--cor-indicadores-vendido-par)]",
+    grupo: "celula-orcado bg-[color-mix(in_oklab,var(--cor-tabela-vendido-resultado)_80%,var(--cor-grafico-vendido))]",
+  },
+  RESULTADOS_ANTERIORES: {
+    rotulo: ROTULO.ANTERIOR,
+    faixa: "celula-orcado bg-[var(--cor-tabela-anterior-resultado)]",
+    par: "bg-[var(--cor-indicadores-anterior-par)]",
+    grupo: "celula-orcado bg-[color-mix(in_oklab,var(--cor-tabela-anterior-resultado)_50%,var(--cor-grafico-anterior))]",
+  },
 };
 
 /** O texto dos cenários da Comparação PROVA: “Forecast, Orçado e Anterior”. */

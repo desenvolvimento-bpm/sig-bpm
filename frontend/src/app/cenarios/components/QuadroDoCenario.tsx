@@ -75,7 +75,7 @@ const DESCRICAO: Array<{ chave: keyof LinhaDoQuadroDoCenario; rotulo: string; la
   { chave: "departamento", rotulo: "Departamento", largura: 128 },
   { chave: "centro", rotulo: "Centro de Custo", largura: 220 },
   { chave: "vinculo", rotulo: "Tipo", largura: 84 },
-  { chave: "funcao", rotulo: "Função", largura: 180 },
+  { chave: "funcao", rotulo: "Cargo", largura: 180 },
 ];
 /**
  * Os filtros padrão das colunas dos cadastros (21/11/2026, pedido do Adão; no lugar da busca), como nas demais tabelas do SIG: os
@@ -86,7 +86,7 @@ const COLUNAS_DO_FILTRO: Coluna<LinhaDoQuadroDoCenario>[] = [
   { chave: "departamento", rotulo: "Departamento", valor: (l) => l.departamento },
   { chave: "centro", rotulo: "Centro de Custo", valor: (l) => l.nomeDoCentro },
   { chave: "vinculo", rotulo: "Tipo", valor: (l) => rotuloDoTipo(l.vinculo) },
-  { chave: "funcao", rotulo: "Função", valor: (l) => l.funcao },
+  { chave: "funcao", rotulo: "Cargo", valor: (l) => l.funcao },
 ];
 const numero = (v: number, casas = 2) => v.toLocaleString("pt-BR", { maximumFractionDigits: casas });
 const reais = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -836,7 +836,7 @@ function LinhaDoQuadroDialog({ id, dados, linha, onFechar }: { id: string; dados
           <DialogDescription>
             {linha
               ? "Os cadastros da linha; os colaboradores e os salários de cada mês se editam na tabela."
-              : "Como no Lançamento Inicial: a unidade, o tipo, a função e o centro de custo; e os colaboradores e os salários da linha (os de todos os colaboradores dela) a partir do mês escolhido (os meses se editam depois na tabela)."}
+              : "Como no Lançamento Inicial: a unidade, o tipo, o cargo e o centro de custo; e os colaboradores e os salários da linha (os de todos os colaboradores dela) a partir do mês escolhido (os meses se editam depois na tabela)."}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -851,7 +851,7 @@ function LinhaDoQuadroDialog({ id, dados, linha, onFechar }: { id: string; dados
               ))}
             </select>
           </div>
-          <div className="sm:col-span-2">{select("Função", "ql-funcao", funcao, setFuncao, comAtual(dados.opcoes.funcoes, linha?.funcaoId, linha?.funcao))}</div>
+          <div className="sm:col-span-2">{select("Cargo", "ql-funcao", funcao, setFuncao, comAtual(dados.opcoes.funcoes, linha?.funcaoId, linha?.funcao))}</div>
           <div className="sm:col-span-2">
             {select(
               "Centro de Custo",

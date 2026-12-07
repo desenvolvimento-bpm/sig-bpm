@@ -16,6 +16,7 @@ import { fatoresDoCenario, IMPOSTOS_OPERACIONAIS } from "./indicesCenario.js";
 import { assinaturaDasRegras, percentuaisPelasRegras } from "../volumes/vigenciaDosRateios.js";
 import { regrasDoCenario } from "./regrasDoCenario.js";
 import { basesDosProjetos, ondeEstaoOsProjetos } from "./projetosCenario.js";
+import { depreciacaoDosGrupos } from "./depreciacaoDosGrupos.js";
 
 type Tx = Prisma.TransactionClient;
 
@@ -800,7 +801,9 @@ async function rateioDoCenario(db: Tx, cenarioId: string, ano: number, est: Linh
  * às unidades pelo rateio (alocarCentros: a unidade e a conta de destino — a parte da Complementar, na equivalente da CSC; a da
  * produção que vai para Serviços, na da CSM ou da CSC), com o fator do reajuste da conta de destino na unidade quando a DRE foi
  * calculada com os reajustes (reajustesCalculados), e somam-se nas unidades, como o Consolidado. O que o rateio não leva a nenhuma
- * unidade fica fora. Por grupo, os doze meses de cada conta de destino.
+ * unidade fica fora. Por grupo, os doze meses de cada conta de destino. Mais a depreciação de cada grupo (07/12/2026, pedido do
+ * Adão; depreciacaoDosGrupos.ts: a dos investimentos com o Centro de Custo nele, também a do maquinário, e a parte dele no resto da
+ * Depreciação do Patrimônio), que a DRE gravada já tem com os reajustes.
  */
 export async function centrosNaDREDoCenario(db: Tx, cenarioId: string) {
   const cenario = await db.cenario.findUniqueOrThrow({
@@ -831,6 +834,14 @@ export async function centrosNaDREDoCenario(db: Tx, cenarioId: string) {
       porDestino.set(destino, lista);
     }
     r.set(g.grupo, porDestino);
+  }
+  for (const [grupo, contas] of await depreciacaoDosGrupos(db, cenarioId)) {
+    const porDestino = r.get(grupo) ?? new Map<string, number[]>();
+    for (const [conta, lista] of contas) {
+      const soma = porDestino.get(conta);
+      porDestino.set(conta, soma ? soma.map((v, k) => v + lista[k]) : [...lista]);
+    }
+    r.set(grupo, porDestino);
   }
   return r;
 }

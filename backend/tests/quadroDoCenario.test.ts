@@ -109,7 +109,7 @@ describe("O Quadro de Lotação dos cenários analíticos (09/11/2026, etapa 4)"
     ];
     const aba = abaDoQuadroDeLotacao(linhas, meses, "teste", { unidades: ["Matriz", "Filial"] }, undefined, ["Produção", "Serviços"]);
     assert.equal(aba.linhas[3][0].valor, "Departamentos do arquivo: Produção, Serviços");
-    assert.deepEqual(aba.linhas[4].slice(0, 4).map((c) => c.valor), ["Unidade", "Tipo", "Função", "Centro de Custo"]);
+    assert.deepEqual(aba.linhas[4].slice(0, 4).map((c) => c.valor), ["Unidade", "Tipo", "Cargo", "Centro de Custo"]);
     assert.deepEqual(aba.validacoes?.[0].lista, ["CLT", "PJ", "Aprendiz", "Estagiário"]);
     // O Custo no Ano (17/11/2026): a soma do Salário Total dos doze meses, sem multiplicar pelos colaboradores.
     assert.equal(aba.linhas[5].at(-1)?.valor, 12 * 1_500);
@@ -178,6 +178,16 @@ describe("O Quadro de Lotação dos cenários analíticos (09/11/2026, etapa 4)"
         ["Analista", "PJ"],
       ],
     );
+  });
+
+  it("o arquivo exportado com a coluna Função (até 07/12/2026): vale como o Cargo", () => {
+    const meses = ["JAN/26", "FEV/26", "MAR/26", "ABR/26", "MAI/26", "JUN/26", "JUL/26", "AGO/26", "SET/26", "OUT/26", "NOV/26", "DEZ/26"];
+    const aba = abaDoQuadroDeLotacao([{ id: "1", unidade: "Matriz", tipo: "CLT", funcao: "Analista", centro: "1.01 - BPM", meses: doze(1, 8_000) }], meses, "teste", { unidades: ["Matriz"] });
+    assert.equal(aba.linhas[4][2].valor, "Cargo");
+    aba.linhas[4][2] = { valor: "Função" };
+    const [lido] = lerArquivoDePremissas("premissas.xlsx", gerarXlsx([aba], "teste"));
+    assert.deepEqual(lido.erros, []);
+    assert.deepEqual(lido.quadro.map((l) => l.campos.funcao), ["Analista"]);
   });
 
   it("a coluna da referência na aba Quadro de Lotação (11/11/2026): depois do Centro de Custo, não se importa", () => {

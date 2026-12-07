@@ -7,8 +7,9 @@ import { type ColunaExportavel, ExportarTabela } from "@/components/shared/Expor
 import { CODIGO_DO_TOTAL, TabelaDosCreditos, type GrupoDeColunas, type LinhaDosCreditos } from "../../competencias/[anoMes]/impostos/components/TabelaDosCreditos";
 import { codigoNaTabela } from "../../competencias/[anoMes]/impostos/services/impostosService";
 import { inteiro } from "../../competencias/[anoMes]/utils/formatacao";
-import { BotaoMeses, useMesesRecolhidos } from "../components/MesesRecolhidos";
-import { mensagemDeErro, relatoriosService, type CreditosDoMes, type CreditosDosMeses } from "../services/relatoriosService";
+import { BotaoMeses, useMesesRecolhidos } from "../../relatorios/components/MesesRecolhidos";
+import { mensagemDeErro, type CreditosDoMes, type CreditosDosMeses } from "../../relatorios/services/relatoriosService";
+import { realizadoObraService } from "../services/realizadoObraService";
 
 const pct2 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const percentual = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${pct2.format(v * 100)}%`);
@@ -35,11 +36,11 @@ const linhasDa = (u: CreditosDosMeses["unidades"][number]): Linha[] => [
   ]),
 ];
 
-const useImpostos = (ano: number, ate: number) => useQuery({ queryKey: ["relatorios", "impostos", ano, ate], queryFn: () => relatoriosService.impostos(ano, ate) });
+const useCreditos = (ano: number, ate: number) => useQuery({ queryKey: ["realizado-obra", "premissas", "creditos", ano, ate], queryFn: () => realizadoObraService.premissas.creditos(ano, ate) });
 
-/** O Exportar da aba (as tabelas das duas unidades, com todos os meses, em Excel ou PDF), no lugar do Exportar dos Resultados. */
-export function ExportarImpostos({ ano, ate }: { ano: number; ate: number }) {
-  const { data } = useImpostos(ano, ate);
+/** O Exportar da aba (as tabelas das duas unidades, com todos os meses, em Excel ou PDF). */
+export function ExportarCreditos({ ano, ate }: { ano: number; ate: number }) {
+  const { data } = useCreditos(ano, ate);
   if (!data?.meses.length) return null;
   const colunas: ColunaExportavel<Linha>[] = [
     { chave: "unidade", rotulo: "Unidade", valor: (l) => l.unidade },
@@ -59,21 +60,21 @@ export function ExportarImpostos({ ano, ate }: { ano: number; ate: number }) {
       ]),
     ),
   ];
-  return <ExportarTabela titulo={`Resultados ${ano} · Créditos de Impostos`} colunas={colunas} linhas={data.unidades.flatMap(linhasDa)} />;
+  return <ExportarTabela titulo={`Premissas ${ano} · Créditos e Estornos`} colunas={colunas} linhas={data.unidades.flatMap(linhasDa)} />;
 }
 
 /**
- * A aba Impostos (Créditos de Impostos) de Resultados Empresariais › Resultados (03/11/2026, pedido do Adão; de início,
- * Almoxarifado): desde 04/11/2026, uma tabela por unidade (Matriz e Filial), com o total, os grupos (Matérias Primas e Gastos
- * Gerais Variáveis, com o Frete e Descarga) e as contas deles, e o Creditado e o Estornado (em R$ e em %) de cada mês fechado do
- * exercício, até o mês escolhido (a aba Impostos dos Resultados do Fechamento Mensal); na tabela do Consolidado (`TabelaDosCreditos`), com
- * os meses anteriores recolhidos ou não, como nas demais tabelas de Resultados.
+ * A aba Créditos e Estornos das Premissas do Realizado por Obra (07/12/2026, pedido do Adão; antes, a aba Impostos de Resultados
+ * Empresariais › Resultados, de 03/11/2026): uma tabela por unidade (Matriz e Filial), com o total, os grupos (Matérias Primas e Gastos
+ * Gerais Variáveis, com o Frete e Descarga) e as contas deles, e o Creditado e o Estornado (em R$ e em %) de cada mês fechado do exercício,
+ * até o mês escolhido (a aba Impostos dos Resultados do Fechamento Mensal); na tabela do Consolidado (`TabelaDosCreditos`), com os meses
+ * anteriores recolhidos ou não, como nas tabelas de Resultados.
  */
-export function VisaoImpostos({ ano, ate }: { ano: number; ate: number }) {
-  const consulta = useImpostos(ano, ate);
+export function CreditosEEstornos({ ano, ate }: { ano: number; ate: number }) {
+  const consulta = useCreditos(ano, ate);
   const [recolhido, alternarMeses] = useMesesRecolhidos();
   const dados = consulta.data;
-  if (consulta.isError) return <p className="rounded-sm border border-red-200 bg-red-50 p-4 text-sm text-red-700">{mensagemDeErro(consulta.error, "Erro ao carregar os créditos de impostos.")}</p>;
+  if (consulta.isError) return <p className="rounded-sm border border-red-200 bg-red-50 p-4 text-sm text-red-700">{mensagemDeErro(consulta.error, "Erro ao carregar os créditos e estornos.")}</p>;
   if (!dados) return <div className="h-64 animate-pulse rounded-sm bg-gray-100" />;
   if (!dados.meses.length) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhuma competência fechada no período.</p>;
   // Recolhidos, os meses anteriores saem e fica o último (o de referência).

@@ -287,24 +287,24 @@ describe("Realizado por Obra: o Vendido (03/11/2026)", () => {
 });
 
 describe("Realizado por Obra: as permissões (03/11/2026)", () => {
-  it("as telas e as abas no catálogo; sem as Configurações e o Painel de Bordo, e os Impostos nos Resultados (do mês e Empresariais)", () => {
-    for (const c of ["realizado_obra_resultados", "dre.impostos", "relatorio_resultados.impostos"]) {
+  it("as telas e as abas no catálogo; sem as Configurações e o Painel de Bordo; os Impostos nos Resultados do mês e nas Premissas (Créditos e Estornos, 07/12/2026)", () => {
+    for (const c of ["realizado_obra_resultados", "realizado_obra_premissas", "realizado_obra_premissas.rateios_linhas", "realizado_obra_premissas.creditos_estornos", "dre.impostos"]) {
       assert.equal(chaveValida(c), true, c);
     }
-    for (const c of ["realizado_obra_configuracoes", "realizado_obra_configuracoes.geral", "realizado_obra_configuracoes.almoxarifado", "realizado_obra_painel", "relatorio_resultados.almoxarifado", "impostos_mes"]) {
+    for (const c of ["realizado_obra_configuracoes", "realizado_obra_configuracoes.geral", "realizado_obra_configuracoes.almoxarifado", "realizado_obra_painel", "relatorio_resultados.almoxarifado", "relatorio_resultados.impostos", "impostos_mes"]) {
       assert.equal(chaveValida(c), false, c);
     }
   });
 
-  it("os Impostos do mês fora do recorte por departamento (os de Resultados Empresariais ficam, 02/12/2026); o Realizado por Obra sem recorte", () => {
-    const matriz = ["realizado_obra_resultados", "dre", "dre.consolidado", "dre.impostos", "relatorio_resultados", "relatorio_resultados.impostos"].map((chave) => ({ chave, acao: "LER" as const }));
+  it("os Impostos do mês fora do recorte por departamento (as Premissas do Realizado por Obra ficam, 07/12/2026); o Realizado por Obra sem recorte", () => {
+    const matriz = ["realizado_obra_resultados", "realizado_obra_premissas", "dre", "dre.consolidado", "dre.impostos", "relatorio_resultados"].map((chave) => ({ chave, acao: "LER" as const }));
     const livre = permissoesDasRotas(matriz, { recorteSetor: false, recorteDepartamento: false });
-    for (const p of ["dre.impostos:ler", "realizado_obra_resultados:ler", "relatorio_resultados.impostos:ler"]) assert.equal(livre.includes(p), true, p);
+    for (const p of ["dre.impostos:ler", "realizado_obra_resultados:ler", "realizado_obra_premissas:ler", "realizado_obra_premissas.creditos_estornos:ler", "realizado_obra_premissas.rateios_linhas:ler"]) assert.equal(livre.includes(p), true, p);
     const comRecorte = permissoesDasRotas(matriz, { recorteSetor: false, recorteDepartamento: true });
     assert.equal(comRecorte.includes("realizado_obra_resultados:ler"), true);
     assert.equal(comRecorte.includes("dre.impostos:ler"), false);
-    // Todas as abas dos Resultados Empresariais valem com a tela (02/12/2026, pedido do Adão): o recorte vale nos extratos.
-    assert.equal(comRecorte.includes("relatorio_resultados.impostos:ler"), true);
+    // As abas das Premissas valem com a tela (07/12/2026), como as dos Resultados Empresariais (02/12/2026): o recorte vale nos extratos.
+    assert.equal(comRecorte.includes("realizado_obra_premissas.creditos_estornos:ler"), true);
     assert.equal(comRecorte.includes("relatorio_resultados:ler"), true);
     assert.equal(comRecorte.includes("dre.consolidado:ler"), true);
     const porCentro = permissoesDasRotas(matriz, { recorteSetor: false, recorteDepartamento: false, recorteCentro: true });

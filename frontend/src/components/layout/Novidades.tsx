@@ -48,13 +48,17 @@ export function SinoDasNovidades({ novas, onAbrir }: { novas: Novidade[]; onAbri
 
 type Tela = { tela: string | null; itens: string[]; nova: boolean };
 type Processo = { processo: string; telas: Tela[] };
-type Dia = { data: string; processos: Processo[] };
+type Dia = { data: string; versoes: string[]; processos: Processo[] };
 
 /** Os registros por dia (do mais recente), processo (na ordem do menu lateral) e tela, com os itens juntos. */
 function porDia(lista: Novidade[], novas: Set<Novidade>): Dia[] {
   const dias = new Map<string, Map<string, Map<string, Tela>>>();
+  const versoes = new Map<string, string[]>();
   for (const n of [...lista].sort((a, b) => b.publicada.localeCompare(a.publicada))) {
     const data = n.publicada.slice(0, 10);
+    const doDia = versoes.get(data) ?? [];
+    versoes.set(data, doDia);
+    if (n.versao && !doDia.includes(n.versao)) doDia.push(n.versao);
     const processos = dias.get(data) ?? new Map<string, Map<string, Tela>>();
     dias.set(data, processos);
     const telas = processos.get(n.processo) ?? new Map<string, Tela>();
@@ -66,6 +70,8 @@ function porDia(lista: Novidade[], novas: Set<Novidade>): Dia[] {
   }
   return [...dias].map(([data, processos]) => ({
     data,
+    // Da mais antiga para a mais nova (a lista vem da mais recente).
+    versoes: (versoes.get(data) ?? []).reverse(),
     processos: [...processos]
       .sort(([a], [b]) => ordemDoProcesso(a) - ordemDoProcesso(b))
       .map(([processo, telas]) => ({ processo, telas: [...telas.values()] })),
@@ -82,6 +88,12 @@ function rotuloDoDia(data: string) {
   const [a, m, d] = data.split("-").map(Number);
   const semana = new Date(a, m - 1, d).toLocaleDateString("pt-BR", { weekday: "long" });
   return `${semana.charAt(0).toUpperCase()}${semana.slice(1)}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${a}`;
+}
+
+/** "Versão 1.8.0" ou "Versões 1.6.0 e 1.7.0" (mais de uma publicação no mesmo dia). */
+function rotuloDasVersoes(versoes: string[]) {
+  if (versoes.length === 1) return `Versão ${versoes[0]}`;
+  return `Versões ${versoes.slice(0, -1).join(", ")} e ${versoes[versoes.length - 1]}`;
 }
 
 /**
@@ -109,7 +121,10 @@ export function NovidadesDialog({ lista, novas, onFechar }: { lista: Novidade[];
         <div className="space-y-6">
           {dias.map((d) => (
             <section key={d.data} className="space-y-3">
-              <h3 className="border-b border-gray-200 pb-1 text-sm font-bold text-gray-900">{rotuloDoDia(d.data)}</h3>
+              <h3 className="flex items-baseline justify-between gap-3 border-b border-gray-200 pb-1 text-sm font-bold text-gray-900">
+                {rotuloDoDia(d.data)}
+                {d.versoes.length ? <span className="text-xs font-semibold text-gray-600">{rotuloDasVersoes(d.versoes)}</span> : null}
+              </h3>
               {d.processos.map((p) => {
                 const Icone = iconeDoProcesso(p.processo) ?? Sparkles;
                 // O processo sem telas separadas (os cenários): a etiqueta ao lado do nome dele.

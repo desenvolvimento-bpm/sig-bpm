@@ -8,7 +8,6 @@ import { orcamentosDoProva } from "../../services/relatorios/orcamento.js";
 import { painelService } from "../../services/relatorios/painelService.js";
 import { pesquisaDosResultados } from "../../services/relatorios/pesquisaDosResultados.js";
 import { RelatorioError, resultadosService } from "../../services/relatorios/resultadosService.js";
-import { creditosImpostosService } from "../../services/impostos/creditosImpostosService.js";
 import { custosOperacionaisService } from "../../services/relatorios/custosOperacionais.js";
 import { cenariosMarcados } from "../../services/cenarios/indicadoresDoCenario.js";
 import { ehGrupoSemCentro, veSemCentros, type GrupoSemCentro } from "../../services/dre/semCentroService.js";
@@ -126,13 +125,6 @@ export const relatoriosController = {
     const p = periodo(request, response);
     if (!p) return;
     return responder(response, () => pesquisaDosResultados.fornecedores(p.ano, p.ate, request.user!.acesso));
-  },
-
-  /** A aba Impostos (Créditos de Impostos, 03/11/2026): os créditos de impostos de cada mês fechado do exercício, até ?ate=. */
-  async impostos(request: Request, response: Response) {
-    const p = periodo(request, response);
-    if (!p) return;
-    return responder(response, () => creditosImpostosService.impostos(p.ano, p.ate));
   },
 
   /**
