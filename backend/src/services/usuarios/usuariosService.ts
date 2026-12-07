@@ -200,7 +200,7 @@ export const usuariosService = {
       perfis,
       recursos: RECURSOS.map((r) => ({ recurso: r, rotulo: ROTULO_RECURSO[r] })),
       /** O catálogo das telas e das abas de cada grupo (14/10/2026): as linhas da matriz do perfil. */
-      telas: CATALOGO_DE_TELAS.map((g) => ({ recurso: g.recurso, nome: g.nome, telas: g.telas.map((t) => ({ codigo: t.codigo, nome: t.nome, abas: t.abas ?? [] })) })),
+      telas: CATALOGO_DE_TELAS.map((g) => ({ recurso: g.recurso, nome: g.nome, telas: g.telas.map((t) => ({ codigo: t.codigo, nome: t.nome, abas: t.abasPelaTela ? [] : (t.abas ?? []) })) })),
       acoes: ACOES,
       setores: SETORES,
       departamentos: DEPARTAMENTOS.map((d) => ({ departamento: d, rotulo: ROTULO_DEPARTAMENTO[d] })),

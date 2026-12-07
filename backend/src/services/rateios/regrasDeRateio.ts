@@ -118,6 +118,27 @@ export type RegraCarregada = {
   fixoPorDestino: Map<string, { percentual: number; linhas: Map<string, number> }>;
 };
 
+/**
+ * Uma regra como sai das tabelas, com os itens (rateios_itens) e as linhas da chave (regras_rateio, com os percentuais por linha):
+ * as dos Cadastros Gerais e, desde 03/12/2026 (Etapa 3 da reformulação dos rateios), as dos cenários analíticos.
+ */
+export type RegraLida = {
+  id: string;
+  nome: string;
+  escopo: RegraCarregada["escopo"];
+  tipo: RegraCarregada["tipo"];
+  origem: string | null;
+  resultado: RegraCarregada["resultado"];
+  chave: string | null;
+  balde: string | null;
+  vigenciaInicio: Date;
+  vigenciaFim: Date | null;
+  ativo: boolean;
+  ordem: number;
+  itens: Array<{ unidadeNegocio: { codigo: number }; chave: string | null; origemDoVolume: string | null; linhaId: string | null; percentual: Prisma.Decimal | null }>;
+  regras: Array<{ destino: string; origemDoVolume: string; percentualFixo: Prisma.Decimal | null; chave: string; linhas: Array<{ linhaId: string; percentual: Prisma.Decimal }> }>;
+};
+
 /** As regras, com os itens (as das chaves, pelas regras_rateio delas). */
 export async function carregarRegras(db: Pick<ReturnType<typeof getPrismaClient>, "rateio"> = getPrismaClient()): Promise<RegraCarregada[]> {
   const rs = await db.rateio.findMany({
@@ -127,58 +148,61 @@ export async function carregarRegras(db: Pick<ReturnType<typeof getPrismaClient>
       regras: { orderBy: { ordem: "asc" }, select: { destino: true, origemDoVolume: true, percentualFixo: true, chave: true, linhas: { select: { linhaId: true, percentual: true } } } },
     },
   });
-  return rs.map((r) => {
-    const parametrico: ItemParametrico[] = [];
-    const fixo = new Map<number, UnidadeFixa>();
-    const fixoPorDestino = new Map<string, { percentual: number; linhas: Map<string, number> }>();
-    if (r.chave) {
-      for (const x of r.regras) {
-        const unidade = UNIDADE_DO_DESTINO[x.destino];
-        if (x.percentualFixo === null) {
-          parametrico.push({ unidade, chave: x.chave, origem: x.origemDoVolume, destino: x.destino });
-          continue;
-        }
-        const p = Number(x.percentualFixo);
-        const linhas = new Map(x.linhas.map((l) => [l.linhaId, Number(l.percentual)]));
-        fixoPorDestino.set(x.destino, { percentual: p, linhas });
-        // Na unidade, Montagem e Complementar juntas (Serviços): a linha fica com a parte dela no total da unidade.
+  return rs.map(montarRegra);
+}
+
+/** A regra lida no formato da apuração e das telas: os itens do Paramétrico e do Fixo (os das chaves, pelas linhas da chave). */
+export function montarRegra(r: RegraLida): RegraCarregada {
+  const parametrico: ItemParametrico[] = [];
+  const fixo = new Map<number, UnidadeFixa>();
+  const fixoPorDestino = new Map<string, { percentual: number; linhas: Map<string, number> }>();
+  if (r.chave) {
+    for (const x of r.regras) {
+      const unidade = UNIDADE_DO_DESTINO[x.destino];
+      if (x.percentualFixo === null) {
+        parametrico.push({ unidade, chave: x.chave, origem: x.origemDoVolume, destino: x.destino });
+        continue;
+      }
+      const p = Number(x.percentualFixo);
+      const linhas = new Map(x.linhas.map((l) => [l.linhaId, Number(l.percentual)]));
+      fixoPorDestino.set(x.destino, { percentual: p, linhas });
+      // Na unidade, Montagem e Complementar juntas (Serviços): a linha fica com a parte dela no total da unidade.
+      const u = fixo.get(unidade) ?? { unidade, percentual: 0, linhas: new Map<string, number>() };
+      u.percentual += p;
+      for (const [l, f] of linhas) u.linhas.set(l, (u.linhas.get(l) ?? 0) + f * p);
+      fixo.set(unidade, u);
+    }
+    for (const u of fixo.values()) if (u.percentual > 0) for (const [l, v] of u.linhas) u.linhas.set(l, v / u.percentual);
+  } else {
+    for (const i of r.itens) {
+      const unidade = i.unidadeNegocio.codigo;
+      if (r.tipo === "PARAMETRICO" && i.origemDoVolume) {
+        parametrico.push({ unidade, chave: i.chave ?? "", origem: i.origemDoVolume, destino: DESTINO_DO_TOTAL[i.origemDoVolume] ?? "" });
+      } else if (r.tipo === "FIXO") {
         const u = fixo.get(unidade) ?? { unidade, percentual: 0, linhas: new Map<string, number>() };
-        u.percentual += p;
-        for (const [l, f] of linhas) u.linhas.set(l, (u.linhas.get(l) ?? 0) + f * p);
+        if (i.linhaId) u.linhas.set(i.linhaId, Number(i.percentual ?? 0));
+        else u.percentual = Number(i.percentual ?? 0);
         fixo.set(unidade, u);
       }
-      for (const u of fixo.values()) if (u.percentual > 0) for (const [l, v] of u.linhas) u.linhas.set(l, v / u.percentual);
-    } else {
-      for (const i of r.itens) {
-        const unidade = i.unidadeNegocio.codigo;
-        if (r.tipo === "PARAMETRICO" && i.origemDoVolume) {
-          parametrico.push({ unidade, chave: i.chave ?? "", origem: i.origemDoVolume, destino: DESTINO_DO_TOTAL[i.origemDoVolume] ?? "" });
-        } else if (r.tipo === "FIXO") {
-          const u = fixo.get(unidade) ?? { unidade, percentual: 0, linhas: new Map<string, number>() };
-          if (i.linhaId) u.linhas.set(i.linhaId, Number(i.percentual ?? 0));
-          else u.percentual = Number(i.percentual ?? 0);
-          fixo.set(unidade, u);
-        }
-      }
     }
-    return {
-      id: r.id,
-      nome: r.nome,
-      escopo: r.escopo,
-      tipo: r.tipo,
-      origem: r.origem,
-      resultado: r.resultado,
-      chave: r.chave,
-      balde: r.balde,
-      inicio: r.vigenciaInicio,
-      fim: r.vigenciaFim,
-      ativo: r.ativo,
-      ordem: r.ordem,
-      parametrico,
-      fixo: [...fixo.values()].sort((a, b) => a.unidade - b.unidade),
-      fixoPorDestino,
-    };
-  });
+  }
+  return {
+    id: r.id,
+    nome: r.nome,
+    escopo: r.escopo,
+    tipo: r.tipo,
+    origem: r.origem,
+    resultado: r.resultado,
+    chave: r.chave,
+    balde: r.balde,
+    inicio: r.vigenciaInicio,
+    fim: r.vigenciaFim,
+    ativo: r.ativo,
+    ordem: r.ordem,
+    parametrico,
+    fixo: [...fixo.values()].sort((a, b) => a.unidade - b.unidade),
+    fixoPorDestino,
+  };
 }
 
 const vale = (r: RegraCarregada, ano: number, mes: number) => valeNoMes({ inicio: r.inicio, fim: r.fim }, ano, mes);
@@ -367,30 +391,26 @@ export async function validarItens(db: Db, tipo: string, itens: ItensEnviados, c
   return { parametrico, fixo };
 }
 
+/** Os itens validados de uma regra (validarItens). */
+export type ItensValidados = Awaited<ReturnType<typeof validarItens>>;
+/** Uma linha de uma regra de chave (um destino, com o Destino dos Totais, o percentual fixo em % e as linhas em %). */
+export type LinhaDaChave = { destino: string; origem: string; percentual: number | null; linhas: Array<{ linhaId: string; percentual: number }> };
+
 /**
- * Grava os itens de uma regra de chave nas regras_rateio dela (a DRE, o retrato e os cenários leem delas): no Paramétrico, uma por
- * destino, atualizada no lugar (o destino usado em apurações não sai: encerre a vigência); no Fixo, os quatro destinos da chave
- * (Matriz, Filial, Montagem e Complementar: Serviços se divide pelas linhas de montagem e as complementares), com as linhas.
+ * As linhas de uma regra de chave pelos itens validados (03/12/2026: também nas regras das chaves dos cenários): no Paramétrico,
+ * uma por destino; no Fixo, os quatro destinos da chave (Matriz, Filial, Montagem e Complementar: Serviços se divide pelas linhas
+ * de montagem e as complementares), com as linhas. `origemExistente`: o Destino que o destino já tem (o Fixo o mantém).
  */
-export async function gravarItensDaChave(
-  tx: Prisma.TransactionClient,
-  regra: { id: string; chave: string; tipo: string; inicio: Date; fim: Date | null },
-  validados: Awaited<ReturnType<typeof validarItens>>,
-) {
-  const existentes = await tx.regraRateio.findMany({ where: { rateioId: regra.id }, select: { id: true, destino: true, origemDoVolume: true, percentualFixo: true, _count: { select: { volumesOperacionais: true } } } });
-  // As outras regras da mesma chave não podem valer junto com esta.
-  const outras = await tx.regraRateio.findMany({ where: { chave: regra.chave as BaldeAlocacao, NOT: { rateioId: regra.id } }, select: { id: true, chave: true, destino: true, vigenciaInicio: true, vigenciaFim: true, percentualFixo: true } });
-  const fixo = regra.tipo === "FIXO";
-  type Linha = { destino: string; origem: string; percentual: number | null; linhas: Array<{ linhaId: string; percentual: number }> };
-  const novas: Linha[] = [];
-  if (!fixo) {
+export function linhasDaChave(chave: string, tipo: string, validados: ItensValidados, origemExistente: (destino: string) => string | undefined = () => undefined): LinhaDaChave[] {
+  const novas: LinhaDaChave[] = [];
+  if (tipo !== "FIXO") {
     for (const i of validados.parametrico) novas.push({ destino: DESTINO_DO_TOTAL[i.origem], origem: i.origem, percentual: null, linhas: [] });
   } else {
     if (validados.fixo.some((x) => x.unidade > 3 && x.percentual > 0)) throw new RegraDeRateioError(400, "Nas regras das chaves de sempre, o Fixo vai só à Matriz, à Filial e a Serviços.");
     const daUnidade = (u: number) => validados.fixo.find((x) => x.unidade === u);
     const origemPadrao = (destino: string) =>
-      existentes.find((e) => e.destino === destino)?.origemDoVolume ??
-      DESTINOS_DO_PARAMETRICO.find((d) => d.chave === regra.chave && d.destino === destino)?.codigo ??
+      origemExistente(destino) ??
+      DESTINOS_DO_PARAMETRICO.find((d) => d.chave === chave && d.destino === destino)?.codigo ??
       { MATRIZ: "PREFABRICADO_MATRIZ", FILIAL: "PREFABRICADO_FILIAL", MONTAGEM: "MONTAGEM", COMPLEMENTAR: "ACOMPANHAMENTO_COMPLEMENTAR" }[destino]!;
     for (const [destino, u] of [["MATRIZ", 1], ["FILIAL", 2]] as const) {
       const x = daUnidade(u);
@@ -408,6 +428,40 @@ export async function gravarItensDaChave(
       });
     }
   }
+  return novas;
+}
+
+/** Os campos de uma linha de uma regra de chave em regras_rateio (e, desde 03/12/2026, em cenarios_regras_rateio). */
+export function camposDaLinhaDaChave(regra: { chave: string; inicio: Date; fim: Date | null }, n: LinhaDaChave, unidades: Map<number, string>) {
+  const total = LINHAS_TOTAIS.find((t) => t.codigo === n.origem);
+  return {
+    chave: regra.chave as BaldeAlocacao,
+    destino: n.destino as "MATRIZ" | "FILIAL" | "MONTAGEM" | "COMPLEMENTAR",
+    unidadeDestinoId: unidades.get(UNIDADE_DO_DESTINO[n.destino])!,
+    rotulo: total?.rotulo ?? n.origem,
+    baseFisica: BASE_DA_MEDIDA[total?.medida ?? "m³"],
+    origemDoVolume: n.origem,
+    vigenciaInicio: regra.inicio,
+    vigenciaFim: regra.fim,
+    percentualFixo: n.percentual === null ? null : new Prisma.Decimal((n.percentual / 100).toFixed(6)),
+  };
+}
+
+/**
+ * Grava os itens de uma regra de chave nas regras_rateio dela (a DRE, o retrato e os cenários leem delas): no Paramétrico, uma por
+ * destino, atualizada no lugar (o destino usado em apurações não sai: encerre a vigência); no Fixo, os quatro destinos da chave
+ * (Matriz, Filial, Montagem e Complementar: Serviços se divide pelas linhas de montagem e as complementares), com as linhas.
+ */
+export async function gravarItensDaChave(
+  tx: Prisma.TransactionClient,
+  regra: { id: string; chave: string; tipo: string; inicio: Date; fim: Date | null },
+  validados: Awaited<ReturnType<typeof validarItens>>,
+) {
+  const existentes = await tx.regraRateio.findMany({ where: { rateioId: regra.id }, select: { id: true, destino: true, origemDoVolume: true, percentualFixo: true, _count: { select: { volumesOperacionais: true } } } });
+  // As outras regras da mesma chave não podem valer junto com esta.
+  const outras = await tx.regraRateio.findMany({ where: { chave: regra.chave as BaldeAlocacao, NOT: { rateioId: regra.id } }, select: { id: true, chave: true, destino: true, vigenciaInicio: true, vigenciaFim: true, percentualFixo: true } });
+  const fixo = regra.tipo === "FIXO";
+  const novas = linhasDaChave(regra.chave, regra.tipo, validados, (destino) => existentes.find((e) => e.destino === destino)?.origemDoVolume);
   for (const n of novas) {
     const conflito = conflitoDeVigencia(
       { chave: regra.chave, destino: n.destino, inicio: regra.inicio, fim: regra.fim, fixo },
@@ -424,19 +478,7 @@ export async function gravarItensDaChave(
   const unidades = new Map((await tx.unidadeNegocio.findMany({ select: { id: true, codigo: true } })).map((u) => [u.codigo, u.id]));
   const ordem = await tx.regraRateio.count();
   for (const [k, n] of novas.entries()) {
-    const total = LINHAS_TOTAIS.find((t) => t.codigo === n.origem);
-    const dados = {
-      chave: regra.chave as BaldeAlocacao,
-      destino: n.destino as "MATRIZ" | "FILIAL" | "MONTAGEM" | "COMPLEMENTAR",
-      unidadeDestinoId: unidades.get(UNIDADE_DO_DESTINO[n.destino])!,
-      rotulo: total?.rotulo ?? n.origem,
-      baseFisica: BASE_DA_MEDIDA[total?.medida ?? "m³"],
-      origemDoVolume: n.origem,
-      vigenciaInicio: regra.inicio,
-      vigenciaFim: regra.fim,
-      percentualFixo: n.percentual === null ? null : new Prisma.Decimal((n.percentual / 100).toFixed(6)),
-      rateioId: regra.id,
-    };
+    const dados = { ...camposDaLinhaDaChave(regra, n, unidades), rateioId: regra.id };
     const e = existentes.find((x) => x.destino === n.destino);
     const id = e ? (await tx.regraRateio.update({ where: { id: e.id }, data: dados, select: { id: true } })).id : (await tx.regraRateio.create({ data: { ...dados, ordem: ordem + k + 1 }, select: { id: true } })).id;
     await tx.regraRateioLinha.deleteMany({ where: { regraRateioId: id } });
@@ -449,14 +491,20 @@ export async function gravarItensDaChave(
 /** Grava os itens de uma regra sem chave (rateios_itens), no lugar dos de antes. */
 export async function gravarItens(tx: Prisma.TransactionClient, rateioId: string, tipo: string, validados: Awaited<ReturnType<typeof validarItens>>) {
   await tx.rateioItem.deleteMany({ where: { rateioId } });
-  const dados: Prisma.RateioItemCreateManyInput[] = [];
-  if (tipo === "PARAMETRICO") for (const [k, i] of validados.parametrico.entries()) dados.push({ rateioId, unidadeNegocioId: i.unidadeId, chave: i.chave as BaldeAlocacao, origemDoVolume: i.origem, ordem: k + 1 });
+  const dados: Prisma.RateioItemCreateManyInput[] = itensDaRegra(tipo, validados).map((i) => ({ ...i, rateioId }));
+  if (dados.length) await tx.rateioItem.createMany({ data: dados });
+}
+
+/** Os itens de uma regra sem chave pelos itens validados (rateios_itens; desde 03/12/2026, também cenarios_rateios_itens). */
+export function itensDaRegra(tipo: string, validados: ItensValidados) {
+  const dados: Array<{ unidadeNegocioId: string; chave?: BaldeAlocacao; origemDoVolume?: string; linhaId?: string; percentual?: Prisma.Decimal; ordem: number }> = [];
+  if (tipo === "PARAMETRICO") for (const [k, i] of validados.parametrico.entries()) dados.push({ unidadeNegocioId: i.unidadeId, chave: i.chave as BaldeAlocacao, origemDoVolume: i.origem, ordem: k + 1 });
   if (tipo === "FIXO")
     for (const [k, u] of validados.fixo.entries()) {
-      dados.push({ rateioId, unidadeNegocioId: u.unidadeId, percentual: new Prisma.Decimal((u.percentual / 100).toFixed(6)), ordem: (k + 1) * 100 });
-      for (const [j, l] of u.linhas.entries()) if (l.percentual > 0) dados.push({ rateioId, unidadeNegocioId: u.unidadeId, linhaId: l.linhaId, percentual: new Prisma.Decimal((l.percentual / 100).toFixed(6)), ordem: (k + 1) * 100 + j + 1 });
+      dados.push({ unidadeNegocioId: u.unidadeId, percentual: new Prisma.Decimal((u.percentual / 100).toFixed(6)), ordem: (k + 1) * 100 });
+      for (const [j, l] of u.linhas.entries()) if (l.percentual > 0) dados.push({ unidadeNegocioId: u.unidadeId, linhaId: l.linhaId, percentual: new Prisma.Decimal((l.percentual / 100).toFixed(6)), ordem: (k + 1) * 100 + j + 1 });
     }
-  if (dados.length) await tx.rateioItem.createMany({ data: dados });
+  return dados;
 }
 
 /** O resumo da regra na lista: os destinos do Paramétrico, os percentuais do Fixo, o Resultado ou a filial do movimento. */

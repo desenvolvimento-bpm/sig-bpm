@@ -5,6 +5,7 @@ import { abasDaConta, combinacoesDaConta } from "../../dre/apuracaoUnidades.js";
 import type { CadastrosPreparados } from "./prepararCadastros.js";
 import { nomeDaUnidade } from "../nomesDasUnidades.js";
 import { plural } from "../../../utils/plural.js";
+import { siglaNaTela } from "../../../lib/siglaNaTela.js";
 
 type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
 
@@ -203,7 +204,7 @@ type ContaParaAbas = { reduzido: string; descricao: string; tipoConta: string; b
 type LinhaParaAbas = { id: string; codigo: string; tipo: TipoLinhaDRE; grupo: string; grupoSigla: string; atribuicao: string | null; descricao: string; unidades: number[] };
 
 const semAbaPorque = (linha: LinhaParaAbas, balde: string | null) =>
-  `na linha “${linha.descricao}” (${linha.grupoSigla}) com o rateio ${balde ?? "vazio"}, que nenhuma aba de resultado lê: os lançamentos de obras, de centros fora do cadastro e sem centro ficariam fora do resultado.`;
+  `na linha “${linha.descricao}” (${siglaNaTela(linha.grupoSigla)}) com o rateio ${balde ?? "vazio"}, que nenhuma aba de resultado lê: os lançamentos de obras, de centros fora do cadastro e sem centro ficariam fora do resultado.`;
 
 /**
  * As contas analíticas de linha de item que nenhuma aba de resultado lê (abasDaConta, a regra da Classificação), com o
@@ -217,7 +218,7 @@ function contasSemAba(contas: ContaParaAbas[], linhas: LinhaParaAbas[]) {
     if (conta.tipoConta !== "ANALITICA" || !linha || linha.tipo !== "ITEM" || abasDaConta(linha, conta.balde, linhas).some((a) => a.length)) return [];
     const porLinha = new Map<string, string[]>();
     for (const c of combinacoesDaConta(linha, comSigla, BALDES_DAS_CONTAS)) {
-      const k = `${c.linha.grupoSigla} › ${c.linha.atribuicao ?? "—"} › ${c.linha.descricao}`;
+      const k = `${siglaNaTela(c.linha.grupoSigla)} › ${c.linha.atribuicao ?? "—"} › ${c.linha.descricao}`;
       porLinha.set(k, [...(porLinha.get(k) ?? []), c.balde]);
     }
     const permitidas = porLinha.size

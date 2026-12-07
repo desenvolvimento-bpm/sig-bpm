@@ -40,6 +40,11 @@ export type Slide = {
  * trás, de cima ou da esquerda). Sem transição, o slide troca na hora.
  */
 const DURACAO_DA_TRANSICAO = 600;
+/**
+ * O bloco ampliado ou um modal aberto sobre a apresentação (02/12/2026: o da Metodologia dos cards): com eles, as teclas não
+ * mudam o slide e o Avançar Após espera.
+ */
+const AMPLIADO_OU_MODAL = "[data-bloco-ampliado], [data-slot=dialog-content]";
 const ESTILO_DAS_TRANSICOES = `
 @keyframes re-esmaecer { from { opacity: 0 } to { opacity: 1 } }
 @keyframes re-entra-x { from { transform: translateX(calc(var(--sentido) * 100%)) } to { transform: none } }
@@ -142,7 +147,7 @@ export function ApresentacaoDoRelatorio({
   const avancarApos = slides[k]?.avancarApos;
   const recomecar = !!slides[k]?.recomecarAoTerminar;
   const avancarSozinho = useEffectEvent(() => {
-    if (document.querySelector("[data-bloco-ampliado]")) return;
+    if (document.querySelector(AMPLIADO_OU_MODAL)) return;
     if (k >= slides.length - 1) setK(0);
     else ir(1);
   });
@@ -157,8 +162,9 @@ export function ApresentacaoDoRelatorio({
       if (!document.fullscreenElement) onSair();
     };
     const aoTeclar = (e: KeyboardEvent) => {
-      // Com um bloco ampliado (20/10/2026: o vídeo usa o teclado), as teclas são dele; o Esc fecha o ampliado (a grade).
-      if (document.querySelector("[data-bloco-ampliado]")) return;
+      // Com um bloco ampliado (20/10/2026: o vídeo usa o teclado), as teclas são dele; o Esc fecha o ampliado (a grade). Com
+      // um modal aberto (02/12/2026: o da Metodologia dos cards), também: o Esc o fecha.
+      if (document.querySelector(AMPLIADO_OU_MODAL)) return;
       if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key)) ir(1);
       else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) ir(-1);
       else if (e.key === "Escape") sair();

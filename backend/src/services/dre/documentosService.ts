@@ -4,6 +4,7 @@ import { MENSAGEM_SENSIVEL, podeVerLinhaNoCentro, podeVerMovimentos, podeVerSens
 import { contestacoesService } from "../contestacoes/contestacoesService.js";
 import { chaveDoMovimento, itensDoMovimentoService } from "./itensDoMovimento.js";
 import { RegraDREError } from "./dreService.js";
+import { siglaNaTela } from "../../lib/siglaNaTela.js";
 
 const rotulo = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${ano}`;
 
@@ -143,7 +144,7 @@ export const documentosService = {
         // A redistribuição de gastos (13/11/2026): os destinos (o centro, a conta da DRE, o percentual e o valor de cada parte). Não se contesta.
         redistribuicao: l.redistribuicaoId
           ? {
-              destinos: l.partesRedistribuidas.map((p) => ({ centro: `${p.centroCusto.codigoRM ?? "sem código"} · ${p.centroCusto.nomeRM}`, conta: [p.linhaDRE.grupoSigla, p.linhaDRE.atribuicao, p.linhaDRE.descricao].filter(Boolean).join(" · "), percentual: Number(p.percentual), valor: p.valorMovimento.toFixed(2) })),
+              destinos: l.partesRedistribuidas.map((p) => ({ centro: `${p.centroCusto.codigoRM ?? "sem código"} · ${p.centroCusto.nomeRM}`, conta: [siglaNaTela(p.linhaDRE.grupoSigla), p.linhaDRE.atribuicao, p.linhaDRE.descricao].filter(Boolean).join(" · "), percentual: Number(p.percentual), valor: p.valorMovimento.toFixed(2) })),
               parte: !!parte,
             }
           : null,

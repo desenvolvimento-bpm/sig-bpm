@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListTree, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -8,7 +8,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import { usePermissions } from "@/context/PermissionContext";
+import type { Coluna } from "@/lib/filtrosDeTabela";
 
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 
@@ -93,16 +95,33 @@ function Formulario({ dados, onFechar }: { dados: Correspondencias; onFechar: ()
   const comTarefas = inativas
     .map((l) => ({ ...l, tarefas: itens.filter((i) => Object.values(i.colunas).includes(l.codigo)).map((i) => i.tarefa.trim() || "(sem nome)") }))
     .filter((l) => l.tarefas.length > 0);
+  // Os filtros nos rótulos (02/12/2026, pedido do Adão): cada linha da tabela leva a posição dela na lista, que é a que se edita.
+  const filas = useMemo(() => itens.map((item, k) => ({ k, item })), [itens]);
+  const colunasDoFiltro = useMemo<Coluna<{ k: number; item: CorrespondenciaDeTarefa }>[]>(() => {
+    const nomeDa = (codigo: string | null | undefined) => (codigo ? ([...linhas, ...inativas].find((l) => l.codigo === codigo)?.nome ?? codigo) : "");
+    return [
+      { chave: "tarefa", rotulo: "Tarefa", texto: (r) => r.item.tarefa.trim() },
+      ...colunas.map((c): Coluna<{ k: number; item: CorrespondenciaDeTarefa }> => ({ chave: c.coluna, rotulo: c.rotulo, texto: (r) => nomeDa(r.item.colunas[c.coluna]) })),
+    ];
+  }, [colunas, linhas, inativas]);
+  const tabela = useTabelaFiltravel(filas, colunasDoFiltro);
+  // "Incluir Tarefa" (02/12/2026, pedido do Adão): a tabela rola até a tarefa nova, sem filtro, com o cursor no nome dela.
+  const corpo = useRef<HTMLTableSectionElement>(null);
+  const [mostrarNova, setMostrarNova] = useState(false);
+  useEffect(() => {
+    if (!mostrarNova) return;
+    setMostrarNova(false);
+    const ultima = corpo.current?.querySelector<HTMLTableRowElement>("tr[data-nova]");
+    ultima?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    ultima?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+  }, [mostrarNova]);
+  const incluir = () => {
+    tabela.limpar();
+    setItens((a) => [...a, nova()]);
+    setMostrarNova(true);
+  };
   return (
     <>
-      {/* Quais movimentos pedem tarefa (01/12/2026) e como as colunas valem (02/12/2026, pedido do Adão). */}
-      <div className="rounded-sm border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
-        Só os movimentos dos centros de custo das obras pedem tarefa. Os dos demais centros de custo vão às linhas pela Regra de Rateio de cada centro;
-        nos centros de obra, os documentos com a tarefa vazia, os lançamentos sem documento e a tarefa sem linha na coluna do custo vão pelo Rateio sem
-        Tarefa (Cadastros Gerais › Controladoria › Rateios sem Tarefa). Cada coluna lista só as linhas da unidade dela: a de Produção vale para os
-        custos de produção, a de DVV para as despesas variáveis de venda e a de Serviços para os custos de serviços (CSM e CSC). Em branco, a tarefa
-        não tem linha naquela coluna.
-      </div>
       {comTarefas.length ? (
         <div className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
           <p className="font-medium text-gray-900">Linhas Desativadas com Tarefas</p>
@@ -122,18 +141,18 @@ function Formulario({ dados, onFechar }: { dados: Correspondencias; onFechar: ()
         <table className="tabela-sig w-full border-collapse text-sm">
           <thead>
             <tr>
-              <th className="px-3 text-left text-xs font-bold">Tarefa</th>
+              <th className="px-3 text-left text-xs font-bold">{tabela.rotuloDe("tarefa")}</th>
               {colunas.map((c) => (
                 <th key={c.coluna} className="px-2 text-left text-xs font-bold whitespace-nowrap">
-                  {c.rotulo}
+                  {tabela.rotuloDe(c.coluna)}
                 </th>
               ))}
               <th className="w-10 px-2" aria-label="Excluir" />
             </tr>
           </thead>
-          <tbody>
-            {itens.map((i, k) => (
-              <tr key={k} className="border-t border-gray-100">
+          <tbody ref={corpo}>
+            {tabela.visiveis.map(({ k, item: i }) => (
+              <tr key={k} data-nova={k === itens.length - 1 ? "" : undefined} className="border-t border-gray-100">
                 <td className="px-3 py-1">
                   <Input
                     aria-label="Tarefa"
@@ -189,6 +208,8 @@ function Formulario({ dados, onFechar }: { dados: Correspondencias; onFechar: ()
                   Nenhuma tarefa: os custos dos centros de obra vão pelo Rateio sem Tarefa.
                 </td>
               </tr>
+            ) : tabela.visiveis.length === 0 ? (
+              <SemResultado colunas={colunas.length + 2} onLimpar={tabela.limpar} />
             ) : null}
           </tbody>
         </table>
@@ -206,7 +227,7 @@ function Formulario({ dados, onFechar }: { dados: Correspondencias; onFechar: ()
       />
       {pode ? (
         <DialogFooter>
-          <Button type="button" variant="outline" className="rounded-sm sm:mr-auto" onClick={() => setItens((a) => [...a, nova()])}>
+          <Button type="button" variant="outline" className="rounded-sm sm:mr-auto" onClick={incluir}>
             <Plus className="size-4" />
             Incluir Tarefa
           </Button>

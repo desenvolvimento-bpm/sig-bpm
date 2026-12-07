@@ -112,7 +112,7 @@ describe("índices dos analíticos: o universo das combinações (21/11/2026)", 
       ["1|GLOBAL|CPP.MP.CIMENTO", "1|MERCANTIL|CPP.MP.CIMENTO", "2|GLOBAL|CPP.MP.CIMENTO", "2|MERCANTIL|CPP.MP.CIMENTO"],
     );
     assert.deepEqual(u.celulas.filter((c) => c.codigo.startsWith("ROB.")).map((c) => c.chave), ["1|ROB.RBPF.RECEITA_PF", "2|ROB.RBPF.RECEITA_PF"]);
-    assert.equal(u.celulas.find((c) => c.chave === "1|GLOBAL|CPP.MP.CIMENTO")?.descricao, "Matriz · Global · Cimento (MP, CPP)");
+    assert.equal(u.celulas.find((c) => c.chave === "1|GLOBAL|CPP.MP.CIMENTO")?.descricao, "Matriz · Global · Cimento (MP, CP)"); // a sigla como a tela a chama (03/12/2026)
   });
 
   it("cada combinação alcança a unidade, o departamento, a atribuição e a conta escolhidos", () => {
@@ -152,7 +152,7 @@ describe("índices dos analíticos: a conferência das combinações", () => {
   it("recusa a mesma conta em duas combinações do índice ou em dois índices", () => {
     const dentro = errosDasCombinacoes([{ chave: "a", descricao: "Dissídio", combinacoes: [K(1, null, null, null), K(1, "prod1", "MOD", null)] }], u);
     assert.equal(dentro.length, 1);
-    assert.match(dentro[0], /Dissídio, combinação 2: alcança contas de outra combinação do índice — Matriz · Global · Remunerações CLT \(MOD, CPP\) \(combinação 1\)/);
+    assert.match(dentro[0], /Dissídio, combinação 2: alcança contas de outra combinação do índice — Matriz · Global · Remunerações CLT \(MOD, CP\) \(combinação 1\)/);
     const entre = errosDasCombinacoes(
       [
         { chave: "a", descricao: "Dissídio", combinacoes: [K(null, null, "MOD", null)] },
@@ -264,7 +264,7 @@ describe("índices dos analíticos: a variação e os Resultados", () => {
     assert.equal(matriz["ROB.RBPF.RECEITA_PF"], undefined);
     const consolidado = indicesDasLinhas(EST, u, porCelula, 0, rotulo);
     assert.equal(consolidado["CPP.MP.CIMENTO"]?.texto, "Vários");
-    assert.match(consolidado["CPP.MP.CIMENTO"]?.dica ?? "", /Matriz · Cimento \(MP, CPP\): A\nFilial · Cimento \(MP, CPP\): B/);
+    assert.match(consolidado["CPP.MP.CIMENTO"]?.dica ?? "", /Matriz · Cimento \(MP, CP\): A\nFilial · Cimento \(MP, CP\): B/);
     assert.equal(consolidado["CPP.MOD.REMUNERACOES_CLT"]?.texto, "Vários");
   });
 });

@@ -10,6 +10,8 @@ import { type Celula, ESTILO, gerarXlsx, nomesDasAbas } from "../../lib/xlsxEscr
  */
 
 export type TipoDaColuna = "texto" | "numero" | "moeda";
+/** Uma célula: o texto da tela e, nas colunas de número e de moeda, o número. */
+export type CelulaExportada = { texto: string; numero: number | null };
 export type TabelaExportada = {
   titulo: string;
   subtitulo: string | null;
@@ -23,8 +25,11 @@ const dataHora = (d: Date) =>
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-/** A planilha: o título, o subtítulo e quem gerou, uma linha em branco, o cabeçalho e as linhas. */
-function planilha(t: TabelaExportada, geracao: string) {
+/**
+ * A planilha: o título, o subtítulo e quem gerou, uma linha em branco, o cabeçalho e as linhas. `total`: a linha do total, em
+ * negrito, no fim (os Exportar dos modais, 07/12/2026); `nome`: o nome da aba (sem ele, o do título).
+ */
+function planilha(t: TabelaExportada, geracao: string, total?: CelulaExportada[] | null, nome?: string) {
   // As colunas de número só com inteiros (o Nº, a filial) ficam sem casas; as demais, com duas.
   const inteiras = t.colunas.map((c, i) => c.tipo === "numero" && t.linhas.every((l) => l[i]?.numero === null || l[i]?.numero === undefined || Number.isInteger(l[i].numero)));
   const celula = (i: number, x: { texto: string; numero: number | null } | undefined): Celula => {
@@ -42,9 +47,18 @@ function planilha(t: TabelaExportada, geracao: string) {
   const linhaCabecalho = linhas.length + 1;
   linhas.push(t.colunas.map((c) => ({ valor: c.rotulo, estilo: c.tipo === "texto" ? ESTILO.cabecalho : ESTILO.cabecalhoDireita })));
   for (const l of t.linhas) linhas.push(t.colunas.map((_, i) => celula(i, l[i])));
+  if (total) {
+    linhas.push(
+      t.colunas.map((c, i): Celula => {
+        const x = total[i];
+        if (!x || c.tipo === "texto" || x.numero === null) return { valor: x?.texto || null, estilo: c.tipo === "texto" ? ESTILO.destaque : ESTILO.destaqueDireita };
+        return { valor: x.numero, estilo: c.tipo === "moeda" ? ESTILO.destaqueMoeda : inteiras[i] && Number.isInteger(x.numero) ? ESTILO.destaqueDireita : ESTILO.destaqueNumero };
+      }),
+    );
+  }
   // A largura de cada coluna: o maior texto (o rótulo e as células), entre 8 e 60 caracteres.
   const larguras = t.colunas.map((c, i) => Math.min(60, Math.max(8, c.rotulo.length + 2, ...t.linhas.map((l) => (l[i]?.texto.length ?? 0) + 2))));
-  return { nome: nomesDasAbas([t.titulo])[0], larguras, linhas, linhaCabecalho, rodape: t.titulo, paisagem: t.colunas.length > 6 };
+  return { nome: nome ?? nomesDasAbas([t.titulo])[0], larguras, linhas, linhaCabecalho, rodape: t.titulo, paisagem: t.colunas.length > 6 };
 }
 
 // ---- PDF (o padrão dos Resultados e dos Indicadores) ----------------------------------------------------------------
@@ -127,4 +141,24 @@ export function exportarTabela(t: TabelaExportada, formato: "xlsx" | "pdf", usua
   const nomeArquivo = `${limparNome(t.titulo.replaceAll("/", "-"))}.${formato}`;
   if (formato === "xlsx") return { nomeArquivo, tipo: XLSX, conteudo: gerarXlsx([planilha(t, geracao)], t.titulo) };
   return { nomeArquivo, tipo: "application/pdf", conteudo: pdf(t, geracao) };
+}
+
+/**
+ * O Exportar dos modais com extratos (07/12/2026, pedido do Adão: no Fechamento Mensal, os modais com extratos de valores e
+ * movimentações, como a memória de cálculo de Prévias, com o Exportar no canto de baixo, à direita, em Excel): as tabelas do modal
+ * num Excel, uma aba por tabela (o nome dela), cada uma com o título do modal, a tabela e, quando vem, a linha do total.
+ */
+export type TabelasDoModal = {
+  titulo: string;
+  subtitulo: string | null;
+  tabelas: Array<{ nome: string; colunas: TabelaExportada["colunas"]; linhas: TabelaExportada["linhas"]; total: CelulaExportada[] | null }>;
+};
+
+export function exportarTabelasDoModal(x: TabelasDoModal, usuarioNome: string) {
+  const geracao = `Gerado em ${dataHora(new Date())} por ${usuarioNome} · SIG BPM`;
+  const nomes = nomesDasAbas(x.tabelas.map((t) => t.nome));
+  const abas = x.tabelas.map((t, k) =>
+    planilha({ titulo: x.tabelas.length > 1 ? `${x.titulo} · ${t.nome}` : x.titulo, subtitulo: x.subtitulo, colunas: t.colunas, linhas: t.linhas }, geracao, t.total, nomes[k]),
+  );
+  return { nomeArquivo: `${limparNome(x.titulo.replaceAll("/", "-"))}.xlsx`, tipo: XLSX, conteudo: gerarXlsx(abas, x.titulo) };
 }

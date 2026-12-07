@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ROTULO_BALDE } from "@/app/contestacoes-de-gastos/components/RegrasDeRateioDialog";
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 import { plural } from "@/lib/texto";
+import { siglaNaTela } from "@/lib/siglaNaTela";
 
 import { cenariosService } from "../services/cenariosService";
 
@@ -26,7 +27,7 @@ function ContasDoBalanceteDialog({ id, linha, onFechar }: { id: string; linha: s
           <DialogTitle>Contas do Balancete</DialogTitle>
           <DialogDescription>
             {d
-              ? `${d.linha.grupoSigla} › ${d.linha.atribuicao ?? "—"} › ${d.linha.descricao}: ${d.contas.length} ${plural(d.contas.length, "conta do RM cai", "contas do RM caem")} nesta conta (a Linha do DRE delas, em Cadastros Gerais › Contábil › Contas de Resultado).`
+              ? `${siglaNaTela(d.linha.grupoSigla)} › ${d.linha.atribuicao ?? "—"} › ${d.linha.descricao}: ${d.contas.length} ${plural(d.contas.length, "conta do RM cai", "contas do RM caem")} nesta conta (a Linha do DRE delas, em Cadastros Gerais › Contábil › Contas de Resultado).`
               : "As contas do RM que caem nesta conta."}
           </DialogDescription>
         </DialogHeader>

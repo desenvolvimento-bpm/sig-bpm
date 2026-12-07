@@ -83,6 +83,11 @@ export type LancamentoDetalhe = {
   redistribuido?: boolean;
   /** A contestação aplicada no lançamento: o número e o que ela mudou (o centro, a conta). */
   contestacao?: { numero: number; centro: boolean; conta: boolean } | null;
+  /**
+   * No extrato de uma linha agrupada (07/12/2026, os Custos de Serviços agrupados): a linha de origem do lançamento, que o Balancete
+   * e o Contestar dele usam. A tela não a mostra.
+   */
+  linha?: string;
 };
 
 /** A situação de uma contestação (27/10/2026). */

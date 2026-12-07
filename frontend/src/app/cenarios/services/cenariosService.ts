@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import type { DadosDaRedistribuicao, FornecedorDaCombinacao, OpcoesDaRedistribuicao, Redistribuicao } from "@/app/cadastros/services/redistribuicoesService";
+import type { Opcao, Registro } from "@/app/cadastros/services/edicaoService";
 
 import type { CustosOperacionais, Indicador, MesRelatorio, Painel, Resultados } from "@/app/relatorios/services/relatoriosService";
 import type { TipoDoColaborador } from "@/app/gestao-de-colaboradores/services/tiposDoColaborador";
@@ -67,6 +68,9 @@ export type GrupoDeCentros = {
   centros: Array<{ codigo: string | null; nome: string; balde: string | null }>;
   balde: string | null;
   baldes: string[];
+  /** A Regra de Rateio do grupo (a mais comum entre os centros do balde dele) e as regras diferentes dos centros. */
+  regra: string | null;
+  regras: string[];
   grupoDRE: string;
   unidade: 1 | 2;
   destino: string;
@@ -165,6 +169,8 @@ export type LinhaDoQuadroDoCenario = {
   centro: string;
   /** Só o nome do centro (21/11/2026: a coluna Centro de Custo, sem o código RM). */
   nomeDoCentro: string;
+  /** O departamento do centro, o da cópia do cenário (02/12/2026: a coluna Departamento, antes do Centro de Custo). */
+  departamento: string | null;
   grupo: string | null;
   meses: MesDoQuadro[];
   /** Os colaboradores da linha na referência do cenário (16/11/2026; nulo: a linha não está nela, ou sem referência). */
@@ -244,7 +250,8 @@ export type InvestimentosDoCenario = {
 /** A aba Unidades das Configurações dos analíticos (20/11/2026, Cadastros por cenário): a cópia das unidades. */
 export type UnidadesDoCenario = {
   editavel: boolean;
-  unidades: Array<{ id: string; codigo: number; nome: string; nomeNosCadastros: string; ordem: number; ativo: boolean }>;
+  /** `doCenario`: incluída só no cenário (02/12/2026, a Nova Unidade), sem código e sem o nome nos Cadastros Gerais. */
+  unidades: Array<{ id: string; codigo: number | null; nome: string; nomeNosCadastros: string | null; ordem: number; ativo: boolean; doCenario: boolean }>;
 };
 /** Um centro da cópia dos Centros de Custo do cenário (20/11/2026). `grupo` nulo: de estoque ou de investimento, fora do cenário. */
 export type CentroDoCadastroDoCenario = {
@@ -256,7 +263,11 @@ export type CentroDoCadastroDoCenario = {
   grupo: string | null;
   departamento: string | null;
   atribuicao: "DIRETA" | "INDIRETA" | null;
+  /** O destino na DRE, derivado da Regra de Rateio do centro. */
   balde: string | null;
+  /** A Regra de Rateio do centro (03/12/2026): uma das regras do cenário (aba Regras de Rateio) e o Rótulo dela. */
+  regraId: string | null;
+  regra: string | null;
   unidadeNegocioId: string | null;
   unidade: string | null;
   ativo: boolean;
@@ -266,9 +277,11 @@ export type CentroDoCadastroDoCenario = {
 export type CentrosDoCadastroDoCenario = {
   editavel: boolean;
   centros: CentroDoCadastroDoCenario[];
-  opcoes: { departamentos: string[]; baldes: Array<{ valor: string; rotulo: string }>; unidades: Array<{ id: string; nome: string }> };
+  /** `regras` (03/12/2026): as Regras de Rateio do cenário para o centro, com o destino na DRE de cada uma. */
+  opcoes: { departamentos: string[]; regras: Array<{ valor: string; rotulo: string; balde: string; ativo: boolean }>; unidades: Array<{ id: string; nome: string }> };
 };
-export type DadosDoCentroDoCenario = Pick<CentroDoCadastroDoCenario, "codigoRM" | "coligada" | "nomeRM" | "nomeControladoria" | "departamento" | "atribuicao" | "balde" | "unidadeNegocioId" | "ativo">;
+/** O que o modal do centro grava: a Regra de Rateio (`regraId`) no lugar do balde, que o servidor deriva dela. */
+export type DadosDoCentroDoCenario = Pick<CentroDoCadastroDoCenario, "codigoRM" | "coligada" | "nomeRM" | "nomeControladoria" | "departamento" | "atribuicao" | "regraId" | "unidadeNegocioId" | "ativo">;
 /** A cópia dos Departamentos do cenário (20/11/2026, Cadastros por cenário, etapa 2). */
 export type DepartamentoDoCenario = {
   id: string;
@@ -321,32 +334,37 @@ export type VerificacoesDoCenario = { editavel: boolean; pendentes: number; pend
 
 export type RedistribuicaoDoCenario = Omit<Redistribuicao, "competencias"> & { doCenario: boolean };
 export type RedistribuicoesDoCenario = { editavel: boolean; redistribuicoes: RedistribuicaoDoCenario[]; opcoes: OpcoesDaRedistribuicao };
-/** O que o Trazer Novos dos Cadastros Gerais trouxe. */
-export type TrazidosDosCadastros = { unidades: string[]; departamentos: string[]; centros: string[]; redistribuicoes: string[]; regras: string[] };
-/** Uma regra da cópia das Regras de Rateio do cenário (21/11/2026): `percentualFixo` em %, nulo na paramétrica; `doCenario`, sem origem em Cadastros Gerais. */
+/**
+ * O que o Trazer Novos dos Cadastros Gerais trouxe. `conflitos` (03/12/2026): as regras das chaves que não vieram, com a vigência
+ * sobreposta à de outra regra da mesma chave no cenário.
+ */
+export type TrazidosDosCadastros = { unidades: string[]; departamentos: string[]; centros: string[]; redistribuicoes: string[]; regras: string[]; conflitos: string[] };
+export type TipoDaRegraDeRateio = "PARAMETRICO" | "RESULTADOS" | "FIXO" | "UNIDADE";
+/**
+ * Uma regra da cópia das Regras de Rateio do cenário (03/12/2026, Etapa 3 da reformulação dos rateios: o modelo das Regras de
+ * Rateio dos Cadastros Gerais): o Rótulo, o Tipo, a chave (nas regras das chaves de sempre), o resumo da tabela do tipo, a vigência
+ * (MM/AAAA), quantos centros do cenário a usam; `doCenario`, sem origem nos Cadastros Gerais; `semEfeitoNaDRE`, por que a DRE ainda
+ * não a divide entre as unidades (nula se divide).
+ */
 export type RegraDoCenario = {
   id: string;
-  rotulo: string;
-  chave: string;
-  chaveNome: string;
-  destino: string;
-  destinoNome: string;
-  origemDoVolume: string;
-  origemDoVolumeNome: string;
-  inicio: string;
-  fim: string | null;
-  percentualFixo: number | null;
+  nome: string;
+  tipo: TipoDaRegraDeRateio;
+  chave: string | null;
+  resumo: string;
+  inicioTexto: string;
+  fimTexto: string | null;
+  centros: number;
+  ativo: boolean;
   doCenario: boolean;
+  semEfeitoNaDRE: string | null;
 };
-/** Um conjunto de percentuais fixos do cenário: a chave, a vigência, o percentual (%) de cada destino e a base do rótulo. */
-export type ConjuntoFixoDoCenario = { chave: string; inicio: string; fim: string | null; percentuais: Record<string, number>; rotulo: string };
-/** A aba Regras de Rateio do cenário: as regras, os conjuntos fixos, as opções do Novo Rateio e os avisos do exercício. */
+/** A aba Regras de Rateio do cenário: as regras, os avisos do exercício e as opções dos campos do modal (as mesmas da definição dos Cadastros Gerais). */
 export type RegrasDoCenario = {
   editavel: boolean;
-  regras: RegraDoCenario[];
-  conjuntos: ConjuntoFixoDoCenario[];
-  opcoes: { chaves: Array<{ chave: string; nome: string; destinos: Array<{ codigo: string; rotulo: string }>; fixos: Array<{ destino: string; nome: string }> }> };
   avisos: string[];
+  campos: Array<{ nome: string; opcoes: Opcao[] }>;
+  regras: RegraDoCenario[];
 };
 export type ExtraDoCenario = { ano: number; meses: Array<{ mes: number; rotulo: string }>; editavel: boolean; tabelas: Array<{ unidade: 5 | 6 | 7; nome: string; linhas: LinhaDaPremissa[] }> };
 export type PremissasDaUnidade = { ano: number; unidade: 1 | 2 | 3; nome: string; meses: Array<{ mes: number; rotulo: string }>; editavel: boolean; tabelas: TabelaDePremissas[] };
@@ -784,8 +802,12 @@ export const cenariosService = {
         `/proxy/cenarios/${id}/resultados/departamentos`,
       )
     ).data.data,
-  /** A aba Custos Operacionais dos Resultados (26/11/2026; sintéticos e analíticos): os custos em R$/dia e R$/m³ do cenário, com a Média Mensal do comparado. */
-  custosOperacionais: async (id: string) => (await api.get<{ data: CustosOperacionais }>(`/proxy/cenarios/${id}/resultados/custos-operacionais`)).data.data,
+  /**
+   * A aba Custos Operacionais do Painel de Bordo (26/11/2026; sintéticos e analíticos; 02/12/2026: saiu dos Resultados): os custos em
+   * R$/dia e R$/m³ do cenário de janeiro até o Período do painel (`ate`), com a Média Mensal do comparado.
+   */
+  custosOperacionais: async (id: string, ate: number) =>
+    (await api.get<{ data: CustosOperacionais }>(`/proxy/cenarios/${id}/painel/custos-operacionais`, { params: { ate } })).data.data,
   /** A aba Centros de Custo dos Resultados dos analíticos (19/11/2026): os grupos com valor e a DRE de um grupo. */
   centrosDosResultados: async (id: string) =>
     (await api.get<{ data: { ano: number; grupos: Array<{ grupo: string; departamento: string; total: number }> } }>(`/proxy/cenarios/${id}/resultados/centros`)).data.data,
@@ -837,20 +859,25 @@ export const cenariosService = {
     (await api.put<{ data: IndicesDeComparacao }>(`/proxy/cenarios/${id}/indices`, { indices })).data.data,
   // Cadastros por cenário (20/11/2026, etapa 1): as abas Unidades e Centros de Custo das Configurações dos analíticos.
   unidadesDoCenario: async (id: string) => (await api.get<{ data: UnidadesDoCenario }>(`/proxy/cenarios/${id}/cadastros/unidades`)).data.data,
-  gravarUnidadeDoCenario: async (id: string, unidadeId: string, dados: { nome: string; ordem: number; ativo: boolean }) =>
-    (await api.put<{ data: UnidadesDoCenario }>(`/proxy/cenarios/${id}/cadastros/unidades/${unidadeId}`, dados)).data.data,
-  // As Regras de Rateio do cenário (21/11/2026).
-  regrasDoCenario: async (id: string) => (await api.get<{ data: RegrasDoCenario }>(`/proxy/cenarios/${id}/cadastros/regras`)).data.data,
-  gravarRegraDoCenario: async (id: string, regraId: string | null, dados: { rotulo: string; chave: string; origemDoVolume: string; inicio: string; fim: string | null }) =>
-    (regraId
-      ? await api.put<{ data: RegrasDoCenario }>(`/proxy/cenarios/${id}/cadastros/regras/${regraId}`, dados)
-      : await api.post<{ data: RegrasDoCenario }>(`/proxy/cenarios/${id}/cadastros/regras`, dados)
+  /** Sem `unidadeId`, inclui a unidade só no cenário (02/12/2026, a Nova Unidade; sem a ordem, a última posição). */
+  gravarUnidadeDoCenario: async (id: string, unidadeId: string | null, dados: { nome: string; ordem: number | null; ativo: boolean }) =>
+    (unidadeId
+      ? await api.put<{ data: UnidadesDoCenario }>(`/proxy/cenarios/${id}/cadastros/unidades/${unidadeId}`, dados)
+      : await api.post<{ data: UnidadesDoCenario }>(`/proxy/cenarios/${id}/cadastros/unidades`, dados)
     ).data.data,
-  excluirRegraDoCenario: async (id: string, regraId: string) => (await api.delete<{ data: RegrasDoCenario }>(`/proxy/cenarios/${id}/cadastros/regras/${regraId}`)).data.data,
-  gravarFixosDoCenario: async (id: string, dados: { chave: string; inicioAnterior: string | null; inicio: string; fim: string | null; percentuais: Record<string, number>; rotulo: string | null }) =>
-    (await api.put<{ data: RegrasDoCenario }>(`/proxy/cenarios/${id}/cadastros/regras/fixos`, dados)).data.data,
-  excluirFixosDoCenario: async (id: string, chave: string, inicio: string) =>
-    (await api.delete<{ data: RegrasDoCenario }>(`/proxy/cenarios/${id}/cadastros/regras/fixos`, { params: { chave, inicio } })).data.data,
+  excluirUnidadeDoCenario: async (id: string, unidadeId: string) =>
+    (await api.delete<{ data: UnidadesDoCenario }>(`/proxy/cenarios/${id}/cadastros/unidades/${unidadeId}`)).data.data,
+  // As Regras de Rateio do cenário (21/11/2026; 03/12/2026, no modelo das Regras de Rateio dos Cadastros Gerais).
+  regrasDoCenario: async (id: string) => (await api.get<{ data: RegrasDoCenario }>(`/proxy/cenarios/${id}/cadastros/regras`)).data.data,
+  /** Uma regra do cenário no formato do modal (o `ler` das Regras de Rateio dos Cadastros Gerais). */
+  regraDoCenario: async (id: string, regraId: string) => (await api.get<{ data: Registro }>(`/proxy/cenarios/${id}/cadastros/regras/${regraId}`)).data.data,
+  /** Inclui (sem `regraId`) ou altera uma regra do cenário: o corpo do modal da regra (o Rótulo, o Tipo, a vigência e a tabela do tipo). */
+  gravarRegraDoCenario: async (id: string, regraId: string | null, corpo: Record<string, unknown>) =>
+    (regraId
+      ? await api.put<{ data: { id: string } }>(`/proxy/cenarios/${id}/cadastros/regras/${regraId}`, corpo)
+      : await api.post<{ data: { id: string } }>(`/proxy/cenarios/${id}/cadastros/regras`, corpo)
+    ).data.data,
+  excluirRegraDoCenario: async (id: string, regraId: string) => (await api.delete<{ data: { id: string } }>(`/proxy/cenarios/${id}/cadastros/regras/${regraId}`)).data.data,
   centrosDoCadastroDoCenario: async (id: string) => (await api.get<{ data: CentrosDoCadastroDoCenario }>(`/proxy/cenarios/${id}/cadastros/centros`)).data.data,
   gravarCentroDoCadastroDoCenario: async (id: string, centroId: string | null, dados: DadosDoCentroDoCenario, confirmar = false) =>
     (centroId

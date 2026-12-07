@@ -2,6 +2,7 @@ import { limparNome, nomeDoDepartamento, TIPO_ZIP, zipDeArquivos } from "../../l
 import { coluna, ESTILO, gerarXlsx, nomesDasAbas, type AbaEscrita, type Celula } from "../../lib/xlsxEscrita.js";
 import { estrutura } from "../dre/dreService.js";
 import { arquivoDeResultados, identificacaoLivre, type Bloco, type Formato } from "../relatorios/exportacaoRelatoriosService.js";
+import { agrupamentoDaVisao } from "../relatorios/custosDeServicosAgrupados.js";
 import { CenarioError, cenariosService, rotuloVersao } from "./cenariosService.js";
 import { abaConsolidado, juntarOrigem, type OrigensDasContas } from "./consolidadoDosCentros.js";
 import { ehContaDeEncargos, ehContaDeRemuneracoesCLT, indicadorDosEncargos } from "./encargosCenario.js";
@@ -44,13 +45,32 @@ export const exportacaoCenarioService = {
     if (escopo.tipo === "departamentos") {
       // As linhas dos centros sem o comparativo (um comparado sintético) ficam com as colunas dele vazias.
       const dados = await cenariosService.departamentosDosResultados(id, usuario);
-      bs.push({ nome: "Departamentos", titulo: `${nomeDoCenario(c)} · Departamentos`, dados, comparado: dados.comparado ? { rotulo: dados.comparado.rotulo } : null });
+      // Sem o R$/m³ (02/12/2026, pedido do Adão, como na tela): é a DRE do Consolidado.
+      // O CS agrupado (03/12/2026, pedido do Adão: como a tela), na visão consolidada.
+      bs.push({
+        nome: "Departamentos",
+        titulo: `${nomeDoCenario(c)} · Departamentos`,
+        dados,
+        comparado: dados.comparado ? { rotulo: dados.comparado.rotulo } : null,
+        semUnitario: true,
+        agrupamento: agrupamentoDaVisao(0),
+      });
       comparado = dados.comparado;
     }
     for (const v of visoes) {
       const dados = await cenariosService.resultados(id, v.visao, usuario);
       // Com um cenário comparado (23/11/2026, pedido do Adão), o total dele e as variações, com o rótulo da tela.
-      bs.push({ nome: v.nome, titulo: `${nomeDoCenario(c)} · ${v.nome}`, dados, comparado: dados.comparado ? { rotulo: dados.comparado.rotulo } : null });
+      // O Consolidado sem o R$/m³ (27/11/2026 na tela; 02/12/2026 no arquivo, pedido do Adão).
+      // O CS agrupado no Consolidado e em Serviços (03/12/2026, pedido do Adão: como a tela; em Serviços, o Frete e Descarga sobre a
+      // Receita Líquida de Serviços).
+      bs.push({
+        nome: v.nome,
+        titulo: `${nomeDoCenario(c)} · ${v.nome}`,
+        dados,
+        comparado: dados.comparado ? { rotulo: dados.comparado.rotulo } : null,
+        semUnitario: v.visao === 0,
+        agrupamento: agrupamentoDaVisao(v.visao),
+      });
       comparado ??= dados.comparado;
     }
     const ident = identificacaoLivre(`${nomeDoCenario(c)} · os doze meses do exercício${comparado ? ` · comparado com ${comparado.nome} (${comparado.ano})` : ""}`, usuario.nome);

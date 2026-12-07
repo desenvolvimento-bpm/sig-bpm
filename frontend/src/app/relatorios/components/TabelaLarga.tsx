@@ -38,7 +38,11 @@ export function TabelaEstatica({ larguras, cabecalho, corpo }: { larguras: numbe
   );
 }
 
-export function TabelaLarga({ larguras, cabecalho, corpo }: { larguras: number[]; cabecalho: ReactNode; corpo: ReactNode }) {
+/**
+ * `sobraNaPrimeira` (02/12/2026, pedido do Adão: a aba Impostos de Resultados Empresariais): numa tela mais larga que a tabela, a sobra vai
+ * para a primeira coluna (a descrição), e as demais ficam com a largura delas (com os meses recolhidos, as colunas não se esticam).
+ */
+export function TabelaLarga({ larguras, cabecalho, corpo, sobraNaPrimeira = false }: { larguras: number[]; cabecalho: ReactNode; corpo: ReactNode; sobraNaPrimeira?: boolean }) {
   const topo = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
   // Os rótulos acompanham a posição lateral do corpo.
@@ -49,7 +53,7 @@ export function TabelaLarga({ larguras, cabecalho, corpo }: { larguras: number[]
   const colunas = (
     <colgroup>
       {larguras.map((w, i) => (
-        <col key={i} style={{ width: w }} />
+        <col key={i} style={i === 0 && sobraNaPrimeira ? undefined : { width: w }} />
       ))}
     </colgroup>
   );

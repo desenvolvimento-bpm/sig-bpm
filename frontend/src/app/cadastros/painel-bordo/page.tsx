@@ -22,7 +22,8 @@ export default function PainelBordoPage() {
                 mesmo quadro ficam juntos. A Ordem põe os itens em sequência; os quadros seguem a ordem do primeiro item de cada um.
               </li>
               <li>
-                O Nome aparece no card, com a Metodologia e o Comportamento à direita; o Comportamento diz o lado bom (↑ quanto maior, melhor; ↓ quanto menor, melhor) e define o sinal
+                O Nome aparece no card, com o botão Metodologia à direita (o modal com a Metodologia, o Comportamento e os valores usados no Atual e no
+                Acumulado); o Comportamento diz o lado bom (↑ quanto maior, melhor; ↓ quanto menor, melhor) e define o sinal
                 do desvio.
               </li>
               <li>

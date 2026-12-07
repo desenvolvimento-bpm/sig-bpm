@@ -11,7 +11,11 @@ import type { AcaoPermissao, RecursoSistema } from "../../generated/prisma/enums
  */
 
 export type AbaDoCatalogo = { codigo: string; nome: string };
-export type TelaDoCatalogo = { codigo: string; nome: string; abas?: AbaDoCatalogo[] };
+/**
+ * `abasPelaTela` (02/12/2026, pedido do Adão: os Resultados Empresariais): todas as abas da tela valem com a leitura (ou a edição) dela,
+ * sem a marcação de cada uma nos Perfis, e nenhum recorte tira uma aba; o recorte do usuário vale nos extratos das movimentações.
+ */
+export type TelaDoCatalogo = { codigo: string; nome: string; abas?: AbaDoCatalogo[]; abasPelaTela?: boolean };
 /**
  * O código de um processo do catálogo: um recurso do banco ou, desde 12/11/2026 (pedido do Adão), um dos processos das
  * Análises Gerenciais — os Relatórios Executivos e os Painéis e Apresentações, antes telas do recurso ANALISES_GERENCIAIS
@@ -45,9 +49,10 @@ const OBRAS: AbaDoCatalogo = { codigo: "obras", nome: "Obras" };
  */
 const DA_PLANILHA: AbaDoCatalogo[] = UNIDADES.filter((a) => a.codigo !== "extra_operacional" && a.codigo !== "leben").map((a) => (a.codigo === "despesas" ? { ...a, nome: "Despesas e Extra" } : a));
 /**
- * A aba Custos Operacionais da tela Resultados (26/11/2026, pedido do Adão), logo depois das unidades, em Resultados Empresariais e
- * nos cenários (sintéticos e analíticos): os perfis que leem as abas Matriz, Filial e Serviços da tela a herdaram (migração
- * 20261126180000).
+ * A aba Custos Operacionais do Painel de Bordo (26/11/2026, pedido do Adão; de início, na tela Resultados, logo depois das
+ * unidades), em Resultados Empresariais e nos cenários (sintéticos e analíticos). Em 02/12/2026 (pedido do Adão), saiu de Resultados
+ * e foi para o Painel de Bordo, depois de Indicadores: os perfis que a liam em Resultados a leem no Painel de Bordo, com a tela
+ * Painel de Bordo lida, e a chave dela em Resultados saiu (migração 20261202204500).
  */
 const CUSTOS_OPERACIONAIS: AbaDoCatalogo = { codigo: "custos_operacionais", nome: "Custos Operacionais" };
 /** A aba de uma visão da DRE (0 Consolidado, 1 a 7 as unidades). */
@@ -123,12 +128,13 @@ function telasDoCenario(base: string, analitico: boolean): TelaDoCatalogo[] {
       codigo: `${base}_resultados`,
       nome: "Resultados",
       abas: analitico
-        ? [...UNIDADES, CUSTOS_OPERACIONAIS, { codigo: "departamentos", nome: "Departamentos" }, { codigo: "centros", nome: "Centros de Custo" }]
-        : [...UNIDADES, CUSTOS_OPERACIONAIS, { codigo: "manuais", nome: "Indicadores Manuais" }],
+        ? [...UNIDADES, { codigo: "departamentos", nome: "Departamentos" }, { codigo: "centros", nome: "Centros de Custo" }]
+        : [...UNIDADES, { codigo: "manuais", nome: "Indicadores Manuais" }],
     },
     // A aba Indicadores no Painel de Bordo, depois de Performance (19/10/2026; antes, a tela Indicadores e, por um dia, a
-    // aba Metas; a chave continua `metas`): todos os indicadores do cenário.
-    { codigo: `${base}_painel`, nome: "Painel de Bordo", abas: [...PAINEL, { codigo: "metas", nome: "Indicadores" }] },
+    // aba Metas; a chave continua `metas`): todos os indicadores do cenário. A aba Custos Operacionais (02/12/2026; antes, nos
+    // Resultados), depois de Indicadores.
+    { codigo: `${base}_painel`, nome: "Painel de Bordo", abas: [...PAINEL, { codigo: "metas", nome: "Indicadores" }, CUSTOS_OPERACIONAIS] },
     {
       codigo: `${base}_reajustes`,
       // Nos analíticos, "Histórico", com a aba "Alterações" (19/10/2026); a chave não muda.
@@ -176,9 +182,9 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
       {
         codigo: "relatorio_resultados",
         nome: "Resultados",
+        abasPelaTela: true,
         abas: [
           ...UNIDADES,
-          CUSTOS_OPERACIONAIS,
           { codigo: "departamentos", nome: "Departamentos" },
           CENTROS,
           { codigo: "sem_centros", nome: "Sem Centros de Custo" },
@@ -188,11 +194,12 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
       },
       // Os Indicadores são uma aba do Painel de Bordo (19/10/2026; antes, uma tela). A aba Variações (18/11/2026, pedido do
       // Adão), antes de Indicadores: as maiores variações de cada departamento das unidades, em cards, com os dados das abas
-      // das unidades de Resultados (cada usuário vê só as unidades que lê lá).
+      // das unidades de Resultados (cada usuário vê só as unidades que lê lá). A aba Custos Operacionais (02/12/2026, pedido do
+      // Adão; antes, em Resultados), depois de Indicadores.
       {
         codigo: "relatorio_painel",
         nome: "Painel de Bordo",
-        abas: [...PAINEL, { codigo: "variacoes", nome: "Variações" }, { codigo: "indicadores", nome: "Indicadores" }],
+        abas: [...PAINEL, { codigo: "variacoes", nome: "Variações" }, { codigo: "indicadores", nome: "Indicadores" }, CUSTOS_OPERACIONAIS],
       },
     ],
   },
@@ -441,7 +448,7 @@ export function areasDaMatriz(permissoes: Array<{ chave: string; acao: AcaoPermi
       if (!nt || fora(t.codigo, "LER")) continue;
       algumaTela = true;
       dar(t.codigo, nt);
-      for (const a of t.abas ?? []) dar(`${t.codigo}.${a.codigo}`, nivel.get(`${t.codigo}.${a.codigo}`) ?? 0);
+      for (const a of t.abas ?? []) dar(`${t.codigo}.${a.codigo}`, t.abasPelaTela ? nt : (nivel.get(`${t.codigo}.${a.codigo}`) ?? 0));
     }
     if (algumaTela) lista.add(`${g.area}:ler`);
   }

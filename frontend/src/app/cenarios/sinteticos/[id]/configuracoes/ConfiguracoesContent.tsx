@@ -93,13 +93,18 @@ export function ConfiguracoesContent() {
                 <li>
                   As abas Unidades, Departamentos, Centros de Custo, Regras de Rateio e Redistribuições de Gastos, depois da Referência, são as cópias dos cadastros com que
                   o cenário calcula: a cópia é tirada na criação do cenário (a revisão e a cópia de um cenário levam as do cenário de origem) e não muda
-                  com os Cadastros Gerais — “Trazer Novos”, nessas abas, inclui as unidades, os departamentos, os centros e as redistribuições que
-                  surgiram lá depois, sem mexer no que foi editado aqui. Nas cinco abas, os rótulos das colunas ordenam e filtram a tabela, como nas
+                  com os Cadastros Gerais — “Trazer Novos”, nessas abas, inclui as unidades, os departamentos, os centros, as regras de rateio e as
+                  redistribuições que surgiram nos Cadastros Gerais depois da cópia, sem mexer no que foi editado no cenário (as regras de uma chave
+                  com a vigência sobreposta à de outra regra da mesma chave no cenário não vêm, e o aviso do resultado as lista). Nas cinco abas, os rótulos das colunas ordenam e filtram a tabela, como nas
                   outras tabelas do SIG (em Centros de Custo, a coluna Ativo filtra a situação), e o Exportar leva o que está filtrado. Em Unidades, clique
-                  numa linha para mudar o Nome no Cenário, a Ordem e se está Ativa (as unidades não se incluem nem se excluem). Em Centros de Custo,
+                  numa linha para mudar o Nome no Cenário, a Ordem e se está Ativa, ou em “Nova Unidade” para uma que vale só no cenário (o Nome no
+                  Cenário, a Ordem — em branco, o fim da lista — e Ativa): sem código e com “Só no cenário” em Nome nos Cadastros Gerais, ela fica fora da
+                  DRE e das listas dos outros cadastros do cenário (Departamentos, Centros de Custo e Quadro de Lotação), que usam as unidades dos
+                  Cadastros Gerais. Só a unidade incluída no cenário se exclui (“Excluir”, no modal); a dos Cadastros Gerais se inativa. Em Centros de Custo,
                   clique numa linha para editar o centro, ou em “Novo Centro” para um que vale só no cenário: o Centro de Custo (Controladoria) é o grupo
-                  do centro (os valores das premissas são de cada grupo), e o Departamento, a Atribuição, o Rateio e a Unidade Dedicada decidem como o
-                  cenário agrupa e aloca os gastos; os centros de estoque e de investimento ficam fora do cenário. “Excluir”, no modal, só vale para o
+                  do centro (os valores das premissas são de cada grupo), e o Departamento, a Atribuição, a Regra de Rateio (uma das regras ativas da
+                  aba Regras de Rateio do cenário: o destino do custo do centro na DRE vem dela) e a Unidade Dedicada decidem como o cenário agrupa e
+                  aloca os gastos; os centros de estoque e de investimento ficam fora do cenário. “Excluir”, no modal, só vale para o
                   centro sem linhas no Quadro de Lotação do cenário (inative os outros). “Renomear Grupo” muda o nome de um grupo em todos os centros
                   dele, e os valores do grupo (as premissas, os encargos, os benefícios, as justificativas e as realocações) vão junto; levar o último
                   centro de um grupo para um grupo novo faz o mesmo. Se a mudança deixar um grupo sem centros, o SIG avisa antes de gravar: os valores
@@ -125,13 +130,19 @@ export function ConfiguracoesContent() {
                   de um cenário levam os benefícios do cenário de origem, aplicados nas mesmas linhas.
                 </li>
                 <li>
-                  Em Regras de Rateio, a cópia das regras de Cadastros Gerais / Regras de Rateio: o cálculo dos rateios do cenário (e a conferência
-                  dos meses sem regra no Congelar, no Reabrir e no Criar Revisão) usa estas regras, e não as de Cadastros Gerais. “Novo Rateio”
-                  inclui uma regra Paramétrica (o Rótulo, a Chave, o Destino — a linha dos Totais das Listas — e a Vigência, no calendário: o
-                  percentual sai das bases das premissas do cenário) ou um conjunto Fixo (os percentuais de Matriz, Filial, Montagem e
-                  Complementar, somando 100%); clique numa regra para editá-la (a fixa abre o conjunto da chave e do período), com “Excluir” no
-                  modal. Rateios com a mesma chave não podem ter vigências sobrepostas. Os avisos no destaque listam os meses do exercício sem regra
-                  e os conjuntos fixos que não somam 100%. Cada mudança deixa a DRE do cenário pendente de recálculo e fica no Histórico (aba Alterações).
+                  Em Regras de Rateio, a cópia das Regras de Rateio dos Cadastros Gerais, com as incluídas só no cenário (coluna Origem): o cálculo do
+                  cenário (e a conferência dos meses sem regra no Congelar, no Reabrir e no Criar Revisão) usa estas regras, e não as dos Cadastros
+                  Gerais. A tabela mostra o Rótulo, o Tipo, o Resumo da tabela do tipo, a vigência (Início e Fim), quantos Centros do cenário usam a
+                  regra, se ela está Ativa (as inativas ficam em cinza) e a Origem. “Nova Regra” abre o modal das Regras de Rateio dos Cadastros
+                  Gerais: o Rótulo, o Tipo (Paramétrico, Resultados, Fixo ou Unidade), a vigência em MM/AAAA e a tabela do tipo; clique numa linha
+                  para abrir a regra (com a permissão de editar, para alterá-la ou excluí-la, com “Excluir” no modal; sem ela, só para ler). No
+                  cálculo do cenário, os centros das cinco chaves (Projeto, Produção, Metalurgia, Armadura e Acompanhamento) se dividem pelas bases
+                  das premissas do cenário, nas regras Paramétricas, ou pelos percentuais, nas Fixas; as regras de uma unidade só levam o custo a
+                  ela; as de Resultados e as de várias unidades sem chave ainda não dividem a DRE, como nos Cadastros Gerais (o sinal de aviso antes
+                  do Rótulo e o aviso no modal mostram quais). Os Rateios sem Tarefa não entram no cenário, que não tem tarefas. Regras da mesma
+                  chave não podem ter vigências sobrepostas. Cada centro do cenário aponta a sua Regra de Rateio (aba Centros de Custo). Os avisos no
+                  destaque listam os meses do exercício sem regra. Cada mudança deixa a DRE do cenário pendente de recálculo e fica no Histórico (aba
+                  Alterações).
                 </li>
                 <li>
                   Em Departamentos, clique numa linha para editar a unidade, o nome, os Departamentos da DRE (os grupos da DRE com linhas na unidade; cada
@@ -236,7 +247,7 @@ export function ConfiguracoesContent() {
             <li>Aparecem só as abas que o seu perfil lê, e os botões de cada aba só com a permissão de editar nela (Controle de Usuários / Perfis); sem ela, a aba se lê, com um aviso.</li>
             <li>
               A Edição das Configurações vale para toda esta tela (todas as abas e ações: o cenário, Marcar e Excluir, a referência, as realocações,
-              o Replicar Médias e o Apagar Valores, {analitico ? "as unidades, os departamentos, os centros de custo e as redistribuições de gastos do cenário, " : ""}o comparativo, os índices e os reajustes). Particular (o padrão): só quem criou o cenário
+              o Replicar Médias e o Apagar Valores, {analitico ? "as unidades, os departamentos, os centros de custo, as regras de rateio e as redistribuições de gastos do cenário, " : ""}o comparativo, os índices e os reajustes). Particular (o padrão): só quem criou o cenário
               (ou o Administrador) altera as Configurações; num cenário público de outro usuário, as abas se leem, com um aviso que diz de quem é o
               cenário. Pública: todos os usuários com permissão de editar as Configurações as alteram.
             </li>
@@ -271,6 +282,8 @@ export function ConfiguracoesContent() {
               Os dados do cenário e a base opcional das premissas dele: o resultado realizado ou outro cenário analítico (os analíticos só importam de
               analíticos). A DRE do analítico é sempre calculada das premissas, dos centros de custo, dos investimentos e do extra-operacional. Na
               referência realizada, os custos de cada conta vão para as linhas pela Correspondência Tarefa × Linha; o que não tem tarefa vai pelo volume.
+              Os custos dos centros de custo vão às unidades da DRE pela Regra de Rateio de cada centro, entre as regras do cenário (a cópia das
+              Regras de Rateio dos Cadastros Gerais): as das chaves dividem pelas bases das premissas do cenário ou pelos percentuais fixos.
             </p>
           ) : (
             <p>

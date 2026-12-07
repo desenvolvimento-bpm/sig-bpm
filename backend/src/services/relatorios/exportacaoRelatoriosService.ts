@@ -1,7 +1,8 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { A4_PAISAGEM, caber, DocumentoPDF, type Cor, type Fonte } from "../../lib/pdfEscrita.js";
 import { ESTILO, naCorDaDRE, gerarXlsx, type AbaEscrita, type Celula } from "../../lib/xlsxEscrita.js";
-import { fundoDaDRE, semPrimeiroTotalDaRol } from "./linhasDaDRE.js";
+import { fundosDaDRE, semPrimeiroTotalDaRol } from "./linhasDaDRE.js";
+import { LINHAS_COM_UNITARIO } from "../../lib/linhas.js";
 import { ACESSO_TOTAL, type Acesso } from "../acesso/acesso.js";
 import { indicadoresService } from "./indicadoresService.js";
 import { RelatorioError, resultadosService } from "./resultadosService.js";
@@ -13,6 +14,7 @@ import { limparNome, nomeDoDepartamento, TIPO_ZIP, zipDeArquivos } from "../../l
 import type { Comparacao } from "../cenarios/indicadoresDoCenario.js";
 import type { MarcacaoCenario } from "../../generated/prisma/enums.js";
 import { nomeDaVisao } from "../cadastros/nomesDasUnidades.js";
+import { agruparResultados, agrupamentoDaVisao, AGRUPAMENTO_DOS_CENTROS, type OpcoesDoAgrupamento } from "./custosDeServicosAgrupados.js";
 
 /**
  * Exportação dos relatórios em Excel e PDF, como a tela: os Resultados (uma
@@ -20,7 +22,8 @@ import { nomeDaVisao } from "../cadastros/nomesDasUnidades.js";
  * página) e os Indicadores. No Excel vão todas as colunas da tela; no PDF
  * (A4 deitada), cada mês traz o valor e, embaixo, a participação, e o fim da
  * linha o total do exercício com o % e o R$/m³. O R$/m³ só aparece no mês de
- * referência (o último) e no total.
+ * referência (o último) e no total; no Consolidado (também na aba Departamentos) e nas linhas que não são Estrutura, Alveolares,
+ * Estacas e Montagem, não aparece (02/12/2026, como na tela).
  */
 
 export type EscopoResultados =
@@ -53,7 +56,28 @@ type Resultados = Pick<Awaited<ReturnType<typeof resultadosService.centros>>, "a
  * (23/11/2026, os Resultados dos cenários): o rótulo das colunas do cenário comparado — com ele, o total do comparado de cada linha
  * (o `orcado.total` dela) e as variações (Diferença, Atingimento, Eficiência) entram no arquivo.
  */
-export type Bloco = { nome: string; titulo: string; dados: Resultados; departamento?: string; detalhe?: AlvoDosDetalhes | null; comparado?: { rotulo: string } | null };
+export type Bloco = {
+  nome: string;
+  titulo: string;
+  dados: Resultados;
+  departamento?: string;
+  detalhe?: AlvoDosDetalhes | null;
+  comparado?: { rotulo: string } | null;
+  /** Sem as colunas R$/m³ (02/12/2026, pedido do Adão, como na tela): o Consolidado, a aba Departamentos e as linhas fora de LINHAS_COM_UNITARIO. */
+  semUnitario?: boolean;
+  /**
+   * Os Custos de Serviços agrupados (03/12/2026, pedido do Adão: o arquivo como a tela; custosDeServicosAgrupados.ts): o CSM e o CSC
+   * somados no CS e as receitas de montagem e complementar nas de serviços — o Consolidado, Serviços (com o Frete e Descarga sobre a
+   * Receita Líquida de Serviços), a aba Departamentos, os grupos de centros e as linhas de Serviços. Sem ele, as linhas de origem.
+   */
+  agrupamento?: OpcoesDoAgrupamento | null;
+};
+
+/** O bloco como a tela mostra: com o agrupamento, o CS e as receitas de serviços no lugar das linhas de origem. */
+const comoNaTela = (b: Bloco): Bloco => (b.agrupamento ? { ...b, dados: agruparResultados(b.dados, b.agrupamento) } : b);
+
+/** A linha de produto ou de obra com o R$/m³ (02/12/2026): Estrutura, Alveolares, Estacas e Montagem, pelo Código. */
+export const linhaComUnitario = (codigo: string) => LINHAS_COM_UNITARIO.has(codigo);
 
 /** Uma célula do total (o valor, o % e o R$/m³). */
 type CelulaDoTotal = { valor: number | null; pct: number | null; unitario: number | null };
@@ -126,12 +150,24 @@ const abaDetalhada = (b: Bloco): AbaDetalhada => ({ nome: b.nome, codigos: b.dad
 // A exportação de Resultados é a tela de Resultados Empresariais: só as competências fechadas (11/10/2026).
 async function blocos(ano: number, ate: number | undefined, escopo: EscopoResultados, acesso: Acesso, comparacao: ComparacaoDaTela = SEM_COMPARACAO): Promise<Bloco[]> {
   const daVisao = (visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7) => resultadosService.unidade(ano, visao, ate, acesso, true, comparacao.comparaCom, comparacao.prova);
+  // O CS agrupado (03/12/2026, como a tela): o Consolidado e Serviços pela visão, a aba Departamentos (a visão consolidada), os grupos
+  // de centros e as linhas de Serviços; os sem centro de custo e as demais unidades e linhas, não.
   if (escopo.tipo === "visao") {
     const v = visoes().find((x) => x.visao === escopo.visao)!;
-    return [{ nome: v.nome, titulo: v.nome, dados: await daVisao(v.visao), detalhe: alvoDaVisao(v.visao) }];
+    return [{ nome: v.nome, titulo: v.nome, dados: await daVisao(v.visao), detalhe: alvoDaVisao(v.visao), semUnitario: v.visao === 0, agrupamento: agrupamentoDaVisao(v.visao) }];
   }
   // A aba Departamentos (23/11/2026), sem a aba Detalhes (as linhas dos centros não são as do balancete).
-  if (escopo.tipo === "departamentos") return [{ nome: "Departamentos", titulo: "Departamentos", dados: await resultadosService.departamentos(ano, ate, acesso, true, comparacao.comparaCom), detalhe: null }];
+  if (escopo.tipo === "departamentos")
+    return [
+      {
+        nome: "Departamentos",
+        titulo: "Departamentos",
+        dados: await resultadosService.departamentos(ano, ate, acesso, true, comparacao.comparaCom),
+        detalhe: null,
+        semUnitario: true,
+        agrupamento: agrupamentoDaVisao(0),
+      },
+    ];
   if (escopo.tipo === "semCentro" || escopo.tipo === "semCentros") {
     const grupos = escopo.tipo === "semCentro" ? [escopo.grupo] : (await resultadosService.listarSemCentros(ano, ate, acesso, true)).grupos.map((g) => g.codigo as GrupoSemCentro);
     const r: Bloco[] = [];
@@ -148,17 +184,36 @@ async function blocos(ano: number, ate: number | undefined, escopo: EscopoResult
     for (const id of ids) {
       const dados = await resultadosLinhaService.linha(ano, ate, id, escopo.rateios, escopo.unidades);
       const nome = `${dados.linha.nome} (${dados.linha.nomeUnidade})`;
-      r.push({ nome, titulo: escopo.rateios ? `Rateios das Linhas · ${nome}` : `Linha ${nome}`, dados, detalhe: null });
+      r.push({
+        nome,
+        titulo: escopo.rateios ? `Rateios das Linhas · ${nome}` : `Linha ${nome}`,
+        dados,
+        detalhe: null,
+        semUnitario: !linhaComUnitario(dados.linha.codigo),
+        // A DRE da linha na visão da unidade dela, como a tela: as de Serviços agrupam.
+        agrupamento: agrupamentoDaVisao(dados.linha.unidade),
+      });
     }
     return r;
   }
-  if (escopo.tipo === "unidades") return Promise.all(visoes().map(async (v) => ({ nome: v.nome, titulo: v.nome, dados: await daVisao(v.visao), detalhe: alvoDaVisao(v.visao) })));
+  if (escopo.tipo === "unidades")
+    return Promise.all(
+      visoes().map(async (v) => ({ nome: v.nome, titulo: v.nome, dados: await daVisao(v.visao), detalhe: alvoDaVisao(v.visao), semUnitario: v.visao === 0, agrupamento: agrupamentoDaVisao(v.visao) })),
+    );
   // Os centros, com o departamento de cada um (o do cadastro; com mais de um, todos) para o nome do arquivo.
   const lista = (await resultadosService.listarCentros(ano, ate, acesso, true)).grupos;
   const departamento = (g: string) => (lista.find((x) => x.grupo === g)?.departamentos ?? []).map(nomeDoDepartamento).join(" e ") || nomeDoDepartamento(null);
   const grupos = escopo.tipo === "centro" ? [escopo.grupo] : lista.map((g) => g.grupo);
   const r: Bloco[] = [];
-  for (const g of grupos) r.push({ nome: g, titulo: `Centro de Custo ${g}`, dados: await resultadosService.centros(ano, g, ate, acesso, true), departamento: departamento(g), detalhe: { tipo: "centro", grupo: g } });
+  for (const g of grupos)
+    r.push({
+      nome: g,
+      titulo: `Centro de Custo ${g}`,
+      dados: await resultadosService.centros(ano, g, ate, acesso, true),
+      departamento: departamento(g),
+      detalhe: { tipo: "centro", grupo: g },
+      agrupamento: AGRUPAMENTO_DOS_CENTROS,
+    });
   return r;
 }
 
@@ -166,6 +221,7 @@ async function blocos(ano: number, ate: number | undefined, escopo: EscopoResult
 
 function abaResultados(b: Bloco, id: Identificacao): AbaEscrita {
   const { dados } = b;
+  const u = !b.semUnitario;
   const linhas: Celula[][] = [
     [{ valor: `Resultados · ${b.titulo}`, estilo: ESTILO.titulo }],
     [{ valor: id.periodo, estilo: ESTILO.informacao }],
@@ -177,15 +233,16 @@ function abaResultados(b: Bloco, id: Identificacao): AbaEscrita {
   linhas.push([
     { valor: "Linha", estilo: ESTILO.cabecalho },
     // Cada mês com o valor e o %; o mês de referência (o último) também com o R$/m³.
-    ...dados.meses.flatMap((m, i) => [cab(m.rotulo), cab("%"), ...(i === dados.meses.length - 1 ? [cab("R$/m³")] : [])]),
+    ...dados.meses.flatMap((m, i) => [cab(m.rotulo), cab("%"), ...(u && i === dados.meses.length - 1 ? [cab("R$/m³")] : [])]),
     cab(`TOTAL/${String(dados.ano).slice(2)}`),
     cab("%"),
-    cab("R$/m³"),
+    ...(u ? [cab("R$/m³")] : []),
     // O cenário comparado (23/11/2026): o total dele e as variações, depois do total, como na tela.
-    ...(b.comparado ? [cab(b.comparado.rotulo), cab("%"), cab("R$/m³"), cab("DIFERENÇA"), cab("ATINGIMENTO"), cab("EFICIÊNCIA")] : []),
+    ...(b.comparado ? [cab(b.comparado.rotulo), cab("%"), ...(u ? [cab("R$/m³")] : []), cab("DIFERENÇA"), cab("ATINGIMENTO"), cab("EFICIÊNCIA")] : []),
   ]);
   const cabecalho = linhas.length;
-  // Sem o primeiro total da ROL e com os fundos das telas (22/10/2026): os totais em amarelo claro, os resultados mais forte.
+  // Sem o primeiro total da ROL e com os fundos das telas (22/10/2026; 02/12/2026: as atribuições, os totais e os resultados).
+  const fundoDaDRE = fundosDaDRE(dados.linhas);
   for (const l of semPrimeiroTotalDaRol(dados.linhas.filter((x) => x.tipo !== "SECAO"))) {
     const fundo = fundoDaDRE(l);
     const d = fundo !== "item";
@@ -197,15 +254,15 @@ function abaResultados(b: Bloco, id: Identificacao): AbaEscrita {
     const texto = (s: string | null): Celula => ({ valor: s, estilo: d ? t("destaqueDireita") : ESTILO.itemDireita });
     linhas.push([
       { valor: l.descricao, estilo: d ? t("destaque") : ESTILO.item },
-      ...l.meses.flatMap((c, i) => [num(c.valor), per(c.pct), ...(i === l.meses.length - 1 ? [num(l.volume ? null : c.unitario)] : [])]),
+      ...l.meses.flatMap((c, i) => [num(c.valor), per(c.pct), ...(u && i === l.meses.length - 1 ? [num(l.volume ? null : c.unitario)] : [])]),
       num(l.total.valor),
       per(l.total.pct),
-      num(l.volume ? null : l.total.unitario),
+      ...(u ? [num(l.volume ? null : l.total.unitario)] : []),
       ...(b.comparado
         ? [
             num(o?.valor ?? null),
             per(o?.pct ?? null),
-            num(l.volume ? null : (o?.unitario ?? null)),
+            ...(u ? [num(l.volume ? null : (o?.unitario ?? null))] : []),
             num(v.diferenca),
             // O Atingimento (o cenário ÷ o comparado − 100%, com o sinal, como na tela), também nas linhas de volume.
             texto(v.atingimento === null ? null : atingimentoComSinal(v.atingimento)),
@@ -216,7 +273,14 @@ function abaResultados(b: Bloco, id: Identificacao): AbaEscrita {
   }
   return {
     nome: b.nome,
-    larguras: [48, ...dados.meses.flatMap((_, i) => (i === dados.meses.length - 1 ? [15, 8, 10] : [15, 8])), 16, 8, 10, ...(b.comparado ? [18, 8, 10, 15, 13, 12] : [])],
+    larguras: [
+      48,
+      ...dados.meses.flatMap((_, i) => (u && i === dados.meses.length - 1 ? [15, 8, 10] : [15, 8])),
+      16,
+      8,
+      ...(u ? [10] : []),
+      ...(b.comparado ? [18, 8, ...(u ? [10] : []), 15, 13, 12] : []),
+    ],
     linhas,
     linhaCabecalho: cabecalho,
     rodape: `Resultados ${dados.ano} · ${b.titulo}`,
@@ -281,9 +345,11 @@ const CINZA: Cor = [75, 85, 99];
 const CLARO: Cor = [107, 114, 128];
 const AMBAR: Cor = [146, 64, 14];
 const FUNDO: Cor = [243, 244, 246];
-/** Os fundos dos totais da DRE (22/10/2026), como nas telas: os totais (yellow-100) e as linhas de resultado (yellow-200). */
-const FUNDO_DO_TOTAL: Cor = [254, 249, 195];
-const FUNDO_DO_RESULTADO: Cor = [254, 240, 138];
+/**
+ * Os fundos das linhas da DRE, como nas telas (22/10/2026; 02/12/2026, pedido do Adão: um tom acima): as atribuições (yellow-100), os
+ * totais dos grupos (yellow-200) e as linhas de resultado (entre o yellow-200 e o yellow-300).
+ */
+const FUNDO_DA_LINHA: Record<"atribuicao" | "total" | "resultado", Cor> = { atribuicao: [254, 249, 195], total: [254, 240, 138], resultado: [254, 232, 108] };
 const TRACO: Cor = [156, 163, 175];
 const M = 30;
 const DIREITA = A4_PAISAGEM.largura - M;
@@ -310,9 +376,10 @@ function topo(doc: DocumentoPDF, titulo: string, id: Identificacao, primeira: bo
 
 function paginasResultados(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
   const { dados } = b;
+  const u = !b.semUnitario;
   const larguraDescricao = 190;
-  // O R$/m³ do mês de referência (o último) fica logo depois dele, antes do total.
-  const colunas = [...dados.meses.map((m) => m.rotulo), "R$/m³", `TOTAL/${String(dados.ano).slice(2)}`, "%", "R$/m³"];
+  // O R$/m³ do mês de referência (o último) fica logo depois dele, antes do total; sem ele (02/12/2026), o total logo depois do mês.
+  const colunas = [...dados.meses.map((m) => m.rotulo), ...(u ? ["R$/m³"] : []), `TOTAL/${String(dados.ano).slice(2)}`, "%", ...(u ? ["R$/m³"] : [])];
   const w = (DIREITA - M - larguraDescricao) / colunas.length;
   const x = (i: number) => M + larguraDescricao + w * (i + 1) - 3; // borda direita da coluna
   const ALTURA = 15;
@@ -327,6 +394,7 @@ function paginasResultados(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
   const titulo = `Resultados · ${b.titulo}`;
   y = topo(doc, titulo, id, true);
   cabecalho();
+  const fundoDaDRE = fundosDaDRE(dados.linhas);
   for (const l of semPrimeiroTotalDaRol(dados.linhas.filter((z) => z.tipo !== "SECAO"))) {
     if (y < 40) {
       y = topo(doc, titulo, id, false);
@@ -335,7 +403,7 @@ function paginasResultados(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
     const fundo = fundoDaDRE(l);
     const d = fundo !== "item";
     const fonte: Fonte = d ? "negrito" : "normal";
-    if (d) doc.retangulo(M, y - 9.5, DIREITA - M, ALTURA - 1, fundo === "resultado" ? FUNDO_DO_RESULTADO : FUNDO_DO_TOTAL);
+    if (fundo !== "item") doc.retangulo(M, y - 9.5, DIREITA - M, ALTURA - 1, FUNDO_DA_LINHA[fundo]);
     const xt = d ? M + 3 : M + 11;
     doc.texto(xt, y - 2, caber(l.descricao, fonte, CORPO, larguraDescricao - (xt - M) - 4), { fonte, tamanho: CORPO });
     const valor = (v: number | null) => (v === null ? "—" : l.volume ? n2.format(v) : n0.format(v));
@@ -345,11 +413,11 @@ function paginasResultados(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
       if (!l.volume && c.pct !== null) doc.texto(x(i), y - 7, pct(c.pct), { tamanho: 5.5, cor: CLARO, alinhar: "direita" });
     });
     const ultimo = l.meses[l.meses.length - 1];
-    if (!l.volume && ultimo.unitario !== null) doc.texto(x(l.meses.length), y - 2, n2.format(ultimo.unitario), { tamanho: CORPO, alinhar: "direita" });
-    const k = dados.meses.length + 1;
+    if (u && !l.volume && ultimo.unitario !== null) doc.texto(x(l.meses.length), y - 2, n2.format(ultimo.unitario), { tamanho: CORPO, alinhar: "direita" });
+    const k = dados.meses.length + (u ? 1 : 0);
     doc.texto(x(k), y - 2, valor(l.total.valor), { fonte, tamanho: CORPO, alinhar: "direita" });
     if (!l.volume && l.total.pct !== null) doc.texto(x(k + 1), y - 2, pct(l.total.pct), { tamanho: CORPO, alinhar: "direita" });
-    if (!l.volume && l.total.unitario !== null) doc.texto(x(k + 2), y - 2, n2.format(l.total.unitario), { tamanho: CORPO, alinhar: "direita" });
+    if (u && !l.volume && l.total.unitario !== null) doc.texto(x(k + 2), y - 2, n2.format(l.total.unitario), { tamanho: CORPO, alinhar: "direita" });
     y -= ALTURA;
   }
 }
@@ -361,10 +429,13 @@ function paginasResultados(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
  */
 function paginasDoComparado(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
   const { dados } = b;
+  const u = !b.semUnitario;
   const larguraDescricao = 230;
-  const colunas = [`TOTAL/${String(dados.ano).slice(2)}`, "%", "R$/m³", b.comparado!.rotulo, "%", "R$/m³", "DIFERENÇA", "ATINGIMENTO", "EFICIÊNCIA"];
+  // Sem o R$/m³ (02/12/2026: o Consolidado e a aba Departamentos), as colunas dele saem.
+  const comUnitario = [true, true, u, true, true, u, true, true, true];
+  const colunas = [`TOTAL/${String(dados.ano).slice(2)}`, "%", "R$/m³", b.comparado!.rotulo, "%", "R$/m³", "DIFERENÇA", "ATINGIMENTO", "EFICIÊNCIA"].filter((_, i) => comUnitario[i]);
   // A largura de cada coluna, em partes do espaço depois da descrição: a do rótulo do comparado, a mais larga.
-  const pesos = [1.2, 0.7, 0.8, 1.7, 0.7, 0.8, 1.1, 1.1, 1.0];
+  const pesos = [1.2, 0.7, 0.8, 1.7, 0.7, 0.8, 1.1, 1.1, 1.0].filter((_, i) => comUnitario[i]);
   const parte = (DIREITA - M - larguraDescricao) / pesos.reduce((s, p) => s + p, 0);
   const x = (i: number) => M + larguraDescricao + parte * pesos.slice(0, i + 1).reduce((s, p) => s + p, 0) - 3;
   const ALTURA = 13;
@@ -379,6 +450,7 @@ function paginasDoComparado(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
   const titulo = `Resultados · ${b.titulo} · Comparativo`;
   y = topo(doc, titulo, id, true);
   cabecalho();
+  const fundoDaDRE = fundosDaDRE(dados.linhas);
   for (const l of semPrimeiroTotalDaRol(dados.linhas.filter((z) => z.tipo !== "SECAO"))) {
     if (y < 40) {
       y = topo(doc, titulo, id, false);
@@ -387,7 +459,7 @@ function paginasDoComparado(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
     const fundo = fundoDaDRE(l);
     const d = fundo !== "item";
     const fonte: Fonte = d ? "negrito" : "normal";
-    if (d) doc.retangulo(M, y - 7.5, DIREITA - M, ALTURA - 1, fundo === "resultado" ? FUNDO_DO_RESULTADO : FUNDO_DO_TOTAL);
+    if (fundo !== "item") doc.retangulo(M, y - 7.5, DIREITA - M, ALTURA - 1, FUNDO_DA_LINHA[fundo]);
     const xt = d ? M + 3 : M + 11;
     doc.texto(xt, y - 2, caber(l.descricao, fonte, CORPO, larguraDescricao - (xt - M) - 4), { fonte, tamanho: CORPO });
     const valor = (v: number | null | undefined) => (v === null || v === undefined ? "—" : l.volume ? n2.format(v) : n0.format(v));
@@ -404,8 +476,10 @@ function paginasDoComparado(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
       v.diferenca === null ? "—" : comSinal(v.diferenca, valor(v.diferenca)),
       v.atingimento === null ? "—" : atingimentoComSinal(v.atingimento),
       v.eficiencia === undefined ? "" : v.eficiencia === null ? "—" : pontos(v.eficiencia),
-    ];
-    celulas.forEach((t, i) => (t ? doc.texto(x(i), y - 2, t, { fonte: i === 0 || i === 3 ? fonte : "normal", tamanho: CORPO, alinhar: "direita" }) : undefined));
+    ].filter((_, i) => comUnitario[i]);
+    // Em negrito, o total e o do comparado (as colunas 0 e 3, ou 0 e 2 sem o R$/m³).
+    const negritas = u ? [0, 3] : [0, 2];
+    celulas.forEach((t, i) => (t ? doc.texto(x(i), y - 2, t, { fonte: negritas.includes(i) ? fonte : "normal", tamanho: CORPO, alinhar: "direita" }) : undefined));
     y -= ALTURA;
   }
 }
@@ -485,7 +559,9 @@ const limpar = (nome: string) => nome.replace(/[\\/:*?"<>|]/g, " ").replace(/\s+
  * O arquivo (Excel ou PDF) com os blocos: uma aba ou um conjunto de páginas por bloco. Também para os cenários. No Excel,
  * `extras` vão no fim (27/10/2026: a aba Detalhes).
  */
-export function arquivoDeResultados(bs: Bloco[], id: Identificacao, formato: Formato, titulo: string, nomeArquivo: string, extras: AbaEscrita[] = []) {
+export function arquivoDeResultados(blocosRecebidos: Bloco[], id: Identificacao, formato: Formato, titulo: string, nomeArquivo: string, extras: AbaEscrita[] = []) {
+  // Como a tela (03/12/2026): o CS agrupado nos blocos com o agrupamento (a aba Detalhes, nos `extras`, fica com as linhas de origem).
+  const bs = blocosRecebidos.map(comoNaTela);
   if (formato === "xlsx") return { nomeArquivo, tipo: XLSX, conteudo: gerarXlsx([...bs.map((b) => abaResultados(b, id)), ...extras], titulo), visoes: bs.map((b) => b.nome) };
   const doc = new DocumentoPDF(A4_PAISAGEM);
   for (const b of bs) {
@@ -503,7 +579,7 @@ export function arquivoDeResultados(bs: Bloco[], id: Identificacao, formato: For
  */
 export function zipDosCentros(bs: Bloco[], id: Identificacao, sufixo: string, nomeArquivo: string, extras: AbaEscrita[][] = []) {
   const conteudo = zipDeArquivos(
-    bs.map((b, i) => ({ nome: `${b.departamento ?? nomeDoDepartamento(null)} - ${b.nome} - ${sufixo}.xlsx`, conteudo: gerarXlsx([abaResultados(b, id), ...(extras[i] ?? [])], `${sufixo} - ${b.nome}`) })),
+    bs.map((b, i) => ({ nome: `${b.departamento ?? nomeDoDepartamento(null)} - ${b.nome} - ${sufixo}.xlsx`, conteudo: gerarXlsx([abaResultados(comoNaTela(b), id), ...(extras[i] ?? [])], `${sufixo} - ${b.nome}`) })),
   );
   return { nomeArquivo: limparNome(nomeArquivo), tipo: TIPO_ZIP, conteudo, visoes: bs.map((b) => b.nome) };
 }

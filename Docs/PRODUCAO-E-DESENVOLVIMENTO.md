@@ -128,6 +128,56 @@ Roda com o mesmo código do teste, ao lado dele, sem mexer no teste, no desenvol
   da `backend/uploads-teste` em `backend/uploads-pre-contestacoes`, e `npm run pre-contestacoes:construir` e
   `npm run pre-contestacoes`.
 
+### A base teste Custos de Serviços Agrupados (desativada)
+
+**Desativada em 07/12/2026, pedido do Adão (só as bases 3100 e 3200 ficam no notebook):** o esquema `servicos_agrupados`, a
+compilação (`backend/dist-servicos-agrupados`, `frontend/.next-servicos-agrupados`) e a cópia dos arquivos
+(`backend/uploads-servicos-agrupados`) foram apagados. O agrupamento vale em todas as bases desde 03/12/2026. Ficam o back-up de
+01/12/2026 (a pasta abaixo), o `backend/.env.servicos-agrupados`, os comandos e os scripts da carga: para usá-la de novo, refaça a
+carga e gere (os passos abaixo).
+
+Um terceiro teste (pedido do Adão, 01/12/2026), para apresentar aos gestores uma sugestão que pode ou não ser acatada: nas
+DREs consolidadas, os Custos de Serviços: Montagem (CSM) e os Custos de Serviços: Complementares (CSC) aparecem somados num só
+departamento, CUSTOS DE SERVIÇOS (CS). A soma é só na hora de mostrar, nas telas: os cadastros, as regras, as alocações, a
+apuração e o banco continuam com o CSM e o CSC. Roda ao lado do teste, sem mexer no teste, no desenvolvimento nem na produção.
+
+| | Custos de Serviços Agrupados |
+|---|---|
+| Endereço | http://localhost:3400 |
+| Backend | porta 3401 (`backend/dist-servicos-agrupados`) |
+| Banco | `sig_bpm_dev` (no notebook), esquema `servicos_agrupados` |
+| Iniciar | `npm run servicos-agrupados:construir` (gera) e `npm run servicos-agrupados` |
+| Marca | borda e etiqueta azul-petróleo (Custos de Serviços Agrupados) |
+| Cookie da sessão | `bpm_token_servicos_agrupados` |
+
+- Os dados: o back-up lógico da produção de 01/12/2026 15:05 (`Backups/2026-12-01 back-up da produção (antes da
+  publicação)`, commit 90940d6). O esquema foi criado pelo `prisma migrate deploy` com as migrações desse commit
+  (`backend/tmp-teste/prisma-servicos-agrupados`); as linhas que as migrações semeiam (`colaboradores_tipos_movimentacao` e
+  `unidades_negocio`) foram apagadas; o back-up entrou pelo `backend/tmp-teste/carregar-esquema.mjs` (103 tabelas, 437.990
+  linhas, todas iguais ao back-up); depois, as migrações do código de agora. Os arquivos: uma cópia da `backend/uploads-teste`
+  em `backend/uploads-servicos-agrupados`. O login é o da produção.
+- O backend lê o `backend/.env.servicos-agrupados` (fora do git): o mesmo do teste, com `PORT=3401`,
+  `DATABASE_URL=…/sig_bpm_dev?schema=servicos_agrupados`, `CORS_ORIGIN=http://localhost:3400` e
+  `UPLOAD_DIR=./uploads-servicos-agrupados`.
+- O agrupamento só existe na compilação com `NEXT_PUBLIC_AMBIENTE=servicos-agrupados`
+  (`frontend/src/lib/custosDeServicosAgrupados.ts`): nas outras bases, nada muda. Ele vale na tabela de Resultados com a visão
+  Consolidado ou Serviços (as abas Consolidado, Serviços e Departamentos de Resultados Empresariais e dos Resultados dos
+  cenários, as tabelas dessas abas nos Relatórios Executivos e nos Painéis de Bordo, e todas as abas do Realizado por Obra, que
+  usam a visão do Consolidado) e nas abas Consolidado e Serviços da DRE do Fechamento Mensal. Além do CS (cada linha soma as do
+  CSM e do CSC com a mesma atribuição e descrição), as receitas de montagem e complementar viram uma linha só: a Receita Bruta
+  de Serviços (`ROB.RBS…`, no lugar da de Montagem) e a Receita Líquida de Serviços (`ROL.RLS…`). O % do CS é sobre a Receita
+  Líquida de Serviços (também na obra; sem ela, traço); o das receitas de serviços, sobre a base das de origem (a soma dos %); o
+  R$/m³, sobre a Montagem (m³). Nos cenários analíticos, o índice de uma linha agrupada é o das de origem, ou "Vários". Os
+  arquivos do Exportar (Excel e PDF, que vêm do servidor) saem agrupados, como a tela; o extrato de uma linha agrupada soma os
+  lançamentos das de origem, sem dizer de qual é cada um, e o Balancete e o Contestar de cada lançamento são os da linha de
+  origem dele; na aba Serviços dos sintéticos, as linhas agrupadas se editam e o valor vai às contas de origem. O agrupamento vale
+  em todas as bases (`AGRUPA_CUSTOS_DE_SERVICOS`).
+- Levar ao código novo: as migrações no esquema `servicos_agrupados`
+  (`DATABASE_URL="$(node tmp-teste/url-servicos-agrupados.mjs)" npx prisma migrate deploy`, na pasta backend), parar,
+  `npm run servicos-agrupados:construir` e `npm run servicos-agrupados`.
+- Desativar: parar, apagar o esquema (`DROP SCHEMA servicos_agrupados CASCADE`), a compilação
+  (`backend/dist-servicos-agrupados`, `frontend/.next-servicos-agrupados`) e a `backend/uploads-servicos-agrupados`.
+
 De 15 a 20/10/2026 a ferramenta rodou no notebook em dois ambientes separados, com bancos separados.
 
 | | Produção | Desenvolvimento |

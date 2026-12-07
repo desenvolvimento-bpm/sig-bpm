@@ -16,12 +16,52 @@ import { Seletor } from "@/app/relatorios/components/SeletorPeriodo";
 import { AVISO_DO_PAINEL, CorpoDoPainel, EtiquetaDoComparado, LegendaDoPainel, useCoresDoPainel } from "@/app/relatorios/painel/PainelContent";
 import { ConfigurarGraficos } from "@/app/relatorios/components/ConfigurarGraficos";
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
+import { ExportarCustosOperacionais, TabelaCustosOperacionais } from "@/app/relatorios/resultados/CustosOperacionais";
 
 import { cenariosService } from "../../../services/cenariosService";
 import { IndicadoresDoCenario, useAbasDosIndicadoresDoCenario } from "../indicadores/CenarioIndicadoresContent";
 import { useTipoDoCenario } from "../../../components/tipoDoCenario";
 
 const ROTULOS = { realizado: "Cenário", orcado: "Comparado" };
+
+/** Os Custos Operacionais do cenário de janeiro até o Período do painel (26/11/2026; no Painel de Bordo desde 02/12/2026). */
+const useCustosOperacionais = (id: string, ate: number) =>
+  useQuery({ queryKey: ["cenarios", id, "painel", "custos_operacionais", ate], queryFn: () => cenariosService.custosOperacionais(id, ate) });
+
+/**
+ * A aba Custos Operacionais do Painel de Bordo de um cenário (26/11/2026, pedido do Adão; sintéticos e analíticos; 02/12/2026: saiu
+ * dos Resultados, depois de Indicadores), como a de Resultados Empresariais: os custos de produção (Matriz e Filial) e de serviços em
+ * R$/dia (÷ 20 dias por mês) e em R$/m³ (÷ a Demanda do cenário), com a unidade numa coluna, a média de cada trimestre e a Média
+ * Mensal de janeiro até o Período e, com um cenário comparado, a Média Mensal dele (a Média Orçada, Prevista… pela marcação dele), a
+ * Diferença e o Atingimento. O cenário não tem a Comparação PROVA: vale só o comparado dele.
+ */
+function VisaoCustosOperacionais({ id, ate, analitico }: { id: string; ate: number; analitico: boolean }) {
+  const consulta = useCustosOperacionais(id, ate);
+  if (consulta.isError) {
+    return (
+      <div className="rounded-sm border border-red-200 bg-red-50 p-4">
+        <p className="text-sm text-red-700">{mensagemDeErro(consulta.error, "Erro ao carregar os custos operacionais do cenário.")}</p>
+      </div>
+    );
+  }
+  if (consulta.isPending) return <div className="h-64 animate-pulse rounded-sm bg-gray-100" />;
+  if (!consulta.data.mesesDaMedia.length) {
+    return (
+      <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">
+        {analitico
+          ? "O cenário ainda não tem a DRE de Matriz, Filial e Serviços de janeiro até o Período: ela é calculada a partir das premissas do cenário."
+          : "O cenário não tem a DRE de Matriz, Filial e Serviços de janeiro até o Período. Importe um arquivo com as abas delas em Configurações / Referência."}
+      </p>
+    );
+  }
+  return <TabelaCustosOperacionais dados={consulta.data} titulo="Painel de Bordo · Custos Operacionais" />;
+}
+
+/** O Exportar da aba Custos Operacionais, com os dados da tela. */
+function ExportarCustosDoCenario({ id, ate, nome }: { id: string; ate: number; nome: string }) {
+  const { data } = useCustosOperacionais(id, ate);
+  return <ExportarCustosOperacionais dados={data} titulo={`${nome} · Custos Operacionais`} />;
+}
 
 /**
  * O Painel de Bordo de um cenário sintético (13/10/2026), como o de Resultados Empresariais: as abas Resultados e
@@ -46,6 +86,21 @@ export function CenarioPainelContent() {
   const [cores] = useCoresDoPainel();
   const consulta = useQuery({ queryKey: ["cenarios", id, "painel", ate], queryFn: () => cenariosService.painel(id, ate) });
   const dados = consulta.data;
+  // A aba Custos Operacionais (02/12/2026, pedido do Adão; antes, nos Resultados), depois de Indicadores, com o Período do painel.
+  const leCustos = hasPermission(t.perm("painel", "ler", "custos_operacionais"));
+  // O nome do cenário no arquivo do Exportar da aba Custos Operacionais (a mesma consulta da barra do cenário).
+  const cenario = useQuery({ queryKey: ["cenarios", id], queryFn: () => cenariosService.obter(id), enabled: leCustos });
+  const extras = [
+    ...abasDosIndicadores.map((a) => ({
+      chave: a.chave,
+      rotulo: a.rotulo,
+      conteudo: <IndicadoresDoCenario key={a.chave} id={id} aba={a.chave} tipo={tipoGrafico} comRotulos={comRotulos} />,
+    })),
+    ...(leCustos ? [{ chave: "custos_operacionais", rotulo: "Custos Operacionais", conteudo: <VisaoCustosOperacionais id={id} ate={ate} analitico={analitico} /> }] : []),
+  ];
+  // A aba de fora dos cards na tela (como no CorpoDoPainel): a escolhida ou, sem as abas dos cards, a primeira delas.
+  const extraNaTela = extras.find((e) => e.chave === aba) ?? (dados && dados.abas.length === 0 ? extras[0] : undefined);
+  const nosCustos = extraNaTela?.chave === "custos_operacionais";
   return (
     <div className="space-y-6">
       <CabecalhoDaTela
@@ -55,11 +110,11 @@ export function CenarioPainelContent() {
             <li>
               Em “Configurar Gráficos”, à direita do título, escolha o Período (o mês de referência; o acumulado vai de janeiro até ele), os Rótulos
               (Com: os valores de cada mês escritos nos gráficos, o cenário por cima do comparado) e o Tipo dos gráficos (guardados neste navegador,
-              os mesmos do Painel de Bordo de Resultados Empresariais). As legendas (as cores das séries e os sinais)
-              ficam antes do botão.
+              os mesmos do Painel de Bordo de Resultados Empresariais); o Período vale também na aba Custos Operacionais. As legendas (as cores das
+              séries e os sinais) ficam antes do botão.
             </li>
             <li>
-              Troque entre as abas Resultados e Performance (os unitários) e Indicadores. Aparecem só as abas que o seu
+              Troque entre as abas Resultados e Performance (os unitários), Indicadores e Custos Operacionais. Aparecem só as abas que o seu
               perfil lê (Controle de Usuários / Perfis).
             </li>
             <li>
@@ -69,12 +124,32 @@ export function CenarioPainelContent() {
               eficiências calculadas e os importados. É o orçado de Resultados Empresariais quando o cenário é o marcado como Orçamento. Clique num
               indicador para ver o gráfico dele (o cenário e o comparado), no Tipo e com os Rótulos do Configurar Gráficos daqui.
             </li>
+            <li>
+              Na aba Custos Operacionais, como no Painel de Bordo de Resultados Empresariais: os custos de produção (Matriz e Filial) e de serviços
+              do cenário, um por linha, com a unidade na coluna Unidade (R$/dia ou R$/m³) — em R$/dia, a soma do custo nos meses ÷ 20 dias por mês
+              (o trimestre, ÷ 60); em R$/m³, a soma do custo ÷ a soma da Produção do Pré-Fabricado (nos de produção) ou da Montagem do
+              Pré-Fabricado (nos de montagem) dos mesmos meses, a Demanda do cenário. Depois da Unidade, a média de cada trimestre e a Média
+              Mensal, de janeiro até o Período (passe o mouse no rótulo para ver os meses). Com um cenário comparado, depois da Média Mensal, a
+              Média Mensal dele nos mesmos meses, no rótulo preto, com o nome pela marcação dele — Média Orçada (Orçamento), Média Prevista
+              (Forecast), Média Anterior, Média Vendida ou, sem marcação, Média Comparada; passe o mouse no rótulo para ver o cenário —, e, contra
+              ela, a Diferença (a Média Mensal menos a do comparado) e o Atingimento (a Média Mensal ÷ a do comparado − 100%, com o sinal). Os
+              Outros Gastos Gerais Variáveis são os Gastos Gerais Variáveis sem as Madeiras e Madeirites, que têm linha própria na Matriz e na
+              Montagem. Em Serviços, a mão de obra e os gastos gerais diretos e indiretos somam a Montagem e a Complementar; os materiais
+              aplicados, as madeiras, os outros gastos gerais variáveis e a depreciação são só os da Montagem. Nesta aba, o “Exportar” baixa a
+              tabela em Excel ou PDF, com as mesmas colunas.
+            </li>
             <li>Os itens (os cards), os quadros e a ordem deles vêm do cadastro Cadastros Gerais / Analítico / Painel de Bordo: nome, comportamento, grupo, quadro, Metodologia e formato.</li>
             <li>
-              Cada card traz o nome e, à direita dele, a Metodologia (a fórmula do item) e o comportamento entre parênteses (o mês de referência
-              fica ao lado do nome do grupo); embaixo, o Atual, do mês de referência, e o Acumulado, com a unidade no rótulo (Atual (R$ M)…),
+              Cada card traz o nome e, à direita dele, o botão Metodologia (o ícone “i”; o mês de referência fica ao lado do nome do grupo); embaixo, o Atual, do mês de referência, e o Acumulado, com a unidade no rótulo (Atual (R$ M)…),
               cada um com o valor em destaque e, à direita, o destaque do desvio — a
               variação, “vs. Comparado” e o valor do cenário comparado, num quadro cinza com uma faixa na cor do sinal à direita; e os gráficos dos meses e do acumulado (o cenário em amarelo-ouro, o comparado em preto).
+            </li>
+            <li>
+              O botão Metodologia de cada card abre o modal Metodologia do card: a Metodologia (a fórmula do item, com os indicadores pelo nome), o
+              percentual sob o valor (quando há, como o /RL) e o comportamento (↑ quanto maior, melhor; ↓ quanto menor, melhor); embaixo, os valores
+              usados no Atual (o mês de referência) e no Acumulado — os do card (o cenário, o comparado, a variação e o percentual), com os números do
+              card, e os de cada termo da Metodologia (cada indicador da fórmula, na unidade dele: o do cenário e o do comparado). O botão não sai no
+              Copiar como Imagem.
             </li>
             <li>
               Com os Rótulos, o valor do cenário fica à esquerda do centro de cada mês (e do acumulado) e o do comparado à direita, e os gráficos
@@ -108,14 +183,22 @@ export function CenarioPainelContent() {
               qualquer que seja o comportamento do card: triângulo para cima com o cenário maior que o comparado, para baixo com ele menor e
               quadrado quando são iguais.
             </p>
+            <p>
+              Na aba Custos Operacionais, os custos de produção e de serviços do cenário por dia de trabalho (20 dias por mês) ou por m³ (a Demanda
+              do cenário), com a unidade numa coluna própria, a média de cada trimestre e a Média Mensal até o Período, comparada à Média Mensal
+              do cenário comparado nos mesmos meses (a Média Orçada, Prevista, Anterior ou Vendida, pela marcação dele; sem marcação, a Média
+              Comparada).
+            </p>
           </>
         }
         acoes={
           // As legendas e o botão Configurar Gráficos, com as listas no modal (14/10/2026).
           <div className="flex flex-wrap items-center justify-end gap-4">
             <RotulosDoGrafico.Provider value={ROTULOS}>
-              {/* Nas abas dos indicadores, só as cores das séries (os sinais são dos cards). */}
-              {abasDosIndicadores.some((x) => x.chave === aba) ? (
+              {/* Nas abas dos indicadores, só as cores das séries (os sinais são dos cards); na Custos Operacionais, só a etiqueta do comparado. */}
+              {nosCustos ? (
+                <EtiquetaDoComparado nome={dados?.comparado?.nome} />
+              ) : abasDosIndicadores.some((x) => x.chave === aba) ? (
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-600">
                   <LegendaRealizadoOrcado tipo={tipoGrafico} />
                   <EtiquetaDoComparado nome={dados?.comparado?.nome} />
@@ -129,6 +212,8 @@ export function CenarioPainelContent() {
               <SeletorRotulos com={comRotulos} onMudar={setComRotulos} />
               <SeletorTipoGrafico tipo={tipoGrafico} onMudar={setTipoGrafico} />
             </ConfigurarGraficos>
+            {/* Na aba Custos Operacionais (02/12/2026), o Exportar da tabela, por último. */}
+            {nosCustos ? <ExportarCustosDoCenario id={id} ate={ate} nome={cenario.data?.nome ?? "Cenário"} /> : null}
           </div>
         }
       />
@@ -147,11 +232,7 @@ export function CenarioPainelContent() {
             tipo={tipoGrafico}
             cores={cores}
             comRotulos={comRotulos}
-            extras={abasDosIndicadores.map((a) => ({
-              chave: a.chave,
-              rotulo: a.rotulo,
-              conteudo: <IndicadoresDoCenario key={a.chave} id={id} aba={a.chave} tipo={tipoGrafico} comRotulos={comRotulos} />,
-            }))}
+            extras={extras}
             aviso={
               // Sem comparativo (13/10/2026): o quadro comum, com o destaque vermelho à esquerda e o botão Adicionar Comparativo.
               dados.comparado ? null : (

@@ -13,6 +13,7 @@ import {
 import type { LinhaBrutaDRE, LinhaCentroCusto, LinhaContaResultado, PlanilhaCadastros } from "./planilhaCadastros.js";
 // O slug dos códigos das linhas da DRE, o mesmo das regras pela descrição de origem (25/11/2026).
 import { slugDaDRE as slug } from "../../dre/descricaoDeOrigem.js";
+import { siglaDoDado } from "../../../lib/siglaNaTela.js";
 
 /**
  * Da planilha ao que vai para o banco, sem tocar no banco: é o que permite
@@ -112,7 +113,8 @@ function prepararCentros(linhas: LinhaCentroCusto[], avisos: Aviso[], usados: Se
         nomeRM,
         nomeControladoria: controladoria?.nomeControladoria ?? texto(l["CENTRO DE CUSTO (CONTROLADORIA)"]),
         departamento: texto(l.DEPARTAMENTO),
-        departamentoSigla: texto(l["DEP."]),
+        // A sigla como as telas a mostram (CP) também vale: vira a do cadastro (CPP), 03/12/2026.
+        departamentoSigla: siglaDoDado(texto(l["DEP."])),
         atribuicao,
         atribuicaoSigla: texto(l["ATR."]),
         balde: balde(l.RATEIO, "centros de custo", codigoRM ?? nomeRM, avisos),

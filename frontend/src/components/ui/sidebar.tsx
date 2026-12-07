@@ -32,6 +32,45 @@ const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
+/**
+ * O menu recolhido ou expandido vale para todas as telas (02/12/2026, pedido do Adão). Cada página monta o seu
+ * ProtectedLayout e, com ele, um SidebarProvider novo: o estado fica fora do provider (na memória, para as trocas de
+ * tela, e no navegador, para as próximas visitas). Lido por useSyncExternalStore, como as outras escolhas guardadas:
+ * numa troca de tela, a página nova já abre no estado escolhido; ao carregar a página do zero (F5), o servidor
+ * desenha o menu expandido e ele vai ao estado guardado logo depois. Sem armazenamento (janela privada), vale só nesta
+ * visita. O cookie fica também, com path=/, como no original do shadcn.
+ */
+const CHAVE_MENU = "sig.menu.aberto"
+const ouvintesDoMenu = new Set<() => void>()
+let menuNaMemoria: boolean | null = null
+function lerMenuGuardado(): boolean | null {
+  if (menuNaMemoria !== null) return menuNaMemoria
+  try {
+    const guardado = window.localStorage.getItem(CHAVE_MENU)
+    if (guardado === "1" || guardado === "0") return (menuNaMemoria = guardado === "1")
+  } catch {
+    // sem armazenamento: vai ao cookie
+  }
+  const cookie = document.cookie.match(new RegExp(`(?:^|;\\s*)${SIDEBAR_COOKIE_NAME}=(true|false)`))
+  return cookie ? (menuNaMemoria = cookie[1] === "true") : null
+}
+function guardarMenu(aberto: boolean) {
+  menuNaMemoria = aberto
+  try {
+    window.localStorage.setItem(CHAVE_MENU, aberto ? "1" : "0")
+  } catch {
+    // sem armazenamento: vale só nesta visita
+  }
+  document.cookie = `${SIDEBAR_COOKIE_NAME}=${aberto}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+  ouvintesDoMenu.forEach((avisar) => avisar())
+}
+function assinarMenu(avisar: () => void) {
+  ouvintesDoMenu.add(avisar)
+  return () => {
+    ouvintesDoMenu.delete(avisar)
+  }
+}
+
 type SidebarContextProps = {
   state: "expanded" | "collapsed"
   open: boolean
@@ -69,21 +108,22 @@ function SidebarProvider({
   const isMobile = useIsMobile()
   const [openMobile, setOpenMobile] = React.useState(false)
 
-  // This is the internal state of the sidebar.
+  // This is the internal state of the sidebar: o guardado, o mesmo em todas as telas (ver lerMenuGuardado).
   // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen)
+  const _open = React.useSyncExternalStore(
+    assinarMenu,
+    () => lerMenuGuardado() ?? defaultOpen,
+    () => defaultOpen
+  )
   const open = openProp ?? _open
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === "function" ? value(open) : value
       if (setOpenProp) {
         setOpenProp(openState)
-      } else {
-        _setOpen(openState)
       }
-
-      // This sets the cookie to keep the sidebar state.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+      // Guarda na memória, no navegador e no cookie (path=/): vale para as outras telas.
+      guardarMenu(openState)
     },
     [setOpenProp, open]
   )

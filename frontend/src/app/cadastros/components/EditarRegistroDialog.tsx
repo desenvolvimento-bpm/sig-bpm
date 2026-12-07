@@ -13,6 +13,7 @@ import { BuscaNaLista } from "@/components/shared/BuscaNaLista";
 import { ConfirmacaoDialog } from "@/components/shared/ConfirmacaoDialog";
 import { atualizarCompetencia } from "@/lib/atualizarCompetencia";
 import { iniciaisMaiusculas } from "@/lib/texto";
+import { siglaNaTela } from "@/lib/siglaNaTela";
 
 import { formatarValorDoPainel } from "@/app/relatorios/painel/PainelContent";
 import { fatorDaEscalaDa, type FormatoPainel } from "@/app/relatorios/services/relatoriosService";
@@ -180,7 +181,8 @@ function CampoForm({
       ) : (
         <Input
           id={id}
-          value={c.tipo === "opcao" ? (c.opcoes?.find((o) => o.valor === valor)?.rotulo ?? String(valor ?? "")) : String(valor ?? "")}
+          // O calculado com a sigla de um grupo da DRE (a Sigla do Departamento dos centros) como a tela a chama (03/12/2026: CP).
+          value={c.tipo === "opcao" ? (c.opcoes?.find((o) => o.valor === valor)?.rotulo ?? String(valor ?? "")) : c.siglaDaDRE && c.derivado ? siglaNaTela(String(valor ?? "")) : String(valor ?? "")}
           disabled={travado}
           type={c.tipo === "data" ? "date" : "text"}
           inputMode={c.tipo === "inteiro" || c.tipo === "decimal" ? "decimal" : undefined}

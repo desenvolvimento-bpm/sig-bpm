@@ -57,12 +57,26 @@ export const ESTILO = {
   itemPercentualCalculado: 33,
   /** O percentual com duas casas (27/11/2026: os Encargos por Folha), sem fundo. */
   itemPercentualDuasCasas: 34,
+  /**
+   * As linhas de resultado da DRE (02/12/2026, pedido do Adão): um amarelo mais forte que o dos totais dos grupos (…Resultado, desde
+   * então os totais), mais claro que o amarelo-ouro dos rótulos.
+   */
+  destaqueForte: 35,
+  destaqueMoedaForte: 36,
+  destaqueVolumeForte: 37,
+  destaqueDireitaForte: 38,
+  destaqueNumeroForte: 39,
+  destaquePercentualForte: 40,
 } as const;
 export type Estilo = (typeof ESTILO)[keyof typeof ESTILO];
 
 type Destaque = "destaque" | "destaqueMoeda" | "destaqueVolume" | "destaqueDireita" | "destaqueNumero" | "destaquePercentual";
-/** O estilo do total na cor da linha da DRE: "total" (amarelo claro) ou "resultado" (amarelo mais forte). */
-export const naCorDaDRE = (estilo: Destaque, fundo: "total" | "resultado"): Estilo => ESTILO[`${estilo}${fundo === "total" ? "Total" : "Resultado"}`];
+/**
+ * O estilo da linha não-conta da DRE na cor dela (02/12/2026, como nas telas): "atribuicao" no amarelo claro (…Total), "total" (os
+ * totais dos grupos) no amarelo de antes das linhas de resultado (…Resultado) e "resultado" no amarelo mais forte (…Forte).
+ */
+export const naCorDaDRE = (estilo: Destaque, fundo: "atribuicao" | "total" | "resultado"): Estilo =>
+  ESTILO[`${estilo}${fundo === "atribuicao" ? "Total" : fundo === "total" ? "Resultado" : "Forte"}`];
 
 export type Celula = { valor: string | number | null; estilo?: Estilo; /** A fórmula, sem o "=" (o `valor` é o resultado dela). */ formula?: string };
 export type AbaEscrita = {
@@ -123,10 +137,10 @@ const ESTILOS = `${XML}<styleSheet xmlns="${NS}">
 <font><sz val="9"/><color rgb="FF4B5563"/><name val="Arial"/><family val="2"/></font>
 <font><sz val="9"/><color rgb="FF92400E"/><name val="Arial"/><family val="2"/></font>
 </fonts>
-<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F4F6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEF9C3"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEF08A"/><bgColor indexed="64"/></patternFill></fill></fills>
+<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F4F6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEF9C3"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEF08A"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEE86C"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FF9CA3AF"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="35">
+<cellXfs count="41">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
@@ -162,6 +176,12 @@ const ESTILOS = `${XML}<styleSheet xmlns="${NS}">
 <xf numFmtId="166" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/>
 <xf numFmtId="168" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/>
 <xf numFmtId="168" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="0" fontId="1" fillId="5" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+<xf numFmtId="164" fontId="1" fillId="5" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>
+<xf numFmtId="165" fontId="1" fillId="5" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>
+<xf numFmtId="0" fontId="1" fillId="5" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="right"/></xf>
+<xf numFmtId="166" fontId="1" fillId="5" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>
+<xf numFmtId="167" fontId="1" fillId="5" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;

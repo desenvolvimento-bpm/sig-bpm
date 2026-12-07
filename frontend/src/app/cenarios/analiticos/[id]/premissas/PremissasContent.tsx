@@ -146,21 +146,22 @@ export function PremissasContent() {
               Premissas e o Importar Valores ficam no recorte (menos a aba Investimentos, que leva e importa a lista inteira).
             </li>
             <li>
-              Na aba Quadro de Lotação, as linhas do quadro do cenário, como as do Lançamento Inicial da Gestão de Colaboradores: a Unidade, o Tipo
-              (CLT, PJ, Aprendiz ou Estagiário), a Função e o Centro de Custo (dos grupos de centros do cenário) e, em cada mês, cinco colunas — os
+              Na aba Quadro de Lotação, as linhas do quadro do cenário, como as do Lançamento Inicial da Gestão de Colaboradores: a Unidade, o
+              Departamento (o do centro de custo, na aba Centros de Custo das Configurações), o Centro de Custo (dos grupos de centros do cenário), o
+              Tipo (CLT, PJ, Aprendiz ou Estagiário) e a Função e, em cada mês, cinco colunas — os
               Colaboradores, o Salário Bruto e a Insalubridade / Periculosidade da linha (os valores de todos os colaboradores dela, não de cada um), o
               Salário Total (a soma) e os Benefícios (os Benefícios Padrão aplicados à linha × os colaboradores dela; parado sobre o valor, a dica diz
-              quais são, ou que o valor foi digitado na importação) —, o Salário Total e os Benefícios, calculados pelo SIG, no amarelo claro dos
-              totais das DREs, com o Total (os Colaboradores, a média do ano; o Salário Bruto, a Insalubridade /
+              quais são, ou que o valor foi digitado na importação) —, o Salário Total e os Benefícios, calculados pelo SIG, no amarelo claro das
+              atribuições das DREs, com o Total (os Colaboradores, a média do ano; o Salário Bruto, a Insalubridade /
               Periculosidade, o Salário Total e os Benefícios, a soma dos doze meses: o custo da linha no ano) e a Média (a soma ÷ 12) e, na última
-              linha, o Total: os colaboradores, a folha e os benefícios de cada mês, do Total e da Média. Os rótulos Unidade, Tipo,
-              Função e Centro de Custo ordenam e filtram as linhas, como nas demais tabelas do SIG (o Centro de Custo aparece só com o nome; o
-              código fica na dica). Com a referência carregada (Configurações /
-              Referência), a coluna da Referência, depois do Centro de Custo, traz os Colaboradores da linha nela: os do QL Realizado da competência
+              linha, o Total: os colaboradores, a folha e os benefícios de cada mês, do Total e da Média. Os rótulos Unidade, Departamento,
+              Centro de Custo, Tipo e Função ordenam e filtram as linhas, como nas demais tabelas do SIG (o Centro de Custo aparece só com o nome; o
+              código fica na dica; o centro sem departamento fica com o traço). Com a referência carregada (Configurações /
+              Referência), a coluna da Referência, depois da Função, traz os Colaboradores da linha nela: os do QL Realizado da competência
               mais recente da Gestão de Colaboradores (referência realizada) ou os do último mês do Quadro de Lotação do outro cenário (em branco, a
               linha não está na referência). Os salários não têm referência.
               {podeEditar
-                ? " “Nova Entrada” abre o modal com os cadastros e os colaboradores e os salários da linha a partir do mês escolhido; na tabela, clique num valor (os Colaboradores, o Salário Bruto ou a Insalubridade / Periculosidade de um mês) para editá-lo no mesmo modal das outras abas (o Valor Atual, o reajuste e o Valor Recalculado, com a chave “Replicar aos meses posteriores”); cada gravação recalcula os centros de custo, deixa a DRE pendente de recálculo (Resultados / Recalcular) e fica no histórico. Como nas outras abas, as caixas das linhas e as dos meses (no rótulo de cada mês, ou “Marcar Todos os Meses”) marcam valores, e “Limpar Seleção” desmarca tudo; “Replicar Referências”, logo antes de “Nova Entrada”, leva os Colaboradores da referência de cada linha marcada (a coluna da Referência) aos meses marcados, depois da confirmação; os salários e as linhas sem a referência ficam como estão. “Benefícios”, logo depois de “Nova Entrada” (clicável com ao menos uma linha e um mês marcados), abre o modal Benefícios das Linhas Marcadas, com os Benefícios Padrão do cenário (Configurações / Benefícios Padrão), cada um com a caixa (já marcada no que está em todos os valores marcados): “Aplicar” faz dos marcados os benefícios das linhas e dos meses marcados, no lugar dos que havia (sem nenhum marcado, esses meses ficam sem benefícios), e recalcula os centros de custo (a DRE fica pendente de recálculo). Clicar na Unidade, no Tipo, na Função ou no Centro de Custo de uma linha abre o modal Editar Linha do Quadro de Lotação, com os cadastros dela; o menu Ações de cada linha também a edita, ou a exclui."
+                ? " “Nova Entrada” abre o modal com os cadastros e os colaboradores e os salários da linha a partir do mês escolhido; na tabela, clique num valor (os Colaboradores, o Salário Bruto ou a Insalubridade / Periculosidade de um mês) para editá-lo no mesmo modal das outras abas (o Valor Atual, o reajuste e o Valor Recalculado, com a chave “Replicar aos meses posteriores”); cada gravação recalcula os centros de custo, deixa a DRE pendente de recálculo (Resultados / Recalcular) e fica no histórico. Como nas outras abas, as caixas das linhas e as dos meses (no rótulo de cada mês, ou “Marcar Todos os Meses”) marcam valores, e “Limpar Seleção” desmarca tudo; “Replicar Referências”, logo antes de “Nova Entrada”, leva os Colaboradores da referência de cada linha marcada (a coluna da Referência) aos meses marcados, depois da confirmação; os salários e as linhas sem a referência ficam como estão. “Benefícios”, logo depois de “Nova Entrada” (clicável com ao menos uma linha e um mês marcados), abre o modal Benefícios das Linhas Marcadas, com os Benefícios Padrão do cenário (Configurações / Benefícios Padrão), cada um com a caixa (já marcada no que está em todos os valores marcados): “Aplicar” faz dos marcados os benefícios das linhas e dos meses marcados, no lugar dos que havia (sem nenhum marcado, esses meses ficam sem benefícios), e recalcula os centros de custo (a DRE fica pendente de recálculo). Clicar na Unidade, no Departamento, no Centro de Custo, no Tipo ou na Função de uma linha abre o modal Editar Linha do Quadro de Lotação, com os cadastros dela (o Departamento é o do centro de custo escolhido e muda com ele); o menu Ações de cada linha também a edita, ou a exclui."
                 : null}{" "}
               O grupo de centros com linhas conta por elas, pelo Tipo, na aba Centros de Custo, os Colaboradores Aprendizes (o Jovem Aprendiz), os
               Colaboradores Estagiários (os estagiários e os bolsistas), os Colaboradores CLT e os PJ, os Salários de cada um dos quatro (a soma do Salário Total das linhas, sem multiplicar pelos colaboradores) e as Remunerações, que não se digitam ali:
@@ -197,13 +198,14 @@ export function PremissasContent() {
               Décimo Terceiro)] + (FGTS Aprendiz − FGTS CLT) × Salários dos Aprendizes × (1 + Férias + Décimo Terceiro) (os Salários dos
               Aprendizes e dos Estagiários, só na mão de obra da atribuição do grupo) — o FGTS de cada um sobre os seus salários; as Remunerações PJ
               e os estagiários não têm encargos. Os Benefícios Adicionais e os Benefícios Padrão ficam fora da conta: somados a ela (a da mão de obra da atribuição do
-              grupo), dão o total de encargos e benefícios, que é o que vai para a DRE — também na Média de Referência —, e o Total das Premissas os soma. No destaque acima da lista e da tabela, o grupo, os centros dele, o rateio e para onde vai o valor e, à direita, os valores marcados, “Marcar Todos os Meses”, “Reajustar Marcados” e “Replicar Referências”; o grupo com centros de
-              rateios diferentes tem um asterisco na lista e o aviso (o valor vai pelo rateio mais comum; o rateio vem da aba Centros de Custo das
-              Configurações, a cópia do cadastro com que o cenário calcula). Para baixar os centros em Excel, use “Exportar Premissas”, ao lado do título (um centro de custo por aba
+              grupo), dão o total de encargos e benefícios, que é o que vai para a DRE — também na Média de Referência —, e o Total das Premissas os soma. No destaque acima da lista e da tabela, o grupo, os centros dele, a Regra de Rateio e para onde vai o valor e, à direita, os valores marcados, “Marcar Todos os Meses”, “Reajustar Marcados” e “Replicar Referências”; o grupo com centros de
+              Regras de Rateio com destinos diferentes na DRE tem um asterisco na lista e o aviso (o valor vai pelo destino mais comum; a regra de cada
+              centro vem da aba Centros de Custo das Configurações, a cópia do cadastro com que o cenário calcula). Para baixar os centros em Excel, use “Exportar Premissas”, ao lado do título (um centro de custo por aba
               ou um arquivo por centro).
             </li>
             <li>
-              Na tabela Premissas dos Centros de Custo, a linha do título de cada seção traz os valores dela: no Quadro de Lotação, os do Total
+              Na tabela Premissas dos Centros de Custo, a linha do título de cada seção, no amarelo mais forte das linhas de resultado das DREs,
+              traz os valores dela: no Quadro de Lotação, os do Total
               de Colaboradores; nos Encargos e Benefícios, os Benefícios Adicionais + os Padrão; em cada atribuição das contas, a soma das contas
               dela (na da conta Encargos e Benefícios, com os dois benefícios); e no Total das Premissas, o total do grupo — as atribuições somam
               o Total das Premissas. A seta de cada seção recolhe e expande as linhas dela. O botão de seta antes do rótulo PREMISSAS mostra a
@@ -212,7 +214,8 @@ export function PremissasContent() {
             </li>
             <li>
               Na aba Investimentos, em cima, a Depreciação Base de cada unidade mês a mês (digitada: o maquinário de produção na Matriz e na Filial, o de
-              serviços em Serviços e o patrimônio em Despesas), com a depreciação dos investimentos e a total; embaixo, a lista dos investimentos.
+              serviços em Serviços e o patrimônio em Despesas, cada unidade com o título no amarelo mais forte das linhas de resultado das DREs), com
+              a depreciação dos investimentos e a total; embaixo, a lista dos investimentos.
               Cada uma tem o título e a descrição num card de destaque, com as funções dela à direita (na Depreciação, os valores marcados, “Marcar Todos
               os Meses”, “Reajustar Marcados” e “Replicar Referências”; nos Investimentos, os botões da lista e “Exportar”, que leva a lista em Excel ou PDF).
               {podeEditar
@@ -242,7 +245,7 @@ export function PremissasContent() {
               Na aba Rateios, a última, a base de cada mês (das demais abas) e o percentual de cada destino: Produção pelo m³ produzido (abas Matriz e
               Filial); Projeto pela Liberação de Projetos: Matriz e Filial (aba Indicadores Manuais), como no Fechamento Mensal; Metalurgia e Armadura pelo kg
               de cada linha (o volume × a Metalúrgica (Interno) Unit. ou a Armadura (Interno) Unit.); Acompanhamento pelos Acompanhamentos por Dia das linhas
-              de Serviços (× os dias úteis). Nas chaves com percentuais fixos nas Regras de Rateio do cenário (Configurações / Regras de Rateio), valem eles. Sem base no mês, o
+              de Serviços (× os dias úteis). Nas chaves com uma regra do tipo Fixo vigente no mês nas Regras de Rateio do cenário (Configurações / Regras de Rateio), valem os percentuais dela. Sem base no mês, o
               percentual é zero, e o valor dos grupos daquela chave não entra (o aviso dos meses sem base fica nos Resultados do cenário). A tabela tem
               uma linha por chave, destino e Base ou Percentual, com os filtros e a ordenação nos rótulos das colunas (Chave, Destino, Linha, Und. e
               cada mês), como nas outras tabelas do SIG; as bases e os percentuais são todos calculados pelo SIG, no amarelo claro.
@@ -386,11 +389,22 @@ export function PremissasContent() {
               bruta).
             </li>
             <li>
-              Os cálculos ficam no amarelo claro dos totais das DREs (calculados pelo SIG, não digitados nem importados; também nas outras abas) e não
+              Os títulos das seções (Jornada, Produção e Serviços, Receita Operacional, Custos de Produção — em Serviços, Custos de Serviços —,
+              Despesas Variáveis de Venda e Resultado das Premissas) ficam no amarelo mais forte das linhas de resultado das DREs. Os cálculos ficam no amarelo claro das atribuições das
+              DREs (calculados pelo SIG, não digitados nem importados; também nas outras abas) e não
               se editam: o volume do mês (a demanda × os dias úteis), a Expedição no Mês (a Expedição Diária
               × os dias úteis; sem ela digitada, igual à produção, mas sem frete no mês) e o Volume de Estoque no Mês (a produção menos a expedição), a armadura e a metalurgia do mês (o
               volume × o kg por unidade), a Receita Líquida Média, a conta das comissões (a soma das Receitas Brutas Médias × as Comissões) e, no fim, o
               Resultado das Premissas em R$ (o que a tabela leva para a DRE).
+            </li>
+            <li>
+              Nas tabelas das abas Matriz, Filial e Serviços, o botão de seta antes do rótulo PREMISSAS mostra a tabela até os Totais (só a Jornada
+              e o Resultado das Premissas), as Linhas (também as outras seções, com as linhas de produto e de obra recolhidas: cada uma só com os
+              volumes do mês — o Volume no Mês, as Pistas no Mês, a Expedição no Mês, o Volume de Estoque no Mês, a armadura e a metalurgia do mês e
+              os Acompanhamentos no Mês) ou os Unitários (tudo aberto: também as demandas e as expedições diárias, os kg por unidade, as receitas, os
+              impostos, os custos e as despesas por unidade e os percentuais); o navegador guarda o nível escolhido, e cada tabela (Global e
+              Mercantil) tem o seu botão. A seta de cada seção recolhe e expande a seção; a de cada linha de produto ou de obra, os unitários dela.
+              A caixa de uma seção ou de uma linha marca também as premissas recolhidas.
             </li>
             <li>
               Na aba Centros de Custo, o botão ao lado do nome de cada conta abre as Contas do Balancete: as contas do RM que caem nela (as que têm essa Linha

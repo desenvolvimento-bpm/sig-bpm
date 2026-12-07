@@ -136,8 +136,9 @@ export function PainelDoQuadro({ aba }: { aba: "resultados" | "indicadores" }) {
           <ul>
             <li>O painel mostra sempre a competência mais recente do Quadro de Lotação (a em edição ou a última fechada): o mês dela aparece nos cards, e o ano é o dela.</li>
             <li>
-              A aba Resultados mostra um card padrão por indicador, como no Painel de Bordo de Resultados Empresariais: o nome e, à direita, a conta e o
-              comportamento (o do cadastro dos indicadores); o Atual (o mês da competência) e o Acumulado (os meses do ano com competência até ela), com a
+              A aba Resultados mostra um card padrão por indicador, como no Painel de Bordo de Resultados Empresariais: o nome e, à direita, o botão
+              Metodologia (o ícone “i”: o modal com a conta, o comportamento — o do cadastro dos indicadores — e os valores usados no Atual e no
+              Acumulado, o realizado e o do cenário da Comparação, com a variação); o Atual (o mês da competência) e o Acumulado (os meses do ano com competência até ela), com a
               unidade no rótulo; o gráfico dos meses e do acumulado, à direita.
             </li>
             <li>A aba Indicadores mostra a tabela dos meses do ano, com o acumulado: o Quadro de Lotação do último mês, e a soma dos meses nos demais.</li>

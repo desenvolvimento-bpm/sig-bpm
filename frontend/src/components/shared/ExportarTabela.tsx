@@ -22,8 +22,11 @@ export type ColunaExportavel<T> = Pick<Coluna<T>, "chave" | "rotulo" | "valor" |
 /** As colunas que não vão ao arquivo: as de ações e a das caixas de marcar. */
 const FORA = new Set(["acoes", "marcar"]);
 
-/** A tabela como a tela mostra: as colunas com rótulo e, em cada linha, o texto (e o número, nas de número). */
-function montar<T>(colunas: ColunaExportavel<T>[], linhas: readonly T[]) {
+/**
+ * A tabela como a tela mostra: as colunas com rótulo e, em cada linha, o texto (e o número, nas de número). `chaves`: as das
+ * colunas que vão (o Exportar dos modais soma algumas delas no total).
+ */
+export function montar<T>(colunas: ColunaExportavel<T>[], linhas: readonly T[]) {
   const cs = colunas.filter((c) => c.rotulo.trim() && !FORA.has(c.chave) && (c.valor || c.texto));
   const tipos = cs.map((c) => {
     if (c.tipo !== "numero") return "texto" as const;
@@ -33,6 +36,7 @@ function montar<T>(colunas: ColunaExportavel<T>[], linhas: readonly T[]) {
   });
   return {
     colunas: cs.map((c, i) => ({ rotulo: c.rotulo, tipo: tipos[i] })),
+    chaves: cs.map((c) => c.chave),
     linhas: linhas.map((l) =>
       cs.map((c, i) => {
         const v = c.valor?.(l);
@@ -76,7 +80,8 @@ export function ExportarTabela<T>({
     setGerando(true);
     try {
       const todas = buscarLinhas ? await buscarLinhas() : linhas;
-      const corpo = { titulo, subtitulo: subtitulo ?? null, tela, ...montar(colunas, todas) };
+      const { chaves: _chaves, ...tabela } = montar(colunas, todas);
+      const corpo = { titulo, subtitulo: subtitulo ?? null, tela, ...tabela };
       const r = await api.post<Blob>("/proxy/exportacoes/tabela", corpo, { params: { formato }, responseType: "blob" });
       const url = URL.createObjectURL(r.data);
       const a = document.createElement("a");

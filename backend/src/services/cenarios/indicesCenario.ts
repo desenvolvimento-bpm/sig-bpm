@@ -3,6 +3,7 @@ import type { LinhaEstrutura } from "../dre/apuracaoUnidades.js";
 import { estrutura as estruturaDRE } from "../dre/dreService.js";
 import { linhasDasVisoes, totaisDaDRE } from "./comparativoCenario.js";
 import { UNIDADES } from "./edicaoCenario.js";
+import { siglaNaTela } from "../../lib/siglaNaTela.js";
 import { aplicacaoDosReajustes, fatoresDasContas, GRUPOS_POR_UNIDADE, indicesDaLinha, indicesDosReajustes, type IndicesDaConta, type IndiceDosReajustes } from "./reajustesCenario.js";
 
 /**
@@ -106,7 +107,8 @@ export function montarUniverso(
     for (const u of UNIDADES) {
       if (!visoes.get(u)?.has(l.codigo)) continue;
       alguma = true;
-      const rotulo = `${l.descricao} (${partes.length > 2 ? `${partes[1]}, ` : ""}${l.grupoSigla})`;
+      // A sigla do grupo como a tela a chama (03/12/2026: CP no lugar de CPP).
+      const rotulo = `${l.descricao} (${partes.length > 2 ? `${partes[1]}, ` : ""}${siglaNaTela(l.grupoSigla)})`;
       const comVenda = tipo === "REAJUSTE" && GRUPOS_POR_UNIDADE[l.grupoSigla]?.some((g) => g.unidade === u);
       for (const venda of comVenda ? VENDAS : [null]) {
         celulas.push({
@@ -149,13 +151,14 @@ export async function universoDoCenario(db: Db, cenarioId: string, tipo: TipoDoI
   const [estr, deps, unidades] = await Promise.all([
     est ?? estruturaDRE(),
     db.cenarioDepartamento.findMany({ where: { cenarioId }, include: { unidadeNegocio: { select: { codigo: true } } }, orderBy: [{ ordem: "asc" }, { nome: "asc" }] }),
-    db.cenarioUnidade.findMany({ where: { cenarioId }, include: { unidadeNegocio: { select: { codigo: true } } }, orderBy: [{ ordem: "asc" }, { unidadeNegocio: { codigo: "asc" } }] }),
+    db.cenarioUnidade.findMany({ where: { cenarioId, unidadeNegocioId: { not: null } }, include: { unidadeNegocio: { select: { codigo: true } } }, orderBy: [{ ordem: "asc" }, { unidadeNegocio: { codigo: "asc" } }] }),
   ]);
   return montarUniverso(
     tipo,
     estr,
     deps.map((d) => ({ id: d.id, unidade: d.unidadeNegocio.codigo, nome: d.nome, grupos: d.gruposDRE, ativo: d.ativo })),
-    unidades.map((u) => ({ codigo: u.unidadeNegocio.codigo, nome: u.nome })),
+    // A unidade incluída só no cenário (02/12/2026) fica fora da DRE: sem combinações.
+    unidades.flatMap((u) => (u.unidadeNegocio ? [{ codigo: u.unidadeNegocio.codigo, nome: u.nome }] : [])),
   );
 }
 

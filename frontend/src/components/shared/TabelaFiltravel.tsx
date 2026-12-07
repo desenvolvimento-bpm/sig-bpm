@@ -52,24 +52,39 @@ export function PainelFiltro({ rotulo, tipo, alinhamento, filtrado, ordem, valor
   const [busca, setBusca] = useState("");
   const [valores, setValores] = useState<ValorDoFiltro[]>([]);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  // As chaves marcadas ao abrir e a caixa "Adicionar seleção atual ao filtro" (02/12/2026, pedido do Adão: como no Excel).
+  const [doFiltroAnterior, setDoFiltroAnterior] = useState<Set<string>>(new Set());
+  const [adicionar, setAdicionar] = useState(false);
 
   const termo = busca.trim().toLocaleLowerCase("pt-BR");
   const achados = termo ? valores.filter((v) => v.texto.toLocaleLowerCase("pt-BR").includes(termo)) : valores;
   const mostrados = achados.slice(0, MAXIMO_NA_LISTA);
   const todosMarcados = achados.length > 0 && achados.every((v) => marcados.has(v.chave));
 
+  // As chaves que o OK aplica. Sem pesquisa, as marcadas; com pesquisa, só os achados marcados (como no Excel) ou, com
+  // "Adicionar seleção atual ao filtro", o filtro que já havia fora dos achados mais os achados marcados.
+  const escolhidos = (): string[] => {
+    if (!termo) return valores.filter((v) => marcados.has(v.chave)).map((v) => v.chave);
+    if (!adicionar) return achados.filter((v) => marcados.has(v.chave)).map((v) => v.chave);
+    const nosAchados = new Set(achados.map((v) => v.chave));
+    return valores.filter((v) => (nosAchados.has(v.chave) ? marcados.has(v.chave) : doFiltroAnterior.has(v.chave))).map((v) => v.chave);
+  };
+  const algumEscolhido = aberto && escolhidos().length > 0;
+
   const abrir = (sim: boolean) => {
     if (sim) {
       setBusca("");
       setValores(carregar());
-      setMarcados(new Set(marcadosAoAbrir()));
+      const anteriores = marcadosAoAbrir();
+      setMarcados(new Set(anteriores));
+      setDoFiltroAnterior(new Set(anteriores));
+      setAdicionar(false);
     }
     setAberto(sim);
   };
   const aplicar = () => {
-    // Com pesquisa, valem só os achados marcados (como no Excel).
-    const escolhidos = (termo ? achados : valores).filter((v) => marcados.has(v.chave)).map((v) => v.chave);
-    onAplicar(escolhidos.length === valores.length ? null : escolhidos);
+    const chaves = escolhidos();
+    onAplicar(chaves.length === valores.length ? null : chaves);
     setAberto(false);
   };
   const fechaE = (f: () => void) => () => {
@@ -143,6 +158,12 @@ export function PainelFiltro({ rotulo, tipo, alinhamento, filtrado, ordem, valor
                     />
                     {termo ? "(Selecionar todos os resultados)" : "(Selecionar tudo)"}
                   </label>
+                  {termo ? (
+                    <label className="flex cursor-pointer items-center gap-2 px-2 py-1 hover:bg-gray-50">
+                      <input type="checkbox" checked={adicionar} onChange={(e) => setAdicionar(e.target.checked)} className="size-3.5 accent-black" />
+                      Adicionar seleção atual ao filtro
+                    </label>
+                  ) : null}
                   {mostrados.map((v) => (
                     <label key={v.chave} className="flex cursor-pointer items-center gap-2 px-2 py-1 hover:bg-gray-50">
                       <input
@@ -176,7 +197,7 @@ export function PainelFiltro({ rotulo, tipo, alinhamento, filtrado, ordem, valor
                   <button
                     type="button"
                     onClick={aplicar}
-                    disabled={!(termo ? achados : valores).some((v) => marcados.has(v.chave))}
+                    disabled={!algumEscolhido}
                     className="bg-bpm-primary hover:bg-bpm-primary-hover h-8 rounded-sm px-4 text-sm font-bold text-black disabled:opacity-50"
                   >
                     OK

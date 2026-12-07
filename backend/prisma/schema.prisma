@@ -397,6 +397,9 @@ model Linha {
   resultadosObras         ResultadoObra[]
   rateiosFixos            RegraRateioLinha[]
   itensDosRateios         RateioItem[]
+  /// As linhas nas Regras de Rateio dos cenários analíticos (03/12/2026): os itens do Fixo e os percentuais por linha das chaves.
+  itensDosRateiosDosCenarios CenarioRateioItem[]       @relation("LinhaDoItemDoCenario")
+  rateiosFixosDosCenarios    CenarioRegraRateioLinha[] @relation("LinhaDaRegraDoCenario")
 
   @@unique([tipo, codigo])
   @@index([tipo, ordem])
@@ -425,6 +428,8 @@ model UnidadeNegocio {
   centrosDosCenarios    CenarioCentroCusto[] @relation("UnidadeDoCentroDoCenario")
   departamentosDosCenarios CenarioDepartamento[] @relation("UnidadeDoDepartamentoDoCenario")
   regrasDosCenarios        CenarioRegraRateio[]  @relation("UnidadeDaRegraDoCenario")
+  /// Os itens das Regras de Rateio dos cenários analíticos (03/12/2026).
+  itensDosRateiosDosCenarios CenarioRateioItem[]  @relation("UnidadeDoItemDoCenario")
   /// LISTA: as linhas da unidade (cadastro Linhas).
   linhas         Linha[]
   /// LISTA: linhas da DRE que se aplicam a esta unidade.
@@ -2436,6 +2441,8 @@ model Cenario {
   departamentos  CenarioDepartamento[]
   redistribuicoes CenarioRedistribuicao[]
   regrasRateio   CenarioRegraRateio[]
+  /// As Regras de Rateio do analítico (03/12/2026, Etapa 3 da reformulação dos rateios): a cópia da aba dos Cadastros Gerais.
+  rateios        CenarioRateio[]
   beneficiosPadrao CenarioBeneficioPadrao[]
   /// As importações de sistemas externos (30/11/2026: o Importar Resultados da Ferramenta de Planejamento).
   importacoesExternas CenarioImportacaoExterna[]
@@ -2641,19 +2648,21 @@ model CenarioLotacao {
 
 /// As unidades de um cenário analítico (20/11/2026, Cadastros por cenário, etapa 1): a cópia editável do cadastro Unidades
 /// (Cadastros Gerais / Contábil), tirada na criação do cenário (a revisão copia a do cenário de origem). O nome, a ordem e a
-/// situação valem só no cenário; as unidades não se incluem nem se excluem, como no cadastro.
+/// situação valem só no cenário. Desde 02/12/2026 (pedido do Adão: o botão Nova Unidade), a unidade incluída só no cenário tem
+/// `unidadeNegocioId` nulo: sem código, fora da DRE e das listas dos outros cadastros do cenário (que usam a unidade dos Cadastros
+/// Gerais), e só ela se exclui.
 model CenarioUnidade {
   id               String   @id @default(uuid())
   cenarioId        String   @map("cenario_id")
-  unidadeNegocioId String   @map("unidade_negocio_id")
+  unidadeNegocioId String?  @map("unidade_negocio_id")
   nome             String
   ordem            Int      @default(0)
   ativo            Boolean  @default(true)
   criadoEm         DateTime @default(now()) @map("criado_em")
   atualizadoEm     DateTime @updatedAt @map("atualizado_em")
 
-  cenario        Cenario        @relation(fields: [cenarioId], references: [id], onDelete: Cascade)
-  unidadeNegocio UnidadeNegocio @relation(fields: [unidadeNegocioId], references: [id], onDelete: Cascade)
+  cenario        Cenario         @relation(fields: [cenarioId], references: [id], onDelete: Cascade)
+  unidadeNegocio UnidadeNegocio? @relation(fields: [unidadeNegocioId], references: [id], onDelete: Cascade)
 
   @@unique([cenarioId, unidadeNegocioId])
   @@map("cenarios_unidades")
@@ -2678,6 +2687,9 @@ model CenarioCentroCusto {
   atribuicaoSigla   String?          @map("atribuicao_sigla")
   balde             BaldeAlocacao?   @map("balde")
   unidadeNegocioId  String?          @map("unidade_negocio_id")
+  /// A Regra de Rateio do centro no cenário (03/12/2026, pedido do Adão: Etapa 3 da reformulação dos rateios): uma das regras
+  /// da cópia do cenário; o balde do centro é o dela (copiado ao gravar o centro ou a regra).
+  cenarioRateioId   String?          @map("cenario_rateio_id")
   ordem             Int              @default(0)
   ativo             Boolean          @default(true)
   criadoEm          DateTime         @default(now()) @map("criado_em")
@@ -2686,11 +2698,13 @@ model CenarioCentroCusto {
   cenario        Cenario          @relation(fields: [cenarioId], references: [id], onDelete: Cascade)
   origem         CentroCusto?     @relation("CentroDoCenario", fields: [origemId], references: [id], onDelete: SetNull)
   unidadeNegocio UnidadeNegocio?  @relation("UnidadeDoCentroDoCenario", fields: [unidadeNegocioId], references: [id])
+  rateio         CenarioRateio?   @relation(fields: [cenarioRateioId], references: [id], onDelete: SetNull)
   linhasDoQuadro CenarioLotacao[]
   destinosDasRedistribuicoes CenarioRedistribuicaoDestino[]
 
   @@unique([cenarioId, codigoRM])
   @@index([cenarioId])
+  @@index([cenarioRateioId])
   @@map("cenarios_centros_custo")
 }
 
@@ -2763,13 +2777,93 @@ model CenarioRegraRateio {
   ordem            Int           @default(0)
   criadoEm         DateTime      @default(now()) @map("criado_em")
   atualizadoEm     DateTime      @updatedAt @map("atualizado_em")
+  /// A Regra de Rateio da chave no cenário (03/12/2026, Etapa 3 da reformulação dos rateios) de que esta linha é item, como
+  /// RegraRateio.rateioId nos Cadastros Gerais.
+  cenarioRateioId  String?       @map("cenario_rateio_id")
 
   cenario        Cenario        @relation(fields: [cenarioId], references: [id], onDelete: Cascade)
   origem         RegraRateio?   @relation("RegraDoCenario", fields: [origemId], references: [id], onDelete: SetNull)
   unidadeDestino UnidadeNegocio @relation("UnidadeDaRegraDoCenario", fields: [unidadeDestinoId], references: [id])
+  cenarioRateio  CenarioRateio? @relation(fields: [cenarioRateioId], references: [id], onDelete: Cascade)
+  /// Os percentuais por linha do Fixo (03/12/2026), como regras_rateio_linhas.
+  linhas         CenarioRegraRateioLinha[]
 
   @@index([cenarioId])
+  @@index([cenarioRateioId])
   @@map("cenarios_regras_rateio")
+}
+
+/// Os percentuais por linha de uma regra fixa da chave num cenário analítico (03/12/2026, pedido do Adão: Etapa 3 da reformulação
+/// dos rateios), como regras_rateio_linhas nos Cadastros Gerais: a fração da parte do destino que vai a cada linha (0 a 1). O
+/// cálculo do cenário não os usa; o modal da regra os mostra e grava.
+model CenarioRegraRateioLinha {
+  id                   String  @id @default(uuid())
+  cenarioRegraRateioId String  @map("cenario_regra_rateio_id")
+  linhaId              String  @map("linha_id")
+  percentual           Decimal
+
+  regra CenarioRegraRateio @relation(fields: [cenarioRegraRateioId], references: [id], onDelete: Cascade)
+  linha Linha              @relation("LinhaDaRegraDoCenario", fields: [linhaId], references: [id], onDelete: Restrict)
+
+  @@unique([cenarioRegraRateioId, linhaId])
+  @@index([linhaId])
+  @@map("cenarios_regras_rateio_linhas")
+}
+
+/// As Regras de Rateio de um cenário analítico (03/12/2026, pedido do Adão: Etapa 3 da reformulação dos rateios): a cópia da aba
+/// Regras de Rateio dos Cadastros Gerais (só o escopo GERAL: o cenário não tem tarefas nem documentos), com o Rótulo (`nome`,
+/// único no cenário), o Tipo, a vigência e os itens. As regras das cinco chaves guardam os itens em cenarios_regras_rateio (o
+/// cálculo do cenário lê só delas, como antes); as demais, em cenarios_rateios_itens. Os centros do cenário apontam a regra
+/// deles, e o balde do centro é o da regra. `origemId`: a regra dos Cadastros Gerais de que veio (nula na incluída só no cenário).
+model CenarioRateio {
+  id             String           @id @default(uuid())
+  cenarioId      String           @map("cenario_id")
+  origemId       String?          @map("origem_id")
+  /// O Rótulo.
+  nome           String
+  tipo           TipoRateio       @default(PARAMETRICO)
+  resultado      ResultadoRateio?
+  chave          BaldeAlocacao?
+  balde          BaldeAlocacao?
+  vigenciaInicio DateTime         @map("vigencia_inicio")
+  vigenciaFim    DateTime?        @map("vigencia_fim")
+  ativo          Boolean          @default(true)
+  ordem          Int              @default(0)
+  criadoEm       DateTime         @default(now()) @map("criado_em")
+  atualizadoEm   DateTime         @updatedAt @map("atualizado_em")
+
+  cenario Cenario              @relation(fields: [cenarioId], references: [id], onDelete: Cascade)
+  origem  Rateio?              @relation("RateioDoCenario", fields: [origemId], references: [id], onDelete: SetNull)
+  itens   CenarioRateioItem[]
+  regras  CenarioRegraRateio[]
+  centros CenarioCentroCusto[]
+
+  @@unique([cenarioId, nome])
+  @@index([cenarioId])
+  @@map("cenarios_rateios")
+}
+
+/// Os itens de uma Regra de Rateio sem chave de um cenário analítico (03/12/2026), como rateios_itens: Paramétrico, a unidade, a
+/// chave e o destino; Fixo, a unidade com o percentual dela e as linhas dela com o percentual de cada uma (as unidades e as
+/// linhas são as dos Cadastros Gerais).
+model CenarioRateioItem {
+  id               String         @id @default(uuid())
+  cenarioRateioId  String         @map("cenario_rateio_id")
+  unidadeNegocioId String         @map("unidade_negocio_id")
+  chave            BaldeAlocacao?
+  origemDoVolume   String?        @map("origem_do_volume")
+  linhaId          String?        @map("linha_id")
+  /// DECIMAL (0 a 1): o da unidade, ou o da linha dentro da unidade.
+  percentual       Decimal?
+  ordem            Int            @default(0)
+
+  cenarioRateio  CenarioRateio  @relation(fields: [cenarioRateioId], references: [id], onDelete: Cascade)
+  unidadeNegocio UnidadeNegocio @relation("UnidadeDoItemDoCenario", fields: [unidadeNegocioId], references: [id], onDelete: Restrict)
+  linha          Linha?         @relation("LinhaDoItemDoCenario", fields: [linhaId], references: [id], onDelete: Restrict)
+
+  @@index([cenarioRateioId])
+  @@index([linhaId])
+  @@map("cenarios_rateios_itens")
 }
 
 /// A cópia de uma Redistribuição de Gastos num cenário analítico (20/11/2026, Cadastros por cenário, etapa 2): a aba
@@ -2985,6 +3079,8 @@ model Rateio {
   regras  RegraRateio[]
   centros CentroCusto[]
   contas  ContaResultado[]
+  /// As cópias da regra nos cenários analíticos (03/12/2026).
+  copiasNosCenarios CenarioRateio[] @relation("RateioDoCenario")
 
   @@unique([escopo, nome])
   @@index([chave])

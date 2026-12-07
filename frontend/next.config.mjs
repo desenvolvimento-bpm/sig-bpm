@@ -9,8 +9,8 @@ const nextConfig = {
   // Acesso pela rede local (11/10/2026): no modo de desenvolvimento, o Next bloqueia os arquivos da tela para quem
   // não entra por localhost — a tela de login abre, mas não funciona. Liberados os endereços das redes internas.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.16.*.*"],
-  // A pasta da compilação: a .next de sempre, ou outra para a base teste Pré-Contestações (16/11/2026, o
-  // scripts/teste.mjs passa NEXT_DIST_DIR=.next-pre-contestacoes), que convive com a do teste.
+  // A pasta da compilação: a .next de sempre, ou outra para as outras bases teste (o scripts/teste.mjs passa
+  // NEXT_DIST_DIR=.next-pre-contestacoes, 16/11/2026, ou .next-servicos-agrupados, 01/12/2026), que convivem com a do teste.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   reactCompiler: true,
   cacheComponents: true,

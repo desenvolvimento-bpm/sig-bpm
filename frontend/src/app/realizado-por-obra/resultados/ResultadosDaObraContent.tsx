@@ -1,9 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { TabelaResultados } from "@/app/relatorios/resultados/ResultadosContent";
+import { linhaComUnitario, TabelaResultados } from "@/app/relatorios/resultados/ResultadosContent";
 import { formato, mensagemDeErro, type LinhaResultado } from "@/app/relatorios/services/relatoriosService";
 import { Abas } from "@/components/shared/Abas";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
@@ -14,6 +14,8 @@ import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { MemoriaDoRateio, temMemoria } from "../components/MemoriaDoRateio";
 import { AVISO, Carregando, Erro, MENSAGEM, SeletorVenda } from "../components/SeletorVenda";
 import { realizadoObraService, rotuloDaVersao, type AbaDaObra, type ResultadosDaObra } from "../services/realizadoObraService";
+import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
+import { agrupaNaVisao, agruparResultados } from "@/lib/custosDeServicosAgrupados";
 
 /** O nome da aba de uma linha: o da linha (com a unidade entre parênteses só quando duas abas têm o mesmo nome). */
 export const nomeDaAba = (a: AbaDaObra, abas: AbaDaObra[]) => (a.nomeUnidade && abas.some((b) => b !== a && b.nome === a.nome) ? `${a.nome} (${a.nomeUnidade})` : a.nome);
@@ -108,6 +110,12 @@ export function ResultadosDaObraContent() {
   const [escolhida, setAba] = useAbaLembrada("aba", "consolidado");
   const aba = dados?.abas.find((a) => a.chave === escolhida) ?? dados?.abas[0];
   const comVendido = !!aba?.dados.comparado;
+  // O Exportar com o CS e as receitas de serviços agrupados, como a tabela (03/12/2026, pedido do Adão: lib/custosDeServicosAgrupados).
+  const linhasDoExportar = useMemo(() => {
+    if (!aba) return [];
+    const doArquivo = agrupaNaVisao({ consolidado: true }) ? agruparResultados(aba.dados) : aba.dados;
+    return doArquivo.linhas.filter((l) => l.tipo !== "SECAO");
+  }, [aba]);
   return (
     <div className="space-y-6">
       <CabecalhoDaTela
@@ -118,13 +126,14 @@ export function ResultadosDaObraContent() {
             <ExportarTabela
               titulo={`Realizado por Obra · ${dados.obra.codigo} · ${nomeDaAba(aba, dados.abas)}`}
               colunas={colunasDa(aba, dados.versao, comVendido)}
-              linhas={aba.dados.linhas.filter((l) => l.tipo !== "SECAO")}
+              linhas={linhasDoExportar}
             />
           ) : null
         }
         comoExportar="Aqui, a tabela é a da aba aberta (o Consolidado ou a linha)."
         sobre={
           <>
+            <NotaCustosDeServicosAgrupados />
             <p>
               A DRE da venda escolhida na lista Venda, da receita à Margem de Contribuição, mês a mês nas competências fechadas, com o total realizado e o
               vendido da versão escolhida. O Consolidado junta todas as linhas da obra; cada linha (Estrutura, Alveolares, Montagem…) tem a sua aba.
@@ -204,6 +213,14 @@ export function ResultadosDaObraContent() {
               Depois dos meses, o Realizado (a soma dos meses), o Vendido e as variações: a Diferença (o realizado menos o vendido), o Atingimento (o realizado
               sobre o vendido menos 100%, com o sinal: +6,5% é 106,5% do vendido) e a Eficiência (o % realizado menos o % vendido, em pontos percentuais).
             </li>
+            <li>
+              O valor por m³ (R$/m³) aparece só nas abas das linhas Estrutura, Alveolares, Estacas e Montagem: no último mês, no Realizado e no Vendido. O
+              Consolidado e as demais linhas ficam sem ele.
+            </li>
+            <li>
+              Os totais (Receita Operacional Bruta, Custos de Produção, Despesas Variáveis de Venda…) ficam em amarelo, as atribuições num amarelo mais
+              claro e as linhas de resultado (ROL, CPV, MB e MC) num amarelo mais forte, mais claro que o dos rótulos.
+            </li>
           </ul>
         }
       />
@@ -229,6 +246,8 @@ export function ResultadosDaObraContent() {
             visao={{ consolidado: true }}
             nomeVisao={`${dados.obra.codigo} · ${nomeDaAba(aba, dados.abas)}`}
             rotulosDoTotal={{ realizado: "REALIZADO", comparado: `VENDIDO ${rotuloDaVersao(dados.versao)}` }}
+            // O R$/m³ (02/12/2026, pedido do Adão): só nas abas das linhas Estrutura, Alveolares, Estacas e Montagem; no Consolidado, não.
+            semUnitario={!linhaComUnitario(aba.codigo)}
             recolheTodosOsMeses
             consultaDaVenda={{
               visao: (i) => (dados.centros[i] ? { obra: dados.centros[i]! } : null),

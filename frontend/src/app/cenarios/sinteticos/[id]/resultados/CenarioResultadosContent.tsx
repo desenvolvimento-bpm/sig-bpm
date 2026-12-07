@@ -17,7 +17,6 @@ import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { plural } from "@/lib/texto";
 
 import { TabelaResultados } from "@/app/relatorios/resultados/ResultadosContent";
-import { ExportarCustosOperacionais, TabelaCustosOperacionais } from "@/app/relatorios/resultados/CustosOperacionais";
 import { InfoAgrupamento } from "@/app/competencias/[anoMes]/dre/components/InfoAgrupamento";
 import { CampoBusca } from "@/components/shared/Filtros";
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
@@ -32,6 +31,7 @@ import { botaoPrimario } from "../../../components/CenarioDialog";
 import { useTipoDoCenario } from "../../../components/tipoDoCenario";
 import { IndicadoresDoCenario } from "../indicadores/CenarioIndicadoresContent";
 import { ehAConta } from "@/lib/contasDaDRE";
+import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
 
 /** As visões da DRE do cenário: as de Resultados Empresariais, sem os centros de custo. */
 const VISOES = [
@@ -90,41 +90,6 @@ function Visao({ id, visao, nome, analitico }: { id: string; visao: number; nome
   );
 }
 
-/** Os Custos Operacionais do cenário (26/11/2026): a tabela e o Exportar da aba. */
-const useCustosOperacionais = (id: string) => useQuery({ queryKey: ["cenarios", id, "resultados", "custos_operacionais"], queryFn: () => cenariosService.custosOperacionais(id) });
-
-/**
- * A aba Custos Operacionais dos Resultados de um cenário (26/11/2026, pedido do Adão; sintéticos e analíticos), como a de Resultados
- * Empresariais: os custos de produção (Matriz e Filial) e de serviços em R$/dia (÷ 20 dias por mês) e em R$/m³ (÷ a Demanda do
- * cenário), com a média de cada trimestre e a Média Mensal e, com um cenário comparado, a Diferença e o Atingimento contra a dele.
- */
-function VisaoCustosOperacionais({ id, analitico }: { id: string; analitico: boolean }) {
-  const consulta = useCustosOperacionais(id);
-  if (consulta.isError) {
-    return (
-      <div className="rounded-sm border border-red-200 bg-red-50 p-4">
-        <p className="text-sm text-red-700">{mensagemDeErro(consulta.error, "Erro ao carregar os custos operacionais do cenário.")}</p>
-      </div>
-    );
-  }
-  if (consulta.isPending) return <Carregando />;
-  if (!consulta.data.mesesDaMedia.length) {
-    return (
-      <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">
-        {analitico
-          ? "O cenário ainda não tem a DRE de Matriz, Filial e Serviços: ela é calculada a partir das premissas do cenário."
-          : "O cenário não tem a DRE de Matriz, Filial e Serviços. Importe um arquivo com as abas delas em Configurações / Referência."}
-      </p>
-    );
-  }
-  return <TabelaCustosOperacionais dados={consulta.data} titulo="Resultados · Custos Operacionais" />;
-}
-
-/** O Exportar da aba Custos Operacionais, com os dados da tela. */
-function ExportarCustosDoCenario({ id, nome }: { id: string; nome: string }) {
-  const { data } = useCustosOperacionais(id);
-  return <ExportarCustosOperacionais dados={data} titulo={`${nome} · Custos Operacionais`} />;
-}
 
 /**
  * A aba Centros de Custo dos Resultados de um cenário analítico (19/11/2026, pedido do Adão: como a de Resultados
@@ -188,12 +153,6 @@ function VisaoCentros({ id, escolhido, onEscolher }: { id: string; escolhido: st
                 Referência (Configurações / Referência): esta aba fica sem o comparativo.
               </p>
             ) : null}
-            {/* Com a DRE calculada com os reajustes (22/11/2026, pedido do Adão), os valores do centro com eles, como o Consolidado. */}
-            {centro.data.reajustado ? (
-              <p className="rounded-sm border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600">
-                Valores com os reajustes da DRE (Aplicar ao Recalcular), como o Consolidado. A aba Centros de Custo das Premissas mostra os valores sem eles.
-              </p>
-            ) : null}
             <TabelaResultados
               key={grupo ?? ""}
               dados={centro.data}
@@ -235,14 +194,10 @@ function VisaoDepartamentos({ id }: { id: string }) {
   }
   return (
     <div className="space-y-3">
+      {/* No destaque padrão (02/12/2026, pedido do Adão), com a borda esquerda amarelo-ouro. */}
       {consulta.data.comparadoSemCentros ? (
-        <p className="rounded-sm border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600">
+        <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
           O cenário comparado, {consulta.data.comparadoSemCentros.nome}, é sintético e não tem centros de custo: as linhas dos centros ficam sem o comparativo.
-        </p>
-      ) : null}
-      {consulta.data.reajustado ? (
-        <p className="rounded-sm border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600">
-          Valores dos centros com os reajustes da DRE (Aplicar ao Recalcular), como o Consolidado.
         </p>
       ) : null}
       <TabelaResultados
@@ -288,11 +243,9 @@ export function CenarioResultadosContent() {
   const leCentrosDosResultados = analitico && hasPermission(t.perm("resultados", "ler", "centros"));
   // A aba Departamentos dos analíticos (23/11/2026, pedido do Adão), antes de Centros de Custo, com a permissão dela.
   const leDepartamentos = analitico && hasPermission(t.perm("resultados", "ler", "departamentos"));
-  // A aba Custos Operacionais (26/11/2026, pedido do Adão), logo depois das unidades, nos sintéticos e nos analíticos.
-  const leCustos = hasPermission(t.perm("resultados", "ler", "custos_operacionais"));
+  // A aba Custos Operacionais (26/11/2026) saiu daqui em 02/12/2026 (pedido do Adão): está no Painel de Bordo, depois de Indicadores.
   const abas = [
     ...visoes.map((v) => ({ chave: v.chave, rotulo: v.nome })),
-    ...(leCustos ? [{ chave: "custos_operacionais", rotulo: "Custos Operacionais" }] : []),
     ...(leDepartamentos ? [{ chave: "departamentos", rotulo: "Departamentos" }] : []),
     ...(leCentrosDosResultados ? [{ chave: "centros", rotulo: "Centros de Custo" }] : []),
     ...(leManuais ? [{ chave: "manuais", rotulo: "Indicadores Manuais" }] : []),
@@ -301,7 +254,6 @@ export function CenarioResultadosContent() {
   const naManuais = visao === "manuais";
   const nosCentros = visao === "centros";
   const nosDepartamentos = visao === "departamentos";
-  const nosCustos = visao === "custos_operacionais";
   const daVisao = VISOES.find((v) => v.chave === visao);
   const podeEditar = !analitico && !!daVisao && hasPermission(t.perm("resultados", "editar", daVisao.aba)) && !!cenario.data && !travado;
   const nome = daVisao?.nome ?? "";
@@ -336,10 +288,7 @@ export function CenarioResultadosContent() {
         acoes={
           <div className="flex flex-wrap items-center gap-2">
             {podeRecalcular && cenario.data ? <ControlesDoRecalculo cenario={cenario.data} /> : null}
-            {/* Na aba Custos Operacionais (26/11/2026), o Exportar leva a tabela dela. */}
-            {nosCustos ? (
-              <ExportarCustosDoCenario id={id} nome={cenario.data?.nome ?? "Cenário"} />
-            ) : opcoesExportar.length ? <ExportarRelatorio
+            {opcoesExportar.length ? <ExportarRelatorio
                 endereco={`/proxy/cenarios/${id}/exportar`}
                 opcoes={opcoesExportar}
                 padrao={`${cenario.data?.nome ?? "Cenário"} - Resultados`}
@@ -349,7 +298,7 @@ export function CenarioResultadosContent() {
         }
         comoUsar={
           <ul>
-            <li>Troque de cenário no nome dele, na barra do topo; ao lado, o Painel de Bordo, com a aba Indicadores.</li>
+            <li>Troque de cenário no nome dele, na barra do topo; ao lado, o Painel de Bordo, com as abas Indicadores e Custos Operacionais.</li>
             {analitico ? <li>No cenário analítico, a DRE é calculada a partir das premissas e não se edita aqui: os valores mudam com as premissas.</li> : null}
             {analitico ? (
               <li>
@@ -359,18 +308,8 @@ export function CenarioResultadosContent() {
               </li>
             ) : null}
             <li>
-              Escolha a visão nas abas: Consolidado ou cada unidade e, depois delas, Custos Operacionais{analitico ? ", Departamentos e Centros de Custo" : " e Indicadores Manuais"} (as que o seu perfil lê).
-            </li>
-            <li>
-              Na aba Custos Operacionais, como em Resultados Empresariais: os custos de produção (Matriz e Filial) e de serviços do cenário, um por
-              linha — em R$/dia, a soma do custo nos meses ÷ 20 dias por mês (o trimestre, ÷ 60); em R$/m³, a soma do custo ÷ a soma da Produção do
-              Pré-Fabricado (nos de produção) ou da Montagem do Pré-Fabricado (nos de montagem) dos mesmos meses, a Demanda do cenário. As colunas
-              trazem a média de cada trimestre e a Média Mensal dos 12 meses (passe o mouse no rótulo para ver os meses). Com um cenário comparado,
-              a Diferença (a Média Mensal menos a do comparado) e o Atingimento (a Média Mensal ÷ a do comparado − 100%, com o sinal), contra a
-              Média Mensal dos 12 meses dele; passe o mouse nelas para ver a Média Mensal do comparado. Os Outros Gastos Gerais Variáveis são os
-              Gastos Gerais Variáveis sem as Madeiras e Madeirites, que têm linha própria na Matriz e na Montagem. Em Serviços, a mão de obra e os
-              gastos gerais diretos e indiretos somam a Montagem e a Complementar; os materiais aplicados, as madeiras, os outros gastos gerais
-              variáveis e a depreciação são só os da Montagem. Nesta aba, o “Exportar” baixa a tabela em Excel ou PDF.
+              Escolha a visão nas abas: Consolidado ou cada unidade e, depois delas, {analitico ? "Departamentos e Centros de Custo" : "Indicadores Manuais"} (as que o seu perfil lê). Os
+              Custos Operacionais ficam no Painel de Bordo (aba Custos Operacionais).
             </li>
             {analitico ? (
               <li>
@@ -385,7 +324,7 @@ export function CenarioResultadosContent() {
                 ao Recalcular), com eles. As Despesas Variáveis de Venda, sem centros, e do Lucro Operacional em diante, as linhas são as do Consolidado.
                 Com um cenário comparado analítico, o comparativo abre do mesmo jeito, cada grupo dele no grupo deste com os mesmos centros de custo
                 (pelo Código RM, mesmo com outro nome); um sintético não tem centros de custo, e as linhas dos grupos ficam sem o comparativo, com o
-                aviso.
+                aviso em destaque.
               </li>
             ) : null}
             {analitico ? (
@@ -399,7 +338,7 @@ export function CenarioResultadosContent() {
                 departamentos ou os que têm algum centro de custo seu, qualquer que seja o Acesso às Informações do cenário. Com um cenário comparado
                 analítico, o grupo traz também o comparativo, como nas unidades: o total do grupo com os mesmos centros de custo no comparado (pelo
                 Código RM, mesmo com outro nome; o % sobre o Consolidado dele), a Diferença, o Atingimento e a Eficiência. Um comparado sintético não tem centros de custo: no lugar dele, a
-                coluna do comparado (com o rótulo da marcação dele, ou Comparado Total, e o exercício dele) traz a Média de Referência de cada conta do grupo (a média do realizado
+                coluna do comparado (com o rótulo Ritmo Realizado e o exercício da referência, como RITMO REALIZADO/26) traz a Média de Referência de cada conta do grupo (a média do realizado
                 carregada em Configurações / Referência) × 12 — parado sobre o rótulo, a dica diz isso —, sem o % (a referência não tem as bases do Consolidado; a Eficiência fica com o traço). Sem a Média de
                 Referência no cenário, a aba fica sem o comparativo, com o aviso.
               </li>
@@ -458,7 +397,7 @@ export function CenarioResultadosContent() {
             </li>
             <li>
               Com um cenário comparado (Configurações / {analitico ? "Comparativo e Reajustes" : "Comparativo"}), depois do total do exercício vêm, em preto e cinza, o total do cenário comparado (valor, % e
-              R$/m³; no Consolidado e nos Centros de Custo, sem o R$/m³) e, no amarelo, a Diferença (o cenário menos o comparado), o Atingimento (o cenário sobre o comparado menos 100%, com o sinal: 106,5% aparece como +6,5%, e 92,5%,
+              R$/m³; no Consolidado, em Departamentos e em Centros de Custo, sem o R$/m³) e, no amarelo, a Diferença (o cenário menos o comparado), o Atingimento (o cenário sobre o comparado menos 100%, com o sinal: 106,5% aparece como +6,5%, e 92,5%,
               como -7,5%) e a Eficiência (a diferença dos %, em pontos percentuais), como o orçado em Resultados Empresariais — sem o mês vigente, porque o cenário se olha nos 12 meses. O
               rótulo da coluna do comparado é o da marcação dele, com o exercício dele (ORÇADO TOTAL/26, FORECAST TOTAL/26, ANTERIOR TOTAL/25,
               VENDIDO TOTAL/26); sem marcação, COMPARADO TOTAL/26. O “Exportar” (Excel e PDF) leva o comparado e as três variações: no Excel, nas
@@ -466,12 +405,19 @@ export function CenarioResultadosContent() {
             </li>
             <li>No menu de níveis (a seta antes do título da tabela), escolha Totais, Atribuições ou Contas (Produção e Serviços, os volumes, aparece em todos: recolhido em Totais e Atribuições, aberto em Contas); a seta de cada total ou atribuição (e a de Produção e Serviços) abre e fecha só aquele grupo.</li>
             <li>O botão de seta ao lado do menu de níveis recolhe (seta para a esquerda) ou expande (seta para a direita) os meses — todos, dezembro também, deixando a descrição e os totais, que se esticam e enchem a tela; a escolha fica guardada neste navegador.</li>
-            <li>A tabela rola para os lados: a descrição e os rótulos ficam presos, e a barra de rolagem fica no pé da janela, sempre à vista. Nas unidades, o total do exercício traz também o valor por m³ (os meses, não); no Consolidado e na aba Centros de Custo, não há o R$/m³.</li>
+            <li>A tabela rola para os lados: a descrição e os rótulos ficam presos, e a barra de rolagem fica no pé da janela, sempre à vista. Nas unidades, o total do exercício traz também o valor por m³ (os meses, não); no Consolidado e nas abas Departamentos e Centros de Custo, não há o R$/m³.</li>
+            <li>
+              As linhas da DRE seguem uma escala de amarelo até o dos rótulos: as contas em branco; as atribuições num amarelo claro; os totais (PS, ROB,
+              IRB, CP, CS (CSM e CSC onde aparecem separados), DVV, DL, DT, DC, DA, DML, RFC, RFNC, DFC e DFNC) um tom acima; e as linhas de resultado (ROL, CPV, MB, MC, DFO,
+              EBITDA, EBIT, NOPAT, RF, DF e RL) num amarelo mais forte, mais claro que o dos rótulos. As colunas do comparado seguem a mesma escala em
+              cinza. O Exportar leva as mesmas cores.
+            </li>
             {podeEditar ? (
               <>
                 <li>Edição (para quem edita a aba): nas abas Matriz, Filial, Serviços, Despesas, Extra-Operacional, RN e Leben, só os valores mensais das contas se editam; os totais, os percentuais e os valores por m³ são calculados. O Consolidado soma as unidades e não se edita.</li>
                 <li>Para reajustar vários valores: marque as contas (a caixa de um total ou de uma atribuição marca as contas dele) e os meses (a caixa no rótulo de cada mês, ou “Marcar Todos os Meses”). Os valores marcados ficam contornados. Clique numa linha (ou em “Reajustar Marcados”) e informe o reajuste, percentual ou absoluto: ele vale para todos os marcados. Ao rolar a tela, o destaque com os valores marcados e os botões continua à vista, flutuando sobre a tabela, um pouco abaixo dos rótulos presos.</li>
                 <li>Para editar um valor: clique nele. O modal mostra o valor atual, o reajuste (percentual ou absoluto) e o valor recalculado, que também se digita direto. A chave “Replicar aos meses posteriores” copia o valor recalculado aos meses seguintes. Essa edição não olha as caixas marcadas.</li>
+                <li>Na aba Serviços, as contas do CUSTOS DE SERVIÇOS (CS) e as receitas de serviços (Receita Bruta e Receita Líquida de Serviços) se editam como as outras linhas, e o valor vai às contas de origem (o CSM e o CSC; as receitas de montagem e complementar): o reajuste percentual, o mesmo em cada uma; o valor digitado e o reajuste absoluto, divididos na proporção dos valores delas no mês (com as duas em zero, na do total do exercício; com ele também em zero, tudo no CSM ou na receita de montagem). A caixa de uma linha ou de um total do CS marca as contas de origem dele.</li>
                 <li>Cada gravação recalcula os totais da unidade e o Consolidado e fica no histórico (tela Reajustes, na barra do topo). “Limpar Seleção” desmarca as contas e os meses. Com os meses anteriores recolhidos, os meses marcados e escondidos continuam marcados (a barra mostra quantos). Nome, descrição, visualização e a referência (arquivo ou resultado realizado) ficam na tela Configurações, na barra do topo.</li>
               </>
             ) : null}
@@ -479,10 +425,10 @@ export function CenarioResultadosContent() {
         }
         sobre={
           <>
+            <NotaCustosDeServicosAgrupados />
             <p>
               A DRE do cenário mês a mês no exercício, como as abas de Resultados Empresariais{analitico ? " (nos analíticos, também a dos grupos de centros de custo)" : " (sem os centros de custo)"}: o valor e a participação (%)
-              de cada mês e o total do exercício, com o valor unitário (R$/m³) no total das unidades (no Consolidado e nos centros de custo, sem ele); na aba Custos Operacionais, os custos de
-              produção e de serviços por dia de trabalho (20 dias por mês) ou por m³, por trimestre e na Média Mensal. Os valores são os digitados na ferramenta ou os da
+              de cada mês e o total do exercício, com o valor unitário (R$/m³) no total das unidades (no Consolidado, em Departamentos e nos centros de custo, sem ele). Os valores são os digitados na ferramenta ou os da
               referência do cenário (um arquivo importado, ligado às linhas da Estrutura da DRE pela descrição, ou o resultado realizado); os totais são
               calculados pela Estrutura da DRE, e o Consolidado soma as unidades.
             </p>
@@ -516,8 +462,6 @@ export function CenarioResultadosContent() {
       {analitico ? <AvisoRateiosSemBase id={id} /> : null}
       {naManuais ? (
         <IndicadoresDoCenario id={id} aba="manuais" tipo={tipoGrafico} comRotulos={comRotulos} />
-      ) : nosCustos ? (
-        <VisaoCustosOperacionais id={id} analitico={analitico} />
       ) : nosDepartamentos ? (
         <VisaoDepartamentos id={id} />
       ) : nosCentros ? (

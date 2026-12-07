@@ -21,7 +21,9 @@ import {
 
 /** Os três níveis: totais, atribuições e contas. */
 export type Nivel = 1 | 2 | 3;
-export const NIVEIS: Array<{ nivel: Nivel; rotulo: string; dica: string }> = [
+/** Um nível no botão de níveis: o nome e a explicação abaixo dele. */
+export type OpcaoDeNivel = { nivel: Nivel; rotulo: string; dica: string };
+export const NIVEIS: OpcaoDeNivel[] = [
   { nivel: 1, rotulo: "Totais", dica: "Só os totais" },
   { nivel: 2, rotulo: "Atribuições", dica: "Os totais e as atribuições" },
   { nivel: 3, rotulo: "Contas", dica: "Todas as contas" },
@@ -136,18 +138,57 @@ export const LINHAS_DE_RESULTADO = new Set([
   "RL.RESULTADO_LIQUIDO_RL",
 ]);
 /**
- * O fundo da linha: os totais em yellow-100 e as linhas de resultado um tom acima (yellow-200), mais claras que os
- * rótulos (amarelo-ouro); as contas em branco (22/10/2026: um tom mais fortes; antes, yellow-50 e yellow-100).
+ * O destaque de cada linha nas tabelas da DRE (02/12/2026, pedido do Adão): as linhas de resultado (LINHAS_DE_RESULTADO), os totais dos
+ * grupos (o nível 0 da estrutura: PS, ROB, IRB, CPP, CSM, CSC, DVV, DL, DT, DC, DA, DML, RFC, RFNC, DFC e DFNC), as atribuições (os
+ * demais totais, no nível 1) e as contas.
  */
-export const fundoDaLinha = (l: { codigo: string; tipo: string }) => (LINHAS_DE_RESULTADO.has(l.codigo) ? "bg-yellow-200" : l.tipo !== "ITEM" ? "bg-yellow-100" : "bg-white");
+export type DestaqueDaLinha = "resultado" | "total" | "atribuicao" | "conta";
+
+/**
+ * O nível da linha sem a tabela inteira (quem não tem o `nivel` da `estrutura`): o total de duas partes ("CPP.CUSTOS_…") e o de três
+ * que termina com a sigla do grupo ("DFNC.DFNC.DESPESAS_…_DFNC") são do nível 0; os demais de três partes, atribuições.
+ */
+const nivelPeloCodigo = (codigo: string) => {
+  const p = codigo.split(".");
+  return p.length <= 2 || p[p.length - 1].endsWith(`_${p[0]}`) ? 0 : 1;
+};
+
+/** O destaque da linha; `nivel`: o da `estrutura` (useNiveisDRE().nivelDa), que vale sobre o do código. */
+export const destaqueDaLinha = (l: { codigo: string; tipo: string }, nivel?: number): DestaqueDaLinha =>
+  LINHAS_DE_RESULTADO.has(l.codigo) ? "resultado" : l.tipo === "ITEM" ? "conta" : (nivel ?? nivelPeloCodigo(l.codigo)) === 0 ? "total" : "atribuicao";
+
+/**
+ * O fundo da linha, em escala até os rótulos (amarelo-ouro): as contas em branco, as atribuições em yellow-100, os totais dos grupos em
+ * yellow-200 e as linhas de resultado entre o yellow-200 e o yellow-300, mais claras que os rótulos (02/12/2026, pedido do Adão: os
+ * totais com a cor de antes da ROL, e as linhas de resultado um pouco mais fortes; antes, os totais e as atribuições em yellow-100 e as
+ * linhas de resultado em yellow-200). No tema Escuro, os amarelos são os tons escuros do globals.css.
+ */
+/**
+ * O amarelo das linhas de resultado, entre o yellow-200 e o yellow-300: também nos títulos das seções das Premissas dos analíticos
+ * (03/12/2026, pedido do Adão: Matriz, Filial, Serviços, Centros de Custo e a Depreciação dos Investimentos).
+ */
+export const FUNDO_DE_RESULTADO = "bg-[color-mix(in_oklab,var(--color-yellow-200),var(--color-yellow-300))]";
+const FUNDO_DA_LINHA: Record<DestaqueDaLinha, string> = {
+  resultado: FUNDO_DE_RESULTADO,
+  total: "bg-yellow-200",
+  atribuicao: "bg-yellow-100",
+  conta: "bg-white",
+};
+export const fundoDaLinha = (l: { codigo: string; tipo: string }, nivel?: number) => FUNDO_DA_LINHA[destaqueDaLinha(l, nivel)];
 
 /**
  * O fundo das colunas do orçado (Resultados Empresariais, 11/10/2026): a mesma escala do amarelo, em cinza — os rótulos
- * em preto (no lugar do amarelo-ouro), as linhas de resultado num cinza mais escuro e os totais num mais claro.
+ * em preto (no lugar do amarelo-ouro), as linhas de resultado no cinza mais escuro, os totais dos grupos em gray-300 e as atribuições
+ * em gray-200 (02/12/2026, um tom acima, como o amarelo).
  */
+const FUNDO_DO_ORCADO: Record<DestaqueDaLinha, string> = {
+  resultado: "bg-[color-mix(in_oklab,var(--color-gray-300)_70%,var(--color-gray-400))]",
+  total: "bg-gray-300",
+  atribuicao: "bg-gray-200",
+  conta: "bg-white",
+};
 // A marca celula-orcado (13/10/2026): no tema Escuro, as células do orçado/comparado ficam claras, com o texto preto.
-export const fundoDoOrcado = (l: { codigo: string; tipo: string }) =>
-  `celula-orcado ${LINHAS_DE_RESULTADO.has(l.codigo) ? "bg-gray-300" : l.tipo !== "ITEM" ? "bg-gray-200" : "bg-white"}`;
+export const fundoDoOrcado = (l: { codigo: string; tipo: string }, nivel?: number) => `celula-orcado ${FUNDO_DO_ORCADO[destaqueDaLinha(l, nivel)]}`;
 /** O rótulo das colunas do orçado: preto, com o texto branco (no tema Escuro, claro com o texto preto; globals.css). */
 export const ROTULO_DO_ORCADO = "!bg-[var(--cor-rotulo-orcado)] !text-[var(--cor-texto-rotulo-orcado)]";
 
@@ -205,6 +246,8 @@ export function useNiveisDRE<L extends Linha>(todas: L[], chave: string, fixo?: 
     visivel,
     /** O recuo da descrição da linha. */
     recuo: (l: L) => RECUO[nivel.get(l.codigo) ?? 0],
+    /** O nível da linha na estrutura (0 os totais, 1 as atribuições, 2 as contas de uma atribuição): o destaque e o fundo dela. */
+    nivelDa: (l: L) => nivel.get(l.codigo),
     grupo: (l: L) => comFilhos.has(l.codigo),
     /** As linhas abaixo da linha (as do grupo dela, de nível inferior): a marcação de um total marca as contas dele. */
     abaixo: (l: L) => linhas.filter((x) => (acima.get(x.codigo) ?? []).includes(l.codigo)),
@@ -215,9 +258,23 @@ export function useNiveisDRE<L extends Linha>(todas: L[], chave: string, fixo?: 
 
 /**
  * O botão de níveis (só a seta), na faixa amarela do título. `nome` e `legenda` (24/11/2026: a tabela Premissas da aba Centros de
- * Custo dos analíticos): o nome dos níveis na dica ("Níveis da DRE") e o texto acima deles no menu ("Mostrar a DRE até").
+ * Custo dos analíticos): o nome dos níveis na dica ("Níveis da DRE") e o texto acima deles no menu ("Mostrar a DRE até"). `opcoes`
+ * (02/12/2026: Totais, Linhas e Unitários nas tabelas Matriz, Filial e Serviços das Premissas): os nomes dos três níveis; sem elas,
+ * Totais, Atribuições e Contas.
  */
-export function SeletorNivel({ nivel, onEscolher, nome = "Níveis da DRE", legenda = "Mostrar a DRE até" }: { nivel: Nivel; onEscolher: (n: Nivel) => void; nome?: string; legenda?: string }) {
+export function SeletorNivel({
+  nivel,
+  onEscolher,
+  nome = "Níveis da DRE",
+  legenda = "Mostrar a DRE até",
+  opcoes = NIVEIS,
+}: {
+  nivel: Nivel;
+  onEscolher: (n: Nivel) => void;
+  nome?: string;
+  legenda?: string;
+  opcoes?: OpcaoDeNivel[];
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -226,7 +283,7 @@ export function SeletorNivel({ nivel, onEscolher, nome = "Níveis da DRE", legen
             type="button"
             variant="outline"
             aria-label={nome}
-            title={`${nome}: ${NIVEIS.find((n) => n.nivel === nivel)?.rotulo}`}
+            title={`${nome}: ${opcoes.find((n) => n.nivel === nivel)?.rotulo}`}
             className="size-8 shrink-0 rounded-sm border-black/30 bg-white p-0"
           >
             <ChevronDown className="size-4" />
@@ -237,7 +294,7 @@ export function SeletorNivel({ nivel, onEscolher, nome = "Níveis da DRE", legen
         <DropdownMenuGroup>
           <DropdownMenuLabel className="text-xs text-gray-500">{legenda}</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={String(nivel)} onValueChange={(v) => onEscolher(Number(v) as Nivel)}>
-            {NIVEIS.map((n) => (
+            {opcoes.map((n) => (
               <DropdownMenuRadioItem key={n.nivel} value={String(n.nivel)} closeOnClick>
                 <span className="flex flex-col">
                   <span>{n.rotulo}</span>

@@ -66,6 +66,12 @@ export type GrupoDoCenario = {
   balde: string | null;
   /** Os baldes diferentes dos centros (mais de um: o aviso na tela). */
   baldes: string[];
+  /**
+   * A Regra de Rateio do grupo (03/12/2026, pedido do Adão: o modelo novo dos rateios): a mais comum entre os centros do balde do
+   * grupo; `regras`, as regras diferentes dos centros (o aviso dos destinos diferentes as cita).
+   */
+  regra: string | null;
+  regras: string[];
   /** O grupo da DRE das contas: CPP, CSM, DL, DT, DC ou DA. */
   grupoDRE: string;
   /** A unidade do balde UNIDADE (a filial em que os centros mais lançaram); 1 sem lançamentos. */
@@ -94,6 +100,8 @@ type CentroDoGrupo = {
   departamento: string | null;
   atribuicao: "DIRETA" | "INDIRETA" | null;
   balde: string | null;
+  /** O nome da Regra de Rateio do centro (03/12/2026). */
+  regra: string | null;
 };
 // Os vazios primeiro, como no SQLite (23/10/2026): o desempate do maisComum é a posição, e decide o balde do grupo.
 const ORDEM_DOS_CENTROS = [{ nomeControladoria: { sort: "asc", nulls: "first" } }, { codigoRM: { sort: "asc", nulls: "first" } }, { criadoEm: "asc" }, { id: "asc" }] as const;
@@ -111,9 +119,12 @@ async function lancamentosPorFilial(db: Pick<Prisma.TransactionClient, "lancamen
 /** Os grupos de centros de custo ativos dos Cadastros Gerais (sem os de estoque e de investimento), com o balde e o destino. */
 export async function gruposDoCadastro(): Promise<GrupoDoCenario[]> {
   const prisma = getPrismaClient();
-  const [centros, filiais] = await Promise.all([prisma.centroCusto.findMany({ where: { ativo: true }, orderBy: [...ORDEM_DOS_CENTROS] }), lancamentosPorFilial(prisma)]);
+  const [centros, filiais] = await Promise.all([
+    prisma.centroCusto.findMany({ where: { ativo: true }, orderBy: [...ORDEM_DOS_CENTROS], include: { rateio: { select: { nome: true } } } }),
+    lancamentosPorFilial(prisma),
+  ]);
   return montarGrupos(
-    centros.map((c) => ({ ...c, origemId: c.id })),
+    centros.map(({ rateio, ...c }) => ({ ...c, origemId: c.id, regra: rateio?.nome ?? null })),
     filiais,
   );
 }
@@ -124,8 +135,14 @@ export async function gruposDoCadastro(): Promise<GrupoDoCenario[]> {
  * centros de origem (o centro só do cenário não tem lançamentos).
  */
 export async function gruposDoCenario(cenarioId: string, db: Pick<Prisma.TransactionClient, "cenarioCentroCusto" | "lancamentoContabil" | "lancamentoRedistribuido"> = getPrismaClient()): Promise<GrupoDoCenario[]> {
-  const [centros, filiais] = await Promise.all([db.cenarioCentroCusto.findMany({ where: { cenarioId, ativo: true }, orderBy: [...ORDEM_DOS_CENTROS] }), lancamentosPorFilial(db)]);
-  return montarGrupos(centros, filiais);
+  const [centros, filiais] = await Promise.all([
+    db.cenarioCentroCusto.findMany({ where: { cenarioId, ativo: true }, orderBy: [...ORDEM_DOS_CENTROS], include: { rateio: { select: { nome: true } } } }),
+    lancamentosPorFilial(db),
+  ]);
+  return montarGrupos(
+    centros.map(({ rateio, ...c }) => ({ ...c, regra: rateio?.nome ?? null })),
+    filiais,
+  );
 }
 
 function montarGrupos(centros: CentroDoGrupo[], filiais: Array<{ centroCustoId: string; filial: number; n: number }>): GrupoDoCenario[] {
@@ -147,6 +164,8 @@ function montarGrupos(centros: CentroDoGrupo[], filiais: Array<{ centroCustoId: 
       centros: cs.map((c) => ({ id: c.id, origemId: c.origemId, codigo: c.codigoRM, nome: c.nomeRM ?? c.nomeControladoria ?? c.codigoRM ?? "Centro", balde: c.balde })),
       balde,
       baldes: [...new Set(cs.map((c) => c.balde ?? "—"))],
+      regra: maisComum(cs.filter((c) => c.balde === balde).map((c) => c.regra)) ?? null,
+      regras: [...new Set(cs.map((c) => c.regra ?? "—"))],
       grupoDRE,
       unidade,
       destino: destinoDoGrupo(grupoDRE, balde, unidade),

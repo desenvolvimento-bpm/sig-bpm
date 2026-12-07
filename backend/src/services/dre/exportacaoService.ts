@@ -6,9 +6,10 @@ import { ACESSO_TOTAL, type Acesso } from "../acesso/acesso.js";
 import { apuracaoService } from "../apuracao/apuracaoService.js";
 import { dreService, RegraDREError } from "./dreService.js";
 import { linhasDoCentro } from "./recorteCentros.js";
-import { fundoDaDRE, semPrimeiroTotalDaRol } from "../relatorios/linhasDaDRE.js";
+import { fundosDaDRE, semPrimeiroTotalDaRol } from "../relatorios/linhasDaDRE.js";
 import { obrasService } from "./obrasService.js";
 import { semCentroService, type GrupoSemCentro } from "./semCentroService.js";
+import { agrupamentoDaVisao, agruparDREDoMes } from "../relatorios/custosDeServicosAgrupados.js";
 
 /**
  * Exportação da DRE apurada em Excel e PDF (Passo 26, RF012). O arquivo
@@ -43,7 +44,8 @@ export type Formato = "xlsx" | "pdf";
 
 /** `pct` e `unitario` (13/11/2026): o % e o R$/m³ da tela (participacoesDoMes), em branco quando nulos ou ausentes. */
 type LinhaTela = { codigo: string; tipo: string; grupo: string; descricao: string; valor: string | null; pct?: number | null; unitario?: number | null };
-type Bloco = { nome: string; titulo: string; complemento?: string; linhas: LinhaTela[]; departamento?: string };
+/** `semUnitario` (02/12/2026, pedido do Adão, como na tela): sem a coluna R$/m³ (o Consolidado). */
+type Bloco = { nome: string; titulo: string; complemento?: string; linhas: LinhaTela[]; departamento?: string; semUnitario?: boolean };
 
 const ROTULO_STATUS: Record<string, string> = { ABERTA: "Aberta", EM_CONFERENCIA: "Em conferência", FECHADA: "Fechada" };
 // As linhas de volume (m³ e kg) dos grupos PRODUÇÃO e SERVIÇOS, pelo nome do grupo.
@@ -68,8 +70,15 @@ const rotulo = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${
 async function blocos(ano: number, mes: number, visao: VisaoExportacao, acesso: Acesso): Promise<Bloco[]> {
   const unidades = await getPrismaClient().unidadeNegocio.findMany({ where: { ativo: true }, orderBy: { ordem: "asc" }, select: { codigo: true, nome: true } });
   const nomeDa = (codigo: number) => unidades.find((u) => u.codigo === codigo)?.nome ?? `Unidade ${codigo}`;
-  const consolidado = async (): Promise<Bloco> => ({ nome: "Consolidado", titulo: "Consolidado", linhas: (await dreService.consultarConsolidado(ano, mes, acesso)).linhas });
-  const unidade = async (codigo: number): Promise<Bloco> => ({ nome: nomeDa(codigo), titulo: nomeDa(codigo), linhas: (await dreService.consultarUnidade(ano, mes, codigo, acesso)).linhas });
+  // O CS agrupado (03/12/2026, pedido do Adão: o arquivo como a tela; custosDeServicosAgrupados.ts): no Consolidado e em Serviços (com
+  // o Frete e Descarga sobre a Receita Líquida de Serviços), o CSM e o CSC somados no CS e as receitas de montagem e complementar nas
+  // de serviços. Os centros de custo, os sem centro e as obras ficam com as linhas de origem, como na tela.
+  const comoNaTela = (visao: number, linhas: LinhaTela[]) => {
+    const agrupamento = agrupamentoDaVisao(visao);
+    return agrupamento ? agruparDREDoMes(linhas, agrupamento) : linhas;
+  };
+  const consolidado = async (): Promise<Bloco> => ({ nome: "Consolidado", titulo: "Consolidado", linhas: comoNaTela(0, (await dreService.consultarConsolidado(ano, mes, acesso)).linhas), semUnitario: true });
+  const unidade = async (codigo: number): Promise<Bloco> => ({ nome: nomeDa(codigo), titulo: nomeDa(codigo), linhas: comoNaTela(codigo, (await dreService.consultarUnidade(ano, mes, codigo, acesso)).linhas) });
 
   if (visao.tipo === "consolidado") return [await consolidado()];
   if (visao.tipo === "unidade") {
@@ -145,10 +154,11 @@ function abaExcel(b: Bloco, id: Identificacao): AbaEscrita {
     { valor: "Linha", estilo: ESTILO.cabecalho },
     { valor: "Valor", estilo: ESTILO.cabecalhoDireita },
     { valor: "%", estilo: ESTILO.cabecalhoDireita },
-    { valor: "R$/m³", estilo: ESTILO.cabecalhoDireita },
+    ...(b.semUnitario ? [] : [{ valor: "R$/m³", estilo: ESTILO.cabecalhoDireita }]),
   ]);
   const cabecalho = linhas.length;
-  // Sem o primeiro total da ROL e com os fundos das telas (22/10/2026): os totais em amarelo claro, os resultados mais forte.
+  // Sem o primeiro total da ROL e com os fundos das telas (22/10/2026; 02/12/2026: as atribuições, os totais e os resultados).
+  const fundoDaDRE = fundosDaDRE(b.linhas);
   for (const l of semPrimeiroTotalDaRol(b.linhas.filter((x) => x.tipo !== "SECAO"))) {
     const fundo = fundoDaDRE(l);
     const destaque = fundo !== "item";
@@ -161,17 +171,19 @@ function abaExcel(b: Bloco, id: Identificacao): AbaEscrita {
     const vazio: Celula = { valor: "", estilo: destaque ? total("destaqueDireita") : ESTILO.itemDireita };
     const pct: Celula = l.pct === null || l.pct === undefined ? vazio : { valor: l.pct, estilo: destaque ? total("destaquePercentual") : ESTILO.itemPercentual };
     const unitario: Celula = l.unitario === null || l.unitario === undefined ? vazio : { valor: l.unitario, estilo: destaque ? total("destaqueNumero") : ESTILO.itemNumero };
-    linhas.push([{ valor: l.descricao, estilo: destaque ? total("destaque") : ESTILO.item }, valor, pct, unitario]);
+    linhas.push([{ valor: l.descricao, estilo: destaque ? total("destaque") : ESTILO.item }, valor, pct, ...(b.semUnitario ? [] : [unitario])]);
   }
-  return { nome: b.nome, larguras: [72, 20, 10, 12], linhas, linhaCabecalho: cabecalho, rodape: `DRE ${id.competencia} · ${b.titulo} · ${id.estado}` };
+  return { nome: b.nome, larguras: [72, 20, 10, ...(b.semUnitario ? [] : [12])], linhas, linhaCabecalho: cabecalho, rodape: `DRE ${id.competencia} · ${b.titulo} · ${id.estado}` };
 }
 
 const CINZA: Cor = [75, 85, 99];
 const AMBAR: Cor = [146, 64, 14];
 const FUNDO: Cor = [243, 244, 246];
-/** Os fundos dos totais da DRE (22/10/2026), como nas telas: os totais (yellow-100) e as linhas de resultado (yellow-200). */
-const FUNDO_DO_TOTAL: Cor = [254, 249, 195];
-const FUNDO_DO_RESULTADO: Cor = [254, 240, 138];
+/**
+ * Os fundos das linhas da DRE, como nas telas (22/10/2026; 02/12/2026, pedido do Adão: um tom acima): as atribuições (yellow-100), os
+ * totais dos grupos (yellow-200) e as linhas de resultado (entre o yellow-200 e o yellow-300).
+ */
+const FUNDO_DA_LINHA: Record<"atribuicao" | "total" | "resultado", Cor> = { atribuicao: [254, 249, 195], total: [254, 240, 138], resultado: [254, 232, 108] };
 const TRACO: Cor = [156, 163, 175];
 const M = 42; // margem lateral
 const ALTURA_LINHA = 12.5;
@@ -179,9 +191,10 @@ const CORPO = 8.5;
 
 function paginasPdf(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
   const direita = A4.largura - M;
-  // As colunas dos números, da direita: o R$/m³, o % e o Valor (13/11/2026: o % e o R$/m³).
+  // As colunas dos números, da direita: o R$/m³, o % e o Valor (13/11/2026: o % e o R$/m³); sem o R$/m³ (02/12/2026: o
+  // Consolidado), o % na ponta.
   const xUnitario = direita - 4;
-  const xPct = xUnitario - 64;
+  const xPct = b.semUnitario ? xUnitario : xUnitario - 64;
   const xValor = xPct - 54;
   let y = 0;
   const cabecalhoTabela = () => {
@@ -189,7 +202,7 @@ function paginasPdf(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
     doc.texto(M + 4, y, "Linha", { fonte: "negrito", tamanho: CORPO });
     doc.texto(xValor, y, "Valor", { fonte: "negrito", tamanho: CORPO, alinhar: "direita" });
     doc.texto(xPct, y, "%", { fonte: "negrito", tamanho: CORPO, alinhar: "direita" });
-    doc.texto(xUnitario, y, "R$/m³", { fonte: "negrito", tamanho: CORPO, alinhar: "direita" });
+    if (!b.semUnitario) doc.texto(xUnitario, y, "R$/m³", { fonte: "negrito", tamanho: CORPO, alinhar: "direita" });
     doc.linha(M, y - 4, direita, y - 4, TRACO);
     y -= ALTURA_LINHA + 2;
   };
@@ -218,18 +231,19 @@ function paginasPdf(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
   };
 
   novaPagina(true);
+  const fundoDaDRE = fundosDaDRE(b.linhas);
   for (const l of semPrimeiroTotalDaRol(b.linhas.filter((x) => x.tipo !== "SECAO"))) {
     if (y < 52) novaPagina(false);
     const fundo = fundoDaDRE(l);
     const destaque = fundo !== "item";
     const fonte = destaque ? "negrito" : "normal";
-    if (destaque) doc.retangulo(M, y - 3.5, direita - M, ALTURA_LINHA, fundo === "resultado" ? FUNDO_DO_RESULTADO : FUNDO_DO_TOTAL);
+    if (fundo !== "item") doc.retangulo(M, y - 3.5, direita - M, ALTURA_LINHA, FUNDO_DA_LINHA[fundo]);
     const valor = valorTela(l);
     const xTexto = destaque ? M + 4 : M + 16;
     doc.texto(xTexto, y, caber(l.descricao, fonte, CORPO, xValor - 90 - xTexto), { fonte, tamanho: CORPO });
     doc.texto(xValor, y, valor, { fonte, tamanho: CORPO, alinhar: "direita" });
     doc.texto(xPct, y, pctTela(l), { fonte, tamanho: CORPO, alinhar: "direita", cor: CINZA });
-    doc.texto(xUnitario, y, unitarioTela(l), { fonte, tamanho: CORPO, alinhar: "direita", cor: CINZA });
+    if (!b.semUnitario) doc.texto(xUnitario, y, unitarioTela(l), { fonte, tamanho: CORPO, alinhar: "direita", cor: CINZA });
     y -= ALTURA_LINHA;
   }
 }

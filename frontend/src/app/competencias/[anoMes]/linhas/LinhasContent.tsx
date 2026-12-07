@@ -297,8 +297,8 @@ export function LinhasContent() {
           <ul>
             <li>Apure a competência (Resultados › Apurar): a etapa Linhas vem por último e grava as linhas do mês.</li>
             <li>
-              Escolha a linha na lista à esquerda, por unidade: a tabela mostra a DRE dela no mês, da receita à Margem de Contribuição, com o % e o R$/m³ da
-              unidade dela, como a aba Linhas dos Resultados Empresariais. A lista traz as linhas das unidades (Matriz, Filial e Serviços) cujas abas o seu
+              Escolha a linha na lista à esquerda, por unidade: a tabela mostra a DRE dela no mês, da receita à Margem de Contribuição, com o % e
+              (só nas linhas Estrutura, Alveolares, Estacas e Montagem) o R$/m³ da unidade dela, como a aba Linhas dos Resultados Empresariais. A lista traz as linhas das unidades (Matriz, Filial e Serviços) cujas abas o seu
               perfil lê na tela Resultados, e a linha inativa só quando tem valor no mês.
             </li>
             <li>No menu de níveis (a seta antes do título da tabela), escolha Totais, Atribuições ou Contas; a seta de cada grupo abre e fecha só ele.</li>

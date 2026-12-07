@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { Prisma } from "../../generated/prisma/client.js";
 import { lerRealocacoes } from "./realocacoesCenario.js";
-import { copiarRegras, trazerNovasRegras } from "./regrasDoCenario.js";
+import { copiarRegras, regraDoCentro, regrasParaOsCentros, trazerNovasRegras } from "./regrasDoCenario.js";
 import { copiarBeneficios } from "./quadroDoCenario.js";
 
 /**
@@ -40,11 +40,15 @@ export async function copiarCadastros(tx: Tx, cenarioId: string, de: string | nu
     const us = await tx.unidadeNegocio.findMany();
     await tx.cenarioUnidade.createMany({ data: us.map((u) => ({ cenarioId, unidadeNegocioId: u.id, nome: u.nome, ordem: u.ordem, ativo: u.ativo })) });
   }
+  // As Regras de Rateio (21/11/2026; 03/12/2026, no modelo das Regras de Rateio unificadas): as do cenário `de`, quando ele tem a
+  // cópia; senão, as de Cadastros Gerais. Antes dos centros, que apontam a cópia da regra deles (regraDoCentro).
+  const copiaDaRegra = await copiarRegras(tx, cenarioId, de);
+  const regras = await regrasParaOsCentros(tx, cenarioId);
   if (centrosDe.length) {
-    const novos = centrosDe.map(({ id, criadoEm: _c, atualizadoEm: _a, ...c }) => {
+    const novos = centrosDe.map(({ id, criadoEm: _c, atualizadoEm: _a, cenarioRateioId, ...c }) => {
       const novo = randomUUID();
       mapa.set(id, novo);
-      return { ...c, id: novo, cenarioId };
+      return { ...c, id: novo, cenarioId, cenarioRateioId: regraDoCentro({ balde: c.balde, regraDaOrigem: cenarioRateioId ? copiaDaRegra.get(cenarioRateioId) : null }, regras) };
     });
     await emLotes(novos, (lote) => tx.cenarioCentroCusto.createMany({ data: lote }));
   } else {
@@ -53,7 +57,7 @@ export async function copiarCadastros(tx: Tx, cenarioId: string, de: string | nu
       cs.map((c) => {
         const novo = randomUUID();
         mapa.set(c.id, novo);
-        return { ...camposDoCentroGeral(c, cenarioId), id: novo };
+        return { ...camposDoCentroGeral(c, cenarioId), id: novo, cenarioRateioId: regraDoCentro({ balde: c.balde, regraDaOrigem: c.rateioId ? copiaDaRegra.get(c.rateioId) : null }, regras) };
       }),
       (lote) => tx.cenarioCentroCusto.createMany({ data: lote }),
     );
@@ -99,8 +103,6 @@ export async function copiarCadastros(tx: Tx, cenarioId: string, de: string | nu
       mapa,
     );
   }
-  // As Regras de Rateio (21/11/2026): as do cenário `de`, quando ele tem a cópia; senão, as de Cadastros Gerais.
-  await copiarRegras(tx, cenarioId, de);
   // Os Benefícios Padrão (21/11/2026): os do cenário `de`, antes do Quadro de Lotação (que os leva pelo nome).
   if (de) await copiarBeneficios(tx, de, cenarioId);
   return mapa;
@@ -196,6 +198,11 @@ function camposDoCentroGeral(
  * Cadastros Gerais depois dela (o centro que não tem cópia pela origem nem pelo código), sem mexer no que foi editado.
  */
 export async function trazerNovosDosCadastros(tx: Tx, cenarioId: string) {
+  // As Regras de Rateio (21/11/2026; 03/12/2026, no modelo novo): antes dos centros, para os centros novos apontarem a cópia da regra
+  // deles; a de chave com a vigência sobreposta à de outra regra da chave no cenário não vem (`conflitos`).
+  const regrasTrazidas = await trazerNovasRegras(tx, cenarioId);
+  const regras = await regrasParaOsCentros(tx, cenarioId);
+  const copiaDaRegra = new Map(regras.flatMap((r) => (r.origemId ? [[r.origemId, r.id] as const] : [])));
   const [unidades, minhasUnidades, centros, meusCentros] = await Promise.all([
     tx.unidadeNegocio.findMany(),
     tx.cenarioUnidade.findMany({ where: { cenarioId }, select: { unidadeNegocioId: true } }),
@@ -211,7 +218,7 @@ export async function trazerNovosDosCadastros(tx: Tx, cenarioId: string) {
   const codigos = new Set(meusCentros.flatMap((c) => (c.codigoRM ? [c.codigoRM] : [])));
   const novosCentros = centros.filter((c) => !origens.has(c.id) && !(c.codigoRM && codigos.has(c.codigoRM)));
   await emLotes(
-    novosCentros.map((c) => camposDoCentroGeral(c, cenarioId)),
+    novosCentros.map((c) => ({ ...camposDoCentroGeral(c, cenarioId), cenarioRateioId: regraDoCentro({ balde: c.balde, regraDaOrigem: c.rateioId ? copiaDaRegra.get(c.rateioId) : null }, regras) })),
     (lote) => tx.cenarioCentroCusto.createMany({ data: lote }),
   );
 
@@ -261,8 +268,9 @@ export async function trazerNovosDosCadastros(tx: Tx, cenarioId: string) {
     centros: novosCentros.map((c) => `${c.codigoRM ? `${c.codigoRM} - ` : ""}${c.nomeRM}`),
     departamentos: novosDepartamentos.map((d) => `${d.nome} (${d.unidadeNegocio.nome})`),
     redistribuicoes: novasRedistribuicoes.filter((r) => !semCentro.includes(r.id)).map((r) => r.nome),
-    // As Regras de Rateio (21/11/2026): as de Cadastros Gerais ainda sem cópia no cenário.
-    regras: await trazerNovasRegras(tx, cenarioId),
+    // As Regras de Rateio (21/11/2026): as de Cadastros Gerais ainda sem cópia no cenário; as que não vieram, com o motivo.
+    regras: regrasTrazidas.regras,
+    conflitos: regrasTrazidas.conflitos,
   };
 }
 

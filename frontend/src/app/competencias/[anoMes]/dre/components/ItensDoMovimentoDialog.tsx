@@ -6,6 +6,8 @@ import { ArrowLeft, MessageSquareWarning } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ExportarDoModal, tabelaDoModal } from "@/components/shared/ExportarDoModal";
+import type { ColunaExportavel } from "@/components/shared/ExportarTabela";
 import { plural } from "@/lib/texto";
 
 import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
@@ -26,6 +28,37 @@ const soma = (xs: Array<{ valorTotal: string }>) => xs.reduce((s, i) => s + Math
 
 type Origem = ItemContestado["origem"];
 const chave = (origem: Origem, id: string) => `${origem}:${id}`;
+
+/** Um valor em texto como número (nulo sem ele). */
+const numero = (v: string | null) => (v === null ? null : Number(v));
+/**
+ * As colunas do Exportar (07/12/2026, pedido do Adão): as da tabela da tela, com o documento (o título da seção) numa coluna e, quando
+ * a tela as mostra, se o item é do movimento (o destaque em amarelo) e a contestação do item.
+ */
+function colunasDoExportar<T extends ItemDaRequisicao | ItemDaNotaFiscal>(
+  nota: boolean,
+  doMovimento: ((i: T) => boolean) | null,
+  contestacao: ((i: T) => string | null) | null,
+): ColunaExportavel<T>[] {
+  const nf = (i: T) => i as unknown as ItemDaNotaFiscal;
+  const moedaDe = (chaveDaColuna: string, rotulo: string, v: (i: T) => string | null): ColunaExportavel<T> => ({ chave: chaveDaColuna, rotulo, tipo: "numero", moeda: true, valor: (i) => numero(v(i)), texto: (i) => (v(i) === null ? "" : moeda(v(i)!)) });
+  return [
+    { chave: "documento", rotulo: nota ? "Nota Fiscal" : "Requisição", valor: (i) => (nota ? juntar(nf(i).numero ? `Nota Fiscal ${nf(i).numero}` : "Nota Fiscal", nf(i).fornecedor, tipo(i)) : juntar("Requisição", tipo(i))) },
+    ...(contestacao ? [{ chave: "contestacao", rotulo: "Contestação", valor: (i: T) => contestacao(i) } as ColunaExportavel<T>] : []),
+    ...(doMovimento ? [{ chave: "doMovimento", rotulo: "Do Movimento", valor: (i: T) => (doMovimento(i) ? "Sim" : "Não") } as ColunaExportavel<T>] : []),
+    { chave: "competencia", rotulo: "Competência", valor: (i) => i.competencia },
+    { chave: "data", rotulo: nota ? "Emissão" : "Baixa", valor: (i) => dataCurta(i.data) },
+    { chave: "produto", rotulo: "Produto", valor: (i) => produto(i) },
+    { chave: "centro", rotulo: "Centro de Custo", valor: (i) => centro(i) },
+    { chave: "conta", rotulo: "Conta", valor: (i) => conta(i) },
+    ...(nota ? [{ chave: "cfop", rotulo: "CFOP", valor: (i: T) => nf(i).cfop ?? "—" } as ColunaExportavel<T>] : []),
+    { chave: "quantidade", rotulo: "Quantidade", tipo: "numero", moeda: false, valor: (i) => numero(i.quantidade), texto: (i) => quantidade(i.quantidade) },
+    ...(nota
+      ? [moedaDe("subtotal", "Subtotal", (i) => nf(i).subtotal), moedaDe("desconto", "Desconto", (i) => nf(i).desconto)]
+      : [moedaDe("valorUnitario", "Valor Unitário", (i) => (i as unknown as ItemDaRequisicao).valorUnitario)]),
+    moedaDe("valorTotal", "Valor Total", (i) => i.valorTotal),
+  ];
+}
 
 /** O movimento do extrato ou da contestação cujos itens se mostram. */
 export type MovimentoDosItens = {
@@ -353,12 +386,35 @@ export function ItensDoMovimentoDialog({
             <ArrowLeft className="size-4" />
             Voltar aos Movimentos
           </Button>
-          {contestar ? (
-            <Button type="button" className={botaoPrimario} disabled={!!motivoDoBotao} title={motivoDoBotao} onClick={() => setContestando(true)}>
-              <MessageSquareWarning className="size-4" />
-              Contestar Selecionados
-            </Button>
-          ) : null}
+          {/* À direita, o Contestar Selecionados e, por último (07/12/2026, pedido do Adão), o Exportar: os itens que a tela mostra, uma aba
+              para as notas fiscais e outra para as requisições, com o total. */}
+          <div className="flex flex-wrap justify-end gap-2">
+            {contestar ? (
+              <Button type="button" className={botaoPrimario} disabled={!!motivoDoBotao} title={motivoDoBotao} onClick={() => setContestando(true)}>
+                <MessageSquareWarning className="size-4" />
+                Contestar Selecionados
+              </Button>
+            ) : null}
+            <ExportarDoModal
+              titulo={`Itens do Movimento ${movimento.idMovimento}`}
+              subtitulo={`${juntar(movimento.emissao ? dataCurta(movimento.emissao) : null, movimento.cliForn, movimento.historico)} · ${moeda(movimento.valor)}${recortado ? ` · só os itens ${recorte} do movimento` : ""}`}
+              linhas={notas.length + requisicoes.length}
+              tabelas={() => {
+                const doMov = comCaixa && !recortado ? doMovimento : null;
+                const ct = (origem: Origem) =>
+                  contestados.size
+                    ? (i: ItemDaRequisicao | ItemDaNotaFiscal) => {
+                        const x = contestadoDe(origem, i);
+                        return x ? `Nº ${x.numero} (${ROTULO_SITUACAO[x.situacao]})` : null;
+                      }
+                    : null;
+                return [
+                  ...(notas.length ? [tabelaDoModal("Notas Fiscais", colunasDoExportar<ItemDaNotaFiscal>(true, doMov, ct("NOTA_FISCAL")), notas, ["subtotal", "desconto", "valorTotal"])] : []),
+                  ...(requisicoes.length ? [tabelaDoModal("Requisições", colunasDoExportar<ItemDaRequisicao>(false, doMov, ct("REQUISICAO")), requisicoes, ["valorTotal"])] : []),
+                ];
+              }}
+            />
+          </div>
         </DialogFooter>
         {contestar && contestando
           ? contestar.render(

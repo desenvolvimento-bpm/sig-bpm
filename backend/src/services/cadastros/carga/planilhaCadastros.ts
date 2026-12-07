@@ -1,6 +1,7 @@
 import { strFromU8, unzipSync } from "fflate";
 
 import { ArquivoInvalidoError, lerAba, type ValorCelula } from "../../../lib/xlsx.js";
+import { siglaDoDado } from "../../../lib/siglaNaTela.js";
 
 /**
  * Leitura dos cadastros do SIG BPM 2026 - UNIDADES E CENTROS DE CUSTO, fiel à
@@ -130,7 +131,8 @@ function lerEstruturaDRE(buffer: Uint8Array): LinhaBrutaDRE[] {
       descricao: texto(l.celulas[0]),
       formula: formulas.get(l.numero) ?? null,
       grupo: texto(l.celulas[dep]),
-      grupoSigla: texto(l.celulas[depSigla]),
+      // A sigla como as telas a mostram (CP) também vale: vira a do cadastro (CPP), que forma os códigos (03/12/2026).
+      grupoSigla: siglaDoDado(texto(l.celulas[depSigla])),
       atribuicao: texto(l.celulas[atr]),
       atribuicaoSigla: texto(l.celulas[atrSigla]),
       definicao: texto(l.celulas[obs]),

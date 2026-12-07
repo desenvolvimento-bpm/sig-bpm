@@ -86,11 +86,30 @@ export type ExtratoDaLinha = {
   linha: LinhaDoNegocio;
   competencia: string;
   codigo: string;
-  linhas: Array<{ item: string; passo: string; rotuloDoPasso: string; conta: string | null; centro: string | null; filial: number | null; tarefas: string | null; valor: number }>;
+  linhas: Array<{
+    item: string;
+    passo: string;
+    rotuloDoPasso: string;
+    conta: string | null;
+    centro: string | null;
+    filial: number | null;
+    tarefas: string | null;
+    valor: number;
+    /** O que o Balancete do movimento pede (02/12/2026): o item da DRE, a conta do balancete, o centro (código RM) e o nome dele. */
+    codigoDoItem: string;
+    reduzido: string | null;
+    descricaoDaConta: string | null;
+    codigoCentro: string | null;
+    nomeDoCentro: string | null;
+  }>;
   total: number;
   rateioSemTarefa: number;
   gravado: number;
   semExtrato: boolean;
+  /** Ficaram de fora movimentos do recorte do usuário (02/12/2026): o total é só o dos que ele vê. */
+  recortado: boolean;
+  /** A unidade da linha (1 Matriz, 2 Filial, 3 Serviços). */
+  unidade: number;
 };
 
 export type Indicador = {
@@ -130,13 +149,31 @@ export type Indicadores = {
 export type FormatoPainel = "MILHOES" | "MILHARES" | "M3" | "PISTAS" | "PCT" | "PCT_RL" | "RS_M3";
 /** O item num período: realizado, orçado, o percentual sob o realizado, o desvio (fração) e o sinal (1 melhor, 0 dentro de 5%, −1 pior). */
 export type BlocoPainel = { realizado: number | null; orcado: number | null; base: number | null; vsOrcado: number | null; sinal: -1 | 0 | 1 | null };
+/**
+ * Um termo da Metodologia de um card (02/12/2026: o modal da Metodologia): um indicador da fórmula ou do percentual, com a
+ * unidade e os valores que as contas do card usam no Atual (o mês) e no Acumulado — do realizado, do orçado e, nos cards PROVA,
+ * de cada cenário marcado.
+ */
+export type TermoDoPainel = {
+  nome: string;
+  unidade: string | null;
+  mes: { realizado: number | null; orcado: number | null };
+  acumulado: { realizado: number | null; orcado: number | null };
+  prova?: Partial<Record<MarcacaoComparavel, { mes: number | null; acumulado: number | null }>>;
+};
 export type ItemPainel = {
   /** O ID do card no cadastro (25/11/2026: os cards dos relatórios e dos painéis o acham por ele). */
   id?: string | null;
   titulo: string;
   sigla: string;
-  /** A Metodologia por extenso (21/10/2026), no lugar da abreviação no card. */
+  /** A Metodologia por extenso (21/10/2026), no modal da Metodologia do card (02/12/2026; antes, no card, à direita do nome). */
   metodologia?: string;
+  /** O percentual sob o realizado por extenso (02/12/2026, no modal da Metodologia). */
+  percentual?: string | null;
+  /** Os termos da Metodologia e do percentual (02/12/2026, no modal da Metodologia). */
+  termos?: TermoDoPainel[];
+  /** O grupo do indicador (02/12/2026: os cards de Indicadores dos Relatórios Executivos, no modal da Metodologia). */
+  grupo?: string;
   sentido: "↑" | "↓";
   formato: FormatoPainel;
   formatoAcumulado: FormatoPainel;
@@ -184,19 +221,34 @@ export type CreditosDosMeses = {
   }>;
 };
 /**
- * A aba Custos Operacionais (26/11/2026, pedido do Adão), em Resultados Empresariais e nos Cenários: os custos de produção e de
- * serviços em R$/dia (÷ 20 dias por mês) ou em R$/m³ (÷ a Produção ou a Montagem), com a média de cada trimestre (null: nenhum
- * mês dele entra) e a Média Mensal e, com o comparado, a Média Mensal dele (a base da Diferença e do Atingimento).
+ * A aba Custos Operacionais do Painel de Bordo (26/11/2026, pedido do Adão; 02/12/2026: saiu de Resultados), em Resultados
+ * Empresariais e nos Cenários: os custos de produção e de serviços em R$/dia (÷ 20 dias por mês) ou em R$/m³ (÷ a Produção ou a
+ * Montagem), com a média de cada trimestre (null: nenhum mês dele entra) e a Média Mensal e, com o comparado, a Média Mensal dele
+ * (a base da Diferença e do Atingimento); na Comparação PROVA (02/12/2026), a de cada cenário dela.
  */
 export type CustosOperacionais = {
   ano: number;
   ate: number;
-  /** O comparado: o rótulo (Orçado, Forecast… ou o nome do cenário) e o cenário (null: nenhum marcado). Null: o cenário sem comparado. */
-  comparado: { rotulo: string; nome: string | null } | null;
+  /**
+   * O comparado: o rótulo (Orçado, Forecast… ou o nome do cenário), o cenário (null: nenhum marcado), a marcação dele e o rótulo da
+   * Média Mensal dele (02/12/2026: Média Orçada, Prevista, Anterior, Vendida ou, sem marcação, Comparada). Null: o cenário sem comparado.
+   */
+  comparado: { rotulo: string; nome: string | null; marcacao: MarcacaoComparavel | null; rotuloDaMedia: string } | null;
+  /** Na Comparação PROVA (02/12/2026): os cenários dela que existem, na ordem pedida, com o rótulo da média de cada um. */
+  prova?: Array<{ marcacao: MarcacaoComparavel; rotulo: string; cenario: string; rotuloDaMedia: string }>;
   /** Os trimestres, com os meses que entram em cada um (os rótulos, JAN/26…). */
   trimestres: Array<{ rotulo: string; meses: string[] }>;
   mesesDaMedia: string[];
-  linhas: Array<{ chave: string; descricao: string; unidade: "R$/dia" | "R$/m³"; trimestres: Array<number | null>; media: number | null; comparado: number | null }>;
+  /** Cada indicador: o nome (sem a unidade), a unidade, as médias e, na PROVA, a Média Mensal de cada cenário, pela marcação. */
+  linhas: Array<{
+    chave: string;
+    descricao: string;
+    unidade: "R$/dia" | "R$/m³";
+    trimestres: Array<number | null>;
+    media: number | null;
+    comparado: number | null;
+    prova?: Partial<Record<MarcacaoComparavel, number | null>>;
+  }>;
 };
 /** As marcações dos cenários que o Compara Com escolhe (21/10/2026). */
 export type MarcacaoComparavel = "ORCAMENTO_EMPRESARIAL" | "RESULTADOS_ANTERIORES" | "RESULTADOS_VENDIDOS" | "PREVISAO";
@@ -280,9 +332,12 @@ export const relatoriosService = {
     (await api.get<{ data: ExtratoDaLinha }>("/proxy/relatorios/resultados/linhas/extrato", { params: { ano, mes, linha, codigo } })).data.data,
   centro: async (ano: number, ate: number | undefined, grupo: string) =>
     (await api.get<{ data: Resultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: "centros", grupo } })).data.data,
-  /** A aba Custos Operacionais (26/11/2026): os custos em R$/dia e R$/m³ dos meses fechados, com a Média Mensal do comparado da Comparação Padrão. */
-  custosOperacionais: async (ano: number, ate: number | undefined, comparaCom?: MarcacaoComparavel) =>
-    (await api.get<{ data: CustosOperacionais }>("/proxy/relatorios/resultados/custos-operacionais", { params: { ...periodo(ano, ate), ...comparado(comparaCom) } })).data.data,
+  /**
+   * A aba Custos Operacionais do Painel de Bordo (26/11/2026; 02/12/2026: saiu de Resultados): os custos em R$/dia e R$/m³ dos meses
+   * fechados, com a Média Mensal do comparado da Comparação Padrão e, na PROVA, a de cada cenário dela.
+   */
+  custosOperacionais: async (ano: number, ate: number | undefined, comparaCom?: MarcacaoComparavel, prova?: MarcacaoComparavel[]) =>
+    (await api.get<{ data: CustosOperacionais }>("/proxy/relatorios/painel/custos-operacionais", { params: { ...periodo(ano, ate), ...comparado(comparaCom), ...comProva(prova) } })).data.data,
   /** A aba Impostos (Créditos de Impostos, 03/11/2026): os créditos de impostos de cada mês fechado do exercício. */
   impostos: async (ano: number, ate: number | undefined) =>
     (await api.get<{ data: CreditosDosMeses }>("/proxy/relatorios/resultados/impostos", { params: periodo(ano, ate) })).data.data,
