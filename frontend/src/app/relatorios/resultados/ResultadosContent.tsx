@@ -162,6 +162,7 @@ export function TabelaResultados({
   acaoDaLinha,
   semUnitario,
   aoAbrirMes,
+  rotuloDoValor = "Extrato",
 }: {
   dados: Resultados;
   titulo: string;
@@ -226,6 +227,8 @@ export function TabelaResultados({
   semUnitario?: boolean;
   /** O valor de um mês abre uma consulta própria (02/12/2026: o extrato da aba Linhas), no lugar do extrato da DRE. */
   aoAbrirMes?: (l: LinhaResultado, mes: MesRelatorio) => void;
+  /** O nome do que o valor abre, na dica ("Extrato de MAR/27"; nos cenários, a Composição, 07/12/2026). */
+  rotuloDoValor?: string;
 }) {
   // Os Custos de Serviços agrupados (01/12/2026; em todas as bases desde 03/12/2026, pedido do Adão): no Consolidado (e na obra), em
   // Serviços e nos grupos de centros de custo, o CSM e o CSC somados num só departamento, o CS, e as receitas de montagem e complementar
@@ -524,7 +527,7 @@ export function TabelaResultados({
                       <td
                         className={`${td} border-l border-gray-100 ${fundo} ${abreMes || editaMes || abreExtrato ? "cursor-pointer hover:bg-gray-100" : ""} ${marcado ? "shadow-[inset_0_0_0_2px_rgba(0,0,0,0.55)]" : ""}`}
                         onClick={editaMes ? () => edicao!.onCelula(l, i) : abreMes ? () => setConsulta({ linha: l, mes: m }) : abreExtrato ? () => aoAbrirMes!(l, m) : undefined}
-                        title={editaMes ? `Editar ${m.rotulo}` : abreMes ? dica(m) : abreExtrato ? `Extrato de ${m.rotulo}` : undefined}
+                        title={editaMes ? `Editar ${m.rotulo}` : abreMes ? dica(m) : abreExtrato ? `${rotuloDoValor} de ${m.rotulo}` : undefined}
                       >
                         {valorDa(l, c)}
                       </td>
@@ -738,7 +741,8 @@ function VisaoLinhas({ ano, ate, escolhida, onEscolher }: { ano: number; ate: nu
 /**
  * A lista das linhas à esquerda, por unidade, e a DRE da escolhida: a aba Linhas dos Resultados Empresariais, com um mês só (`soOMes`,
  * 27/10/2026) a etapa Linhas do Fechamento Mensal e, com `rateios` (07/12/2026), a aba Rateios por Linha das Premissas do Realizado por
- * Obra (o extrato pelo `buscarExtrato` dela).
+ * Obra (o extrato pelo `buscarExtrato` dela) e, com `aoAbrirValor` (07/12/2026), a aba Linhas dos Resultados dos cenários analíticos (sem
+ * lançamentos, os valores abrem a Composição do Valor dela).
  */
 export function PainelDeLinhas({
   linhas,
@@ -748,6 +752,8 @@ export function PainelDeLinhas({
   rateios = false,
   soOMes = false,
   buscarExtrato,
+  aoAbrirValor,
+  doCenario = false,
 }: {
   linhas: LinhaDoNegocio[];
   id: string | null;
@@ -757,6 +763,10 @@ export function PainelDeLinhas({
   soOMes?: boolean;
   /** O extrato de um valor (sem ele, o da aba Linhas dos Resultados Empresariais; nos `rateios`, só com ele). */
   buscarExtrato?: (ano: number, mes: number, linha: string, codigo: string) => Promise<ExtratoDaLinha>;
+  /** O que o clique num valor abre no lugar do extrato (07/12/2026: a composição dos valores da aba Linhas dos cenários analíticos). */
+  aoAbrirValor?: (l: LinhaResultado, m: MesRelatorio) => void;
+  /** A tabela dos cenários (os meses recolhidos todos, o R$/m³ só no total), como as outras abas da tela Resultados deles. */
+  doCenario?: boolean;
 }) {
   const unidades = [...new Set(linhas.map((l) => l.unidade))];
   const escolhidaAgora = linhas.find((l) => l.id === id);
@@ -825,7 +835,9 @@ export function PainelDeLinhas({
                 nomeVisao={escolhidaAgora.nome}
                 consultas={false}
                 soOMes={soOMes}
-                aoAbrirMes={abreExtrato ? (l, m) => setExtrato({ linha: l, mes: m }) : undefined}
+                aoAbrirMes={aoAbrirValor ?? (abreExtrato ? (l, m) => setExtrato({ linha: l, mes: m }) : undefined)}
+                rotuloDoValor={aoAbrirValor ? "Composição" : undefined}
+                doCenario={doCenario}
               />
             </div>
           )}

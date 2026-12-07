@@ -44,6 +44,10 @@ cenariosRoutes.get("/:id/resultados", autenticacao, tela("resultados", "ler", (r
 // A aba Departamentos dos Resultados dos analíticos (23/11/2026), com a permissão dela.
 cenariosRoutes.get("/:id/resultados/departamentos", autenticacao, tela("resultados", "ler", "departamentos"), asyncHandler(c.departamentosDosResultados));
 cenariosRoutes.get("/:id/resultados/centros", autenticacao, tela("resultados", "ler", "centros"), asyncHandler(c.centrosDosResultados));
+// A aba Linhas dos analíticos (07/12/2026, pedido do Adão), depois de Centros de Custo.
+cenariosRoutes.get("/:id/resultados/linhas", autenticacao, tela("resultados", "ler", "linhas"), asyncHandler(c.linhasDosResultados));
+cenariosRoutes.get("/:id/resultados/linhas/:linhaId", autenticacao, tela("resultados", "ler", "linhas"), asyncHandler(c.linhaDosResultados));
+cenariosRoutes.get("/:id/resultados/linhas/:linhaId/composicao", autenticacao, tela("resultados", "ler", "linhas"), asyncHandler(c.composicaoDaLinha));
 cenariosRoutes.get("/:id/resultados/centro", autenticacao, tela("resultados", "ler", "centros"), asyncHandler(c.resultadosDoCentro));
 // Os indicadores: a aba Indicadores do Painel de Bordo (o controlador deixa só as abas permitidas) ou a aba Indicadores
 // Manuais (a da tela Resultados, nos sintéticos; a das Premissas, nos analíticos).

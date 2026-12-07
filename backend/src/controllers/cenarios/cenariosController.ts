@@ -184,6 +184,12 @@ function id(request: Request, response: Response) {
 
 const unidadeSchema = z.coerce.number().int().min(1).max(3);
 
+/** As unidades com linhas (Matriz, Filial e Serviços) cujas abas da tela Resultados do cenário o perfil lê (07/12/2026, a aba Linhas). */
+function unidadesDasLinhas(request: Request, response: Response) {
+  const base = String(response.locals.areaDoCenario ?? "cenarios_analiticos");
+  return [1, 2, 3].filter((u) => temPermissao(request, `${base}_resultados.${ABA_DA_VISAO[u]}:ler`));
+}
+
 export const cenariosController = {
   /** GET /cenarios/:id/contas-do-balancete?linha=<código> (13/11/2026): as contas do RM que caem numa conta da DRE. */
   async contasDoBalancete(request: Request, response: Response) {
@@ -220,6 +226,16 @@ export const cenariosController = {
     if (request.query.escopo === "unidades") {
       if (![0, 1, 2, 3, 4, 5, 6, 7].every(le)) return response.status(403).json({ error: "Exportar todas as unidades pede a leitura de todas as abas da tela Resultados." });
       escopo = { tipo: "unidades" };
+    } else if (request.query.visao === "linhas") {
+      // A aba Linhas dos analíticos (07/12/2026), com a permissão dela: a linha da tela (?linha=) ou todas (?escopo=linhas).
+      if (!temPermissao(request, `${base}_resultados.linhas:ler`)) return response.status(403).json({ error: "Sem permissão para esta aba." });
+      const unidades = unidadesDasLinhas(request, response);
+      if (request.query.escopo === "linhas") escopo = { tipo: "linhas", unidades };
+      else {
+        const linha = z.string().uuid().safeParse(request.query.linha);
+        if (!linha.success) return response.status(400).json({ error: "Linha inválida." });
+        escopo = { tipo: "linha", linhaId: linha.data, unidades };
+      }
     } else if (request.query.visao === "departamentos") {
       // A aba Departamentos dos analíticos (23/11/2026), com a permissão dela.
       if (!temPermissao(request, `${base}_resultados.departamentos:ler`)) return response.status(403).json({ error: "Sem permissão para esta aba." });
@@ -254,6 +270,27 @@ export const cenariosController = {
   recalcular(request: Request, response: Response) {
     const c = id(request, response);
     return c ? responder(response, () => cenariosService.recalcular(c, usuario(request))) : undefined;
+  },
+
+  /** A aba Linhas dos Resultados (07/12/2026): as linhas das unidades cujas abas (Matriz, Filial e Serviços) o perfil lê. */
+  linhasDosResultados(request: Request, response: Response) {
+    const c = id(request, response);
+    return c ? responder(response, () => cenariosService.linhasDosResultados(c, unidadesDasLinhas(request, response), usuario(request))) : undefined;
+  },
+
+  /** A DRE de uma linha na aba Linhas dos Resultados (07/12/2026), da receita à Margem de Contribuição. */
+  linhaDosResultados(request: Request, response: Response) {
+    const c = id(request, response);
+    return c ? responder(response, () => cenariosService.linhaDosResultados(c, String(request.params.linhaId), unidadesDasLinhas(request, response), usuario(request))) : undefined;
+  },
+
+  /** A composição de um valor da aba Linhas (07/12/2026): ?mes=1..12 e ?codigo= (o item ou o total da DRE). */
+  composicaoDaLinha(request: Request, response: Response) {
+    const c = id(request, response);
+    if (!c) return;
+    const q = z.object({ mes: z.coerce.number().int().min(1).max(12), codigo: z.string().trim().min(1).max(200) }).safeParse(request.query);
+    if (!q.success) return response.status(400).json({ error: "Informe o mês (1 a 12) e a linha da DRE." });
+    return responder(response, () => cenariosService.composicaoDaLinha(c, String(request.params.linhaId), q.data.mes, q.data.codigo, unidadesDasLinhas(request, response), usuario(request)));
   },
 
   /** A aba Departamentos dos Resultados (23/11/2026): o Consolidado com os departamentos abertos pelos grupos de centros. */

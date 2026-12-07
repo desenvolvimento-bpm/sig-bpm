@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+
+import type { LinhaResultado, MesRelatorio } from "@/app/relatorios/services/relatoriosService";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
@@ -16,7 +18,7 @@ import { usePermissions } from "@/context/PermissionContext";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { plural } from "@/lib/texto";
 
-import { TabelaResultados } from "@/app/relatorios/resultados/ResultadosContent";
+import { PainelDeLinhas, TabelaResultados } from "@/app/relatorios/resultados/ResultadosContent";
 import { InfoAgrupamento } from "@/app/competencias/[anoMes]/dre/components/InfoAgrupamento";
 import { CampoBusca } from "@/components/shared/Filtros";
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
@@ -25,6 +27,7 @@ import { useRotulosDosValores, useTipoGrafico } from "@/app/relatorios/component
 import { AvisoMarcado, estaTravado } from "../../../components/AvisoMarcado";
 import { EdicaoDRE } from "../../../components/EdicaoDRE";
 import { AvisoRateiosSemBase } from "../../../components/CentrosDoCenario";
+import { ComposicaoDaLinhaDialog } from "../../../components/ComposicaoDaLinhaDialog";
 import { BotaoContasDoBalancete } from "../../../components/ContasDoBalancete";
 import { cenariosService, type Cenario } from "../../../services/cenariosService";
 import { botaoPrimario } from "../../../components/CenarioDialog";
@@ -216,6 +219,73 @@ function VisaoDepartamentos({ id }: { id: string }) {
   );
 }
 
+/** A linha escolhida na aba Linhas (a primeira da lista, sem escolha): a lista e o id, também para o Exportar. */
+function useLinhaDoCenario(id: string, ativo: boolean, escolhida: string | null) {
+  const lista = useQuery({ queryKey: ["cenarios", id, "resultados", "linhas"], queryFn: () => cenariosService.linhasDosResultados(id), enabled: ativo });
+  const linhas = lista.data?.linhas ?? [];
+  const linhaId = (escolhida && linhas.some((l) => l.id === escolhida) ? escolhida : linhas[0]?.id) ?? null;
+  return { lista, linhaId, linhas };
+}
+
+/**
+ * A aba Linhas dos analíticos (07/12/2026, pedido do Adão), como a de Resultados Empresariais: a lista das linhas à esquerda, por
+ * unidade, e a DRE da escolhida, da receita à Margem de Contribuição, com a DRE gravada do cenário dividida entre as linhas. O valor de um
+ * mês abre a Composição do Valor (o cenário não tem lançamentos); com um comparado analítico, o comparativo, como nas outras abas.
+ */
+function VisaoLinhas({ id, escolhida, onEscolher }: { id: string; escolhida: string | null; onEscolher: (l: string) => void }) {
+  const { lista, linhaId, linhas } = useLinhaDoCenario(id, true, escolhida);
+  const [composicao, setComposicao] = useState<{ linha: LinhaResultado; mes: MesRelatorio } | null>(null);
+  const linha = useQuery({ queryKey: ["cenarios", id, "resultados", "linhas", linhaId], queryFn: () => cenariosService.linhaDosResultados(id, linhaId!), enabled: linhaId !== null });
+  if (lista.isError) {
+    return (
+      <div className="rounded-sm border border-red-200 bg-red-50 p-4">
+        <p className="text-sm text-red-700">{mensagemDeErro(lista.error, "Erro ao carregar as linhas do cenário.")}</p>
+      </div>
+    );
+  }
+  if (lista.isPending) return <Carregando />;
+  if (!linhas.length) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhuma linha das unidades que o seu perfil lê.</p>;
+  const d = linha.data;
+  const escolhidaAgora = linhas.find((l) => l.id === linhaId);
+  return (
+    <div className="space-y-4">
+      {d && !d.temDRE ? (
+        <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">O cenário ainda não tem a DRE: ela é calculada a partir das premissas do cenário.</p>
+      ) : null}
+      {d && Math.abs(d.semLinhaNaUnidade) >= 1 && escolhidaAgora ? (
+        <div className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
+          <p className="font-medium text-gray-900">Sem Linha</p>
+          <p className="mt-1">
+            No exercício,{" "}
+            <span className="font-semibold text-gray-900">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(d.semLinhaNaUnidade)}</span> da DRE de{" "}
+            {escolhidaAgora.nomeUnidade} não foram a nenhuma linha: nos meses deles, a regra do grupo, a da conta, o volume da unidade (e, nas receitas, a receita das
+            linhas) não levam o valor a nenhuma linha da unidade. Confira as Regras de Rateio (Configurações) e os volumes das linhas (Premissas).
+          </p>
+        </div>
+      ) : null}
+      {/* O comparado sintético (07/12/2026) não tem linhas: no destaque padrão, com a borda esquerda amarelo-ouro. */}
+      {d?.comparadoSemLinhas ? (
+        <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
+          O cenário comparado, {d.comparadoSemLinhas.nome}, é sintético e não tem linhas: a aba fica sem o comparativo.
+        </p>
+      ) : null}
+      <PainelDeLinhas linhas={linhas} id={linhaId} onEscolher={onEscolher} linha={linha} doCenario aoAbrirValor={(l, m) => setComposicao({ linha: l, mes: m })} />
+      {composicao && escolhidaAgora ? (
+        <ComposicaoDaLinhaDialog
+          id={id}
+          linhaId={escolhidaAgora.id}
+          nomeDaLinha={escolhidaAgora.nome}
+          mes={composicao.mes.mes}
+          rotuloDoMes={composicao.mes.rotulo}
+          codigo={composicao.linha.codigo}
+          descricao={composicao.linha.descricao}
+          onFechar={() => setComposicao(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * A tela Resultados de um cenário: as visões da DRE mês a mês no exercício, como em Resultados Empresariais. No sintético,
  * quem edita os cenários edita a DRE aqui, e a aba Indicadores Manuais (12/11/2026, pedido do Adão), depois das visões,
@@ -229,6 +299,8 @@ export function CenarioResultadosContent() {
   const [escolhida, setVisao] = useAbaLembrada("visao", "0");
   // O grupo de centros escolhido na aba Centros de Custo (19/11/2026).
   const [grupoEscolhido, setGrupoEscolhido] = useState<string | null>(null);
+  // A linha escolhida na aba Linhas (07/12/2026).
+  const [linhaEscolhida, setLinhaEscolhida] = useState<string | null>(null);
   // Quem edita os cenários edita a DRE aqui mesmo (12/10/2026; antes, na tela Editar, que deixou de existir).
   const { hasPermission } = usePermissions();
   // O cenário marcado (12/10/2026) ou com a versão congelada (13/10/2026) não se edita: a tabela fica só para leitura, com o aviso.
@@ -243,17 +315,23 @@ export function CenarioResultadosContent() {
   const leCentrosDosResultados = analitico && hasPermission(t.perm("resultados", "ler", "centros"));
   // A aba Departamentos dos analíticos (23/11/2026, pedido do Adão), antes de Centros de Custo, com a permissão dela.
   const leDepartamentos = analitico && hasPermission(t.perm("resultados", "ler", "departamentos"));
+  // A aba Linhas dos analíticos (07/12/2026, pedido do Adão), depois de Centros de Custo, com a permissão dela.
+  const leLinhas = analitico && hasPermission(t.perm("resultados", "ler", "linhas"));
   // A aba Custos Operacionais (26/11/2026) saiu daqui em 02/12/2026 (pedido do Adão): está no Painel de Bordo, depois de Indicadores.
   const abas = [
     ...visoes.map((v) => ({ chave: v.chave, rotulo: v.nome })),
     ...(leDepartamentos ? [{ chave: "departamentos", rotulo: "Departamentos" }] : []),
     ...(leCentrosDosResultados ? [{ chave: "centros", rotulo: "Centros de Custo" }] : []),
+    ...(leLinhas ? [{ chave: "linhas", rotulo: "Linhas" }] : []),
     ...(leManuais ? [{ chave: "manuais", rotulo: "Indicadores Manuais" }] : []),
   ];
   const visao = abas.some((a) => a.chave === escolhida) ? escolhida : (abas[0]?.chave ?? "");
   const naManuais = visao === "manuais";
   const nosCentros = visao === "centros";
   const nosDepartamentos = visao === "departamentos";
+  const nasLinhas = visao === "linhas";
+  const linhaDoExportar = useLinhaDoCenario(id, nasLinhas, linhaEscolhida);
+  const nomeDaLinha = linhaDoExportar.linhas.find((l) => l.id === linhaDoExportar.linhaId)?.nome ?? "";
   const daVisao = VISOES.find((v) => v.chave === visao);
   const podeEditar = !analitico && !!daVisao && hasPermission(t.perm("resultados", "editar", daVisao.aba)) && !!cenario.data && !travado;
   const nome = daVisao?.nome ?? "";
@@ -269,6 +347,13 @@ export function CenarioResultadosContent() {
   const podeRecalcular = analitico && !!cenario.data && !travado && hasPermission(t.perm("resultados", "editar"));
   const opcoesExportar: OpcaoExportar[] = [
     ...(daVisao || nosDepartamentos ? [{ chave: "atual", excel: "Visão Atual", pdf: "Visão Atual", params: { escopo: "atual", visao } }] : []),
+    // Na aba Linhas (07/12/2026), a linha da tela ou todas, como em Resultados Empresariais.
+    ...(nasLinhas && linhaDoExportar.linhaId
+      ? [
+          { chave: "linha", excel: "Linha Atual", pdf: "Linha Atual", params: { visao: "linhas", linha: linhaDoExportar.linhaId } },
+          { chave: "linhas", excel: "Todas as Linhas (uma por aba)", pdf: "Todas as Linhas (uma por página)", params: { visao: "linhas", escopo: "linhas" } },
+        ]
+      : []),
     ...(leTodas ? [{ chave: "unidades", excel: "Todas as Unidades (uma por aba)", pdf: "Todas as Unidades (uma por página)", params: { escopo: "unidades" } }] : []),
     ...(leCentros
       ? [
@@ -292,7 +377,11 @@ export function CenarioResultadosContent() {
                 endereco={`/proxy/cenarios/${id}/exportar`}
                 opcoes={opcoesExportar}
                 padrao={`${cenario.data?.nome ?? "Cenário"} - Resultados`}
-                imagem={daVisao || nosDepartamentos ? { nome: `${cenario.data?.nome ?? "Cenário"} - Resultados - ${nosDepartamentos ? "Departamentos" : nome}` } : undefined}
+                imagem={
+                  daVisao || nosDepartamentos || (nasLinhas && nomeDaLinha)
+                    ? { nome: `${cenario.data?.nome ?? "Cenário"} - Resultados - ${nosDepartamentos ? "Departamentos" : nasLinhas ? `Linha ${nomeDaLinha}` : nome}` }
+                    : undefined
+                }
               /> : null}
           </div>
         }
@@ -308,7 +397,7 @@ export function CenarioResultadosContent() {
               </li>
             ) : null}
             <li>
-              Escolha a visão nas abas: Consolidado ou cada unidade e, depois delas, {analitico ? "Departamentos e Centros de Custo" : "Indicadores Manuais"} (as que o seu perfil lê). Os
+              Escolha a visão nas abas: Consolidado ou cada unidade e, depois delas, {analitico ? "Departamentos, Centros de Custo e Linhas" : "Indicadores Manuais"} (as que o seu perfil lê). Os
               Custos Operacionais ficam no Painel de Bordo (aba Custos Operacionais).
             </li>
             {analitico ? (
@@ -350,6 +439,24 @@ export function CenarioResultadosContent() {
                 coluna do comparado (com o rótulo Ritmo Realizado e o exercício da referência, como RITMO REALIZADO/26) traz a Média de Referência de cada conta do grupo (a média do realizado
                 carregada em Configurações / Referência) × 12 — parado sobre o rótulo, a dica diz isso; a da Depreciação do Patrimônio, a Média de Referência da Depreciação Base de Despesas × 12, na participação do grupo —, sem o % (a referência não tem as bases do Consolidado; a Eficiência fica com o traço). Sem a Média de
                 Referência no cenário, a aba fica sem o comparativo, com o aviso.
+              </li>
+            ) : null}
+            {analitico ? (
+              <li>
+                Na aba Linhas, como em Resultados Empresariais: as linhas de produto e de obra à esquerda, por unidade (as das unidades que o seu
+                perfil lê), e, ao lado, a DRE da escolhida mês a mês, da receita à Margem de Contribuição, com o % sobre a receita da linha e, nas
+                linhas que o têm, o R$/m³. É a DRE gravada de cada unidade dividida entre as linhas dela: o que as Premissas dão a cada linha (os
+                volumes, as receitas, os custos variáveis, as despesas variáveis de venda e as comissões) fica nela; os grupos de centros de custo
+                vão às linhas pela Regra de Rateio do grupo (Configurações / Centros de Custo e Regras de Rateio), sem ela pela regra da conta e,
+                sem nenhuma, pelo volume da unidade (o m³ produzido na Matriz e na Filial, os dias de acompanhamento em Serviços); a depreciação de
+                cada investimento com Centro de Custo, pela regra do grupo dele. Clique num valor (num item ou num total; os volumes, não) para
+                abrir a Composição do Valor: as partes que o formaram, com o passo (Premissa da Linha, Regra do Centro de Custo, Regra da Conta,
+                Receita das Linhas, Volume da Unidade ou Ajuste à DRE Gravada), a origem (o grupo de centros de custo, o investimento ou as
+                Premissas) e a regra ou a base que dividiu o valor entre as linhas; o “Exportar” do modal baixa a tabela em Excel. Com um cenário
+                comparado analítico, a linha traz o comparativo, como nas outras abas (o total da mesma linha no comparado, a Diferença, o
+                Atingimento e a Eficiência), com as linhas do comparado divididas do mesmo jeito; um comparado sintético não tem linhas, e a aba
+                fica sem o comparativo, com o aviso. Um destaque com a borda esquerda vermelha avisa quando parte da DRE da unidade não foi a
+                nenhuma linha (Sem Linha).
               </li>
             ) : null}
             {analitico ? null : (
@@ -398,7 +505,7 @@ export function CenarioResultadosContent() {
             ) : null}
             <li>
               Use “Exportar” para baixar em Excel ou PDF, como em Resultados Empresariais: a visão atual ou todas as unidades (uma por aba ou por
-              página; nos analíticos, também a aba Departamentos); em Imagem, a Tabela Atual baixa a tabela da tela num PNG, do jeito que está (recolhida ou expandida), inteira.{analitico ? " Nos analíticos, também os centros de custo em Excel (os valores das premissas, sem os reajustes e sem a depreciação): na aba Centros de Custo, o centro escolhido; todos numa planilha (um por aba) ou um arquivo por centro (num ZIP, com o departamento e o centro no nome de cada arquivo)." : ""}
+              página; nos analíticos, também a aba Departamentos e, na aba Linhas, a linha atual ou todas as linhas, uma por aba ou por página); em Imagem, a Tabela Atual baixa a tabela da tela num PNG, do jeito que está (recolhida ou expandida), inteira.{analitico ? " Nos analíticos, também os centros de custo em Excel (os valores das premissas, sem os reajustes e sem a depreciação): na aba Centros de Custo, o centro escolhido; todos numa planilha (um por aba) ou um arquivo por centro (num ZIP, com o departamento e o centro no nome de cada arquivo)." : ""}
             </li>
             <li>
               As versões (Congelar Versão, Reabrir Versão e Criar Revisão) ficam em Configurações / Cenário, logo depois de “Gravar Configurações”,
@@ -453,6 +560,18 @@ export function CenarioResultadosContent() {
                 Todas as contas da tabela aparecem, com zero nos meses sem valor, como em Resultados Empresariais.
               </p>
             ) : null}
+            {analitico ? (
+              <p>
+                A aba Linhas divide a DRE gravada da Matriz, da Filial e de Serviços entre as linhas de cada unidade pelos critérios da aba Linhas
+                de Resultados Empresariais, com as premissas e as regras do próprio cenário. No lugar da Receita Prévia e da tarefa das requisições
+                e das notas fiscais, vale o que as Premissas dão a cada linha. Nos grupos de centros de custo, vale a Regra de Rateio do grupo, depois
+                a regra da conta e, por último, o volume da unidade. As bases das regras são os volumes de cada linha nas Premissas (a produção, as
+                pistas, a expedição, a metalurgia, a armadura, a montagem e os acompanhamentos; a Liberação de Projetos, que não tem linha, segue a
+                produção), os percentuais por linha das regras fixas e a receita de cada linha. A soma das linhas de cada unidade é a DRE gravada da
+                unidade: os reajustes (Aplicar ao Recalcular) seguem a proporção de cada linha, e, com alterações pendentes de recálculo, a divisão
+                usa as premissas de agora sobre a DRE do último Recalcular.
+              </p>
+            ) : null}
             {analitico ? null : (
               <p>
                 A aba Indicadores Manuais traz os indicadores do cenário que não saem da DRE (os quadros de lotação e os do Comercial e do
@@ -475,6 +594,8 @@ export function CenarioResultadosContent() {
         <VisaoDepartamentos id={id} />
       ) : nosCentros ? (
         <VisaoCentros id={id} escolhido={grupoEscolhido} onEscolher={setGrupoEscolhido} />
+      ) : nasLinhas ? (
+        <VisaoLinhas id={id} escolhida={linhaEscolhida} onEscolher={setLinhaEscolhida} />
       ) : !daVisao ? (
         <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Seu perfil não tem acesso a nenhuma aba desta tela.</p>
       ) : podeEditar ? (

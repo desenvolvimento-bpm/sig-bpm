@@ -2,7 +2,7 @@ import { api } from "@/lib/api";
 import type { DadosDaRedistribuicao, FornecedorDaCombinacao, OpcoesDaRedistribuicao, Redistribuicao } from "@/app/cadastros/services/redistribuicoesService";
 import type { Opcao, Registro } from "@/app/cadastros/services/edicaoService";
 
-import type { CustosOperacionais, Indicador, MesRelatorio, Painel, Resultados } from "@/app/relatorios/services/relatoriosService";
+import type { CustosOperacionais, Indicador, LinhasResultados, MesRelatorio, Painel, Resultados, ResultadosDaLinha } from "@/app/relatorios/services/relatoriosService";
 import type { TipoDoColaborador } from "@/app/gestao-de-colaboradores/services/tiposDoColaborador";
 
 export type MarcacaoCenario = "ORCAMENTO_EMPRESARIAL" | "RESULTADOS_ANTERIORES" | "RESULTADOS_VENDIDOS" | "PREVISAO";
@@ -392,6 +392,16 @@ export type ParteDaReferencia =
 
 /** O Acesso às Informações de um cenário analítico (12/11/2026). */
 export type AcessoInformacoes = "GERAL" | "POR_RECORTE";
+/** A composição de um valor da aba Linhas dos Resultados (07/12/2026): as partes que formaram o valor de um item (ou de um total) num mês. */
+export type ComposicaoDaLinha = {
+  linha: { id: string; codigo: string; nome: string; unidade: number; nomeUnidade: string; ativo: boolean };
+  competencia: string;
+  codigo: string;
+  descricao: string;
+  linhas: Array<{ item: string; codigoDoItem: string; passo: string; rotuloDoPasso: string; origem: string; regra: string | null; valor: number }>;
+  total: number;
+  valor: number;
+};
 export type RecorteDoCenario = { departamentos: string[]; porCentro: boolean; abas: string[] };
 /** Os nomes dos departamentos das premissas (as chaves do Exportar Premissas). */
 export const NOME_DO_DEPARTAMENTO: Record<string, string> = {
@@ -800,6 +810,18 @@ export const cenariosService = {
    * A aba Departamentos dos Resultados dos analíticos (23/11/2026): o Consolidado com os departamentos abertos pelos grupos de centros;
    * com um comparado sintético (sem centros), `comparadoSemCentros`, e as linhas dos centros ficam sem o comparativo.
    */
+  /** A aba Linhas dos Resultados dos analíticos (07/12/2026): as linhas das unidades que o perfil lê. */
+  linhasDosResultados: async (id: string) => (await api.get<{ data: LinhasResultados }>(`/proxy/cenarios/${id}/resultados/linhas`)).data.data,
+  /** A DRE de uma linha (07/12/2026), da receita à Margem de Contribuição, pelos critérios da aba Linhas de Resultados Empresariais. */
+  linhaDosResultados: async (id: string, linhaId: string) =>
+    (
+      await api.get<{ data: ResultadosDaLinha & { temDRE: boolean; semLinhaNaUnidade: number; comparadoSemLinhas: { nome: string; ano: number } | null } }>(
+        `/proxy/cenarios/${id}/resultados/linhas/${linhaId}`,
+      )
+    ).data.data,
+  /** A composição de um valor da aba Linhas (07/12/2026): as partes, com o passo, a origem e a regra de cada uma. */
+  composicaoDaLinha: async (id: string, linhaId: string, mes: number, codigo: string) =>
+    (await api.get<{ data: ComposicaoDaLinha }>(`/proxy/cenarios/${id}/resultados/linhas/${linhaId}/composicao`, { params: { mes, codigo } })).data.data,
   departamentosDosResultados: async (id: string) =>
     (
       await api.get<{ data: Resultados & { comparadoSemCentros: { nome: string; ano: number } | null; reajustado: boolean } }>(

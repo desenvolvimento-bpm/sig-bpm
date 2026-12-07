@@ -556,6 +556,11 @@ const DEPARTAMENTOS_DO_INVESTIMENTO: Array<{ chave: DepartamentoAcesso; nome: st
   { chave: "ADMINISTRATIVO", nome: "Administrativo" },
   { chave: "EXTRA_OPERACIONAL", nome: "Extra-Operacional" },
 ];
+/**
+ * O Departamento das unidades sem escolha (07/12/2026, pedido do Adão: o Departamento aparece em todas as unidades): Produção na
+ * Matriz e na Filial, Serviços em Serviços. Não se grava (o investimento dessas unidades fica sem `departamento`).
+ */
+const DEPARTAMENTO_DA_UNIDADE: Record<number, string> = { 1: "Produção", 2: "Produção", 3: "Serviços" };
 /** A ordem da tela (07/12/2026, pedido do Adão): o Departamento, o Centro de Custo e a Conta, nesta ordem, depois da Unidade. */
 const COLUNAS_INVESTIMENTOS: Array<[string, number]> = [
   [COLUNA_NOME_REFERENCIA, 30],
@@ -599,7 +604,7 @@ export function abaDeInvestimentos(investimentos: InvestimentoDaPlanilha[], iden
     [
       {
         valor:
-          "Altere os investimentos, apague os que saem ou inclua novos nas linhas em branco e importe o arquivo em Premissas / Importar Valores: esta aba substitui os seus investimentos (os que você incluiu) — os seus que não estão aqui saem do cenário; com o Nome de Referência de um investimento do cenário, ele é atualizado; com um nome novo, é incluído (o nome não se repete no cenário). Os investimentos de outros usuários que você apagar daqui continuam no cenário. O Departamento vale só em Despesas e Extra (Logística, Técnico, Comercial, Administrativo ou Extra-Operacional; em branco, é dos cinco). O Centro de Custo é o nome de um grupo da aba Centros de Custo das Premissas (em branco, sem centro). A Depreciação Mensal é uma fórmula e não se importa.",
+          "Altere os investimentos, apague os que saem ou inclua novos nas linhas em branco e importe o arquivo em Premissas / Importar Valores: esta aba substitui os seus investimentos (os que você incluiu) — os seus que não estão aqui saem do cenário; com o Nome de Referência de um investimento do cenário, ele é atualizado; com um nome novo, é incluído (o nome não se repete no cenário). Os investimentos de outros usuários que você apagar daqui continuam no cenário. O Departamento é o da unidade na Matriz e na Filial (Produção) e em Serviços (Serviços); em Despesas, é Logística, Técnico, Comercial, Administrativo ou Extra-Operacional (em branco, é dos cinco). O Centro de Custo é o nome de um grupo da aba Centros de Custo das Premissas (em branco, sem centro). A Depreciação Mensal é uma fórmula e não se importa.",
         estilo: ESTILO.informacao,
       },
     ],
@@ -612,7 +617,7 @@ export function abaDeInvestimentos(investimentos: InvestimentoDaPlanilha[], iden
     linhas.push([
       { valor: i.nomeReferencia },
       { valor: nomeDaUnidade(i.unidade) },
-      { valor: i.unidade === 4 ? nomeDoDepartamento(i.departamento) : null },
+      { valor: i.unidade === 4 ? nomeDoDepartamento(i.departamento) : (DEPARTAMENTO_DA_UNIDADE[i.unidade] ?? null) },
       { valor: i.centroCusto ?? null },
       { valor: rotuloDaConta(i.unidade) },
       { valor: i.descricao },
@@ -646,7 +651,7 @@ export function abaDeInvestimentos(investimentos: InvestimentoDaPlanilha[], iden
     congelarColunas: 6,
     validacoes: [
       { celulas: intervalo("B"), lista: CONTAS_DEPRECIACAO.map((c) => c.nomeUnidade) },
-      { celulas: intervalo("C"), lista: DEPARTAMENTOS_DO_INVESTIMENTO.map((d) => d.nome) },
+      { celulas: intervalo("C"), lista: [...new Set(Object.values(DEPARTAMENTO_DA_UNIDADE)), ...DEPARTAMENTOS_DO_INVESTIMENTO.map((d) => d.nome)] },
       { celulas: intervalo("E"), lista: [...new Set(CONTAS_DEPRECIACAO.map((c) => c.rotulo))] },
       { celulas: intervalo("H"), inteiro: [1, 12] },
       { celulas: intervalo("K"), inteiro: [1, 600] },
@@ -695,8 +700,14 @@ function lerInvestimentos(nome: string, linhas: Array<{ numero: number; celulas:
       erro(`a Conta de ${unidade.nomeUnidade} é a ${unidade.rotulo} (está “${conta}”).`);
       continue;
     }
-    // O Departamento (12/11/2026): só em Despesas; nas demais unidades, ignorado.
+    // O Departamento: na Matriz, na Filial e em Serviços, o da unidade (em branco, também vale; não se grava); em Despesas, um dos
+    // cinco (em branco, é dos cinco).
     const nomeDoDepartamento = iDepartamento < 0 ? "" : texto(c[iDepartamento]);
+    const daUnidade = DEPARTAMENTO_DA_UNIDADE[unidade.unidade];
+    if (daUnidade && nomeDoDepartamento && chaveSemAcento(nomeDoDepartamento) !== chaveSemAcento(daUnidade)) {
+      erro(`o Departamento de ${unidade.nomeUnidade} é ${daUnidade} (está “${nomeDoDepartamento}”).`);
+      continue;
+    }
     const departamento = nomeDoDepartamento ? DEPARTAMENTOS_DO_INVESTIMENTO.find((d) => d.nome.toLocaleLowerCase("pt-BR") === nomeDoDepartamento.toLocaleLowerCase("pt-BR")) : null;
     if (nomeDoDepartamento && !departamento && unidade.unidade === 4) {
       erro(`o Departamento “${nomeDoDepartamento}” não é um dos da lista (${DEPARTAMENTOS_DO_INVESTIMENTO.map((d) => d.nome).join(", ")}).`);

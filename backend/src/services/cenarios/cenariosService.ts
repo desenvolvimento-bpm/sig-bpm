@@ -201,6 +201,13 @@ import {
   regrasParaOsCentros,
 } from "./regrasDoCenario.js";
 import { semEfeitoNaDRE } from "../rateios/regrasDeRateio.js";
+import { comTotais, DO_RESULTADO, escopo, estruturaDaDRE, itensDoTotal } from "../resultadosLinha/resultadosLinhaService.js";
+import { linhasDoNegocio, type LinhaDoNegocio } from "../resultadosLinha/basesDasLinhas.js";
+import { nomeDaUnidade as nomeDaUnidadeDoCadastro } from "../cadastros/nomesDasUnidades.js";
+import { linhasDoCenario, ROTULO_DO_PASSO } from "./linhasDoCenario.js";
+
+/** Uma linha do cadastro na aba Linhas dos Resultados (07/12/2026), como na de Resultados Empresariais. */
+const descricaoDaLinhaDoNegocio = (l: LinhaDoNegocio) => ({ id: l.id, codigo: l.codigo, nome: l.nome, unidade: l.unidade, nomeUnidade: nomeDaUnidadeDoCadastro(l.unidade), ativo: l.ativo });
 import { comNomesDosIndicadores, indicadoresParaReferencias, nomeDaReferencia, referenciaDoNome } from "../relatorios/referenciasDosIndicadores.js";
 
 /**
@@ -2966,6 +2973,125 @@ export const cenariosService = {
    * ligacaoDosGrupos.ts, 24/11/2026); o sintético não tem centros (`comparadoSemCentros`), e as linhas dos centros
    * ficam sem o comparativo. Só os grupos do recorte do perfil do usuário (recorteDoPerfil, como a aba Centros de Custo).
    */
+  /**
+   * A aba Linhas dos Resultados (07/12/2026, pedido do Adão): as linhas do cadastro das unidades que o perfil lê (Matriz, Filial e
+   * Serviços), na ordem do cadastro, como a aba Linhas dos Resultados Empresariais.
+   */
+  async linhasDosResultados(id: string, unidades: number[], usuario: Usuario = SISTEMA) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirAnalitico(c);
+    const linhas = (await linhasDoNegocio()).filter((l) => l.ativo && unidades.includes(l.unidade));
+    return { ano: c.ano, ate: 12, linhas: linhas.map(descricaoDaLinhaDoNegocio), semLinhas: [] as string[] };
+  },
+
+  /**
+   * A DRE de uma linha mês a mês no exercício do cenário, da receita à Margem de Contribuição (linhasDoCenario.ts: a DRE gravada de cada
+   * unidade dividida entre as linhas pelos critérios da aba Linhas dos Resultados Empresariais, com as premissas e as regras do cenário).
+   */
+  async linhaDosResultados(id: string, linhaId: string, unidades: number[], usuario: Usuario = SISTEMA) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirAnalitico(c);
+    const doCadastro = (await linhasDoNegocio()).find((l) => l.id === linhaId && unidades.includes(l.unidade));
+    if (!doCadastro) throw new CenarioError(404, "A linha não existe ou não é de uma unidade que o seu perfil lê.");
+    const comparado = await comparadoDe(c);
+    // O comparativo (07/12/2026, pedido do Adão) só com um comparado analítico: as linhas dele pelos mesmos critérios; o sintético não tem linhas.
+    const analitico = comparado?.tipo === "ANALITICO";
+    const [est, divisao, doComparado] = await Promise.all([estruturaDaDRE(), linhasDoCenario(id), analitico ? linhasDoCenario(comparado.id) : null]);
+    const s = escopo(est, DO_RESULTADO);
+    const daLinha = (d: Awaited<ReturnType<typeof linhasDoCenario>>) => {
+      const contas = d.valores.get(linhaId) ?? new Map<string, number[]>();
+      const valores = Array.from({ length: 12 }, (_, k) => {
+        const itens = new Map<string, number>();
+        for (const [codigo, lista] of contas) if (s.has(codigo) && lista[k]) itens.set(codigo, Math.round(lista[k] * 100) / 100);
+        return comTotais(itens, est, s);
+      });
+      // Os meses com a DRE (os da unidade com algum valor), como as abas das unidades.
+      const daUnidade = d.linhas.filter((x) => x.unidade === doCadastro.unidade).map((x) => d.valores.get(x.id));
+      const comValor = Array.from({ length: 12 }, (_, k) => daUnidade.some((cs) => !!cs && [...cs.values()].some((lista) => Math.abs(lista[k]) >= 0.005)));
+      return { valores, comValor };
+    };
+    const doCenario = daLinha(divisao);
+    const linhasDaTabela = est.filter((x) => s.has(x.codigo));
+    const u = doCadastro.unidade as 1 | 2 | 3;
+    // O total do exercício do comparado em cada linha da tabela (o % e o R$/m³ sobre a DRE da linha nele), como nas outras abas.
+    const comp = doComparado ? daLinha(doComparado) : null;
+    const totais = comp ? new Map(montar(linhasDaTabela, u, comp.comValor, comp.valores, comp.valores, ACESSO_TOTAL).map((l) => [l.codigo, l.total as CelulaTotal])) : null;
+    const sem = divisao.semLinha.find((x) => x.unidade === doCadastro.unidade);
+    return {
+      ano: c.ano,
+      ate: 12,
+      meses: Array.from({ length: 12 }, (_, k) => ({ mes: k + 1, rotulo: rotuloMes(c.ano, k + 1), apurado: doCenario.comValor[k] })),
+      comparado: analitico ? comparadoDaResposta(comparado) : null,
+      comparadoSemLinhas: comparado && !analitico ? { nome: comparado.nome, ano: comparado.ano } : null,
+      // Os valores abrem a composição (07/12/2026, pedido do Adão); os volumes, não.
+      linhas: montar(linhasDaTabela, u, doCenario.comValor, doCenario.valores, doCenario.valores, ACESSO_TOTAL, totais ? new Set(totais.keys()) : undefined).map((l) =>
+        comTotalComparado({ ...l, podeDetalhar: !l.volume }, totais),
+      ),
+      linha: descricaoDaLinhaDoNegocio(doCadastro),
+      semLinhas: [] as string[],
+      temDRE: divisao.temDRE,
+      // O que nenhum passo levou às linhas da unidade no exercício (sem regra, sem volume e sem receita no mês).
+      semLinhaNaUnidade: sem ? Math.round(sem.valor * 100) / 100 : 0,
+    };
+  },
+
+  /**
+   * A composição de um valor da aba Linhas (07/12/2026, pedido do Adão): as partes que formaram o valor de um item da DRE — ou de um
+   * total, pelos itens dele (itensDoTotal, com o sinal de cada um) — numa linha e num mês, com o passo de cada uma (a premissa da linha,
+   * a regra do centro de custo, a regra da conta, a receita das linhas, o volume da unidade ou o ajuste à DRE gravada), a origem (o grupo
+   * de centros, o investimento, as premissas) e a regra ou a base que dividiu.
+   */
+  async composicaoDaLinha(id: string, linhaId: string, mes: number, codigo: string, unidades: number[], usuario: Usuario = SISTEMA) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirAnalitico(c);
+    const doCadastro = (await linhasDoNegocio()).find((l) => l.id === linhaId && unidades.includes(l.unidade));
+    if (!doCadastro) throw new CenarioError(404, "A linha não existe ou não é de uma unidade que o seu perfil lê.");
+    if (!Number.isInteger(mes) || mes < 1 || mes > 12) throw new CenarioError(400, "Mês inválido.");
+    const [est, divisao] = await Promise.all([estruturaDaDRE(), linhasDoCenario(id, undefined, true)]);
+    const porCodigo = new Map(est.map((l) => [l.codigo, l]));
+    const alvo = porCodigo.get(codigo);
+    if (!alvo) throw new CenarioError(404, "A linha da DRE não existe.");
+    const fatores = itensDoTotal(codigo, porCodigo);
+    // As partes iguais (o mesmo item, passo, origem e regra) somadas.
+    const juntas = new Map<string, { item: string; codigoDoItem: string; passo: string; rotuloDoPasso: string; origem: string; regra: string | null; valor: number }>();
+    for (const x of divisao.composicao) {
+      const fator = fatores.get(x.conta);
+      if (x.linhaId !== linhaId || x.mes !== mes - 1 || !fator) continue;
+      const k = [x.conta, x.passo, x.origem, x.regra ?? ""].join("|");
+      const antes = juntas.get(k);
+      if (antes) antes.valor += x.valor * fator;
+      else
+        juntas.set(k, {
+          item: porCodigo.get(x.conta)?.descricao ?? x.conta,
+          codigoDoItem: x.conta,
+          passo: x.passo,
+          rotuloDoPasso: ROTULO_DO_PASSO[x.passo],
+          origem: x.origem,
+          regra: x.regra,
+          valor: x.valor * fator,
+        });
+    }
+    const ordem = Object.keys(ROTULO_DO_PASSO);
+    // O total das partes antes de arredondar cada uma (o arredondamento por parte deixaria centavos de diferença).
+    const total = [...juntas.values()].reduce((t, x) => t + x.valor, 0);
+    const linhas = [...juntas.values()]
+      .filter((x) => Math.abs(x.valor) >= 0.005)
+      .map((x) => ({ ...x, valor: Math.round(x.valor * 100) / 100 }))
+      .sort((a, b) => ordem.indexOf(a.passo) - ordem.indexOf(b.passo) || Math.abs(b.valor) - Math.abs(a.valor));
+    // O valor da célula como a tabela o mostra: cada item arredondado nos centavos, com o sinal dele no total.
+    const contas = divisao.valores.get(linhaId) ?? new Map<string, number[]>();
+    const celula = [...fatores].reduce((t, [conta, f]) => t + Math.round((contas.get(conta)?.[mes - 1] ?? 0) * 100) / 100 * f, 0);
+    return {
+      linha: descricaoDaLinhaDoNegocio(doCadastro),
+      competencia: rotuloMes(c.ano, mes),
+      codigo,
+      descricao: alvo.descricao,
+      linhas,
+      total: Math.round(total * 100) / 100,
+      valor: Math.round(celula * 100) / 100,
+    };
+  },
+
   async departamentosDosResultados(id: string, usuario: Usuario = SISTEMA) {
     const c = await obterOuFalhar(id, usuario);
     exigirAnalitico(c);

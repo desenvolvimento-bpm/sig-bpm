@@ -278,7 +278,8 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | 1.6.0 | 02/12/2026 14:05 | #11 | `4d51ab36` | Novidades: Regras de Rateio unificadas, Rateios sem Tarefa |
 | 1.7.0 | 02/12/2026 17:57 | #13 | `c436499b` | Novidades: Tarefas por coluna, Extrato da Linha (traz também o PR #12, cujo deploy falhou) |
 | 1.8.0 | 07/12/2026 10:32 | #14 | `0ae63b23` | Novidades: CS agrupado, sigla CP, rateios dos cenários, Exportar dos modais |
-| 1.9.0 | 07/12/2026 | #15 | — | Novidades: versão do SIG, Realizado por Obra › Premissas, Cargos, depreciação nos centros dos analíticos, Centro de Custo dos investimentos |
+| 1.9.0 | 07/12/2026 16:11 | #15 | `b9f95034` | Novidades: versão do SIG, Realizado por Obra › Premissas, Cargos, depreciação nos centros dos analíticos, Centro de Custo dos investimentos |
+| 1.10.0 | 07/12/2026 | #16 | — | Novidades: aba Linhas dos Resultados dos analíticos (Composição do Valor, comparativo), Departamento em todas as unidades dos investimentos |
 
 ## Publicar uma alteração (desde 20/10/2026)
 

@@ -50,15 +50,21 @@ const COLUNAS_DA_LISTA: Array<{ rotulo: string; largura: number; direita?: boole
 /** O autor de um investimento na lista (os de antes do registro, sem ele). */
 const autorDoInvestimento = (i: InvestimentoDoCenario) => i.incluidoPor ?? "—";
 
-/** O Departamento de um investimento na lista (12/11/2026): só em Despesas; sem ele, os cinco. */
+/**
+ * O Departamento das unidades sem escolha (07/12/2026, pedido do Adão: o campo aparece em todas as unidades): Produção na Matriz e
+ * na Filial, Serviços em Serviços. Em Despesas, o Departamento é escolhido.
+ */
+const DEPARTAMENTO_DA_UNIDADE: Record<number, string> = { 1: "Produção", 2: "Produção", 3: "Serviços" };
+
+/** O Departamento de um investimento na lista: o da unidade; em Despesas, o escolhido (sem ele, os cinco: “Todos”). */
 const departamentoDoInvestimento = (i: InvestimentoDoCenario) =>
-  i.unidade !== 4 ? "—" : i.departamento ? NOME_DO_DEPARTAMENTO_DO_INVESTIMENTO[i.departamento] : "Todos";
+  i.unidade !== 4 ? (DEPARTAMENTO_DA_UNIDADE[i.unidade] ?? "—") : i.departamento ? NOME_DO_DEPARTAMENTO_DO_INVESTIMENTO[i.departamento] : "Todos";
 
 /** Os grupos da DRE dos Centros de Custo de cada departamento de Despesas (07/12/2026); o Extra-Operacional não tem centros. */
 const GRUPOS_DO_DEPARTAMENTO: Record<DepartamentoDoInvestimento, string[]> = { LOGISTICA: ["DL"], TECNICO: ["DT"], COMERCIAL: ["DC"], ADMINISTRATIVO: ["DA"], EXTRA_OPERACIONAL: [] };
 /**
- * Os Centros de Custo do modal (07/12/2026): os grupos de centros do cenário da unidade — os de produção (CPP) na Matriz e na
- * Filial, os de serviços (CSM e CSC) em Serviços e, em Despesas, os do Departamento escolhido (sem ele, os quatro de despesas).
+ * Os Centros de Custo do modal: só os grupos de centros do cenário do Departamento — os de produção (CPP) na Matriz e na Filial
+ * (Produção), os de serviços (CSM e CSC) em Serviços e, em Despesas, os do Departamento escolhido (sem ele, os quatro de despesas).
  */
 function centrosDaUnidade(centros: Dados["centros"], unidade: number, departamento: DepartamentoDoInvestimento | "") {
   const grupos = unidade === 1 || unidade === 2 ? ["CPP"] : unidade === 3 ? ["CSM", "CSC"] : departamento ? GRUPOS_DO_DEPARTAMENTO[departamento] : ["DL", "DT", "DC", "DA"];
@@ -439,10 +445,11 @@ function InvestimentoDialog({ id, dados, investimento, onFechar }: { id: string;
                 ))}
             </select>
           </div>
-          {/* O Departamento em meio modal e, logo depois, o Centro de Custo (07/12/2026, pedido do Adão). */}
-          {unidade === 4 ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="inv-departamento">Departamento</Label>
+          {/* O Departamento em todas as unidades, em meio modal e, logo depois, o Centro de Custo (07/12/2026, pedido do Adão): na Matriz,
+              na Filial e em Serviços, o da unidade, fixo como a Conta; em Despesas, escolhido. */}
+          <div className="space-y-1.5">
+            <Label htmlFor="inv-departamento">Departamento</Label>
+            {unidade === 4 ? (
               <select id="inv-departamento" value={departamento} onChange={(e) => mudarDepartamento(e.target.value as DepartamentoDoInvestimento | "")} className={classeSelect}>
                 <option value="">Todos os Departamentos de Despesas</option>
                 {dados.departamentos.map((d) => (
@@ -451,8 +458,12 @@ function InvestimentoDialog({ id, dados, investimento, onFechar }: { id: string;
                   </option>
                 ))}
               </select>
-            </div>
-          ) : null}
+            ) : (
+              <select id="inv-departamento" value={unidade} disabled className={`${classeSelect} bg-gray-50 text-gray-700`}>
+                <option value={unidade}>{DEPARTAMENTO_DA_UNIDADE[unidade]}</option>
+              </select>
+            )}
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="inv-centro">Centro de Custo</Label>
             <select id="inv-centro" value={centro} onChange={(e) => setCentro(e.target.value)} className={classeSelect}>

@@ -1,7 +1,7 @@
 import { limparNome, nomeDoDepartamento, TIPO_ZIP, zipDeArquivos } from "../../lib/arquivosExportados.js";
 import { coluna, ESTILO, gerarXlsx, nomesDasAbas, type AbaEscrita, type Celula } from "../../lib/xlsxEscrita.js";
 import { estrutura } from "../dre/dreService.js";
-import { arquivoDeResultados, identificacaoLivre, type Bloco, type Formato } from "../relatorios/exportacaoRelatoriosService.js";
+import { arquivoDeResultados, identificacaoLivre, linhaComUnitario, type Bloco, type Formato } from "../relatorios/exportacaoRelatoriosService.js";
 import { agrupamentoDaVisao } from "../relatorios/custosDeServicosAgrupados.js";
 import { CenarioError, cenariosService, rotuloVersao } from "./cenariosService.js";
 import { abaConsolidado, juntarOrigem, type OrigensDasContas } from "./consolidadoDosCentros.js";
@@ -24,7 +24,13 @@ const VISOES: Array<{ visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7; nome: string }> = [
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /** A aba Departamentos dos analíticos (23/11/2026): o Consolidado com os departamentos abertos pelos grupos de centros. */
-export type EscopoResultadosDoCenario = { tipo: "visao"; visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 } | { tipo: "unidades" } | { tipo: "departamentos" };
+/** A aba Linhas dos analíticos (07/12/2026): a linha da tela ou todas as das unidades que o perfil lê. */
+export type EscopoResultadosDoCenario =
+  | { tipo: "visao"; visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 }
+  | { tipo: "unidades" }
+  | { tipo: "departamentos" }
+  | { tipo: "linha"; linhaId: string; unidades: number[] }
+  | { tipo: "linhas"; unidades: number[] };
 export type EscopoCentrosDoCenario = { tipo: "centro"; grupo: string } | { tipo: "centros" } | { tipo: "centrosArquivos" };
 
 /** "Cenário Orgânico VER00 (2027)": o nome do cenário nos arquivos. */
@@ -39,7 +45,7 @@ const nomeDoCenario = (c: { nome: string; versao: number; ano: number }) => `${/
 export const exportacaoCenarioService = {
   async resultados(id: string, escopo: EscopoResultadosDoCenario, formato: Formato, usuario: Usuario) {
     const c = await cenariosService.obter(id, usuario);
-    const visoes = escopo.tipo === "unidades" ? VISOES : escopo.tipo === "departamentos" ? [] : VISOES.filter((v) => v.visao === escopo.visao);
+    const visoes = escopo.tipo === "unidades" ? VISOES : escopo.tipo === "visao" ? VISOES.filter((v) => v.visao === escopo.visao) : [];
     const bs: Bloco[] = [];
     let comparado: { nome: string; ano: number } | null = null;
     if (escopo.tipo === "departamentos") {
@@ -56,6 +62,25 @@ export const exportacaoCenarioService = {
         agrupamento: agrupamentoDaVisao(0),
       });
       comparado = dados.comparado;
+    }
+    if (escopo.tipo === "linha" || escopo.tipo === "linhas") {
+      // A aba Linhas (07/12/2026), como a de Resultados Empresariais: uma aba (ou página) por linha, com o R$/m³ só nas linhas que o
+      // têm e a DRE de Serviços agrupada, como a tela.
+      const ids = escopo.tipo === "linha" ? [escopo.linhaId] : (await cenariosService.linhasDosResultados(id, escopo.unidades, usuario)).linhas.map((l) => l.id);
+      for (const linhaId of ids) {
+        const dados = await cenariosService.linhaDosResultados(id, linhaId, escopo.unidades, usuario);
+        const nome = `${dados.linha.nome} (${dados.linha.nomeUnidade})`;
+        bs.push({
+          nome,
+          titulo: `${nomeDoCenario(c)} · Linha ${nome}`,
+          dados,
+          // Com um comparado analítico (07/12/2026), o total dele e as variações, como nas outras abas.
+          comparado: dados.comparado ? { rotulo: dados.comparado.rotulo } : null,
+          semUnitario: !linhaComUnitario(dados.linha.codigo),
+          agrupamento: agrupamentoDaVisao(dados.linha.unidade),
+        });
+        comparado ??= dados.comparado;
+      }
     }
     for (const v of visoes) {
       const dados = await cenariosService.resultados(id, v.visao, usuario);
@@ -74,7 +99,8 @@ export const exportacaoCenarioService = {
       comparado ??= dados.comparado;
     }
     const ident = identificacaoLivre(`${nomeDoCenario(c)} · os doze meses do exercício${comparado ? ` · comparado com ${comparado.nome} (${comparado.ano})` : ""}`, usuario.nome);
-    const nomeVisao = escopo.tipo === "unidades" ? "todas as unidades" : bs[0].nome;
+    if (!bs.length) throw new CenarioError(404, "Nenhuma linha das unidades que o seu perfil lê.");
+    const nomeVisao = escopo.tipo === "unidades" ? "todas as unidades" : escopo.tipo === "linhas" ? "todas as linhas" : escopo.tipo === "linha" ? `linha ${bs[0].nome}` : bs[0].nome;
     return arquivoDeResultados(bs, ident, formato, `${nomeDoCenario(c)} - ${nomeVisao}`, limparNome(`${nomeDoCenario(c)} - ${nomeVisao}.${formato}`));
   },
 
