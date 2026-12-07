@@ -84,7 +84,7 @@ export async function gravarCreditosDoMes(tx: Prisma.TransactionClient, competen
 /**
  * Importa os Créditos de Impostos do mês (aba Impostos (Lista) do LISTAS REALIZADO (RESULTADOS), 04/11/2026), substituindo a
  * importação anterior do mesmo tipo na competência. Não entra na apuração (importar não pede reapuração): a tela Impostos, a
- * aba Impostos dos Resultados Empresariais e o Realizado por Obra leem os créditos na hora.
+ * aba Créditos e Estornos das Premissas e os Resultados do Realizado por Obra leem os créditos na hora.
  */
 export async function processarCreditos(importacaoId: string): Promise<void> {
   const prisma = getPrismaClient();

@@ -17,7 +17,7 @@ import {
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 
-import { ROTULO_DO_ORCADO } from "../../competencias/[anoMes]/dre/components/NiveisDRE";
+import { FUNDO_DE_RESULTADO, ROTULO_DO_ORCADO } from "../../competencias/[anoMes]/dre/components/NiveisDRE";
 import { BotaoMeses, useMesesRecolhidos } from "../components/MesesRecolhidos";
 import { ESTILOS_NOS_INDICADORES, type EstiloNosIndicadores } from "../components/cenariosDoProva";
 import { formato, type Indicador, type MarcacaoComparavel, type MesRelatorio } from "../services/relatoriosService";
@@ -99,6 +99,12 @@ export function valorCurto(i: Pick<Indicador, "unidade">, v: number | null) {
  * e, nas colunas do orçado, a do estilo do Orçado (o cinza; na Comparação PROVA, 31/10/2026, a de cada cenário).
  */
 const FAIXA_DO_REALIZADO = "bg-yellow-100";
+/**
+ * A faixa dos nomes dos grupos (Produção, Serviços, Logística, Técnico, Comercial, Administrativo, Geral e Metas Estratégicas (GME);
+ * 07/12/2026, pedido do Adão): o amarelo das linhas de resultado das DREs (ROL, CPV, MB…) nas colunas do realizado e, nas do orçado, o tom
+ * de resultado do estilo dele (`grupo`). Os totais sem numeração continuam na FAIXA_DO_REALIZADO.
+ */
+const FAIXA_DO_GRUPO = FUNDO_DE_RESULTADO;
 const DO_ORCADO = ESTILOS_NOS_INDICADORES.ORCAMENTO_EMPRESARIAL;
 
 /** O amarelo de antes da faixa dos grupos (o yellow-50) mais fraco, para as linhas pares, sem transparência (as colunas presas cobrem as que rolam). */
@@ -394,13 +400,13 @@ export function TabelaIndicadores<T extends Indicador>({
                       // As três colunas fixas numa célula presa, com o nome (19/11/2026: sem ela, ao rolar para o lado — na
                       // Comparação PROVA, com mais colunas —, a faixa das colunas que rolam aparecia por baixo das fixas).
                       <tr className="border-y border-gray-300">
-                        <td colSpan={3} className={`sticky left-0 z-10 ${FAIXA_DO_REALIZADO} px-3 py-2 text-sm font-bold text-gray-900 uppercase`}>
+                        <td colSpan={3} className={`sticky left-0 z-10 ${FAIXA_DO_GRUPO} px-3 py-2 text-sm font-bold text-gray-900 uppercase`}>
                           {nomeDoGrupo(i.grupo)}
                         </td>
                         {faixas.map((f, n) => {
                           // A primeira faixa (a do realizado) começa nas colunas fixas: sem elas, o resto dela.
                           const colunasDaFaixa = n === 0 ? f.n - 3 : f.n;
-                          return colunasDaFaixa > 0 ? <td key={n} colSpan={colunasDaFaixa} className={`${f.estilo ? f.estilo.faixa : FAIXA_DO_REALIZADO} px-3 py-2`} /> : null;
+                          return colunasDaFaixa > 0 ? <td key={n} colSpan={colunasDaFaixa} className={`${f.estilo ? f.estilo.grupo : FAIXA_DO_GRUPO} px-3 py-2`} /> : null;
                         })}
                       </tr>
                     ) : null}

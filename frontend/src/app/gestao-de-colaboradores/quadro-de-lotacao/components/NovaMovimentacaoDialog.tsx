@@ -148,7 +148,7 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
                 ))}
               </select>
             </Campo>
-            <Campo id="mov-funcao" rotulo="Função" obrigatorio largo>
+            <Campo id="mov-funcao" rotulo="Cargo" obrigatorio largo>
               <select id="mov-funcao" value={v.funcaoId} onChange={(e) => muda({ funcaoId: e.target.value })} className={classeSelect}>
                 <option value="">Escolha…</option>
                 {o?.funcoes.map((f) => (

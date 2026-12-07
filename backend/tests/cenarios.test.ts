@@ -271,22 +271,26 @@ describe("comparativo entre cenários", () => {
     const [lido] = lerArquivoDePremissas("f.xlsx", gerarXlsx([aba]));
     assert.deepEqual([lido.erros, lido.linhas.length], [[], 1]);
   });
-  it("a aba Investimentos (15/10/2026): a lista volta igual; o Nome de Referência obrigatório e sem repetir; a conta tem de ser a da unidade; o Departamento só em Despesas e Extra (12/11/2026)", () => {
-    const inv = { id: "abc", nomeReferencia: "Notebooks 2026", unidade: 4, descricao: "Notebooks", condicaoPagamento: "Entrada + 10x", inicio: 3, valorTotal: 12000, valorPosUso: 2000, vidaUtil: 24, departamento: "COMERCIAL" as const };
+  it("a aba Investimentos (15/10/2026): a lista volta igual; o Nome de Referência obrigatório e sem repetir; a conta tem de ser a da unidade; o Departamento só em Despesas e Extra (12/11/2026); o Centro de Custo depois do Departamento e antes da Conta (07/12/2026)", () => {
+    const inv = { id: "abc", nomeReferencia: "Notebooks 2026", unidade: 4, descricao: "Notebooks", condicaoPagamento: "Entrada + 10x", inicio: 3, valorTotal: 12000, valorPosUso: 2000, vidaUtil: 24, departamento: "COMERCIAL" as const, centroCusto: "FINANCEIRO" };
     const aba = abaDeInvestimentos([inv], "teste");
+    assert.deepEqual(
+      aba.linhas[4].slice(0, 6).map((c) => c.valor),
+      ["Nome de Referência", "Unidade", "Departamento", "Centro de Custo", "Conta", "Descrição"],
+    );
     // A linha nova (a primeira em branco, com um Departamento ignorado fora de Despesas e Extra), uma com a conta de outra
     // unidade, uma sem nome, uma com o nome repetido e uma com um Departamento que não existe.
-    aba.linhas[6] = [{ valor: "Ponte 2026" }, { valor: "Matriz" }, { valor: null }, { valor: "Comercial" }, { valor: "Ponte rolante" }, { valor: null }, { valor: 5 }, { valor: 80000 }, { valor: null }, { valor: 120 }];
-    aba.linhas[7] = [{ valor: "Caminhão" }, { valor: "Serviços" }, { valor: "Depreciação do Patrimônio" }, { valor: null }, { valor: "Caminhão" }, { valor: null }, { valor: 1 }, { valor: 300000 }, { valor: 0 }, { valor: 60 }];
-    aba.linhas[8] = [{ valor: null }, { valor: "Matriz" }, { valor: null }, { valor: null }, { valor: "Sem nome" }, { valor: null }, { valor: 1 }, { valor: 10 }, { valor: 0 }, { valor: 6 }];
-    aba.linhas[9] = [{ valor: "notebooks 2026" }, { valor: "Matriz" }, { valor: null }, { valor: null }, { valor: "Repetido" }, { valor: null }, { valor: 1 }, { valor: 10 }, { valor: 0 }, { valor: 6 }];
-    aba.linhas[10] = [{ valor: "Cadeiras" }, { valor: "Despesas e Extra" }, { valor: null }, { valor: "Vendas" }, { valor: "Cadeiras" }, { valor: null }, { valor: 1 }, { valor: 10 }, { valor: 0 }, { valor: 6 }];
+    aba.linhas[6] = [{ valor: "Ponte 2026" }, { valor: "Matriz" }, { valor: "Comercial" }, { valor: " ESTRUTURA " }, { valor: null }, { valor: "Ponte rolante" }, { valor: null }, { valor: 5 }, { valor: 80000 }, { valor: null }, { valor: 120 }];
+    aba.linhas[7] = [{ valor: "Caminhão" }, { valor: "Serviços" }, { valor: null }, { valor: null }, { valor: "Depreciação do Patrimônio" }, { valor: "Caminhão" }, { valor: null }, { valor: 1 }, { valor: 300000 }, { valor: 0 }, { valor: 60 }];
+    aba.linhas[8] = [{ valor: null }, { valor: "Matriz" }, { valor: null }, { valor: null }, { valor: null }, { valor: "Sem nome" }, { valor: null }, { valor: 1 }, { valor: 10 }, { valor: 0 }, { valor: 6 }];
+    aba.linhas[9] = [{ valor: "notebooks 2026" }, { valor: "Matriz" }, { valor: null }, { valor: null }, { valor: null }, { valor: "Repetido" }, { valor: null }, { valor: 1 }, { valor: 10 }, { valor: 0 }, { valor: 6 }];
+    aba.linhas[10] = [{ valor: "Cadeiras" }, { valor: "Despesas e Extra" }, { valor: "Vendas" }, { valor: null }, { valor: null }, { valor: "Cadeiras" }, { valor: null }, { valor: 1 }, { valor: 10 }, { valor: 0 }, { valor: 6 }];
     const [lido] = lerArquivoDePremissas("i.xlsx", gerarXlsx([aba]));
     assert.deepEqual(
       lido.investimentos.map(({ aba: _a, numero: _n, ...i }) => i),
       [
-        { nomeReferencia: "Notebooks 2026", unidade: 4, descricao: "Notebooks", condicaoPagamento: "Entrada + 10x", inicio: 3, valorTotal: 12000, valorPosUso: 2000, vidaUtil: 24, departamento: "COMERCIAL" },
-        { nomeReferencia: "Ponte 2026", unidade: 1, descricao: "Ponte rolante", condicaoPagamento: null, inicio: 5, valorTotal: 80000, valorPosUso: 0, vidaUtil: 120, departamento: null },
+        { nomeReferencia: "Notebooks 2026", unidade: 4, descricao: "Notebooks", condicaoPagamento: "Entrada + 10x", inicio: 3, valorTotal: 12000, valorPosUso: 2000, vidaUtil: 24, departamento: "COMERCIAL", centroCusto: "FINANCEIRO" },
+        { nomeReferencia: "Ponte 2026", unidade: 1, descricao: "Ponte rolante", condicaoPagamento: null, inicio: 5, valorTotal: 80000, valorPosUso: 0, vidaUtil: 120, departamento: null, centroCusto: "ESTRUTURA" },
       ],
     );
     assert.equal(lido.erros.length, 4);
@@ -294,10 +298,16 @@ describe("comparativo entre cenários", () => {
     assert.match(lido.erros[1], /dê um Nome de Referência/);
     assert.match(lido.erros[2], /se repete na aba/);
     assert.match(lido.erros[3], /Departamento “Vendas” não é um dos da lista/);
-    // O Departamento na planilha (12/11/2026) e a fórmula da Depreciação Mensal, com o valor calculado (19/10/2026: sem o ROI).
-    assert.equal(aba.linhas[5][3].valor, "Comercial");
-    assert.equal(aba.linhas[5][10].valor, 416.67);
-    assert.equal(aba.linhas[5][10].formula, 'IF(OR(H6="",J6="",J6=0),"",(H6-IF(I6="",0,I6))/J6)');
+    // O Departamento e o Centro de Custo na planilha e a fórmula da Depreciação Mensal, com o valor calculado (19/10/2026: sem o ROI).
+    assert.equal(aba.linhas[5][2].valor, "Comercial");
+    assert.equal(aba.linhas[5][3].valor, "FINANCEIRO");
+    assert.equal(aba.linhas[5][11].valor, 416.67);
+    assert.equal(aba.linhas[5][11].formula, 'IF(OR(I6="",K6="",K6=0),"",(I6-IF(J6="",0,J6))/K6)');
+    // O arquivo de antes, sem a coluna Centro de Custo: o investimento fica com o do cenário (undefined).
+    const antiga = { ...aba, linhas: aba.linhas.map((l, k) => (k >= 4 ? l.filter((_, j) => j !== 3) : l)) };
+    const [deAntes] = lerArquivoDePremissas("antes.xlsx", gerarXlsx([antiga]));
+    assert.equal(deAntes.investimentos[0].centroCusto, undefined);
+    assert.equal(deAntes.investimentos[0].departamento, "COMERCIAL");
   });
   it("a Média de Referência dos centros: a soma ÷ todos os meses da referência, também os sem valor (17/11/2026)", () => {
     // Uma referência de 9 meses: a conta com valor num mês só fica com o valor ÷ 9.

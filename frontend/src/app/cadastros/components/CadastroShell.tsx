@@ -26,6 +26,8 @@ type CadastroShellProps = {
   apenasAtivas?: ControleApenasAtivas;
   /** O Exportar da tabela (30/10/2026, `ExportarTabela`). */
   exportar?: ReactNode;
+  /** O que o Exportar desta tela tem de próprio, no fim do item dele no Como Usar (07/12/2026: os Cargos). */
+  comoExportar?: ReactNode;
   /** Um aviso entre o cabeçalho e a tabela, como o resumo do Lançamento Inicial da Gestão de Colaboradores. */
   aviso?: ReactNode;
   children: ReactNode;
@@ -49,6 +51,7 @@ export function CadastroShell({
   acoes,
   apenasAtivas,
   exportar,
+  comoExportar,
   aviso,
   children,
 }: CadastroShellProps) {
@@ -59,6 +62,7 @@ export function CadastroShell({
         sobre={<p>{descricao}</p>}
         comoUsar={comoUsar}
         exportar={exportar}
+        comoExportar={comoExportar}
         acoes={
           apenasAtivas ? (
             <div className="flex flex-wrap items-center gap-4">

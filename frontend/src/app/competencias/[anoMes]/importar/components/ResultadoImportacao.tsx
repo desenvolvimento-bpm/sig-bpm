@@ -626,8 +626,8 @@ function ConcluidaLotacao({ imp }: { imp: ImportacaoDetalhe }) {
       {resumo ? (
         <p className="text-sm text-gray-600">
           Aba lida: {resumo.aba}.{resumo.modo === "CARGA_RETROATIVA" ? " Carga retroativa, sem reabrir a competência." : ""} Os centros aparecem na aba Quadro de
-          Lotação das Listas e são a referência do quadro de lotação dos Cenários Analíticos; não entram na apuração nem nos indicadores de quadro de
-          lotação (esses seguem a aba Indicadores (Admin.)).
+          Lotação das Listas, só para consulta: não entram na apuração, nos indicadores de quadro de lotação (esses seguem a aba Indicadores
+          (Admin.)) nem nos Cenários Analíticos (esses usam o QL Realizado da Gestão de Colaboradores).
         </p>
       ) : null}
       <TabelaRejeicoes rejeicoes={imp.relatorioErros ?? []} />

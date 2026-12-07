@@ -4,7 +4,8 @@ import { api } from "@/lib/api";
  * Uma opção de lista; `grupos`: os valores do campo `filtradoPor` em que ela aparece. `chave`: liga as opções
  * equivalentes de grupos diferentes — ao trocar o filtro, a lista fica com a equivalente (24/10/2026).
  */
-export type Opcao = { valor: string; rotulo: string; grupos?: string[]; chave?: string };
+/** `soSeEscolhida` (07/12/2026): fora da lista, a não ser no registro que já a tem (o cargo inativo no Superior Imediato). */
+export type Opcao = { valor: string; rotulo: string; grupos?: string[]; chave?: string; soSeEscolhida?: boolean };
 /** Uma correção que o formulário aplica com um clique (24/10/2026: as combinações de linha e rateio de uma conta). */
 export type Sugestao = { rotulo: string; detalhe?: string; valores: Record<string, unknown> };
 export type Campo = {
@@ -27,6 +28,16 @@ export type Campo = {
   larguraInteira?: boolean;
   /** Um texto longo, em várias linhas (06/11/2026). */
   multilinha?: boolean;
+  /** As linhas do texto em várias linhas (07/12/2026: 2 no texto médio); sem elas, 4. */
+  linhas?: number;
+  /** O marcador ▪ no início de cada parágrafo (07/12/2026): o Enter abre o parágrafo com ele; o Shift+Enter quebra a linha sem ele. */
+  marcadores?: boolean;
+  /** Uma célula de uma matriz do formulário (07/12/2026: a Matriz de Diferenciação por Senioridade dos Cargos). */
+  matriz?: { grupo: string; linha: string; coluna: string };
+  /** Os campos com o mesmo valor ficam lado a lado numa linha do formulário, encostados à esquerda (07/12/2026). */
+  mesmaLinha?: string;
+  /** A lista sem o próprio registro (07/12/2026: o Superior Imediato dos Cargos). */
+  semOProprio?: boolean;
   /** Uma coluna estreita na tabela (a ordem e o código). */
   estreita?: boolean;
   /** Um valor em reais: "R$" e duas casas na tabela, duas casas no formulário. */
@@ -48,7 +59,22 @@ export type Campo = {
   opcoes?: Opcao[];
 };
 /** `trava` (13/11/2026): por que o cadastro inteiro não se edita agora (o Lançamento Inicial com competências fechadas), ou nula. */
-export type DefinicaoCadastro = { entidade: string; titulo: string; criar: boolean; excluir: boolean; reclassifica: boolean; campos: Campo[]; explicacao?: string | null; trava?: string | null };
+/**
+ * `revisao` (07/12/2026: os Cargos): no modal de edição, o Gravar como Revisão ao lado do Gravar. `largo`: o modal mais largo (a
+ * Matriz de Diferenciação por Senioridade dos Cargos).
+ */
+export type DefinicaoCadastro = {
+  entidade: string;
+  titulo: string;
+  criar: boolean;
+  excluir: boolean;
+  reclassifica: boolean;
+  campos: Campo[];
+  explicacao?: string | null;
+  trava?: string | null;
+  revisao?: boolean;
+  largo?: boolean;
+};
 /** As travas do registro: com movimentos, os campos-chave não mudam e a exclusão é recusada (11/10/2026). */
 export type Travas = { movimentos: string | null; campos: string[]; exclusao: string | null };
 export type Registro = Record<string, unknown> & { id: string; __travas?: Travas };

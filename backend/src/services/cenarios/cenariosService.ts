@@ -134,6 +134,7 @@ import {
   VENDA_BASE,
   VENDA_EXTRA,
 } from "./investimentosCenario.js";
+import { CONTA_DO_PATRIMONIO, depreciacaoDosGrupos, referenciaDaDepreciacaoDosGrupos } from "./depreciacaoDosGrupos.js";
 import { mediaDoPeriodo, mediaNoPeriodo, referenciaDoRealizado } from "./referenciaAnalitico.js";
 import { diasUteis } from "./calendario.js";
 import { COLUNAS_DA_TAREFA, type ColunaDaTarefa } from "../resultadosLinha/alocacaoNasLinhas.js";
@@ -630,6 +631,16 @@ async function dreDoGrupo(cenarioId: string, grupo: string | string[]) {
       porConta.set(conta, soma ? soma.map((v, k) => v + (lista[k] ?? 0)) : [...lista]);
     }
   }
+  // A depreciação (07/12/2026, pedido do Adão; depreciacaoDosGrupos.ts): a dos investimentos com o Centro de Custo no grupo (também
+  // a do maquinário) e a parte do grupo no resto da Depreciação do Patrimônio, pela participação dele no realizado da Referência
+  // (já com os reajustes, quando a DRE os aplica).
+  const depreciacao = await depreciacaoDosGrupos(prisma, cenarioId);
+  for (const nome of nomes) {
+    for (const [conta, lista] of depreciacao.get(nome) ?? []) {
+      const soma = porConta.get(conta);
+      porConta.set(conta, soma ? soma.map((v, k) => v + lista[k]) : [...lista]);
+    }
+  }
   return { valores: somarNoGrupo(linhas, porConta, 12), consolidado, reajustado };
 }
 
@@ -673,6 +684,9 @@ async function referenciaDoGrupo(cenarioId: string, grupo: string, linhas: Await
   if (!temReferencia) return null;
   const porConta = new Map<string, number[]>();
   for (const r of gravados) porConta.set(r.linhaDRE.codigo, [(porConta.get(r.linhaDRE.codigo)?.[0] ?? 0) + Number(r.valor) * 12]);
+  // A Depreciação do Patrimônio (07/12/2026): a Média de Referência da Depreciação Base de Despesas × 12 × a participação do grupo.
+  const daDepreciacao = (await referenciaDaDepreciacaoDosGrupos(prisma, cenarioId)).get(grupo);
+  if (daDepreciacao) porConta.set(CONTA_DO_PATRIMONIO, [(porConta.get(CONTA_DO_PATRIMONIO)?.[0] ?? 0) + daDepreciacao[0]]);
   return new Map(
     montar(linhas, "centros", [true], somarNoGrupo(linhas, porConta, 1), [new Map()], ACESSO_TOTAL)
       .filter((l) => l.tipo !== "SECAO")
@@ -1563,7 +1577,7 @@ function recusaDaLinha(d: DadosDaLinhaDoQuadro, cad: Awaited<ReturnType<typeof c
   const mantido = (campo: "funcaoId" | "centroCustoId" | "unidadeNegocioId") => atual?.[campo] === d[campo];
   if (!mantido("unidadeNegocioId") && !cad.unidades.some((u) => u.id === d.unidadeNegocioId)) return "Escolha a unidade.";
   if (!TIPOS_DO_COLABORADOR.includes(d.vinculo)) return "O tipo é CLT, PJ, Aprendiz ou Estagiário.";
-  if (!mantido("funcaoId") && !cad.funcoes.some((x) => x.id === d.funcaoId)) return "Escolha uma função ativa da Gestão de Colaboradores.";
+  if (!mantido("funcaoId") && !cad.funcoes.some((x) => x.id === d.funcaoId)) return "Escolha um cargo ativo da Gestão de Colaboradores.";
   if (!mantido("centroCustoId") && !cad.centros.some((x) => x.id === d.centroCustoId)) return "Escolha um centro de custo ativo, com código, de um grupo do cenário.";
   if (d.meses.length !== 12 || d.meses.some((m) => [m.colaboradores, m.salarioBruto, m.adicional, m.beneficiosDigitados ?? 0].some((v) => !Number.isFinite(v) || v < 0 || v > 1e9)))
     return "Os colaboradores, os salários e os benefícios de cada mês são números de zero para cima.";
@@ -1595,6 +1609,17 @@ type MudancaDaPlanilha = { chave: string; mes: number; valor: number | null };
 type DadosDoInvestimento = Omit<InvestimentoLido, "aba" | "numero">;
 /** O Nome de Referência para comparar: sem espaços nas pontas e sem diferença de maiúsculas. */
 const chaveDoNome = (nome: string) => nome.trim().toLocaleLowerCase("pt-BR");
+
+/** Os grupos de centros do cenário pelo nome sem diferença de maiúsculas (o Centro de Custo dos investimentos, 07/12/2026). */
+async function gruposPeloNome(cenarioId: string) {
+  return new Map((await gruposDoCenario(cenarioId)).map((g) => [chaveDoNome(g.grupo), g.grupo]));
+}
+/** O Centro de Custo de um investimento: o nome do grupo do cenário (07/12/2026); um nome que não é de um grupo é recusado. */
+async function grupoDoInvestimento(cenarioId: string, nome: string) {
+  const grupo = (await gruposPeloNome(cenarioId)).get(chaveDoNome(nome));
+  if (!grupo) throw new CenarioError(400, `O Centro de Custo “${nome}” não é um dos grupos de centros do cenário (aba Centros de Custo das Premissas).`);
+  return grupo;
+}
 
 /** A recusa do que fica fora do recorte do usuário (o Acesso às Informações Por Recorte, 12/11/2026). */
 function exigirNoRecorte(ok: boolean) {
@@ -3017,15 +3042,18 @@ export const cenariosService = {
    * A aba Centros de Custo da tela Resultados de um cenário analítico (19/11/2026, pedido do Adão: como a de Resultados
    * Empresariais; de quem lê a tela): os grupos de centros com valor no exercício, só os do recorte do perfil do usuário
    * (recorteDoPerfil: todos, os dos departamentos dele ou os com algum centro dele, qualquer que seja o Acesso às Informações do
-   * cenário), em ordem alfabética.
+   * cenário), em ordem alfabética. O total de cada um soma a depreciação dele (07/12/2026, depreciacaoDosGrupos.ts: a dos
+   * investimentos com o Centro de Custo nele e a parte dele na Depreciação do Patrimônio), que a DRE do grupo mostra.
    */
   async centrosDosResultados(id: string, usuario: Usuario = SISTEMA) {
     await obterOuFalhar(id, usuario);
-    const lista = await this.centros(id, SISTEMA);
+    const [lista, depreciacao] = await Promise.all([this.centros(id, SISTEMA), depreciacaoDosGrupos(getPrismaClient(), id)]);
     const recorte = recorteDoPerfil(usuario);
+    const daDepreciacao = (grupo: string) => [...(depreciacao.get(grupo)?.values() ?? [])].flat().reduce((s, v) => s + v, 0);
     return {
       ano: lista.ano,
       grupos: lista.grupos
+        .map((g) => ({ ...g, total: g.total + daDepreciacao(g.grupo) }))
         .filter((g) => g.total !== 0 && veGrupo(recorte, g))
         .sort((a, b) => a.grupo.localeCompare(b.grupo, "pt-BR"))
         .map((g) => ({ grupo: g.grupo, departamento: g.departamento, total: g.total })),
@@ -3377,9 +3405,10 @@ export const cenariosService = {
     // investimentos (19/11/2026, pedido do Adão), sem o recorte: a aba é de todos os que a leem.
     const r = recorteDoCenario(c, usuario);
     const prisma = getPrismaClient();
-    const [base, lista] = await Promise.all([
+    const [base, lista, grupos] = await Promise.all([
       prisma.cenarioPremissa.findMany({ where: { cenarioId: id, venda: VENDA_BASE } }),
       prisma.cenarioInvestimento.findMany({ where: { cenarioId: id }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], include: { criadoPor: { select: { nome: true } } } }),
+      gruposDoCenario(id),
     ]);
     // Quem incluiu cada um e se o usuário o altera (19/11/2026, pedido do Adão: com recorte, só os que ele incluiu).
     const alteraTodos = alteraTodosOsInvestimentos(c, usuario);
@@ -3417,6 +3446,9 @@ export const cenariosService = {
       contasDosInvestimentos: CONTAS_DEPRECIACAO,
       // O Departamento dos investimentos de Despesas (12/11/2026): os cinco do patrimônio, sem obrigação (sem ele, é dos cinco).
       departamentos: DEPARTAMENTOS_DO_PATRIMONIO,
+      // Os Centros de Custo do modal (07/12/2026, pedido do Adão): os grupos de centros do cenário (os da aba Centros de Custo), com o
+      // grupo da DRE de cada um (a tela mostra os da unidade e do Departamento escolhidos).
+      centros: grupos.map((g) => ({ grupo: g.grupo, grupoDRE: g.grupoDRE })).sort((a, b) => a.grupo.localeCompare(b.grupo, "pt-BR")),
       alteraTodos,
       depreciacao: linhas,
       investimentos: investimentos.map((i) => ({ ...i, depreciacaoMensal: depreciacaoMensal(i) })),
@@ -3548,6 +3580,7 @@ export const cenariosService = {
       valorPosUso: number;
       vidaUtil: number;
       departamento?: DepartamentoAcesso | null;
+      centroCusto?: string | null;
     } | null,
     usuario: Usuario,
   ) {
@@ -3562,6 +3595,8 @@ export const cenariosService = {
     // O Departamento (12/11/2026): só nos de Despesas, um dos cinco do patrimônio. A lista não tem recorte (19/11/2026).
     const departamento = dados && dados.unidade === 4 ? (dados.departamento ?? null) : null;
     if (departamento && !DEPARTAMENTOS_DO_PATRIMONIO.includes(departamento)) throw new CenarioError(400, "Departamento inválido para um investimento de Despesas.");
+    // O Centro de Custo (07/12/2026): um grupo de centros do cenário, ou nenhum.
+    const centroCusto = dados?.centroCusto ? await grupoDoInvestimento(id, dados.centroCusto) : null;
     if (dados) {
       if (!contaDeDepreciacao(dados.unidade)) throw new CenarioError(400, "Unidade inválida.");
       if (dados.valorPosUso > dados.valorTotal) throw new CenarioError(400, "O valor pós uso não pode passar do valor total.");
@@ -3586,12 +3621,23 @@ export const cenariosService = {
             valorPosUso: new Prisma.Decimal(dados.valorPosUso.toFixed(2)),
             vidaUtil: dados.vidaUtil,
             departamento,
+            centroCusto,
           };
           if (atual) await tx.cenarioInvestimento.update({ where: { id: atual.id }, data: valores });
           // Quem incluiu (19/11/2026): fica com ele, também quando outro o altera.
           else await tx.cenarioInvestimento.create({ data: { ...valores, cenarioId: id, criadoPorId: usuario.id || null, ordem: await tx.cenarioInvestimento.count({ where: { cenarioId: id } }) } });
         }
-        await alteradoSemRecalcular(tx, id, "premissas", false);
+        // A alteração que não muda a depreciação (o Centro de Custo, o nome, a descrição…) não pede o Recalcular (07/12/2026): a DRE
+        // continua a mesma, e os Resultados por centro a repartem na hora.
+        const mesmaDepreciacao =
+          !!atual &&
+          !!dados &&
+          atual.unidade === dados.unidade &&
+          atual.inicio === dados.inicio &&
+          atual.vidaUtil === dados.vidaUtil &&
+          Number(atual.valorTotal).toFixed(2) === dados.valorTotal.toFixed(2) &&
+          Number(atual.valorPosUso).toFixed(2) === dados.valorPosUso.toFixed(2);
+        if (!mesmaDepreciacao) await alteradoSemRecalcular(tx, id, "premissas", false);
       },
       { timeout: 120_000 },
     );
@@ -4245,7 +4291,7 @@ export const cenariosService = {
                       rotulo: fonte.colunaDoQuadro.rotulo,
                       explicacao:
                         fonte.rotulo === "Realizado"
-                          ? "traz os colaboradores da linha (o centro de custo, o tipo e a função) no Quadro de Lotação realizado da competência mais recente da Gestão de Colaboradores"
+                          ? "traz os colaboradores da linha (o centro de custo, o tipo e o cargo) no Quadro de Lotação realizado da competência mais recente da Gestão de Colaboradores"
                           : `traz os colaboradores da linha no último mês do Quadro de Lotação de ${fonte.descricao}`,
                     }
                   : undefined,
@@ -4399,6 +4445,8 @@ export const cenariosService = {
     const existentes = new Map(
       (await getPrismaClient().cenarioInvestimento.findMany({ where: { cenarioId: id }, include: { criadoPor: { select: { nome: true } } } })).map((i) => [chaveDoNome(i.nomeReferencia), i]),
     );
+    // Os grupos de centros do cenário pelo nome (07/12/2026): o Centro de Custo dos investimentos da planilha.
+    const gruposDosInvestimentos = lidos.some((r) => r.investimentos.some((i) => i.centroCusto)) ? await gruposPeloNome(id) : new Map<string, string>();
     // O Quadro de Lotação (09/11/2026): os cadastros pelos textos, como no Lançamento Inicial, e as linhas do cenário pelo
     // código (nos arquivos de antes) ou, desde 11/11/2026, substituídas nos departamentos do arquivo.
     const comQuadro = lidos.some((r) => r.quadro.length || r.substituiQuadro);
@@ -4598,11 +4646,20 @@ export const cenariosService = {
       const alterados: Array<InvestimentoLido & { id: string }> = [];
       // Os investimentos não têm recorte (19/11/2026); com recorte, só altera os que ele incluiu (pedido do Adão).
       const alteraTodos = alteraTodosOsInvestimentos(c, usuario);
-      for (const i of r.investimentos) {
-        const atual = existentes.get(chaveDoNome(i.nomeReferencia));
+      for (const lido of r.investimentos) {
+        const atual = existentes.get(chaveDoNome(lido.nomeReferencia));
+        // O Centro de Custo (07/12/2026): o grupo do cenário com o nome da planilha; sem a coluna (o arquivo de antes), o do cenário.
+        const nomeDoCentro = lido.centroCusto;
+        const centroCusto = nomeDoCentro === undefined ? (atual?.centroCusto ?? null) : nomeDoCentro ? (gruposDosInvestimentos.get(chaveDoNome(nomeDoCentro)) ?? null) : null;
+        if (nomeDoCentro && !centroCusto) {
+          r.erros.push(`${lido.aba}, linha ${lido.numero}: o Centro de Custo “${nomeDoCentro}” não é um dos grupos de centros do cenário (aba Centros de Custo das Premissas).`);
+          continue;
+        }
+        const i = { ...lido, centroCusto };
         if (!atual) novos.push(i);
         else if (
           (atual.departamento ?? null) !== i.departamento ||
+          (atual.centroCusto ?? null) !== i.centroCusto ||
           atual.unidade !== i.unidade ||
           atual.descricao !== i.descricao ||
           (atual.condicaoPagamento ?? null) !== i.condicaoPagamento ||
@@ -4729,9 +4786,16 @@ export const cenariosService = {
       }
     }
     const novos = [...porNome.values()];
+    // O Centro de Custo (07/12/2026): o nome de um grupo do cenário, conferido de novo.
+    const gruposDosInvestimentos = [...novos, ...alterados.values()].some((i) => i.centroCusto) ? await gruposPeloNome(id) : new Map<string, string>();
     for (const i of [...novos, ...alterados.values()]) {
       if (!contaDeDepreciacao(i.unidade)) throw new CenarioError(400, `Unidade inválida no investimento ${i.descricao}.`);
       if (i.valorPosUso > i.valorTotal) throw new CenarioError(400, `No investimento ${i.descricao}, o valor pós uso passa do valor total.`);
+      if (i.centroCusto) {
+        const grupo = gruposDosInvestimentos.get(chaveDoNome(i.centroCusto));
+        if (!grupo) throw new CenarioError(400, `No investimento ${i.descricao}, o Centro de Custo “${i.centroCusto}” não é um dos grupos de centros do cenário: analise os arquivos de novo.`);
+        i.centroCusto = grupo;
+      }
     }
     // A aba Investimentos substitui os investimentos de quem importa (19/11/2026, pedido do Adão): os dele que não estão em
     // nenhum arquivo com a aba saem do cenário; os de outros usuários ficam.
@@ -4809,6 +4873,8 @@ export const cenariosService = {
       descricao: i.descricao,
       condicaoPagamento: i.condicaoPagamento,
       departamento: i.unidade === 4 ? (i.departamento ?? null) : null,
+      // Sem o campo (undefined), o investimento fica com o Centro de Custo que tem.
+      ...(i.centroCusto !== undefined ? { centroCusto: i.centroCusto } : {}),
       inicio: i.inicio,
       valorTotal: new Prisma.Decimal(i.valorTotal.toFixed(2)),
       valorPosUso: new Prisma.Decimal(i.valorPosUso.toFixed(2)),

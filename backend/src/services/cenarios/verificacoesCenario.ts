@@ -281,7 +281,7 @@ function verificarQuadro(d: DadosDasVerificacoes): Verificacao[] {
     const meses = MESES_DO_ANO.map((m) => l.meses.find((x) => x.mes === m) ?? { mes: m, colaboradores: 0, salario: 0 });
     // Na coluna Linha / Centro de Custo, só o nome do centro (22/11/2026, pedido do Adão); a função e o tipo, no começo do texto.
     const base = { aba: "quadro" as const, grupo: doCentro.get(l.centroCustoId) ?? null, alvo: l.nomeDoCentro, venda: null, origem: { tipo: "QUADRO" as const, linhas: [l.id] } };
-    const naFuncao = `Função ${l.funcao} (${VINCULO[l.vinculo]}): `;
+    const naFuncao = `Cargo ${l.funcao} (${VINCULO[l.vinculo]}): `;
     const valores = meses.map((x) => [x.colaboradores, x.salario]);
     const semSalario = meses.filter((x) => x.colaboradores > 0 && !x.salario).map((x) => x.mes);
     if (semSalario.length) semSalarioDo.set(l.centro, [...(semSalarioDo.get(l.centro) ?? []), { l, id, meses: semSalario, valores }]);
@@ -333,7 +333,7 @@ function verificarQuadro(d: DadosDasVerificacoes): Verificacao[] {
       chave: `COLABORADORES_SEM_SALARIO|${centro}`,
       tipo: "COLABORADORES_SEM_SALARIO",
       meses: semSalario,
-      descricao: `Com colaboradores e sem salário em ${nMeses(semSalario.length)} (${textoDosMeses(semSalario)}), ${funcoes.length === 1 ? "na função" : `nas ${funcoes.length} funções`} ${nomes}: as Remunerações e os Encargos do grupo não os contam.`,
+      descricao: `Com colaboradores e sem salário em ${nMeses(semSalario.length)} (${textoDosMeses(semSalario)}), ${funcoes.length === 1 ? "no cargo" : `nos ${funcoes.length} cargos`} ${nomes}: as Remunerações e os Encargos do grupo não os contam.`,
       assinatura: assinar([semSalario, lista.map((x) => [x.id, x.valores])]),
       origem: { tipo: "QUADRO", linhas: lista.map((x) => x.l.id) },
     });

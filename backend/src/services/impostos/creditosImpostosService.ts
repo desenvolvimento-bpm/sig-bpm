@@ -9,7 +9,7 @@ import { nomeDaUnidade } from "../cadastros/nomesDasUnidades.js";
  * CPP.MP e CPP.GGV) e o Frete e Descarga (DVV.GGV), que a aba põe nos Gastos Gerais Variáveis; as linhas das demais contas a
  * importação ignora. Os percentuais são os R$ sobre o custo da conta na unidade (o valor dela na DRE apurada do mês). O
  * Realizado por Obra usa os percentuais nos custos dessas contas: na venda mercantil, sem o Estornado; na global, sem o
- * Estornado e com o Creditado reaplicado; a aba Impostos dos Resultados Empresariais › Resultados os mostra mês a mês.
+ * Estornado e com o Creditado reaplicado; a aba Créditos e Estornos das Premissas do Realizado por Obra os mostra mês a mês.
  */
 
 const rotulo = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${ano}`;

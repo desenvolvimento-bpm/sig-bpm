@@ -29,6 +29,8 @@ colaboradoresRoutes.post(
 );
 
 const pode = (p: string) => verificarPermissao(p);
+// O Exportar dos Cargos (07/12/2026): o Excel que volta pelo Importar e o PDF com as fichas; pede Ler na aba Cargos.
+colaboradoresRoutes.post("/cargos/exportar", autenticacao, pode("colaboradores_cadastros.funcoes:ler"), asyncHandler(c.exportarCargos));
 colaboradoresRoutes.get("/quadro/competencias", autenticacao, pode("colaboradores_quadro:ler"), asyncHandler(c.competencias));
 colaboradoresRoutes.post("/quadro/competencias", autenticacao, pode("colaboradores_quadro:editar"), asyncHandler(c.abrirCompetencia));
 colaboradoresRoutes.post("/quadro/competencias/:anoMes/fechar", autenticacao, pode("colaboradores_quadro:editar"), asyncHandler(c.fecharCompetencia));

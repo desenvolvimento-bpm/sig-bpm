@@ -24,7 +24,7 @@ const fundoDa = (l: LinhaDosCreditos) => (l.tipo === "TOTAL" ? "bg-yellow-200" :
 
 /**
  * A tabela dos Créditos de Impostos (03/11/2026, pedido do Adão: o padrão da aba Consolidado de Resultados Empresariais), na
- * aba Impostos dos Resultados do Fechamento Mensal e na de Resultados Empresariais › Resultados: os rótulos presos no topo e a
+ * aba Impostos dos Resultados do Fechamento Mensal e na Créditos e Estornos das Premissas do Realizado por Obra: os rótulos presos no topo e a
  * descrição presa à esquerda (`TabelaLarga`), a escala do amarelo (o total, os grupos e as contas), o menu de níveis (Totais,
  * Atribuições, Contas; a escolha fica guardada em `chaveDoNivel`) e a seta de cada grupo, que abre e fecha só ele. `botoes`:
  * outros botões ao lado dos níveis (o de recolher os meses anteriores).

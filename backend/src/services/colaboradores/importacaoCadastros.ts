@@ -3,13 +3,14 @@ import { ArquivoInvalidoError, lerAba, listarAbas, type LinhaPlanilha, type Valo
 import { auditar } from "../auditoriaService.js";
 import { localizarCabecalho } from "../importacoes/listas/leituraListas.js";
 import { plural } from "../../utils/plural.js";
+import { ativoDaPlanilha, CAMPOS_DA_MATRIZ, COLUNAS_DOS_CARGOS, hojeNoBrasil, paragrafosComMarcador } from "./camposDosCargos.js";
 import { tipoDoTexto, type TipoDoColaborador } from "./tiposDoColaborador.js";
 import { travaDoLancamentoInicial } from "./travaDoLancamentoInicial.js";
 
 /**
- * As importações da tela Cadastros da Gestão de Colaboradores (06/11/2026, pedido do Adão): a planilha de Funções (as colunas
- * Função, Descrição, Competências e Atividades) e a do Lançamento Inicial (Unidade, Tipo, Função e Centro de Custo, um
- * colaborador por linha). Primeiro a prévia, linha a linha; com uma linha inválida (um tipo, uma função ou um centro de custo
+ * As importações da tela Cadastros da Gestão de Colaboradores (06/11/2026, pedido do Adão): a planilha de Cargos (07/12/2026:
+ * antes, Funções; a coluna Cargo e as da descrição do cargo, opcionais) e a do Lançamento Inicial (Unidade, Tipo, Cargo e Centro de
+ * Custo, um colaborador por linha). Os cabeçalhos de antes (Função, Competências) ainda valem. Primeiro a prévia, linha a linha; com uma linha inválida (um tipo, uma função ou um centro de custo
  * não cadastrado…), a importação é cancelada: nada se grava até a planilha vir certa. Gravar relê o arquivo e confere tudo
  * de novo.
  *
@@ -64,17 +65,32 @@ const textoDaCelula = (v: ValorCelula | undefined) => (v === null || v === undef
 const mesAno = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${ano}`;
 
 type Coluna = { chave: string; rotulo: string; cabecalhos: string[]; obrigatoria: boolean };
+/** O cabeçalho em maiúsculas, com e sem acentos, e os nomes de antes. */
+const cabecalhosDe = (rotulo: string, ...antes: string[]) => [
+  ...new Set([rotulo, ...antes].flatMap((x) => [x.toUpperCase(), x.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase()])),
+];
+const opcional = (chave: string, rotulo: string, ...antes: string[]): Coluna => ({ chave, rotulo, cabecalhos: cabecalhosDe(rotulo, ...antes), obrigatoria: false });
+/**
+ * As colunas da planilha dos Cargos (07/12/2026): as que se importam da lista comum com o Exportar (camposDosCargos.ts), com os
+ * rótulos de antes (a Função, as Competências). O Cargo é a coluna obrigatória (a chave continua "funcao").
+ */
+const COLUNAS_DO_CARGO: Coluna[] = COLUNAS_DOS_CARGOS.filter((c) => c.importa).map((c) =>
+  c.chave === "funcao" ? { chave: c.chave, rotulo: c.rotulo, cabecalhos: cabecalhosDe(c.rotulo, ...(c.antes ?? [])), obrigatoria: true } : opcional(c.chave, c.rotulo, ...(c.antes ?? [])),
+);
+const COLUNA_CARGO = COLUNAS_DO_CARGO[0];
+/** Os campos do cargo que vêm das colunas com o mesmo nome (os de texto). */
+const CAMPOS_DE_TEXTO_DO_CARGO = ["cbo", "descricao", "missao", "competencias", "atividades", ...CAMPOS_DA_MATRIZ.map((m) => m.nome), "competenciasComportamentais"] as const;
+type CampoDeTextoDoCargo = (typeof CAMPOS_DE_TEXTO_DO_CARGO)[number];
+/** O texto da célula com as quebras de linha do SIG (\n): as do Windows (\r\n) também valem. */
+const semRetorno = (v: string | undefined) => (v ?? "").replace(/\r\n?/g, "\n");
+/** Os campos com o marcador no início de cada parágrafo. */
+const COM_MARCADORES = new Set<string>(["competencias", "competenciasComportamentais"]);
 const COLUNAS: Record<TipoImportacaoColaboradores, Coluna[]> = {
-  funcoes: [
-    { chave: "funcao", rotulo: "Função", cabecalhos: ["FUNÇÃO", "FUNCAO"], obrigatoria: true },
-    { chave: "descricao", rotulo: "Descrição", cabecalhos: ["DESCRIÇÃO", "DESCRICAO"], obrigatoria: false },
-    { chave: "competencias", rotulo: "Competências", cabecalhos: ["COMPETÊNCIAS", "COMPETENCIAS"], obrigatoria: false },
-    { chave: "atividades", rotulo: "Atividades", cabecalhos: ["ATIVIDADES"], obrigatoria: false },
-  ],
+  funcoes: COLUNAS_DO_CARGO,
   "lancamento-inicial": [
     { chave: "unidade", rotulo: "Unidade", cabecalhos: ["UNIDADE"], obrigatoria: true },
     { chave: "tipo", rotulo: "Tipo", cabecalhos: ["TIPO"], obrigatoria: true },
-    { chave: "funcao", rotulo: "Função", cabecalhos: ["FUNÇÃO", "FUNCAO"], obrigatoria: true },
+    COLUNA_CARGO,
     { chave: "centro", rotulo: "Centro de Custo", cabecalhos: ["CENTRO DE CUSTO", "CENTRO"], obrigatoria: true },
     // Sem os valores do colaborador (17/11/2026, pedido do Adão): as colunas de salário e de benefícios da planilha, se houver,
     // não se importam.
@@ -99,7 +115,7 @@ export function lerPlanilha(conteudo: Uint8Array, tipo: TipoImportacaoColaborado
   }
   const colunas = COLUNAS[tipo];
   let primeiroErro: string | null = null;
-  let melhor: { aba: string; itens: Array<{ linha: number; valores: Record<string, string> }>; colunas: number } | null = null;
+  let melhor: { aba: string; itens: Array<{ linha: number; valores: Record<string, string> }>; colunas: number; presentes: Set<string> } | null = null;
   for (const aba of abas) {
     let linhas: LinhaPlanilha[];
     try {
@@ -128,9 +144,11 @@ export function lerPlanilha(conteudo: Uint8Array, tipo: TipoImportacaoColaborado
       }))
       .filter((l) => !linhaSemDado(l.valores));
     const achadas = escolhidos.filter((h) => cab.col[h] >= 0).length;
-    if (!melhor || achadas > melhor.colunas) melhor = { aba, itens, colunas: achadas };
+    const presentes = new Set(colunas.filter((_, i) => cab.col[escolhidos[i]] >= 0).map((c) => c.chave));
+    if (!melhor || achadas > melhor.colunas) melhor = { aba, itens, colunas: achadas, presentes };
   }
-  if (melhor) return { aba: melhor.aba, itens: melhor.itens };
+  // `presentes`: as chaves das colunas que a aba tem (07/12/2026: nos cargos, a coluna que falta deixa o campo como está).
+  if (melhor) return { aba: melhor.aba, itens: melhor.itens, presentes: melhor.presentes };
   const esperado = colunas.filter((c) => c.obrigatoria).map((c) => c.rotulo).join(", ");
   throw new ImportacaoColaboradoresError(400, `Nenhuma aba da planilha tem as colunas ${esperado}. ${primeiroErro ?? ""}`.trim());
 }
@@ -142,58 +160,102 @@ const resumoDe = (linhas: LinhaDaPrevia[]) =>
     number
   >;
 
-// ------------------------------------------------------------------------------------------------------------ funções
-async function previaFuncoes(db: Db, itens: Array<{ linha: number; valores: Record<string, string> }>) {
+// ------------------------------------------------------------------------------------------------------------- cargos
+/** Os dados de um cargo da planilha: os campos das colunas que ela tem (os das que faltam ficam como estão). */
+type DadosDoCargo = { nome: string; ativo: boolean } & Partial<Record<CampoDeTextoDoCargo, string | null>>;
+
+/**
+ * A prévia dos Cargos (07/12/2026: antes, as Funções). Cada linha é um cargo: o nome não se repete; o Superior Imediato, pelo
+ * nome, é outro cargo da planilha, sem círculo (A acima de B e B acima de A). As colunas que a planilha não tem deixam os campos
+ * dos cargos já cadastrados como estão. As Principais Atribuições e as Competências Comportamentais ganham o marcador em cada
+ * parágrafo.
+ */
+async function previaFuncoes(db: Db, itens: Array<{ linha: number; valores: Record<string, string> }>, presentes: Set<string>) {
   const funcoes = await db.colaboradorFuncao.findMany({ include: { _count: { select: { cargaInicial: true, movimentacoes: true, cenarios: true } } } });
-  // A função pelo nome (sem diferença de maiúsculas e acentos): o nome não se repete.
+  // O cargo pelo nome (sem diferença de maiúsculas e acentos): o nome não se repete.
   const funcaoPorNome = new Map(funcoes.map((f) => [chaveDoNome(f.nome), f]));
+  const nomePorId = new Map(funcoes.map((f) => [f.id, f.nome]));
+  const comSuperior = presentes.has("superior");
+  // A coluna Ativo (07/12/2026: a do Exportar): Sim ou Não; sem ela, os cargos da planilha ficam ativos.
+  const comAtivo = presentes.has("ativo");
+  const campos = CAMPOS_DE_TEXTO_DO_CARGO.filter((c) => presentes.has(c));
+  // 1. Os cargos da planilha (a primeira linha de cada nome).
   const vistas = new Map<string, number>();
-  // As funções do cadastro que a planilha traz (ficam, com os dados dela); as demais saem.
+  const superiorDe = new Map<string, string>();
+  const inativos = new Set<string>();
+  const repetida = new Map<number, number>();
+  for (const { linha, valores } of itens) {
+    if (!valores.funcao) continue;
+    const chave = chaveDoNome(valores.funcao);
+    if (vistas.has(chave)) {
+      repetida.set(linha, vistas.get(chave)!);
+      continue;
+    }
+    vistas.set(chave, linha);
+    if (comSuperior && valores.superior) superiorDe.set(chave, chaveDoNome(valores.superior));
+    if (comAtivo && ativoDaPlanilha(valores.ativo) === false) inativos.add(chave);
+  }
+  /** O círculo dos Superiores Imediatos que passa pelo cargo, em nomes ("A → B → A"), ou nulo. */
+  const nomeNaPlanilha = new Map(itens.filter((i) => i.valores.funcao).map((i) => [chaveDoNome(i.valores.funcao), i.valores.funcao]));
+  const circulo = (chave: string) => {
+    const caminho = [chave];
+    for (let c = superiorDe.get(chave); c; c = superiorDe.get(c)) {
+      if (c === chave) return [...caminho, c].map((x) => nomeNaPlanilha.get(x) ?? x).join(" → ");
+      if (caminho.includes(c)) return null;
+      caminho.push(c);
+    }
+    return null;
+  };
+  // 2. Cada linha.
   const ficam = new Set<string>();
-  const gravar: Array<{ id: string | null; dados: { nome: string; descricao: string | null; competencias: string | null; atividades: string | null; ativo: boolean } }> = [];
+  const gravar: Array<{ id: string | null; dados: DadosDoCargo; superior: string | null }> = [];
   const linhas: LinhaDaPrevia[] = itens.map(({ linha, valores }) => {
     const invalida = (motivo: string): LinhaDaPrevia => ({ linha, valores, situacao: "INVALIDA", motivo });
-    if (!valores.funcao) return invalida("Sem a função.");
+    if (!valores.funcao) return invalida("Sem o cargo.");
+    if (repetida.has(linha)) return invalida(`Cargo repetido na planilha (linha ${repetida.get(linha)}).`);
     const chave = chaveDoNome(valores.funcao);
-    if (vistas.has(chave)) return invalida(`Função repetida na planilha (linha ${vistas.get(chave)}).`);
-    vistas.set(chave, linha);
-    // Cadastrada de novo: os dados da planilha, ativa.
-    const dados = {
-      nome: valores.funcao,
-      descricao: valores.descricao || null,
-      competencias: valores.competencias || null,
-      atividades: valores.atividades || null,
-      ativo: true,
-    };
+    const superior = comSuperior && valores.superior ? chaveDoNome(valores.superior) : null;
+    if (superior === chave) return invalida("O cargo não pode ser o Superior Imediato dele mesmo.");
+    if (superior && !vistas.has(superior)) return invalida(`O Superior Imediato ${valores.superior} não é um cargo da planilha.`);
+    const ativo = comAtivo ? ativoDaPlanilha(valores.ativo) : true;
+    if (ativo === null) return invalida(`Ativo: “${valores.ativo}” não é Sim nem Não.`);
+    const volta = superior ? circulo(chave) : null;
+    if (volta) return invalida(`Os Superiores Imediatos formam um círculo: ${volta}.`);
+    // Cadastrado de novo: os dados da planilha (sem a coluna Ativo, ativo).
+    const dados: DadosDoCargo = { nome: valores.funcao, ativo };
+    for (const c of campos) dados[c] = COM_MARCADORES.has(c) ? paragrafosComMarcador(valores[c]) : semRetorno(valores[c]) || null;
     const existente = funcaoPorNome.get(chave);
     if (!existente) {
-      gravar.push({ id: null, dados });
+      if (superior && inativos.has(superior)) return invalida(`O Superior Imediato ${valores.superior} está inativo na planilha: escolha um cargo ativo.`);
+      gravar.push({ id: null, dados, superior });
       return { linha, valores, situacao: "NOVA" };
     }
-    // A do mesmo nome fica (com os vínculos dela: o Lançamento Inicial, as movimentações, os cenários).
+    // O do mesmo nome fica (com os vínculos dele: o Lançamento Inicial, as movimentações, os cenários).
     ficam.add(existente.id);
+    const superiorAtual = existente.superiorImediatoId ? chaveDoNome(nomePorId.get(existente.superiorImediatoId) ?? "") : null;
+    // O Superior Imediato inativo na planilha, como no modal: só no cargo que já o tem.
+    if (superior && inativos.has(superior) && superior !== superiorAtual) return invalida(`O Superior Imediato ${valores.superior} está inativo na planilha: escolha um cargo ativo.`);
     const igual =
       existente.nome === dados.nome &&
-      existente.descricao === dados.descricao &&
-      existente.competencias === dados.competencias &&
-      existente.atividades === dados.atividades &&
-      existente.ativo;
+      campos.every((c) => (existente[c] ?? null) === (dados[c] ?? null)) &&
+      (!comSuperior || superiorAtual === superior) &&
+      existente.ativo === ativo;
     if (igual) return { linha, valores, situacao: "IGUAL" };
-    gravar.push({ id: existente.id, dados });
+    gravar.push({ id: existente.id, dados, superior });
     return { linha, valores, situacao: "ALTERADA" };
   });
-  // As que não estão na planilha saem. As das movimentações do Quadro de Lotação e dos cenários não se excluem (é o
-  // histórico): a importação é recusada; as do Lançamento Inicial apagam o Lançamento Inicial junto.
+  // Os que não estão na planilha saem. Os das movimentações do Quadro de Lotação e dos cenários não se excluem (é o
+  // histórico): a importação é recusada; os do Lançamento Inicial apagam o Lançamento Inicial junto.
   const saem = funcoes.filter((f) => !ficam.has(f.id));
   const rotulo = (f: (typeof funcoes)[number]) => f.nome;
   const emUso = saem.filter((f) => f._count.movimentacoes || f._count.cenarios);
   const bloqueio = emUso.length
-    ? `${emUso.length} ${plural(emUso.length, "função que não está", "funções que não estão")} na planilha ${emUso.length === 1 ? "está" : "estão"} em movimentações do Quadro de Lotação ou nos cenários e não ${emUso.length === 1 ? "pode ser excluída" : "podem ser excluídas"}: ${emUso
+    ? `${emUso.length} ${plural(emUso.length, "cargo que não está", "cargos que não estão")} na planilha ${emUso.length === 1 ? "está" : "estão"} em movimentações do Quadro de Lotação ou nos cenários e não ${emUso.length === 1 ? "pode ser excluído" : "podem ser excluídos"}: ${emUso
         .slice(0, 10)
         .map(rotulo)
-        .join("; ")}${emUso.length > 10 ? ` e mais ${emUso.length - 10}` : ""}. ${emUso.length === 1 ? "Inclua-a na planilha para mantê-la." : "Inclua-as na planilha para mantê-las."}`
+        .join("; ")}${emUso.length > 10 ? ` e mais ${emUso.length - 10}` : ""}. ${emUso.length === 1 ? "Inclua-o na planilha para mantê-lo." : "Inclua-os na planilha para mantê-los."}`
     : null;
-  return { linhas, gravar, saem, rotulos: saem.map(rotulo), bloqueio, naCarga: saem.filter((f) => f._count.cargaInicial).length };
+  return { linhas, gravar, saem, comSuperior, rotulos: saem.map(rotulo), bloqueio, naCarga: saem.filter((f) => f._count.cargaInicial).length };
 }
 
 // ------------------------------------------------------------------------------------------------- lançamento inicial
@@ -244,9 +306,9 @@ export async function resolvedorDeColaboradores(
     const vinculo = tipoDoTexto(valores.tipo);
     if (!vinculo) motivos.push(valores.tipo ? `O tipo ${valores.tipo} não é CLT, PJ, Aprendiz nem Estagiário.` : "Sem o tipo (CLT, PJ, Aprendiz ou Estagiário).");
     const funcao = funcaoPorNome.get(chaveDoNome(valores.funcao));
-    if (!valores.funcao) motivos.push("Sem a função.");
-    else if (!funcao) motivos.push(`A função ${valores.funcao} não está cadastrada.`);
-    else if (!funcao.ativo) motivos.push(`A função ${funcao.nome} está inativa.`);
+    if (!valores.funcao) motivos.push("Sem o cargo.");
+    else if (!funcao) motivos.push(`O cargo ${valores.funcao} não está cadastrado.`);
+    else if (!funcao.ativo) motivos.push(`O cargo ${funcao.nome} está inativo.`);
     const centro = valores.centro ? centroDe(valores.centro) : null;
     if (!valores.centro) motivos.push("Sem o centro de custo.");
     else if (centro === "REPETIDO") motivos.push(`Há mais de um centro de custo com o nome ${valores.centro}: use o código.`);
@@ -290,13 +352,13 @@ export const importacaoColaboradoresService = {
     const trava = await travaDoLancamentoInicial(db);
     if (input.tipo === "lancamento-inicial" && trava) throw new ImportacaoColaboradoresError(409, trava);
     const competencia = input.tipo === "lancamento-inicial" ? lerCompetencia(input.competencia) : null;
-    const { aba, itens } = lerPlanilha(input.conteudo, input.tipo);
+    const { aba, itens, presentes } = lerPlanilha(input.conteudo, input.tipo);
     if (itens.length === 0) throw new ImportacaoColaboradoresError(400, `A aba ${aba} não tem nenhuma linha preenchida abaixo do cabeçalho.`);
 
-    const funcoes = input.tipo === "funcoes" ? await previaFuncoes(db, itens) : null;
-    // A importação das Funções que apagaria o Lançamento Inicial também para com a trava (13/11/2026).
+    const funcoes = input.tipo === "funcoes" ? await previaFuncoes(db, itens, presentes) : null;
+    // A importação dos Cargos que apagaria o Lançamento Inicial também para com a trava (13/11/2026).
     if (funcoes && !funcoes.bloqueio && funcoes.naCarga && trava) {
-      funcoes.bloqueio = `${funcoes.naCarga} ${plural(funcoes.naCarga, "função que sai da planilha está", "funções que saem da planilha estão")} no Lançamento Inicial, e a importação o apagaria. ${trava}`;
+      funcoes.bloqueio = `${funcoes.naCarga} ${plural(funcoes.naCarga, "cargo que sai da planilha está", "cargos que saem da planilha estão")} no Lançamento Inicial, e a importação o apagaria. ${trava}`;
     }
     const carga = input.tipo === "lancamento-inicial" ? await previaLancamentoInicial(db, itens) : null;
     const linhas = (funcoes ?? carga)!.linhas;
@@ -306,7 +368,8 @@ export const importacaoColaboradoresService = {
       tipo: input.tipo,
       nomeArquivo: input.nomeArquivo,
       aba,
-      colunas: COLUNAS[input.tipo].map(({ chave, rotulo }) => ({ chave, rotulo })),
+      // Nos cargos (07/12/2026), só as colunas que a planilha tem.
+      colunas: COLUNAS[input.tipo].filter((c) => c.obrigatoria || presentes.has(c.chave)).map(({ chave, rotulo }) => ({ chave, rotulo })),
       linhas,
       resumo,
       ...(competencia ? { competencia: mesAno(competencia.ano, competencia.mes) } : {}),
@@ -330,17 +393,25 @@ export const importacaoColaboradoresService = {
     }
     if (funcoes) {
       if (funcoes.bloqueio) throw new ImportacaoColaboradoresError(409, `A importação foi cancelada: ${funcoes.bloqueio}`);
-      // A substituição (11/11/2026): primeiro saem as que não estão na planilha (e, se ele usa alguma, o Lançamento Inicial);
-      // depois, as novas de uma vez e as alteradas uma a uma (com centenas de funções, uma a uma, a transação passava dos 5 s
-      // e era desfeita).
+      // A substituição (11/11/2026): primeiro saem os que não estão na planilha (e, se ele usa algum, o Lançamento Inicial);
+      // depois, os novos de uma vez (elaborados hoje, na Revisão 00) e os alterados um a um (com centenas de cargos, um a um, a
+      // transação passava dos 5 s e era desfeita), sem mudar a revisão; por último, com a coluna, os Superiores Imediatos.
       const apagado = previa.apagaLancamentoInicial ?? null;
       await db.$transaction(
         async (tx) => {
           if (apagado) await tx.colaboradorCargaInicial.deleteMany({});
           if (funcoes.saem.length) await tx.colaboradorFuncao.deleteMany({ where: { id: { in: funcoes.saem.map((f) => f.id) } } });
-          const novas = funcoes.gravar.filter((g) => !g.id).map((g) => g.dados);
+          const hoje = hojeNoBrasil();
+          const novas = funcoes.gravar.filter((g) => !g.id).map((g) => ({ ...g.dados, dataElaboracao: hoje, revisao: 0 }));
           if (novas.length) await tx.colaboradorFuncao.createMany({ data: novas });
           for (const g of funcoes.gravar) if (g.id) await tx.colaboradorFuncao.update({ where: { id: g.id }, data: g.dados });
+          if (funcoes.comSuperior && funcoes.gravar.length) {
+            const idPorNome = new Map((await tx.colaboradorFuncao.findMany({ select: { id: true, nome: true } })).map((f) => [chaveDoNome(f.nome), f.id]));
+            for (const g of funcoes.gravar) {
+              const id = idPorNome.get(chaveDoNome(g.dados.nome));
+              if (id) await tx.colaboradorFuncao.update({ where: { id }, data: { superiorImediatoId: g.superior ? (idPorNome.get(g.superior) ?? null) : null } });
+            }
+          }
         },
         { timeout: 60_000 },
       );
@@ -356,7 +427,7 @@ export const importacaoColaboradoresService = {
           acao: "EXCLUSAO",
           entidade: "colaborador_carga_inicial",
           antes: { competencia: apagado.competencia, colaboradores: apagado.colaboradores },
-          metadados: { motivo: `importação das funções (${input.nomeArquivo}): ${apagado.funcoes} ${plural(apagado.funcoes, "função excluída estava", "funções excluídas estavam")} no Lançamento Inicial` },
+          metadados: { motivo: `importação dos cargos (${input.nomeArquivo}): ${apagado.funcoes} ${plural(apagado.funcoes, "cargo excluído estava", "cargos excluídos estavam")} no Lançamento Inicial` },
         });
       }
     }

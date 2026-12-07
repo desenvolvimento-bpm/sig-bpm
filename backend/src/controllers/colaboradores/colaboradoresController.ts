@@ -11,6 +11,8 @@ import { QuadroError, quadroService } from "../../services/colaboradores/quadroS
 import { apuracaoDoQuadroService, type TipoApurado } from "../../services/colaboradores/apuracaoDoQuadro.js";
 import { comparacaoDoQuadroService, MARCACOES_COMPARAVEIS } from "../../services/colaboradores/comparacaoDoQuadro.js";
 import type { MarcacaoCenario } from "../../generated/prisma/enums.js";
+import { auditar } from "../../services/auditoriaService.js";
+import { exportarCargos } from "../../services/colaboradores/exportacaoCargos.js";
 
 const TIPOS_APURADOS: TipoApurado[] = ["INDICADORES_ADMIN", "QUADRO_LOTACAO"];
 const tipoApurado = (request: Request) => {
@@ -62,7 +64,7 @@ export const colaboradoresController = {
   movimentacoes: (request: Request, response: Response) => responder(response, () => quadroService.movimentacoes(anoMes(request))),
   registrar: (request: Request, response: Response) => {
     const corpo = novaMovimentacao.safeParse(request.body);
-    if (!corpo.success) return response.status(400).json({ error: "Preencha a movimentação: tipo, data, centro de custo, tipo (CLT ou PJ), função e nível." });
+    if (!corpo.success) return response.status(400).json({ error: "Preencha a movimentação: tipo, data, centro de custo, tipo (CLT, PJ, Aprendiz ou Estagiário) e cargo." });
     return responder(response, () => quadroService.registrar(anoMes(request), corpo.data, quem(request)), 201);
   },
   excluirMovimentacao: (request: Request, response: Response) => responder(response, () => quadroService.excluirMovimentacao(String(request.params.id), quem(request))),
@@ -106,7 +108,7 @@ export const colaboradoresController = {
     return responder(response, () => quadroService.painel(ano));
   },
 
-  /** A importação da planilha de Funções ou do Lançamento Inicial: a prévia, ou (gravar=1) a importação. */
+  /** A importação da planilha de Cargos ou do Lançamento Inicial: a prévia, ou (gravar=1) a importação. */
   async importar(request: Request, response: Response) {
     const tipo = String(request.params.tipo) as TipoImportacaoColaboradores;
     const query = z
@@ -128,5 +130,30 @@ export const colaboradoresController = {
       if (error instanceof ImportacaoColaboradoresError) return response.status(error.status).json({ error: error.message });
       throw error;
     }
+  },
+
+  /**
+   * O Exportar dos Cargos (07/12/2026, pedido do Adão): os cargos da tabela da tela (`ids`, na ordem dela; sem eles, todos) em Excel
+   * (com as colunas do modal, para preencher e importar de volta) ou em PDF (uma ficha por cargo).
+   */
+  async exportarCargos(request: Request, response: Response) {
+    const formato = request.query.formato === "pdf" ? "pdf" : "xlsx";
+    const b = z.object({ ids: z.array(z.string().min(1).max(100)).max(5000).nullish() }).safeParse(request.body ?? {});
+    if (!b.success) return response.status(400).json({ error: "Lista de cargos inválida." });
+    const x = await exportarCargos(b.data.ids ?? null, formato, request.user!.nome);
+    await auditar({
+      usuarioId: request.user!.sub,
+      usuarioNome: request.user!.nome,
+      acao: "EXPORTACAO",
+      entidade: "tela",
+      entidadeId: "/gestao-de-colaboradores/cadastros/funcoes",
+      metadados: { tela: "/gestao-de-colaboradores/cadastros/funcoes", titulo: "Gestão de Colaboradores · Cargos", formato, linhas: x.linhas, arquivo: x.nomeArquivo },
+    });
+    response.setHeader("Content-Type", x.tipo);
+    response.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${x.nomeArquivo.normalize("NFD").replace(/[^\x20-\x7e]/g, "")}"; filename*=UTF-8''${encodeURIComponent(x.nomeArquivo)}`,
+    );
+    return response.send(Buffer.from(x.conteudo));
   },
 };

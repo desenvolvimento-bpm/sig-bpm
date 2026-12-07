@@ -14,8 +14,10 @@ const reais = (v: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDig
 /**
  * O extrato de um valor da aba Linhas (02/12/2026, pedido do Adão): os grupos de lançamentos (a conta, o centro de custo e a filial do
  * balancete) ou a Receita Prévia que formaram o valor de um item da DRE (ou de um total, pelos itens dele) da linha no mês, com o passo da
- * etapa Linhas de cada um. Os que vieram pelo Rateio sem Tarefa ficam destacados (a borda vermelha à esquerda). São os valores gravados
- * com as linhas, congelados com o fechamento.
+ * etapa Linhas de cada um. São os valores gravados com as linhas, congelados com o fechamento. Com `destacaSemTarefa` (a etapa Linhas do
+ * Fechamento Mensal), os que vieram pelo Rateio sem Tarefa ficam destacados (a borda vermelha à esquerda), com o total deles; a aba Linhas
+ * dos Resultados Empresariais ficou sem o destaque em 07/12/2026 (pedido do Adão). Com `rateios` (07/12/2026: a aba Rateios por Linha das
+ * Premissas do Realizado por Obra, que busca pelo `buscar` dela), só os movimentos rateados entre as obras da linha.
  *
  * O Balancete de cada grupo (02/12/2026, pedido do Adão): os movimentos do balancete da conta, no centro e na filial do grupo, no modal
  * Balancete dos extratos da DRE — com os Itens e o Contestar, pelas regras das Contestações de Gastos. O servidor recorta o extrato: só os
@@ -29,6 +31,9 @@ export function ExtratoDaLinhaDialog({
   nomeDaLinha,
   codigo,
   descricao,
+  destacaSemTarefa = false,
+  rateios = false,
+  buscar = relatoriosService.extratoDaLinha,
   onFechar,
 }: {
   ano: number;
@@ -38,9 +43,12 @@ export function ExtratoDaLinhaDialog({
   nomeDaLinha: string;
   codigo: string;
   descricao: string;
+  destacaSemTarefa?: boolean;
+  rateios?: boolean;
+  buscar?: (ano: number, mes: number, linha: string, codigo: string) => Promise<ExtratoDaLinha>;
   onFechar: () => void;
 }) {
-  const consulta = useQuery({ queryKey: ["relatorios", "linhas", "extrato", ano, mes, linhaId, codigo], queryFn: () => relatoriosService.extratoDaLinha(ano, mes, linhaId, codigo) });
+  const consulta = useQuery({ queryKey: ["relatorios", "linhas", "extrato", rateios, ano, mes, linhaId, codigo], queryFn: () => buscar(ano, mes, linhaId, codigo) });
   const d = consulta.data;
   const varios = d ? new Set(d.linhas.map((x) => x.item)).size > 1 : false;
   const [balancete, setBalancete] = useState<ExtratoDaLinha["linhas"][number] | null>(null);
@@ -73,11 +81,14 @@ export function ExtratoDaLinhaDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-6xl">
         <DialogHeader>
           <DialogTitle>
-            Extrato da Linha: {nomeDaLinha} · {descricao} · {rotuloDoMes}
+            {rateios ? "Extrato do Rateio" : "Extrato da Linha"}: {nomeDaLinha} · {descricao} · {rotuloDoMes}
           </DialogTitle>
           <DialogDescription>
-            Os movimentos que formaram o valor, por conta, centro de custo e filial, com o passo da etapa Linhas de cada um. Os que vieram pelo Rateio sem
-            Tarefa (os custos dos centros de obra sem tarefa com linha na coluna) estão destacados. “Balancete” abre os movimentos de cada um.
+            {rateios
+              ? "Os movimentos rateados entre as obras da linha (sem a parte que foi direto às obras pela tarefa dos centros de obra), por conta, centro de custo e filial, com o passo da etapa Linhas de cada um."
+              : "Os movimentos que formaram o valor, por conta, centro de custo e filial, com o passo da etapa Linhas de cada um."}
+            {destacaSemTarefa ? " Os que vieram pelo Rateio sem Tarefa (os custos dos centros de obra sem tarefa com linha na coluna) estão destacados." : ""} “Balancete” abre os
+            movimentos de cada um.
           </DialogDescription>
         </DialogHeader>
         {consulta.isError ? (
@@ -94,9 +105,11 @@ export function ExtratoDaLinhaDialog({
               <span>
                 Total: <span className="font-semibold text-gray-900">{reais(d.total)}</span>
               </span>
-              <span>
-                Pelo Rateio sem Tarefa: <span className="font-semibold text-gray-900">{reais(d.rateioSemTarefa)}</span>
-              </span>
+              {destacaSemTarefa ? (
+                <span>
+                  Pelo Rateio sem Tarefa: <span className="font-semibold text-gray-900">{reais(d.rateioSemTarefa)}</span>
+                </span>
+              ) : null}
               {!d.recortado && Math.abs(d.total - d.gravado) >= 0.01 ? <span>O valor gravado na linha é {reais(d.gravado)}.</span> : null}
             </div>
             {d.recortado ? (
@@ -121,7 +134,7 @@ export function ExtratoDaLinhaDialog({
                 </thead>
                 <tbody>
                   {d.linhas.map((x, k) => {
-                    const semTarefa = x.passo === "SEM_TAREFA";
+                    const semTarefa = destacaSemTarefa && x.passo === "SEM_TAREFA";
                     return (
                       <tr key={k} className="border-t border-gray-100">
                         <td className={`px-3 py-1.5 whitespace-nowrap ${semTarefa ? "border-l-4 border-l-red-600 font-semibold text-gray-900" : "text-gray-700"}`}>{x.rotuloDoPasso}</td>

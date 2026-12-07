@@ -38,7 +38,7 @@ export type EscopoResultados =
   // Os movimentos sem centro de custo (14/10/2026): um (o da tela) ou todos.
   | { tipo: "semCentro"; grupo: GrupoSemCentro }
   | { tipo: "semCentros" }
-  // As linhas (26/10/2026): uma (a da tela) ou todas, das unidades que o perfil lê; `rateios`, a aba Rateios das Linhas.
+  // As linhas (26/10/2026): uma (a da tela) ou todas, das unidades que o perfil lê; `rateios`, a aba Rateios por Linha das Premissas do Realizado por Obra.
   | { tipo: "linha"; id: string; rateios: boolean; unidades: number[] }
   | { tipo: "linhas"; rateios: boolean; unidades: number[] };
 export type Formato = "xlsx" | "pdf";
@@ -186,7 +186,7 @@ async function blocos(ano: number, ate: number | undefined, escopo: EscopoResult
       const nome = `${dados.linha.nome} (${dados.linha.nomeUnidade})`;
       r.push({
         nome,
-        titulo: escopo.rateios ? `Rateios das Linhas · ${nome}` : `Linha ${nome}`,
+        titulo: escopo.rateios ? `Rateios por Linha · ${nome}` : `Linha ${nome}`,
         dados,
         detalhe: null,
         semUnitario: !linhaComUnitario(dados.linha.codigo),
@@ -309,10 +309,13 @@ function abaIndicadores(dados: Indicadores, id: Identificacao, acumulado = true)
   linhas.push([cab("Indicador"), cab("Nº"), cab("Sentido"), cab("Und."), cab("Metodologia"), ...dados.meses.map((m) => cab(m.rotulo, true)), ...(acumulado ? [cab("Acumulado", true)] : [])]);
   const cabecalho = linhas.length;
   let grupo = "";
+  // A faixa do grupo (07/12/2026, pedido do Adão, como nas telas): o amarelo das linhas de resultado da DRE, na linha inteira.
+  const FAIXA_DO_GRUPO = naCorDaDRE("destaque", "resultado");
+  const colunasDaAba = 5 + dados.meses.length + (acumulado ? 1 : 0);
   for (const i of dados.indicadores) {
     if (i.grupo !== grupo) {
       grupo = i.grupo;
-      linhas.push([{ valor: (NOME_DO_GRUPO[grupo] ?? grupo).toUpperCase(), estilo: ESTILO.destaque }]);
+      linhas.push([{ valor: (NOME_DO_GRUPO[grupo] ?? grupo).toUpperCase(), estilo: FAIXA_DO_GRUPO }, ...Array.from({ length: colunasDaAba - 1 }, () => ({ valor: null, estilo: FAIXA_DO_GRUPO }))]);
     }
     // R$ M e R$ K (22/10/2026): em milhões ou em milhares, como a coluna Und. diz.
     const escala = i.unidade === "R$ M" ? 1e-6 : i.unidade === "R$ K" ? 1e-3 : 1;
@@ -528,7 +531,8 @@ function paginasIndicadores(doc: DocumentoPDF, dados: Indicadores, id: Identific
     }
     if (i.grupo !== grupo) {
       grupo = i.grupo;
-      doc.retangulo(M, y - 4, DIREITA - M, 12, FUNDO);
+      // No amarelo das linhas de resultado da DRE (07/12/2026, pedido do Adão; antes, o cinza-claro).
+      doc.retangulo(M, y - 4, DIREITA - M, 12, FUNDO_DA_LINHA.resultado);
       doc.texto(M + 3, y, (NOME_DO_GRUPO[grupo] ?? grupo).toUpperCase(), { fonte: "negrito", tamanho: CORPO });
       y -= 14;
     }
@@ -611,13 +615,15 @@ export const exportacaoRelatoriosService = {
                 ? `sem centro de custo - ${bs[0].nome}`
                 : escopo.tipo === "linhas"
                   ? escopo.rateios
-                    ? "rateios das linhas de todas as linhas"
+                    ? "rateios por linha - todas as linhas"
                     : "todas as linhas"
                   : escopo.tipo === "linha" && escopo.rateios
-                    ? `rateios das linhas - ${bs[0].nome}`
+                    ? `rateios por linha - ${bs[0].nome}`
                     : bs[0].nome;
-    const titulo = `Resultados ${ano} - ${nomeVisao}`;
-    const nomeArquivo = limpar(`Resultados ${ano} até ${String(ultimo).padStart(2, "0")} - ${nomeVisao}.${formato}`);
+    // Os rateios (07/12/2026): a aba Rateios por Linha das Premissas do Realizado por Obra.
+    const daTela = (escopo.tipo === "linha" || escopo.tipo === "linhas") && escopo.rateios ? "Premissas" : "Resultados";
+    const titulo = `${daTela} ${ano} - ${nomeVisao}`;
+    const nomeArquivo = limpar(`${daTela} ${ano} até ${String(ultimo).padStart(2, "0")} - ${nomeVisao}.${formato}`);
     const det = detalhes && formato === "xlsx" ? await detalhesDosResultados(ano, ultimo, acesso) : null;
     if (escopo.tipo === "centrosArquivos") {
       const sufixo = `Resultados ${ano} até ${String(ultimo).padStart(2, "0")}`;

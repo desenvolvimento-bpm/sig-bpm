@@ -60,7 +60,7 @@ export function MovimentosDoQuadroDialog({ ano, mes, indicador, onFechar }: { an
                     <th className="px-3 py-2 text-right">Quadro</th>
                     <th className="px-3 py-2">Centro de Custo</th>
                     <th className="px-3 py-2">Tipo</th>
-                    <th className="px-3 py-2">Função</th>
+                    <th className="px-3 py-2">Cargo</th>
                   </tr>
                 </thead>
                 <tbody>

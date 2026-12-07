@@ -112,7 +112,7 @@ export const ROTULO_ENTIDADE: Record<string, string> = {
   arquivo_geral: "Arquivo Geral",
   // A Gestão de Colaboradores (06/11/2026): os cadastros e o Lançamento Inicial.
   colaborador_senioridade: "Senioridade",
-  colaborador_funcao: "Função",
+  colaborador_funcao: "Cargo",
   colaborador_tipo_movimentacao: "Tipo de movimentação",
   colaborador_classificacao: "Classificação de movimentação",
   colaborador_carga_inicial: "Lançamento Inicial",

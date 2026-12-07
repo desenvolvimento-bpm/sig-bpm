@@ -457,7 +457,7 @@ export const quadroService = {
     if (!tipo?.ativo) throw new QuadroError(400, "Escolha um tipo de movimentação ativo.");
     if (v.classificacaoId && (!classificacao?.ativo || classificacao.tipoMovimentacaoId !== tipo.id)) throw new QuadroError(400, `A classificação não é de ${tipo.nome}.`);
     if (!centro?.ativo) throw new QuadroError(400, "Escolha um centro de custo ativo.");
-    if (!funcao?.ativo) throw new QuadroError(400, "Escolha uma função ativa.");
+    if (!funcao?.ativo) throw new QuadroError(400, "Escolha um cargo ativo.");
     if (!TIPOS_DO_COLABORADOR.includes(v.vinculo)) throw new QuadroError(400, "O tipo é CLT, PJ, Aprendiz ou Estagiário.");
     const desligamento = tipo.contagem === "NEGATIVA";
     if (desligamento && !v.origem) throw new QuadroError(400, "Escolha a origem do desligamento.");

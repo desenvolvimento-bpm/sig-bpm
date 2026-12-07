@@ -2,19 +2,25 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
+import { VERSAO_DO_SIG } from "./versao";
+
 /**
  * O modo de publicação (21/10/2026): a ferramenta só para consulta enquanto o servidor é atualizado. O estado vem da
  * rota /api/publicacao (o sinal no servidor, ou o backend sem responder) e de qualquer resposta 503 com o código da
  * publicação (o interceptor do `api` avisa aqui). Com a publicação, a faixa pergunta a cada 10 s; sem ela, a cada 60 s.
+ * A mesma consulta traz a versão das telas no servidor: depois de uma publicação, a página aberta (ainda na versão que
+ * carregou) mostra a faixa da versão nova, com o Recarregar.
  */
 export const CODIGO_DA_PUBLICACAO = "PUBLICACAO_EM_ANDAMENTO";
 
-type Estado = { publicacao: boolean; backend: boolean };
-let estado: Estado = { publicacao: false, backend: true };
+/** A `versao` é a das telas no servidor (a rota /api/publicacao): sem resposta ainda, a da própria página. */
+type Estado = { publicacao: boolean; backend: boolean; versao: string };
+let estado: Estado = { publicacao: false, backend: true, versao: VERSAO_DO_SIG };
 const ouvintes = new Set<() => void>();
-const mudar = (novo: Estado) => {
-  if (novo.publicacao === estado.publicacao && novo.backend === estado.backend) return;
-  estado = novo;
+const mudar = (novo: Partial<Estado>) => {
+  const proximo = { ...estado, ...novo };
+  if (proximo.publicacao === estado.publicacao && proximo.backend === estado.backend && proximo.versao === estado.versao) return;
+  estado = proximo;
   ouvintes.forEach((o) => o());
 };
 
@@ -26,7 +32,9 @@ export function avisarPublicacao(backend: boolean) {
 async function consultar() {
   try {
     const r = await fetch("/api/publicacao", { cache: "no-store" });
-    if (r.ok) mudar((await r.json()) as Estado);
+    if (!r.ok) return;
+    const corpo = (await r.json()) as { publicacao: boolean; backend: boolean; versao?: string };
+    mudar({ publicacao: corpo.publicacao, backend: corpo.backend, ...(corpo.versao ? { versao: corpo.versao } : {}) });
   } catch {
     // As telas também não respondem (o próprio frontend sendo trocado): fica como estava.
   }

@@ -60,7 +60,14 @@ export { RegraCadastroError, type Sugestao } from "./erroCadastro.js";
  * Uma opção de lista; `grupos`: os valores do campo `filtradoPor` em que ela aparece. `chave`: liga as opções
  * equivalentes de grupos diferentes — ao trocar o filtro, a lista fica com a equivalente (24/10/2026).
  */
-export type Opcao = { valor: string; rotulo: string; grupos?: string[]; chave?: string };
+export type Opcao = {
+  valor: string;
+  rotulo: string;
+  grupos?: string[];
+  chave?: string;
+  /** Fora da lista, a não ser no registro que já a tem (07/12/2026: o cargo inativo no Superior Imediato dos Cargos). */
+  soSeEscolhida?: boolean;
+};
 export type Campo = {
   nome: string;
   rotulo: string;
@@ -89,6 +96,22 @@ export type Campo = {
   larguraInteira?: boolean;
   /** Um texto longo, em várias linhas (06/11/2026: as Competências e as Atividades das funções). */
   multilinha?: boolean;
+  /** As linhas do texto em várias linhas (07/12/2026: 2 no texto médio da Matriz dos Cargos); sem elas, 4. */
+  linhas?: number;
+  /**
+   * O texto com o marcador ▪ no início de cada parágrafo (07/12/2026: as Principais Atribuições e as Competências Comportamentais
+   * dos Cargos): o Enter abre o parágrafo com o marcador, e o Shift+Enter quebra a linha sem ele.
+   */
+  marcadores?: boolean;
+  /**
+   * Uma célula de uma matriz do formulário (07/12/2026: a Matriz de Diferenciação por Senioridade dos Cargos): os campos do mesmo
+   * `grupo` formam um quadro com o título dele, uma linha por `linha` e uma coluna por `coluna`.
+   */
+  matriz?: { grupo: string; linha: string; coluna: string };
+  /** Os campos com o mesmo valor ficam lado a lado numa linha do formulário, encostados à esquerda (07/12/2026). */
+  mesmaLinha?: string;
+  /** A lista sem o próprio registro (07/12/2026: o Superior Imediato dos Cargos). */
+  semOProprio?: boolean;
   /** Uma coluna estreita na tabela (a ordem e o código, 12/10/2026): o nome fica com o resto. */
   estreita?: boolean;
   /** Um valor em reais: a tabela mostra "R$" e duas casas, e o formulário, duas casas (12/10/2026). */
@@ -126,6 +149,13 @@ export type DefinicaoCadastro = {
   reclassifica?: boolean;
   /** O texto explicativo do modal de edição (14/10/2026: as regras de rateio). */
   explicacao?: string;
+  /**
+   * O registro com revisões (07/12/2026: os Cargos): no modal de edição, o Gravar como Revisão ao lado do Gravar manda
+   * `__comoRevisao` nos valores, e o `preparar` soma um à revisão.
+   */
+  revisao?: boolean;
+  /** O modal mais largo (07/12/2026: os Cargos, com a Matriz de Diferenciação por Senioridade). */
+  largo?: boolean;
   listar: (db: Db, busca?: string) => Promise<Valores[]>;
   ler: (db: Db, id: string) => Promise<Valores | null>;
   /** Normaliza, valida e completa os derivados; devolve os dados para gravar. */

@@ -28,7 +28,7 @@ const COLUNAS: Coluna<LinhaDoRealizado>[] = [
   { chave: "departamento", rotulo: "Departamento", valor: (l) => l.departamento },
   { chave: "centro", rotulo: "Centro de Custo", valor: (l) => l.centroCusto },
   { chave: "atribuicao", rotulo: "Atribuição", valor: (l) => l.atribuicao },
-  { chave: "funcao", rotulo: "Função", valor: (l) => l.funcao },
+  { chave: "funcao", rotulo: "Cargo", valor: (l) => l.funcao },
   numero("inicial", "Início do Mês"),
   numero("entradas", "Entradas"),
   numero("saidas", "Saídas"),
@@ -75,30 +75,30 @@ export function RealizadoContent() {
         aba="realizado"
         sobre={
           <p>
-            O Quadro de Lotação Realizado do mês, por departamento, centro de custo e função (como no Lançamento Inicial): os colaboradores do início do mês (o Lançamento Inicial, no mês dele, ou o fim da
+            O Quadro de Lotação Realizado do mês, por departamento, centro de custo e cargo (como no Lançamento Inicial): os colaboradores do início do mês (o Lançamento Inicial, no mês dele, ou o fim da
             competência anterior), as entradas (as movimentações aprovadas de contagem Positiva), as saídas (as de Negativa) e os do fim do mês, com os de cada
             tipo (CLT, PJ, Aprendizes e Estagiários).
-            Com a Comparação, por centro e função, os colaboradores do mês na aba Quadro de Lotação do cenário escolhido (nos cenários analíticos que a têm) e a
+            Com a Comparação, por centro e cargo, os colaboradores do mês na aba Quadro de Lotação do cenário escolhido (nos cenários analíticos que a têm) e a
             diferença. Os indicadores do mês (Quadro de Lotação, Turnover e Abertura de Vagas x Contratações) ficam no Painel de Bordo.
           </p>
         }
         comoUsar={
           <ul>
             <li>
-              Cada linha é um centro de custo e uma função (as funções do Lançamento Inicial e das movimentações aprovadas), com o departamento e a atribuição
-              do centro. Use os filtros nos rótulos das colunas (por exemplo, o Centro de Custo, para ver as funções de um centro); a linha Total soma as linhas
+              Cada linha é um centro de custo e um cargo (os cargos do Lançamento Inicial e das movimentações aprovadas), com o departamento e a atribuição
+              do centro. Use os filtros nos rótulos das colunas (por exemplo, o Centro de Custo, para ver os cargos de um centro); a linha Total soma as linhas
               filtradas.
             </li>
             <li>
               Acima da tabela, os quadros de destaque Por Unidade e Por Departamento: em cada card, os colaboradores do fim do mês e o percentual do total
               (no título, entre parênteses). O departamento é o do cadastro Departamentos (Cadastros Gerais / Controladoria) com o grupo da DRE do centro de
-              custo (Produção, Montagem, Administrativo…); a unidade, a dos colaboradores do Lançamento Inicial no centro e na função (a linha só das
+              custo (Produção, Montagem, Administrativo…); a unidade, a dos colaboradores do Lançamento Inicial no centro e no cargo (a linha só das
               movimentações fica em Sem Unidade). Os quadros seguem os filtros dos rótulos das colunas.
             </li>
             <li>
               “Comparação”, ao lado do título, escolhe o cenário marcado (Forecast, Orçamento, Anterior ou Vendido, nos Cenários Sintéticos e Analíticos) ou Sem
-              Comparação; a escolha fica guardada neste navegador e vale também no Painel de Bordo. Na tabela, as colunas Cenário (os colaboradores do centro e da
-              função no mês, na aba Quadro de Lotação do cenário) e Diferença (Fim do Mês − Cenário) aparecem quando o cenário é analítico e tem linhas nessa
+              Comparação; a escolha fica guardada neste navegador e vale também no Painel de Bordo. Na tabela, as colunas Cenário (os colaboradores do centro e do
+              cargo no mês, na aba Quadro de Lotação do cenário) e Diferença (Fim do Mês − Cenário) aparecem quando o cenário é analítico e tem linhas nessa
               aba; as linhas só do cenário entram com o realizado zero.
             </li>
             <li>A situação da competência (Aberta ou Fechada) fica à direita da barra do topo, e o mês, no caminho do topo.</li>

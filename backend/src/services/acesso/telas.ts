@@ -158,13 +158,26 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
   { recurso: "CENARIOS_ANALITICOS", nome: "Cenários Analíticos", area: "cenarios_analiticos", telas: telasDoCenario("cenarios_analiticos", true) },
   // O Realizado por Obra (03/11/2026, pedido do Adão; antes, o processo Resultados por Obra, em desenvolvimento): os
   // Resultados (o Consolidado e uma aba por linha da obra), com a venda escolhida na lista Venda. O Painel de Bordo saiu no
-  // mesmo dia, até os Resultados Vendidos e a busca no RM. Os créditos de impostos ficam na aba Impostos dos Resultados
-  // Empresariais › Resultados.
+  // mesmo dia, até os Resultados Vendidos e a busca no RM. A tela Premissas (07/12/2026, pedido do Adão), depois de Resultados: as
+  // abas Rateios por Linha (o que cada linha divide entre as obras; antes, a aba Rateios das Linhas dos Resultados Empresariais, fora da
+  // tela desde 27/10/2026) e Créditos e Estornos (antes, a aba Impostos dos Resultados Empresariais › Resultados), com a leitura da tela;
+  // os perfis que liam os Resultados daqui a herdaram (migração 20261207150000).
   {
     recurso: "REALIZADO_POR_OBRA",
     nome: "Realizado por Obra",
     area: "realizado_obra",
-    telas: [{ codigo: "realizado_obra_resultados", nome: "Resultados" }],
+    telas: [
+      { codigo: "realizado_obra_resultados", nome: "Resultados" },
+      {
+        codigo: "realizado_obra_premissas",
+        nome: "Premissas",
+        abasPelaTela: true,
+        abas: [
+          { codigo: "rateios_linhas", nome: "Rateios por Linha" },
+          { codigo: "creditos_estornos", nome: "Créditos e Estornos" },
+        ],
+      },
+    ],
   },
   {
     recurso: "RESULTADOS_REALIZADOS",
@@ -173,12 +186,11 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
     telas: [
       // A aba Sem Centros de Custo (14/10/2026), só nos Resultados Empresariais; a aba Linhas (26/10/2026).
       // A aba Rateios das Linhas (26/10/2026, antes Rateios por Obras; a chave rateios_linhas) saiu da tela em 27/10/2026, a
-      // pedido do Adão: o código fica (a visão rateios_linhas do relatório e da exportação, o `rateios` do PainelDeLinhas e do
-      // resultadosLinhaService.linha) para o processo Resultados por Obra. Fora do catálogo, nenhum perfil a alcança.
+      // pedido do Adão: é a aba Rateios por Linha das Premissas do Realizado por Obra desde 07/12/2026 (as rotas dela ficam lá).
       // A aba Obras saiu em 27/11/2026 (pedido do Adão): as obras ficam no Realizado por Obra (migração 20261127100000).
-      // A aba Impostos (Créditos de Impostos; 03/11/2026, pedido do Adão; de início, Almoxarifado), depois de Linhas: os créditos
-      // de impostos de cada mês fechado. A aba Departamentos (23/11/2026, pedido do Adão), antes de Centros de Custo: os perfis que
-      // leem o Consolidado e os Centros de Custo a herdaram (migração 20261123100000).
+      // A aba Impostos (Créditos de Impostos; 03/11/2026) saiu em 07/12/2026 (pedido do Adão): é a aba Créditos e Estornos das
+      // Premissas do Realizado por Obra (migração 20261207150000). A aba Departamentos (23/11/2026, pedido do Adão), antes de Centros de
+      // Custo: os perfis que leem o Consolidado e os Centros de Custo a herdaram (migração 20261123100000).
       {
         codigo: "relatorio_resultados",
         nome: "Resultados",
@@ -189,7 +201,6 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
           CENTROS,
           { codigo: "sem_centros", nome: "Sem Centros de Custo" },
           { codigo: "linhas", nome: "Linhas" },
-          { codigo: "impostos", nome: "Impostos" },
         ],
       },
       // Os Indicadores são uma aba do Painel de Bordo (19/10/2026; antes, uma tela). A aba Variações (18/11/2026, pedido do
@@ -328,7 +339,7 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
         codigo: "colaboradores_cadastros",
         nome: "Gestão de Colaboradores",
         abas: [
-          { codigo: "funcoes", nome: "Funções" },
+          { codigo: "funcoes", nome: "Cargos" },
           { codigo: "movimentacoes", nome: "Movimentações" },
           { codigo: "classificacoes", nome: "Classificações" },
           { codigo: "lancamento_inicial", nome: "Lançamento Inicial" },

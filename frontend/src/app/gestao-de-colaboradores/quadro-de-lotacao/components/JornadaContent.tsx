@@ -31,7 +31,7 @@ const dias = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2
 const COLUNAS: Coluna<LinhaDaJornada>[] = [
   { chave: "departamento", rotulo: "Departamento", valor: (l) => l.departamento },
   { chave: "centro", rotulo: "Centro de Custo", valor: (l) => l.centroCusto },
-  { chave: "funcao", rotulo: "Função", valor: (l) => l.funcao },
+  { chave: "funcao", rotulo: "Cargo", valor: (l) => l.funcao },
   { chave: "horasExtras", rotulo: "Horas Extras", tipo: "numero", alinhamento: "direita", valor: (l) => l.horasExtrasMinutos, texto: (l) => hhmm(l.horasExtrasMinutos) },
   { chave: "faltas", rotulo: "Faltas (dias)", tipo: "numero", alinhamento: "direita", valor: (l) => l.faltasDias, texto: (l) => dias(l.faltasDias) },
 ];
@@ -113,7 +113,7 @@ export function JornadaContent() {
         aba="jornada"
         sobre={
           <p>
-            A jornada do mês no quadro de lotação realizado: cada linha do quadro do fim do mês (o centro de custo e a função; os tipos CLT, PJ, Aprendiz e
+            A jornada do mês no quadro de lotação realizado: cada linha do quadro do fim do mês (o centro de custo e o cargo; os tipos CLT, PJ, Aprendiz e
             Estagiário juntos), com as horas extras realizadas e as faltas aferidas. Todas as linhas aparecem, com qualquer recorte.
           </p>
         }

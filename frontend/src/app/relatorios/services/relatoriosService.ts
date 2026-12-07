@@ -71,7 +71,7 @@ export type SemCentrosResultados = { ano: number; ate: number; grupos: Array<{ c
 export type CentrosResultados = { ano: number; ate: number; grupos: Array<{ grupo: string; departamentos: string[]; total: string }> };
 /** Uma linha de produto ou de obra (26/10/2026), da unidade dela. */
 export type LinhaDoNegocio = { id: string; codigo: string; nome: string; unidade: number; nomeUnidade: string; ativo: boolean };
-/** As linhas das abas Linhas e Rateios das Linhas; `semLinhas`: os meses fechados ainda sem as linhas gravadas. */
+/** As linhas da aba Linhas (e da Rateios por Linha das Premissas do Realizado por Obra); `semLinhas`: os meses fechados ainda sem as linhas gravadas. */
 export type LinhasResultados = { ano: number; ate: number; linhas: LinhaDoNegocio[]; semLinhas: string[] };
 export type ResultadosDaLinha = Resultados & {
   linha: LinhaDoNegocio;
@@ -322,7 +322,10 @@ export const relatoriosService = {
     (await api.get<{ data: SemCentrosResultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: "sem_centros" } })).data.data,
   semCentro: async (ano: number, ate: number | undefined, grupo: string) =>
     (await api.get<{ data: Resultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: "sem_centros", grupo } })).data.data,
-  /** As linhas (26/10/2026): a lista e a DRE de uma, ou só o rateado dela (`rateios`: a aba Rateios das Linhas). */
+  /**
+   * As linhas (26/10/2026): a lista e a DRE de uma (a aba Linhas). O rateado de cada linha é a aba Rateios por Linha das Premissas do
+   * Realizado por Obra (07/12/2026; realizadoObraService.premissas).
+   */
   linhas: async (ano: number, ate: number | undefined) =>
     (await api.get<{ data: LinhasResultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: "linhas" } })).data.data,
   linha: async (ano: number, ate: number | undefined, linha: string, rateios: boolean) =>
@@ -338,9 +341,6 @@ export const relatoriosService = {
    */
   custosOperacionais: async (ano: number, ate: number | undefined, comparaCom?: MarcacaoComparavel, prova?: MarcacaoComparavel[]) =>
     (await api.get<{ data: CustosOperacionais }>("/proxy/relatorios/painel/custos-operacionais", { params: { ...periodo(ano, ate), ...comparado(comparaCom), ...comProva(prova) } })).data.data,
-  /** A aba Impostos (Créditos de Impostos, 03/11/2026): os créditos de impostos de cada mês fechado do exercício. */
-  impostos: async (ano: number, ate: number | undefined) =>
-    (await api.get<{ data: CreditosDosMeses }>("/proxy/relatorios/resultados/impostos", { params: periodo(ano, ate) })).data.data,
   /** `etapa`: a etapa Indicadores do Fechamento Mensal, que vê o mês aberto; sem ela, só as competências fechadas. */
   indicadores: async (ano: number, ate: number | undefined, etapa = false, comparaCom?: MarcacaoComparavel, prova?: MarcacaoComparavel[]) =>
     (await api.get<{ data: Indicadores }>("/proxy/relatorios/indicadores", { params: { ...periodo(ano, ate), ...(etapa ? { etapa: 1 } : {}), ...comparado(comparaCom), ...comProva(prova) } })).data.data,

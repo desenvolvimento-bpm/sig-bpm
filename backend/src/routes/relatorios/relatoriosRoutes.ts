@@ -31,8 +31,8 @@ relatoriosRoutes.get("/resultados/exportar", autenticacao, verificarAba("relator
 relatoriosRoutes.get("/resultados/pesquisa", autenticacao, verificarPermissao("relatorio_resultados:ler"), asyncHandler(c.pesquisar));
 relatoriosRoutes.get("/resultados/pesquisa/contas", autenticacao, verificarPermissao("relatorio_resultados:ler"), asyncHandler(c.contasDaPesquisa));
 relatoriosRoutes.get("/resultados/pesquisa/fornecedores", autenticacao, verificarPermissao("relatorio_resultados:ler"), asyncHandler(c.fornecedoresDaPesquisa));
-// A aba Impostos (Créditos de Impostos, 03/11/2026, pedido do Adão; de início, Almoxarifado): os créditos de impostos de cada mês.
-relatoriosRoutes.get("/resultados/impostos", autenticacao, verificarPermissao("relatorio_resultados.impostos:ler"), asyncHandler(c.impostos));
+// A aba Impostos (Créditos de Impostos, 03/11/2026) é a aba Créditos e Estornos das Premissas do Realizado por Obra desde 07/12/2026
+// (pedido do Adão): a rota está em /realizado-por-obra/premissas/creditos.
 // Os indicadores: a tela Indicadores dos Resultados Empresariais ou, na etapa do Fechamento Mensal (?etapa=1), a dela.
 relatoriosRoutes.get("/indicadores/exportar", autenticacao, verificarAlgumaPermissao("relatorio_painel.indicadores:ler", "totais.indicadores:ler"), asyncHandler(c.exportarIndicadores));
 relatoriosRoutes.get("/indicadores", autenticacao, verificarAlgumaPermissao("relatorio_painel.indicadores:ler", "totais.indicadores:ler"), asyncHandler(c.indicadores));

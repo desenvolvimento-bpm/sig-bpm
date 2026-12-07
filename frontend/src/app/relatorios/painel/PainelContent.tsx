@@ -811,8 +811,10 @@ export function PainelContent() {
               SET/26…), lado a lado e na cor dele, como em Resultados, e o gráfico do indicador traz uma série por cenário. Na lista antes do rótulo Indicador (a seta), escolha Todos os Grupos ou um grupo; o botão de seta ao lado dela recolhe (seta para a
               esquerda) ou expande (seta para a direita) os meses anteriores ao Período, deixando o do Período (com o orçado dele) e os acumulados,
               como em Resultados (a escolha é a mesma das tabelas de Resultados e fica guardada neste navegador); use os filtros nos rótulos das colunas;
-              as colunas Indicador, Sent. e Und. ficam fixas. Clique num indicador para abrir o gráfico dele (o realizado e o orçado mês a mês e o
-              acumulado), que o botão ao lado do nome copia como imagem. Nesta aba, “Exportar” baixa os indicadores em Excel ou PDF.
+              as colunas Indicador, Sent. e Und. ficam fixas. As faixas com os nomes dos grupos (Produção, Serviços, Logística, Técnico, Comercial,
+              Administrativo, Geral e Metas Estratégicas (GME)) ficam no amarelo das linhas de resultado das DREs (ROL, CPV, MB…) e, nas colunas do
+              orçado, no tom de resultado delas. Clique num indicador para abrir o gráfico dele (o realizado e o orçado mês a mês e o
+              acumulado), que o botão ao lado do nome copia como imagem. Nesta aba, “Exportar” baixa os indicadores em Excel ou PDF, com as mesmas cores nas faixas dos grupos.
             </li>
             <li>
               Na aba Variações, no alto, em destaque (e flutuante, abaixo do título, ao rolar a tela), o “Ordenar Por” escolhe a medida que define as três maiores variações: Diferença (a maior em

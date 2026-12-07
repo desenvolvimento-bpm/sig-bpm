@@ -1,5 +1,10 @@
 # Produção e Desenvolvimento
 
+> **Desde 26/11/2026, publicar é o merge de `develop` em `main` (PR no GitHub), e o GitHub Actions faz o deploy**
+> (`.github/workflows/deploy-producao.yml`, pasta `/root/dados/sig-bpm` no srv-docker, http://192.168.0.16:3020). O que
+> as notas abaixo dizem da branch `postgres`, da `master` e do `deploy.log` é histórico. O número de cada publicação está em
+> [A versão do SIG](#a-versão-do-sig-desde-07122026).
+
 > **Desde 23/10/2026, a produção é http://192.168.0.16:3020 (PostgreSQL `sig_bpm`, pasta `/root/dados/sig-bpm-pg`).**
 > A 3010 (SQLite) saiu do ar.
 > - **Publicar:** o deploy automático acompanha a branch **`postgres`**, então publicar é enviar a `postgres` ao GitHub
@@ -220,6 +225,60 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | `npm run db:copiar-producao` | Copia o banco de produção para o de desenvolvimento (pare o desenvolvimento antes) |
 | `npm run db:migrar-producao` | Aplica as migrações no banco de **produção** (faça o back-up antes) |
 | `npx prisma migrate deploy` (em `backend`) | Aplica as migrações no banco de **desenvolvimento** |
+
+## A versão do SIG (desde 07/12/2026)
+
+- **O número:** versionamento semântico, `MAIOR.MENOR.CORREÇÃO` (por exemplo, `1.8.0`):
+  - **MENOR**, o segundo: sobe na publicação com novidades para os usuários (tela, aba, campo, cálculo novo ou mudado):
+    `1.8.0` → `1.9.0`;
+  - **CORREÇÃO**, o terceiro: sobe na publicação só de correções: `1.9.0` → `1.9.1`;
+  - **MAIOR**, o primeiro: só numa reformulação, por decisão do Adão: `1.9.1` → `2.0.0`.
+  - Os números da direita voltam a 0, e cada um é um contador, não uma casa decimal: depois de `1.9.0` vem `1.10.0`.
+- **A 1.0.0** é a publicação de 26/11/2026, a troca para o GitHub (PR #3). As de antes não têm número.
+- **Onde fica:** só no `versao.json`, na raiz do repositório. As telas o leem na compilação (`frontend/src/lib/versao.ts`)
+  e o backend na subida (`backend/src/config/versao.ts`). Ele muda só no commit de cada publicação; quem desenvolve
+  noutra branch não o altera.
+- **Onde aparece:**
+  - no pé do menu lateral (no desenvolvimento e no teste, com o nome do ambiente, porque o código deles tem também o que
+    ainda não foi publicado);
+  - no título de cada dia das Novidades (o campo `versao` dos registros de `frontend/src/lib/novidades.ts`);
+  - no `/health` do backend (`versao`), na rota `/api/publicacao` das telas (`versao`, a das telas, e `versaoDoBackend`)
+    e na linha de subida do log do backend.
+- **A faixa da versão nova:** as telas abertas consultam a `/api/publicacao` a cada 60 s. Terminada uma publicação, quem
+  estava com a página aberta vê “O SIG foi atualizado para a Versão …” com o botão Recarregar (com alterações não
+  gravadas, o navegador pergunta antes de sair).
+
+### Na publicação (PR de `develop` para `main`)
+
+1. No commit da publicação: o `versao.json` com a versão nova (pela regra acima: novidades sobem o segundo número;
+   só correções, o terceiro) e os registros das Novidades dela com `publicada` e `versao`.
+2. O título do PR começa por “Versão X.Y.Z · …”. A tabela abaixo ganha a linha da versão.
+3. Com o deploy verde no GitHub Actions, conferir a produção:
+   `curl http://192.168.0.16:3020/api/publicacao` deve trazer `versao` e `versaoDoBackend` iguais à nova. Com a versão
+   anterior, o deploy não trocou os contêineres (a produção segue na versão antiga, como no PR #12 de 02/12/2026).
+4. Etiquetar o commit do merge na `main` (a lista das versões fica em
+   https://github.com/desenvolvimento-bpm/sig-bpm/tags), com a data e a hora em que a versão entrou no ar:
+   `GIT_COMMITTER_DATE="AAAA-MM-DD HH:MM:00 -0300" git tag -a vX.Y.Z <commit do merge> -m "Versão X.Y.Z" -m "<resumo>" -m "No ar em DD/MM/AAAA HH:MM (PR #N)."`
+   e `git push origin vX.Y.Z`. A etiqueta não dispara o deploy: o workflow só acompanha os envios à `main`. As 1.0.0 a
+   1.8.0 foram etiquetadas em 07/12/2026.
+5. Para voltar a uma versão: a tag aponta o código dela, e o back-up do banco feito no deploy fica em
+   `/root/dados/sig-bpm/dados/backups/` (o nome traz os 7 primeiros caracteres do commit).
+
+### As versões publicadas
+
+| Versão | No ar | PR | Merge na `main` | Tipo |
+|---|---|---|---|---|
+| 1.0.0 | 26/11/2026 15:47 | #3 | `5d7f9cc7` | A troca para o GitHub: Realizado por Obra nas APIs, Assessorias e Consultorias da DA no RN, custos de Serviços da referência |
+| 1.1.0 | 27/11/2026 12:55 | #4 | `55acd9d4` | Novidades: Despesas e Extra-Operacional, Leben, Custos Operacionais, Configurações dos cenários |
+| 1.1.1 | 30/11/2026 09:34 | #5 | `45fca561` | Correção: X-Forwarded-For só do IIS do TI (sig.bpm.interno) |
+| 1.2.0 | 30/11/2026 09:50 | #6 | `20c45c09` | Novidades: frete pela expedição, cards com o nome atual, movimentações pelo ID |
+| 1.3.0 | 30/11/2026 | #7 | `90940d61` | Novidades: referência e cálculo do frete pela expedição e pela demanda |
+| 1.4.0 | 01/12/2026 15:41 | #9 | `ec8128a6` | Novidades: Resultados por Linha (departamentos de Serviços, receita de montagem) |
+| 1.5.0 | 01/12/2026 17:26 | #10 | `acbae6fe` | Novidades: Ferramenta de Planejamento |
+| 1.6.0 | 02/12/2026 14:05 | #11 | `4d51ab36` | Novidades: Regras de Rateio unificadas, Rateios sem Tarefa |
+| 1.7.0 | 02/12/2026 17:57 | #13 | `c436499b` | Novidades: Tarefas por coluna, Extrato da Linha (traz também o PR #12, cujo deploy falhou) |
+| 1.8.0 | 07/12/2026 10:32 | #14 | `0ae63b23` | Novidades: CS agrupado, sigla CP, rateios dos cenários, Exportar dos modais |
+| 1.9.0 | 07/12/2026 | #15 | — | Novidades: versão do SIG, Realizado por Obra › Premissas, Cargos, depreciação nos centros dos analíticos, Centro de Custo dos investimentos |
 
 ## Publicar uma alteração (desde 20/10/2026)
 

@@ -161,7 +161,8 @@ export function ResultadosDaObraContent() {
               foram pelas Regras de Rateio (a obra sem movimento na linha não recebe), pelas bases da etapa Linhas (os custos de produção pelo m³
               produzido, os custos de montagem da linha Montagem pelo m³ montado, os custos complementares e os demais serviços pelos dias de
               acompanhamento e as despesas variáveis de venda pela receita bruta). As
-              obras genéricas ficam fora da base do rateio. Os valores são os gravados pela etapa Linhas de cada mês e ficam congelados com o fechamento.
+              obras genéricas ficam fora da base do rateio. O rateio de cada linha, mês a mês, está em Realizado por Obra › Premissas › Rateios por
+              Linha. Os valores são os gravados pela etapa Linhas de cada mês e ficam congelados com o fechamento.
             </p>
             <p>
               Os lançamentos da obra são os do centro de custo que vale para cada um: o que uma contestação ou uma reclassificação por fornecedor levou a
@@ -171,7 +172,7 @@ export function ResultadosDaObraContent() {
               Nos custos de Matérias Primas, de Gastos Gerais Variáveis da Produção e de Frete e Descarga, o custo realizado é ajustado mês a mês pelos
               Créditos de Impostos (Fechamento Mensal › Resultados › Impostos), com os percentuais da conta na unidade do custo (Matriz ou Filial): na venda mercantil, sem
               o Estornado (custo × (1 − % Estornado)); na venda global, sem o Estornado e com o Creditado reaplicado (custo × (1 − % Estornado) ÷ (1 − %
-              Creditado)). Os percentuais de cada mês estão na aba Impostos de Resultados Empresariais › Resultados; com um percentual de 100% ou mais, o custo
+              Creditado)). Os percentuais de cada mês estão em Realizado por Obra › Premissas › Créditos e Estornos; com um percentual de 100% ou mais, o custo
               fica sem o ajuste. A obra sem o tipo de venda no cadastro segue a regra da venda mercantil.
             </p>
             <p>

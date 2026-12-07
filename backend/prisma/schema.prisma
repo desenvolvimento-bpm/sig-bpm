@@ -2605,6 +2605,9 @@ model CenarioInvestimento {
   /// O departamento de um investimento de Despesas e Extra (12/11/2026: Logística, Técnico, Comercial, Administrativo ou
   /// Extra-Operacional), para o Acesso às Informações Por Recorte; sem ele, é dos cinco. Nas demais unidades, nulo.
   departamento         DepartamentoAcesso?
+  /// O Centro de Custo do investimento (07/12/2026, pedido do Adão): o nome de um grupo de centros do cenário (o da aba Centros de
+  /// Custo das Premissas, o Nome Controladoria da cópia do cenário); em branco, sem centro. Renomear o grupo o leva junto.
+  centroCusto          String?  @map("centro_custo")
   /// Quem incluiu o investimento (19/11/2026, pedido do Adão): quem tem recorte só altera e exclui os que incluiu; o
   /// Administrador, quem criou o cenário e quem não tem recorte alteram todos. Nulo nos de antes cuja inclusão o histórico
   /// não diz (só esses alteram).
@@ -3004,6 +3007,9 @@ model ResultadoLinhaOrigem {
   filial        Int?
   /// No passo Tarefa, as tarefas dos documentos que levaram o custo à linha.
   tarefas       String?
+  /// A parte foi direto à obra (a tarefa de um centro de obra), fora do rateio da linha entre as obras (07/12/2026: o extrato da aba
+  /// Rateios por Linha das Premissas do Realizado por Obra). Nulo: gravada antes, sem a marca.
+  naObra        Boolean? @map("na_obra")
   /// DECIMAL: a parte do grupo que foi à linha nesse passo.
   valor         Decimal
 
@@ -3702,21 +3708,53 @@ model ArquivoGeral {
 
 /// As funções dos colaboradores permitidas no Quadro de Lotação, com as competências e as atividades. O nome não se repete
 /// (16/11/2026, pedido do Adão: sem as senioridades, só as funções contam).
+/// Os Cargos da Gestão de Colaboradores (07/12/2026: antes, as Funções; a tabela e as ligações funcaoId ficam), com a descrição do cargo.
 model ColaboradorFuncao {
-  id            String   @id @default(uuid())
-  nome          String   @unique
-  descricao     String?
-  competencias  String?
-  atividades    String?
-  ativo         Boolean  @default(true)
-  criadoEm      DateTime @default(now()) @map("criado_em")
-  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+  id                          String             @id @default(uuid())
+  nome                        String             @unique
+  descricao                   String?
+  /// O CBO (07/12/2026).
+  cbo                         String?
+  /// O cargo do Superior Imediato (07/12/2026).
+  superiorImediatoId          String?            @map("superior_imediato_id")
+  superiorImediato            ColaboradorFuncao? @relation("SuperiorImediato", fields: [superiorImediatoId], references: [id], onDelete: SetNull)
+  subordinados                ColaboradorFuncao[] @relation("SuperiorImediato")
+  /// A Data de Elaboração / Revisão e a Revisão (07/12/2026), gravadas pelo sistema: ao criar, o dia e a 00; o Gravar como Revisão soma um.
+  dataElaboracao              DateTime           @default(now()) @map("data_elaboracao") @db.Date
+  revisao                     Int                @default(0)
+  /// A Missão do Cargo (07/12/2026).
+  missao                      String?
+  /// As Principais Atribuições (o nome da tela desde 07/12/2026), com o marcador ▪ no início de cada parágrafo.
+  competencias                String?
+  atividades                  String?
+  /// As Competências Comportamentais (07/12/2026), com o marcador ▪ no início de cada parágrafo.
+  competenciasComportamentais String?            @map("competencias_comportamentais")
+  /// A Matriz de Diferenciação por Senioridade (07/12/2026): cinco campos para Júnior, Pleno e Sênior.
+  experienciaJunior           String?            @map("experiencia_junior")
+  experienciaPleno            String?            @map("experiencia_pleno")
+  experienciaSenior           String?            @map("experiencia_senior")
+  formacaoJunior              String?            @map("formacao_junior")
+  formacaoPleno               String?            @map("formacao_pleno")
+  formacaoSenior              String?            @map("formacao_senior")
+  autonomiaJunior             String?            @map("autonomia_junior")
+  autonomiaPleno              String?            @map("autonomia_pleno")
+  autonomiaSenior             String?            @map("autonomia_senior")
+  supervisaoJunior            String?            @map("supervisao_junior")
+  supervisaoPleno             String?            @map("supervisao_pleno")
+  supervisaoSenior            String?            @map("supervisao_senior")
+  atividadesExclusivasJunior  String?            @map("atividades_exclusivas_junior")
+  atividadesExclusivasPleno   String?            @map("atividades_exclusivas_pleno")
+  atividadesExclusivasSenior  String?            @map("atividades_exclusivas_senior")
+  ativo                       Boolean            @default(true)
+  criadoEm                    DateTime           @default(now()) @map("criado_em")
+  atualizadoEm                DateTime           @updatedAt @map("atualizado_em")
 
   cargaInicial  ColaboradorCargaInicial[]
   movimentacoes ColaboradorMovimentacao[]
   cenarios      CenarioLotacao[]
   jornadas      ColaboradorJornada[]
 
+  @@index([superiorImediatoId])
   @@map("colaboradores_funcoes")
 }
 

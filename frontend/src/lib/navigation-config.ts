@@ -137,6 +137,8 @@ export const navGrupos: NavGrupo[] = [
         recurso: "REALIZADO_POR_OBRA",
         telas: [
           { title: "Resultados", href: "/realizado-por-obra/resultados", icon: ListOrdered, permission: "realizado_obra_resultados:ler" },
+          // As Premissas (07/12/2026, pedido do Adão), depois de Resultados: os Rateios por Linha e os Créditos e Estornos.
+          { title: "Premissas", href: "/realizado-por-obra/premissas", icon: SlidersHorizontal, permission: "realizado_obra_premissas:ler" },
         ],
       },
       // Os Resultados Vendidos (em desenvolvimento), logo depois do Realizado por Obra (18/11/2026, pedido do Adão; antes, sozinhos
@@ -253,7 +255,7 @@ export const navGrupos: NavGrupo[] = [
             icon: UsersRound,
             permission: "colaboradores_cadastros:ler",
             abas: [
-              { title: "Funções", href: "/gestao-de-colaboradores/cadastros/funcoes", icon: ClipboardList, permission: "colaboradores_cadastros.funcoes:ler" },
+              { title: "Cargos", href: "/gestao-de-colaboradores/cadastros/funcoes", icon: ClipboardList, permission: "colaboradores_cadastros.funcoes:ler" },
               { title: "Movimentações", href: "/gestao-de-colaboradores/cadastros/movimentacoes", icon: ClipboardList, permission: "colaboradores_cadastros.movimentacoes:ler" },
               { title: "Classificações", href: "/gestao-de-colaboradores/cadastros/classificacoes", icon: ClipboardList, permission: "colaboradores_cadastros.classificacoes:ler" },
               {
@@ -477,6 +479,7 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   [/^\/arquivos-gerais\/informativos(\/|$)/, "arquivos_informativos:ler"],
   // O Realizado por Obra (03/11/2026): a tela Resultados.
   [/^\/realizado-por-obra\/resultados(\/|$)/, "realizado_obra_resultados:ler"],
+  [/^\/realizado-por-obra\/premissas(\/|$)/, "realizado_obra_premissas:ler"],
   [/^\/relatorios\/resultados(\/|$)/, "relatorio_resultados:ler"],
   // A antiga tela Indicadores leva à aba Indicadores do Painel de Bordo (19/10/2026).
   [/^\/relatorios\/indicadores(\/|$)/, "relatorio_painel:ler"],

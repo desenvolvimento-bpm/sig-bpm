@@ -36,7 +36,7 @@ import { sincronizarDivergenciasDasTarefas } from "./divergenciasDasTarefas.js";
  * Os Resultados por Linha (26/10/2026, pedido do Adão): a DRE de cada linha de produto e de obra, da receita à Margem de
  * Contribuição. A etapa Linhas da apuração da competência, depois da DRE, parte da DRE apurada de cada unidade (Matriz,
  * Filial e Serviços), a divide entre as linhas dela e grava o resultado (ResultadoLinha), que fica congelado com o
- * fechamento. Resultados Empresariais (as abas Linhas e Rateios das Linhas) e a etapa Linhas do mês leem o gravado. A
+ * fechamento. Resultados Empresariais (a aba Linhas), o Realizado por Obra (a aba Rateios por Linha das Premissas) e a etapa Linhas do mês leem o gravado. A
  * divisão:
  *
  * - a receita (bruta e líquida, por natureza), pela Receita Prévia das linhas; na de montagem de Serviços (30/11/2026), a
@@ -233,7 +233,8 @@ type ResultadoDoMes = {
   /** O que foi pelo Rateio sem Tarefa em cada unidade (02/12/2026), por grupo de lançamentos: as divergências. */
   custosSemTarefa: CustoSemTarefa[];
   /** A origem de cada parte das linhas (02/12/2026, o extrato): unidade, linha, item, passo e grupo de lançamentos → o valor. */
-  origens: Map<string, { unidade: number; linhaId: string; codigo: string; nivel: Nivel; reduzido: string | null; codigoCentro: string | null; filial: number | null; tarefas: string | null; valor: number }>;
+  /** `naObra` (07/12/2026): a parte foi direto à obra (a tarefa de um centro de obra), fora do rateio da linha entre as obras. */
+  origens: Map<string, { unidade: number; linhaId: string; codigo: string; nivel: Nivel; reduzido: string | null; codigoCentro: string | null; filial: number | null; tarefas: string | null; naObra: boolean; valor: number }>;
 };
 
 /**
@@ -378,8 +379,9 @@ async function calcularMes(
   const registrar = (u: number, codigo: string, partes: Array<{ linhaId: string; nivel: Nivel; valor: number }>, naObra: boolean, de?: DeOnde) => {
     for (const p of partes) {
       const tarefas = p.nivel === "TAREFA" ? (de?.tarefasDaLinha?.get(p.linhaId)?.join(", ") ?? null) : null;
-      const ko = [u, p.linhaId, codigo, p.nivel, de?.reduzido ?? "", de?.codigoCentro ?? "", de?.filial ?? "", tarefas ?? ""].join("|");
-      const o = r.origens.get(ko) ?? { unidade: u, linhaId: p.linhaId, codigo, nivel: p.nivel, reduzido: de?.reduzido ?? null, codigoCentro: de?.codigoCentro ?? null, filial: de?.filial ?? null, tarefas, valor: 0 };
+      // A parte direta na obra separada da que vai ao rateio da linha (07/12/2026: o extrato da aba Rateios por Linha das Premissas do Realizado por Obra).
+      const ko = [u, p.linhaId, codigo, p.nivel, de?.reduzido ?? "", de?.codigoCentro ?? "", de?.filial ?? "", tarefas ?? "", naObra ? 1 : 0].join("|");
+      const o = r.origens.get(ko) ?? { unidade: u, linhaId: p.linhaId, codigo, nivel: p.nivel, reduzido: de?.reduzido ?? null, codigoCentro: de?.codigoCentro ?? null, filial: de?.filial ?? null, tarefas, naObra, valor: 0 };
       o.valor += p.valor;
       r.origens.set(ko, o);
       somar(r.valores, p.linhaId, codigo, p.valor);
@@ -747,6 +749,28 @@ async function periodo(ano: number, ate?: number, soOMes = false) {
 const descricaoDaLinha = (l: LinhaDoNegocio) => ({ id: l.id, codigo: l.codigo, nome: l.nome, unidade: l.unidade, nomeUnidade: nomeDaUnidade(l.unidade), ativo: l.ativo });
 
 /**
+ * Os itens de um total da DRE, com o fator de cada um na expressão dele (07/12/2026: o extrato de um total das linhas; antes, pelo começo do
+ * código, que não é o dos itens, e o extrato de um total vinha vazio): os totais dentro do total se abrem até os itens; MB = ROL − CPV leva
+ * os itens do CPV com −1. O item é ele mesmo, com 1; um total sem expressão, nenhum.
+ */
+export function itensDoTotal(codigo: string, porCodigo: Map<string, LinhaDRE>, pilha: Set<string> = new Set()): Map<string, number> {
+  const l = porCodigo.get(codigo);
+  const r = new Map<string, number>();
+  if (!l || pilha.has(codigo)) return r;
+  if (l.tipo === "ITEM") return r.set(codigo, 1);
+  if (!l.expressao) return r;
+  const dentro = new Set(pilha).add(codigo);
+  const expressao = l.expressao;
+  const zero = Number(avaliarExpressao(expressao, () => new Decimal(0)));
+  for (const x of new Set(codigosDaExpressao(expressao))) {
+    const fator = Number(avaliarExpressao(expressao, (c) => new Decimal(c === x ? 1 : 0))) - zero;
+    if (!fator) continue;
+    for (const [item, f] of itensDoTotal(x, porCodigo, dentro)) r.set(item, (r.get(item) ?? 0) + fator * f);
+  }
+  return r;
+}
+
+/**
  * Um item da DRE cujos movimentos o usuário consulta nos extratos das linhas (02/12/2026): sem o acesso às informações sensíveis, nenhum da
  * Mão de Obra Direta e Indireta; o Gestor, os dos departamentos dele; o Coordenador, os que ele consulta nos centros dele (o centro recorta).
  */
@@ -876,6 +900,7 @@ export const resultadosLinhaService = {
         codigoCentro: o.codigoCentro,
         filial: o.filial,
         tarefas: o.tarefas,
+        naObra: o.naObra,
         valor: new Decimal(o.valor),
       });
     }
@@ -927,6 +952,9 @@ export const resultadosLinhaService = {
     const g = await gravados(p.meses.flatMap((m) => (m.competenciaId ? [m.competenciaId] : [])), { linhaId: l.id });
     const s = escopo(est, rateios ? DOS_RATEIOS : DO_RESULTADO);
     const valores = p.meses.map((m) => (m.competenciaId ? itensDaLinha(g.get(m.competenciaId)!, l.id, est, s, rateios) : new Map<string, number>()));
+    // As bases do % e do R$/m³: a DRE da linha; nos rateios (07/12/2026), a DRE inteira dela, para o % ser sobre a receita da linha, como na aba Linhas.
+    const doResultado = escopo(est, DO_RESULTADO);
+    const bases = rateios ? p.meses.map((m) => (m.competenciaId ? itensDaLinha(g.get(m.competenciaId)!, l.id, est, doResultado) : new Map<string, number>())) : valores;
     // O que a linha recebeu pelos Rateios sem Tarefa no período (02/12/2026, pedido do Adão: o aviso da aba Linhas): os custos dos centros
     // de obra sem tarefa com linha na coluna (a tarefa vazia, o lançamento sem documento e a tarefa sem linha), pelas origens gravadas.
     const comps = p.meses.flatMap((m) => (m.competenciaId ? [m.competenciaId] : []));
@@ -943,9 +971,10 @@ export const resultadosLinhaService = {
       // O extrato de cada valor no recorte do usuário (02/12/2026, pedido do Adão: a aba visível a todos, os extratos recortados): o item que ele
       // consulta, como no Consolidado (o departamento dele; o Coordenador, nos centros dele; as informações sensíveis); os totais abrem com só os
       // movimentos do recorte. Os volumes não abrem.
-      linhas: montar(est.filter((x) => s.has(x.codigo)), l.unidade as 1 | 2 | 3, p.meses.map((m) => m.apurado), valores, valores, ACESSO_TOTAL).map((x) => {
+      linhas: montar(est.filter((x) => s.has(x.codigo)), l.unidade as 1 | 2 | 3, p.meses.map((m) => m.apurado), valores, bases, ACESSO_TOTAL).map((x) => {
         const e = est.find((y) => y.codigo === x.codigo);
-        return { ...x, podeDetalhar: !rateios && !x.volume && (x.tipo !== "ITEM" || (!!e && itemNoRecorte(acesso, e))) };
+        // Também nos rateios (07/12/2026: a aba Rateios por Linha das Premissas do Realizado por Obra, com o extrato só do rateado).
+        return { ...x, podeDetalhar: !x.volume && (x.tipo !== "ITEM" || (!!e && itemNoRecorte(acesso, e))) };
       }),
       linha: l,
       semLinhas: p.semLinhas,
@@ -959,9 +988,10 @@ export const resultadosLinhaService = {
    * O extrato de um valor das linhas (02/12/2026, pedido do Adão): os grupos de lançamentos (a conta, o centro de custo e a filial do
    * balancete) ou a Receita Prévia que formaram o valor de um item da DRE — ou de um total, pelos itens dele — numa linha e num mês, com o
    * passo de cada um (a Tarefa, a Regra do Centro, o Rateio sem Tarefa, a Regra da Conta, o Volume da Unidade). São as origens gravadas
-   * com as linhas, congeladas com o fechamento.
+   * com as linhas, congeladas com o fechamento. `rateios` (07/12/2026: a aba Rateios por Linha das Premissas do Realizado por Obra): só o
+   * que a linha divide entre as obras, sem a parte que foi direto a elas (a tarefa dos centros de obra), como o rateado da aba.
    */
-  async extrato(ano: number, mes: number, linhaId: string, codigo: string, unidades: number[], acesso: Acesso = ACESSO_TOTAL) {
+  async extrato(ano: number, mes: number, linhaId: string, codigo: string, unidades: number[], acesso: Acesso = ACESSO_TOTAL, rateios = false) {
     const prisma = getPrismaClient();
     const doCadastro = (await linhasDoNegocio()).find((x) => x.id === linhaId && unidades.includes(x.unidade));
     if (!doCadastro) throw new RegraLinhasError(404, "A linha não existe ou não é de uma unidade que o seu perfil lê.");
@@ -970,16 +1000,27 @@ export const resultadosLinhaService = {
     // Uma linha agrupada dos Custos de Serviços (07/12/2026, pedido do Adão: o CS e as receitas de serviços): os itens das de origem
     // somados (cada movimento leva o item dele, para o Balancete).
     const procurados = codigosDeOrigem(codigo) ?? [codigo];
+    // Os itens de um total pela expressão dele, com o fator de cada um (07/12/2026); o item, ele mesmo.
+    const porCodigo = new Map((await estruturaDaDRE()).map((l) => [l.codigo, l]));
+    const fatores = new Map<string, number>();
+    for (const x of procurados) for (const [item, f] of itensDoTotal(x, porCodigo)) fatores.set(item, (fatores.get(item) ?? 0) + f);
     const itens = await prisma.linhaDRE.findMany({
-      where: { tipo: "ITEM", OR: procurados.flatMap((x) => [{ codigo: x }, { codigo: { startsWith: `${x}.` } }]) },
+      where: { tipo: "ITEM", OR: [...(fatores.size ? [{ codigo: { in: [...fatores.keys()] } }] : []), ...procurados.flatMap((x) => [{ codigo: x }, { codigo: { startsWith: `${x}.` } }])] },
       select: { id: true, codigo: true, descricao: true, grupoSigla: true, atribuicaoSigla: true },
     });
     const doItem = new Map(itens.map((i) => [i.id, i]));
-    const [origens, gravado, temOrigem] = await Promise.all([
+    const fatorDo = (linhaDREId: string) => fatores.get(doItem.get(linhaDREId)?.codigo ?? "") ?? 1;
+    const [todas, gravadoPorItem, temOrigem] = await Promise.all([
       prisma.resultadoLinhaOrigem.findMany({ where: { competenciaId: c.id, linhaId, linhaDREId: { in: itens.map((i) => i.id) } } }),
-      prisma.resultadoLinha.aggregate({ where: { competenciaId: c.id, linhaId, linhaDREId: { in: itens.map((i) => i.id) } }, _sum: { valor: true } }),
+      prisma.resultadoLinha.groupBy({ by: ["linhaDREId"], where: { competenciaId: c.id, linhaId, linhaDREId: { in: itens.map((i) => i.id) } }, _sum: { valor: true, naObra: true } }),
       prisma.resultadoLinhaOrigem.count({ where: { competenciaId: c.id } }),
     ]);
+    // O gravado na linha (nos rateios, sem a parte direta nas obras: o valor da aba Rateios por Linha), com o fator de cada item.
+    const gravado = gravadoPorItem.reduce((t, g) => t + fatorDo(g.linhaDREId) * (Number(g._sum.valor ?? 0) - (rateios ? Number(g._sum.naObra ?? 0) : 0)), 0);
+    // Nos rateios, sem as partes diretas nas obras: as marcadas (gravadas desde 07/12/2026) ou, nas gravadas antes, as da tarefa de um centro
+    // de obra (pelo centro do balancete).
+    const naObra = (o: (typeof todas)[number]) => o.naObra ?? (o.nivel === "TAREFA" && !!o.codigoCentro && ehCentroDeObra(o.codigoCentro));
+    const origens = rateios ? todas.filter((o) => !naObra(o)) : todas;
     const reduzidos = [...new Set(origens.flatMap((o) => (o.reduzido ? [o.reduzido] : [])))];
     const codigos = [...new Set(origens.flatMap((o) => (o.codigoCentro ? [o.codigoCentro] : [])))];
     const [contas, centros, obras] = await Promise.all([
@@ -1022,7 +1063,7 @@ export const resultadosLinhaService = {
         centro: nomeDoCentro(o.codigoCentro),
         filial: o.filial,
         tarefas: o.tarefas,
-        valor: Number(o.valor),
+        valor: fatorDo(o.linhaDREId) * Number(o.valor),
       }))
       .sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
     const total = linhas.reduce((t, x) => t + x.valor, 0);
@@ -1033,7 +1074,7 @@ export const resultadosLinhaService = {
       linhas,
       total,
       rateioSemTarefa: linhas.filter((x) => x.passo === "SEM_TAREFA").reduce((t, x) => t + x.valor, 0),
-      gravado: Number(gravado._sum.valor ?? 0),
+      gravado,
       // A competência gravada antes das origens (02/12/2026): sem o extrato até a etapa Linhas dela ser gravada de novo.
       semExtrato: temOrigem === 0,
       // Fora do recorte do usuário ficaram movimentos (o total é só o dos que ele vê).

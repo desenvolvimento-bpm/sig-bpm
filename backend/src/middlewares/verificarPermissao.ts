@@ -105,12 +105,15 @@ export async function lerDREDoMes(request: Request, response: Response, next: Ne
   // Sem recorte (27/11/2026, pedido do Adão), as consultas de uma obra de quem lê o Realizado por Obra: a aba Obras ou o
   // balancete de um centro de obra (1.98 ou 1.99). O balancete da conta inteira (sem o centro) segue o recorte do usuário.
   const daObra = doRealizado && (abas.length > 0 || /^1\.9[89]\./.test(String((request.query as Record<string, unknown>).centro ?? "")));
+  // A tela Premissas do Realizado por Obra (07/12/2026): o Balancete e os Itens de um movimento do extrato da aba Rateios por Linha, nas
+  // competências fechadas e com o recorte do usuário.
+  const dasPremissas = /\/(documentos|documentos\/itens|rateios)$/.test(request.path.replace(/\/+$/, "")) && temPermissao(request, "realizado_obra_premissas:ler");
   const seguir = () => {
     if (daObra) request.user!.acesso = semRecorte(request.user!.acesso);
     return next();
   };
   if (pode("dre")) return seguir();
-  if (!pode("relatorio_resultados") && !doRealizado) return response.status(403).json(SEM_PERMISSAO);
+  if (!pode("relatorio_resultados") && !doRealizado && !dasPremissas) return response.status(403).json(SEM_PERMISSAO);
   const m = /^(\d{4})-(\d{2})$/.exec(String(request.params.anoMes ?? ""));
   if (!m) return response.status(400).json({ error: "Competência inválida." });
   try {

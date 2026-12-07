@@ -2,13 +2,14 @@ import type { Prisma } from "../../../generated/prisma/client.js";
 import { plural } from "../../../utils/plural.js";
 import { ROTULO_DO_TIPO } from "../../colaboradores/tiposDoColaborador.js";
 import { travaDoLancamentoInicial } from "../../colaboradores/travaDoLancamentoInicial.js";
-import type { DefinicaoCadastro, Opcao, Valores } from "./definicoesCadastros.js";
+import { CAMPOS_DA_MATRIZ, GRUPO_DA_MATRIZ, hojeNoBrasil, textoComMarcadores, textoDaRevisao } from "../../colaboradores/camposDosCargos.js";
+import type { Campo, DefinicaoCadastro, Opcao, Valores } from "./definicoesCadastros.js";
 import { RegraCadastroError } from "./erroCadastro.js";
 import { departamentoEUnidade } from "../../colaboradores/departamentoEUnidade.js";
 
 /**
  * Os cadastros da Gestão de Colaboradores (06/11/2026, pedido do Adão; a tela Cadastros dos Processos Administrativos), na
- * edição genérica dos cadastros: Funções, Movimentações (os tipos de movimentação do Quadro de Lotação),
+ * edição genérica dos cadastros: Cargos (antes, Funções), Movimentações (os tipos de movimentação do Quadro de Lotação),
  * Classificações (as de cada tipo) e o Lançamento Inicial (o quadro de lotação do início de um mês, um registro por
  * colaborador). A lista leva `emUso` em cada registro — o motivo de não poder ser excluído, ou nulo —, para a tela deixar o
  * Excluir do menu Ações só nos que não têm registros em outras telas; esses se inativam.
@@ -53,7 +54,14 @@ export const ROTULO_APROVACAO: Record<string, string> = { AUTOMATICA: "Automáti
 const opcoesDe = (rotulos: Record<string, string>): Opcao[] => Object.entries(rotulos).map(([valor, rotulo]) => ({ valor, rotulo }));
 
 const opcoesFuncoes = async (db: Db) =>
-  (await db.colaboradorFuncao.findMany({ orderBy: { nome: "asc" } })).map((f) => ({ valor: f.id, rotulo: `${f.nome}${inativo(f.ativo)}` }));
+  (await db.colaboradorFuncao.findMany({ orderBy: { nome: "asc" } })).map((f) => ({ valor: f.id, rotulo: `${f.nome}${f.ativo ? "" : " (inativo)"}` }));
+/** Os cargos vigentes (07/12/2026: o Superior Imediato); o inativo só no cargo que já o tem. */
+const opcoesSuperiores = async (db: Db): Promise<Opcao[]> =>
+  (await db.colaboradorFuncao.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true, ativo: true } })).map((f) => ({
+    valor: f.id,
+    rotulo: `${f.nome}${f.ativo ? "" : " (inativo)"}`,
+    ...(f.ativo ? {} : { soSeEscolhida: true }),
+  }));
 const opcoesTipos = async (db: Db) =>
   (await db.colaboradorTipoMovimentacao.findMany({ orderBy: [{ ordem: "asc" }, { nome: "asc" }] })).map((t) => ({ valor: t.id, rotulo: `${t.nome}${inativo(t.ativo)}` }));
 const opcoesUnidades = async (db: Db) => (await db.unidadeNegocio.findMany({ orderBy: { codigo: "asc" } })).map((u) => ({ valor: u.id, rotulo: u.nome }));
@@ -63,43 +71,117 @@ const opcoesCentros = async (db: Db) =>
     rotulo: `${c.codigoRM ? `${c.codigoRM} · ` : ""}${c.nomeRM}${c.ativo ? "" : " (inativo)"}`,
   }));
 
-// ------------------------------------------------------------------------------------------------------------ funções
+// ------------------------------------------------------------------------------------------------------------- cargos
+/**
+ * Os Cargos (07/12/2026, pedido do Adão: antes, as Funções; a entidade, a tabela e as ligações funcaoId ficam), com a descrição
+ * do cargo: o CBO, o Superior Imediato (um cargo vigente), a Data de Elaboração / Revisão e a Revisão (do sistema: ao criar, o dia
+ * e a 00; o Gravar como Revisão soma um e grava o dia), a Missão do Cargo, as Principais Atribuições (a coluna competencias) e as
+ * Competências Comportamentais com marcadores, e a Matriz de Diferenciação por Senioridade.
+ */
+const camposDaMatriz: Campo[] = CAMPOS_DA_MATRIZ.map((m) => ({
+  nome: m.nome,
+  rotulo: m.rotulo,
+  tipo: "texto",
+  naTabela: false,
+  matriz: { grupo: GRUPO_DA_MATRIZ, linha: m.linha, coluna: m.nivel },
+  ...(m.tamanho === "curto" ? {} : { multilinha: true, linhas: m.tamanho === "medio" ? 2 : 4 }),
+}));
+/** O cargo como a tela o mostra: a Revisão com dois dígitos ("00"). */
+const cargoNaTela = <T extends { revisao: number }>(f: T) => ({ ...f, revisao: textoDaRevisao(f.revisao) });
+
 const funcoes: DefinicaoCadastro = {
   entidade: "colaboradores-funcoes",
-  titulo: "Função",
+  titulo: "Cargo",
   auditoria: "colaborador_funcao",
   criar: true,
   excluir: true,
+  revisao: true,
+  largo: true,
+  explicacao:
+    "A Data de Elaboração / Revisão e a Revisão são do sistema: ao criar, o dia e a 00; Gravar como Revisão passa à seguinte. Nas Principais Atribuições e nas " +
+    "Competências Comportamentais, o Enter abre o parágrafo com o marcador ▪, e o Shift+Enter quebra a linha sem ele.",
   campos: [
-    { nome: "nome", rotulo: "Função", tipo: "texto", obrigatorio: true },
+    { nome: "nome", rotulo: "Cargo", tipo: "texto", obrigatorio: true, larguraInteira: true },
+    { nome: "cbo", rotulo: "CBO", tipo: "texto", larguraInteira: true },
+    { nome: "superiorImediatoId", rotulo: "Superior Imediato", tipo: "opcao", larguraInteira: true, semOProprio: true, opcoes: opcoesSuperiores },
+    { nome: "dataElaboracao", rotulo: "Data de Elaboração / Revisão", rotuloColuna: "Data", tipo: "data", derivado: true, mesmaLinha: "revisao", estreita: true },
+    { nome: "revisao", rotulo: "Revisão", tipo: "texto", derivado: true, mesmaLinha: "revisao", estreita: true },
     { nome: "descricao", rotulo: "Descrição", tipo: "texto", larguraInteira: true },
-    { nome: "competencias", rotulo: "Competências", tipo: "texto", multilinha: true, larguraInteira: true, naTabela: false },
+    { nome: "missao", rotulo: "Missão do Cargo", tipo: "texto", multilinha: true, larguraInteira: true, naTabela: false },
+    { nome: "competencias", rotulo: "Principais Atribuições", tipo: "texto", multilinha: true, marcadores: true, larguraInteira: true, naTabela: false },
     { nome: "atividades", rotulo: "Atividades", tipo: "texto", multilinha: true, larguraInteira: true, naTabela: false },
-    { nome: "ativo", rotulo: "Ativa", tipo: "booleano" },
+    ...camposDaMatriz,
+    { nome: "competenciasComportamentais", rotulo: "Competências Comportamentais", tipo: "texto", multilinha: true, marcadores: true, larguraInteira: true, naTabela: false },
+    { nome: "ativo", rotulo: "Ativo", tipo: "booleano" },
   ],
   listar: async (db, busca) =>
     comUso(
-      (await db.colaboradorFuncao.findMany({ orderBy: { nome: "asc" } })).filter((f) => contem(busca, f.nome, f.descricao)),
+      (await db.colaboradorFuncao.findMany({ orderBy: { nome: "asc" } })).filter((f) => contem(busca, f.nome, f.descricao, f.cbo)).map(cargoNaTela),
       (id) => funcoes.impedimentoExclusao!(db, id),
     ),
-  ler: (db, id) => db.colaboradorFuncao.findUnique({ where: { id } }),
+  ler: async (db, id) => {
+    const f = await db.colaboradorFuncao.findUnique({ where: { id } });
+    return f ? cargoNaTela(f) : null;
+  },
   async preparar(db, v, id) {
-    const nome = exigir(v.nome, "A função");
-    await nomeLivre(() => db.colaboradorFuncao.findFirst({ where: { nome: { equals: nome, mode: "insensitive" } }, select: { id: true, nome: true } }), id, (n) => `Já existe a função ${n}.`);
-    return { nome, descricao: texto(v.descricao), competencias: texto(v.competencias), atividades: texto(v.atividades), ativo: ativoDe(v) };
+    const nome = exigir(v.nome, "O cargo");
+    await nomeLivre(() => db.colaboradorFuncao.findFirst({ where: { nome: { equals: nome, mode: "insensitive" } }, select: { id: true, nome: true } }), id, (n) => `Já existe o cargo ${n}.`);
+    const cargos = await db.colaboradorFuncao.findMany({ select: { id: true, nome: true, ativo: true, superiorImediatoId: true, revisao: true } });
+    const porId = new Map(cargos.map((c) => [c.id, c]));
+    const atual = id ? porId.get(id) : undefined;
+    const superiorImediatoId = texto(v.superiorImediatoId);
+    if (superiorImediatoId) {
+      const superior = porId.get(superiorImediatoId);
+      if (!superior) throw new RegraCadastroError(400, "O cargo do Superior Imediato não existe.");
+      if (superiorImediatoId === id) throw new RegraCadastroError(400, "O cargo não pode ser o Superior Imediato dele mesmo.");
+      // O inativo só fica no cargo que já o tinha.
+      if (!superior.ativo && superiorImediatoId !== atual?.superiorImediatoId) {
+        throw new RegraCadastroError(400, `O cargo ${superior.nome} está inativo: escolha um cargo vigente para o Superior Imediato.`);
+      }
+      // Sem círculo: subindo pelos Superiores Imediatos a partir do escolhido, não se chega a este cargo.
+      const vistos = new Set<string>();
+      let c: typeof superior | undefined = superior;
+      while (id && c && !vistos.has(c.id)) {
+        if (c.superiorImediatoId === id) throw new RegraCadastroError(400, `O cargo ${superior.nome} está abaixo deste cargo (o Superior Imediato dele leva a este): escolha outro.`);
+        vistos.add(c.id);
+        c = c.superiorImediatoId ? porId.get(c.superiorImediatoId) : undefined;
+      }
+    }
+    const comoRevisao = id !== null && booleano(v.__comoRevisao);
+    const matriz = Object.fromEntries(CAMPOS_DA_MATRIZ.map((m) => [m.nome, texto(v[m.nome])]));
+    return {
+      nome,
+      cbo: texto(v.cbo),
+      superiorImediatoId,
+      descricao: texto(v.descricao),
+      missao: texto(v.missao),
+      competencias: textoComMarcadores(v.competencias),
+      atividades: texto(v.atividades),
+      ...matriz,
+      competenciasComportamentais: textoComMarcadores(v.competenciasComportamentais),
+      ativo: ativoDe(v),
+      // A data e a revisão: ao criar, o dia e a 00; no Gravar como Revisão, o dia e a seguinte; no Gravar, ficam.
+      ...(id === null ? { dataElaboracao: hojeNoBrasil(), revisao: 0 } : comoRevisao ? { dataElaboracao: hojeNoBrasil(), revisao: (atual?.revisao ?? 0) + 1 } : {}),
+    };
   },
   async gravar(db, d, id) {
     const dados = d as Prisma.ColaboradorFuncaoUncheckedCreateInput;
     return id ? (await db.colaboradorFuncao.update({ where: { id }, data: dados })).id : (await db.colaboradorFuncao.create({ data: dados })).id;
   },
   async impedimentoExclusao(db, id) {
-    const [c, m, l] = await Promise.all([
+    const [c, m, l, subordinados] = await Promise.all([
       db.colaboradorCargaInicial.count({ where: { funcaoId: id } }),
       db.colaboradorMovimentacao.count({ where: { funcaoId: id } }),
       db.cenarioLotacao.count({ where: { funcaoId: id } }),
+      db.colaboradorFuncao.findMany({ where: { superiorImediatoId: id }, orderBy: { nome: "asc" }, select: { nome: true } }),
     ]);
     const usos = usosNoQuadro(c, m, l);
-    return usos.length ? `A função está em ${emLista(usos)}: inative-a em vez de excluir.` : null;
+    if (usos.length) return `O cargo está em ${emLista(usos)}: inative-o em vez de excluir.`;
+    const n = subordinados.length;
+    const nomes = subordinados.map((x) => x.nome);
+    return n
+      ? `O cargo é o Superior Imediato ${plural(n, "do cargo", "dos cargos")} ${n > 5 ? `${nomes.slice(0, 5).join(", ")} e de mais ${n - 5}` : emLista(nomes)}: troque o Superior Imediato ${plural(n, "dele", "deles")} antes de excluir.`
+      : null;
   },
   remover: async (db, id) => void (await db.colaboradorFuncao.delete({ where: { id } })),
 };
@@ -242,8 +324,8 @@ const lancamentoInicial: DefinicaoCadastro = {
     { nome: "competencia", rotulo: "Competência", tipo: "texto", derivado: true, noFormulario: false, naTabela: false, estreita: true },
     { nome: "unidadeNegocioId", rotulo: "Unidade", tipo: "opcao", obrigatorio: true, opcoes: opcoesUnidades },
     { nome: "vinculo", rotulo: "Tipo", tipo: "opcao", obrigatorio: true, opcoes: async () => opcoesDe(ROTULO_VINCULO) },
-    // A Função com a largura das duas colunas do modal (16/11/2026, pedido do Adão).
-    { nome: "funcaoId", rotulo: "Função", tipo: "opcao", obrigatorio: true, larguraInteira: true, opcoes: opcoesFuncoes },
+    // O Cargo com a largura das duas colunas do modal (16/11/2026, pedido do Adão).
+    { nome: "funcaoId", rotulo: "Cargo", tipo: "opcao", obrigatorio: true, larguraInteira: true, opcoes: opcoesFuncoes },
     { nome: "centroCustoId", rotulo: "Centro de Custo", tipo: "opcao", obrigatorio: true, larguraInteira: true, opcoes: opcoesCentros },
   ],
   async listar(db, busca) {
@@ -281,14 +363,14 @@ const lancamentoInicial: DefinicaoCadastro = {
     const vinculo = exigir(v.vinculo, "O tipo");
     if (!(vinculo in ROTULO_VINCULO)) throw new RegraCadastroError(400, "Tipo inválido: CLT, PJ, Aprendiz ou Estagiário.");
     const unidadeNegocioId = exigir(v.unidadeNegocioId, "A unidade");
-    const funcaoId = exigir(v.funcaoId, "A função");
+    const funcaoId = exigir(v.funcaoId, "O cargo");
     const centroCustoId = exigir(v.centroCustoId, "O centro de custo");
     const [u, f, c] = await Promise.all([
       db.unidadeNegocio.findUnique({ where: { id: unidadeNegocioId }, select: { id: true } }),
       db.colaboradorFuncao.findUnique({ where: { id: funcaoId }, select: { id: true } }),
       db.centroCusto.findUnique({ where: { id: centroCustoId }, select: { id: true } }),
     ]);
-    if (!u || !f || !c) throw new RegraCadastroError(400, "Unidade, função ou centro de custo inexistente.");
+    if (!u || !f || !c) throw new RegraCadastroError(400, "Unidade, cargo ou centro de custo inexistente.");
     return { ano: atual.ano, mes: atual.mes, unidadeNegocioId, vinculo, funcaoId, centroCustoId };
   },
   async gravar(db, d, id) {

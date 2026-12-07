@@ -40,7 +40,12 @@ const ETAPAS: Etapa[] = [
   {
     titulo: "Menu Lateral (Processos)",
     alvo: '[data-slot="sidebar-container"]',
-    texto: <p>À esquerda, no menu lateral, estão todos os processos já desenvolvidos no SIG, agrupados por finalidade.</p>,
+    texto: (
+      <>
+        <p>À esquerda, no menu lateral, estão todos os processos já desenvolvidos no SIG, agrupados por finalidade.</p>
+        <p>No pé do menu fica a versão do SIG em uso: o segundo número sobe nas publicações com novidades, e o terceiro, nas só de correções. O que cada versão trouxe está nas Novidades.</p>
+      </>
+    ),
     semAlvo: "O menu lateral está escondido nesta largura de tela: use o botão de recolher o menu, no canto de cima, para abri-lo.",
   },
   {
