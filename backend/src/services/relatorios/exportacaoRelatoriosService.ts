@@ -66,7 +66,8 @@ export type Bloco = {
   comparado?: { rotulo: string } | null;
   /**
    * Mais de uma comparação (08/12/2026, os Comparativos de Resultados): o rótulo das colunas de cada uma e a chave dela no campo `prova`
-   * das linhas — depois do total, o acumulado de cada uma (o valor, o % e o R$/m³), lado a lado, sem as variações, como na tela.
+   * das linhas — depois do total, o acumulado de cada uma (o valor, o % e o R$/m³), lado a lado, e (08/12/2026, pedido do Adão, como na
+   * tela) a Diferença e o Atingimento dela.
    */
   comparados?: Array<{ chave: string; rotulo: string }>;
   /** Sem as colunas R$/m³ (02/12/2026, pedido do Adão, como na tela): o Consolidado, a aba Departamentos e as linhas fora de LINHAS_COM_UNITARIO. */
@@ -165,13 +166,14 @@ async function blocos(ano: number, ate: number | undefined, escopo: EscopoResult
     const v = visoes().find((x) => x.visao === escopo.visao)!;
     return [{ nome: v.nome, titulo: v.nome, dados: await daVisao(v.visao), detalhe: alvoDaVisao(v.visao), semUnitario: v.visao === 0, agrupamento: agrupamentoDaVisao(v.visao) }];
   }
-  // A aba Departamentos (23/11/2026), sem a aba Detalhes (as linhas dos centros não são as do balancete).
+  // A aba Departamentos (23/11/2026), sem a aba Detalhes (as linhas dos centros não são as do balancete); as linhas da comparação da tela
+  // (08/12/2026: também as dos cenários da PROVA), como nas visões.
   if (escopo.tipo === "departamentos")
     return [
       {
         nome: "Departamentos",
         titulo: "Departamentos",
-        dados: await resultadosService.departamentos(ano, ate, acesso, true, comparacao.comparaCom),
+        dados: await resultadosService.departamentos(ano, ate, acesso, true, comparacao.comparaCom, comparacao.prova),
         detalhe: null,
         semUnitario: true,
         agrupamento: agrupamentoDaVisao(0),
@@ -248,8 +250,8 @@ function abaResultados(b: Bloco, id: Identificacao): AbaEscrita {
     ...(u ? [cab("R$/m³")] : []),
     // O cenário comparado (23/11/2026): o total dele e as variações, depois do total, como na tela.
     ...(b.comparado ? [cab(b.comparado.rotulo), cab("%"), ...(u ? [cab("R$/m³")] : []), cab("DIFERENÇA"), cab("ATINGIMENTO"), cab("EFICIÊNCIA")] : []),
-    // As comparações lado a lado (08/12/2026, os Comparativos de Resultados): o acumulado de cada uma.
-    ...(b.comparados ?? []).flatMap((c) => [cab(c.rotulo), cab("%"), ...(u ? [cab("R$/m³")] : [])]),
+    // As comparações lado a lado (08/12/2026, os Comparativos de Resultados): o acumulado de cada uma, com a Diferença e o Atingimento.
+    ...(b.comparados ?? []).flatMap((c) => [cab(c.rotulo), cab("%"), ...(u ? [cab("R$/m³")] : []), cab("DIFERENÇA"), cab("ATINGIMENTO")]),
   ]);
   const cabecalho = linhas.length;
   // Sem o primeiro total da ROL e com os fundos das telas (22/10/2026; 02/12/2026: as atribuições, os totais e os resultados).
@@ -282,7 +284,14 @@ function abaResultados(b: Bloco, id: Identificacao): AbaEscrita {
         : []),
       ...(b.comparados ?? []).flatMap((c) => {
         const x = daComparacao(l, c.chave);
-        return [num(x?.valor ?? null), per(x?.pct ?? null), ...(u ? [num(l.volume ? null : (x?.unitario ?? null))] : [])];
+        const vx = variacoes(l, x);
+        return [
+          num(x?.valor ?? null),
+          per(x?.pct ?? null),
+          ...(u ? [num(l.volume ? null : (x?.unitario ?? null))] : []),
+          num(vx.diferenca),
+          texto(vx.atingimento === null ? null : atingimentoComSinal(vx.atingimento)),
+        ];
       }),
     ]);
   }
@@ -295,7 +304,7 @@ function abaResultados(b: Bloco, id: Identificacao): AbaEscrita {
       8,
       ...(u ? [10] : []),
       ...(b.comparado ? [18, 8, ...(u ? [10] : []), 15, 13, 12] : []),
-      ...(b.comparados ?? []).flatMap(() => [18, 8, ...(u ? [10] : [])]),
+      ...(b.comparados ?? []).flatMap(() => [18, 8, ...(u ? [10] : []), 15, 13]),
     ],
     linhas,
     linhaCabecalho: cabecalho,
@@ -543,23 +552,36 @@ function paginasDoComparado(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
 
 /**
  * As comparações lado a lado no PDF (08/12/2026, os Comparativos de Resultados): depois das páginas da DRE, as do comparativo — o total
- * da referência e o acumulado de cada comparação, cada um com o %, sem as variações (como na tela); sem o R$/m³, que não cabe no A4.
+ * da referência e o acumulado de cada comparação, cada um com o %, e, depois de cada comparação, a Diferença e o Atingimento dela (como
+ * na tela); sem o R$/m³, que não cabe no A4.
  */
 function paginasDosComparados(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
   const { dados } = b;
   const comparados = b.comparados ?? [];
-  const larguraDescricao = 200;
-  const colunas = [`TOTAL/${String(dados.ano).slice(2)}`, "%", ...comparados.flatMap((c) => [c.rotulo, "%"])];
-  // O valor com o dobro da largura do %.
-  const pesos = colunas.map((_, i) => (i % 2 === 0 ? 2 : 1));
+  const larguraDescricao = 150;
+  // Com quatro comparações (18 colunas), a letra um pouco menor; os rótulos mais longos (os nomes dos cenários) se cortam.
+  const corpo = comparados.length >= 4 ? 6 : CORPO;
+  // As colunas: o valor (em negrito), o %, a Diferença e o Atingimento.
+  type Coluna = { rotulo: string; peso: number; negrito?: boolean };
+  const colunas: Coluna[] = [
+    { rotulo: `TOTAL/${String(dados.ano).slice(2)}`, peso: 1.8, negrito: true },
+    { rotulo: "%", peso: 0.7 },
+    ...comparados.flatMap((c): Coluna[] => [
+      { rotulo: c.rotulo, peso: 1.8, negrito: true },
+      { rotulo: "%", peso: 0.7 },
+      { rotulo: "DIFERENÇA", peso: 1.6 },
+      { rotulo: "ATINGIMENTO", peso: 1.9 },
+    ]),
+  ];
+  const pesos = colunas.map((c) => c.peso);
   const parte = (DIREITA - M - larguraDescricao) / pesos.reduce((s, p) => s + p, 0);
   const x = (i: number) => M + larguraDescricao + parte * pesos.slice(0, i + 1).reduce((s, p) => s + p, 0) - 3;
   const ALTURA = 13;
   let y = 0;
   const cabecalho = () => {
     doc.retangulo(M, y - 4, DIREITA - M, 13, FUNDO);
-    doc.texto(M + 3, y, "Linha", { fonte: "negrito", tamanho: CORPO });
-    colunas.forEach((c, i) => doc.texto(x(i), y, caber(c, "negrito", CORPO, parte * pesos[i] - 4), { fonte: "negrito", tamanho: CORPO, alinhar: "direita" }));
+    doc.texto(M + 3, y, "Linha", { fonte: "negrito", tamanho: corpo });
+    colunas.forEach((c, i) => doc.texto(x(i), y, caber(c.rotulo, "negrito", corpo, parte * pesos[i] - 4), { fonte: "negrito", tamanho: corpo, alinhar: "direita" }));
     doc.linha(M, y - 4, DIREITA, y - 4, TRACO);
     y -= 15;
   };
@@ -577,11 +599,19 @@ function paginasDosComparados(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
     const fonte: Fonte = d ? "negrito" : "normal";
     if (fundo !== "item") doc.retangulo(M, y - 7.5, DIREITA - M, ALTURA - 1, FUNDO_DA_LINHA[fundo]);
     const xt = d ? M + 3 : M + 11;
-    doc.texto(xt, y - 2, caber(l.descricao, fonte, CORPO, larguraDescricao - (xt - M) - 4), { fonte, tamanho: CORPO });
+    doc.texto(xt, y - 2, caber(l.descricao, fonte, corpo, larguraDescricao - (xt - M) - 4), { fonte, tamanho: corpo });
     const valor = (v: number | null | undefined) => (v === null || v === undefined ? "—" : l.volume ? n2.format(v) : n0.format(v));
+    const comSinal = (n: number, t: string) => (n > 0 && /[1-9]/.test(t) ? `+${t}` : t);
     const parDe = (c: CelulaDoTotal | null) => [valor(c?.valor), l.volume || !c || c.pct === null ? "" : pct(c.pct)];
-    const celulas = [...parDe(l.total), ...comparados.flatMap((c) => parDe(daComparacao(l, c.chave)))];
-    celulas.forEach((t, i) => (t ? doc.texto(x(i), y - 2, t, { fonte: i % 2 === 0 ? fonte : "normal", tamanho: CORPO, alinhar: "direita" }) : undefined));
+    const celulas = [
+      ...parDe(l.total),
+      ...comparados.flatMap((c) => {
+        const x = daComparacao(l, c.chave);
+        const v = variacoes(l, x);
+        return [...parDe(x), v.diferenca === null ? "—" : comSinal(v.diferenca, valor(v.diferenca)), v.atingimento === null ? "—" : atingimentoComSinal(v.atingimento)];
+      }),
+    ];
+    celulas.forEach((t, i) => (t ? doc.texto(x(i), y - 2, t, { fonte: colunas[i].negrito ? fonte : "normal", tamanho: corpo, alinhar: "direita" }) : undefined));
     y -= ALTURA;
   }
 }

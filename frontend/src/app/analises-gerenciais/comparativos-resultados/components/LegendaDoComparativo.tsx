@@ -1,69 +1,58 @@
 "use client";
 
-import { EtiquetaMarcacao } from "@/app/cenarios/components/EtiquetasCenario";
-import { rotuloVersao } from "@/app/cenarios/services/cenariosService";
+import { corDaMarcacao } from "@/app/relatorios/components/cenariosDoProva";
+import { RotulosDoGrafico, type TipoGrafico } from "@/app/relatorios/components/GraficoRealizadoOrcado";
+import { LegendaDoPainel, useCoresDoPainel } from "@/app/relatorios/painel/PainelContent";
 
-import type { Comparativo, FonteDescrita } from "../services/comparativosService";
-import { CorDaPosicao, ETIQUETA } from "./ComparativoDialog";
-import { POSICOES } from "./posicoes";
+import type { Comparativo } from "../services/comparativosService";
 
 /**
- * O nome de uma escolha na legenda: o cenário com o nome, a versão, o exercício e só a etiqueta da marcação (Anterior, Vendido, Orçado,
- * Forecast…), quando houver; o realizado com o exercício, sem etiqueta. A indisponível, só o nome, riscado.
+ * A legenda das cores das telas Resultados e Painel de Bordo do comparativo (08/12/2026, pedido do Adão: “deixe a legenda (melhor, até
+ * 5%, pior, orçamento, realizado...) em Resultados também”), a do Painel de Bordo de Resultados Empresariais: os sinais (Melhor, Até 5%
+ * Var. e Pior, nas cores da Acessibilidade) e as séries — a referência no quadrado amarelo-ouro do realizado, com o rótulo dela, e as
+ * comparações disponíveis: com uma, no preto do orçado, com o nome dela no fim (“(vs. …)”); com duas a quatro, cada uma na cor da posição
+ * dela, com o nome do cenário na dica. `tipo`: o dos gráficos do Painel de Bordo (na área, a linha no lugar do quadrado). `semSinais`
+ * (08/12/2026, pedido do Adão): na tela Resultados, só as séries — a tabela não pinta os sinais.
  */
-function NomeComEtiquetas({ f }: { f: FonteDescrita }) {
-  if (!f.disponivel) return <span className="text-gray-400 line-through">{f.nome}</span>;
-  if (f.tipo === "REALIZADO")
-    return (
-      <>
-        <span className="font-medium text-gray-900">Realizado</span>
-        <span className="shrink-0 text-gray-600">{f.ano}</span>
-      </>
-    );
+export function LegendaDasCores({ c, tipo = "barras", semSinais = false }: { c: Comparativo; tipo?: TipoGrafico; semSinais?: boolean }) {
+  const [cores] = useCoresDoPainel();
+  const disponiveis = c.comparacoes.filter((x) => x.disponivel);
+  const comparados = disponiveis.length > 1 ? disponiveis.map((x) => ({ rotulo: x.rotulo, cor: corDaMarcacao(x.posicao), dica: `${x.rotulo}: ${x.nome}` })) : undefined;
   return (
-    <>
-      <span className="min-w-0 truncate font-medium text-gray-900" title={f.nomeCurto}>
-        {f.nomeCurto}
-      </span>
-      <span className="shrink-0 text-gray-600">
-        {rotuloVersao(f.versao ?? 0)} · {f.ano}
-      </span>
-      <EtiquetaMarcacao marcacao={f.marcacao} classe={ETIQUETA} />
-    </>
+    <RotulosDoGrafico.Provider value={{ realizado: c.referencia?.rotulo ?? "Referência", orcado: disponiveis[0]?.rotulo ?? "Comparado" }}>
+      <LegendaDoPainel tipo={tipo} cores={cores} comparado={disponiveis.length === 1 ? disponiveis[0].nome : null} comparados={comparados} semSinais={semSinais} />
+    </RotulosDoGrafico.Provider>
   );
 }
 
 /**
- * A legenda do comparativo, no destaque padrão, no topo das telas Resultados e Painel de Bordo (08/12/2026, pedido do Adão: só o nome
- * dos cenários, ou do realizado, e a marcação): os Valores de Referência (no quadrado amarelo-ouro do realizado dos Resultados
- * Empresariais) e os Valores para Comparação, cada um com o quadrado da cor dele nas colunas e nos gráficos; passar o mouse diz qual é a
- * referência e qual a comparação. As indisponíveis, riscadas, com o motivo.
+ * Os Valores de Referência indisponíveis (o cenário excluído ou particular de outro usuário): a tela fica bloqueada, no destaque
+ * vermelho, até alguém escolher outros no Configurar (à direita do título, nas duas telas).
  */
-export function LegendaDoComparativo({ c }: { c: Comparativo }) {
+export function ReferenciaIndisponivel({ c }: { c: Comparativo }) {
   return (
-    <div className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        {c.referencia ? (
-          <span className="inline-flex min-w-0 items-center gap-2" title={`Valores de Referência: ${c.referencia.nome}`}>
-            <span aria-label="Valores de Referência" className="inline-block size-3 shrink-0 rounded-[2px] border border-gray-300 bg-bpm-primary" />
-            <NomeComEtiquetas f={c.referencia} />
-          </span>
-        ) : null}
-        {c.comparacoes.map((x) => {
-          const k = POSICOES.indexOf(x.posicao);
-          return (
-            <span key={x.chave} className="inline-flex min-w-0 items-center gap-2" title={x.disponivel ? `Comparação ${k + 1}: ${x.nome}` : `Comparação ${k + 1}, fora do comparativo: ${x.motivo}.`}>
-              <CorDaPosicao posicao={k} />
-              <NomeComEtiquetas f={x} />
-            </span>
-          );
-        })}
-      </div>
-      {c.comparacoes.some((x) => !x.disponivel) ? (
-        <p className="mt-2 text-xs text-gray-600">
-          As comparações riscadas ficam fora da tela: {c.comparacoes.filter((x) => !x.disponivel).map((x) => `${x.nome} (${x.motivo})`).join("; ")}.
-        </p>
-      ) : null}
-    </div>
+    <p className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
+      Os Valores de Referência ({c.referencia?.nome ?? "nenhum"}) não estão disponíveis{c.referencia?.motivo ? `: ${c.referencia.motivo}` : ""}.{" "}
+      {c.podeAlterar ? "Use Configurar, à direita do título, para escolher outros." : "Quem criou o comparativo pode escolher outros."}
+    </p>
+  );
+}
+
+/**
+ * O aviso das comparações fora da tela (o cenário excluído ou particular de outro usuário), no destaque padrão, com o motivo de cada
+ * uma; com nenhuma disponível, `soReferencia` (“a tabela mostra só a referência”). Quem altera o comparativo escolhe outras no
+ * Configurar.
+ */
+export function AvisoDasComparacoesFora({ c, soReferencia }: { c: Comparativo; soReferencia: string }) {
+  const fora = c.comparacoes.filter((x) => !x.disponivel);
+  if (!fora.length) return null;
+  const lista = fora.map((x) => `${x.nome} (${x.motivo})`).join("; ");
+  return (
+    <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
+      {fora.length === c.comparacoes.length
+        ? `Nenhum dos Valores para Comparação está disponível (${lista}): ${soReferencia}.`
+        : `Ficam fora da tela os Valores para Comparação indisponíveis: ${lista}.`}
+      {c.podeAlterar ? " Para escolher outros, use Configurar." : ""}
+    </p>
   );
 }

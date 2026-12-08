@@ -31,6 +31,84 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 08/12/2026, versão 1.12.0, pedidos do Adão da tarde e da noite: as Reclassificações em Cadastros Gerais › Contábil (com o Centro de
+  // Custo Reclassificado), os Comparativos de Resultados (Configurar, recolher, mês compartilhado), as comparações das abas Departamentos,
+  // Centros de Custo e Linhas, só os cenários congelados nas listas de escolha e o menu.
+  {
+    publicada: "2026-12-08T18:25",
+    versao: "1.12.0",
+    processo: TODO_O_SIG,
+    itens: [
+      "Nos Processos Auxiliares, a Gestão da Segurança e a Auditoria de Investimentos ficam logo abaixo da Gestão de Colaboradores, e os Inventários e Cíclicas e a Ociosidade do Maquinário saíram do menu.",
+      "Na lista da Tela Inicial do menu do usuário, meia linha de espaço antes do nome de cada grupo.",
+      "As listas em que se escolhe um cenário como referência ou comparação trazem só os cenários com a versão congelada (Congelar Versão, em Configurações / Cenário): a Referência e o Escolher Cenário Comparado das Configurações dos cenários, o Copiar de do Novo Cenário, as Comparações dos Relatórios Executivos e dos Painéis e Apresentações, a Comparação de Resultados Empresariais e do Quadro de Lotação e os valores dos Comparativos de Resultados. As escolhas já feitas continuam valendo.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T18:25",
+    versao: "1.12.0",
+    processo: "Cadastros Gerais",
+    tela: "Contábil",
+    rota: "/cadastros/reclassificacoes",
+    itens: [
+      "As abas Por Conta e Por Fornecedor saíram de Cadastros da Apuração e agora são as abas Reclassificações por Conta e Reclassificações por Fornecedor da tela Contábil, depois de Contas de Resultado. Quem tinha acesso continua com o mesmo acesso.",
+      "Nas Reclassificações por Conta, o modal ganhou o Centro de Custo Reclassificado: o lançamento do Centro de Custo Original na Conta Original passa a valer no Centro de Custo Reclassificado e na Conta Reclassificada, que mostra só as contas do departamento do centro escolhido e as do Extra-Operacional. Cada campo tem a busca e a lupa, como no Contestar. As reclassificações existentes ficaram com o centro reclassificado igual ao original.",
+      "As tabelas das Reclassificações por Conta e por Fornecedor ficam sem a coluna Motivo; o motivo fica no modal.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T18:25",
+    versao: "1.12.0",
+    processo: "Comparativos de Resultados",
+    tela: "Resultados",
+    rota: "/analises-gerenciais/comparativos-resultados",
+    itens: [
+      "O botão Configurar, em amarelo-ouro, antes do Exportar, abre o modal Configurar Comparativo: o Nome, os Valores de Referência, os Valores para Comparação e a Visualização e, no fim, os Gráficos (o Período, os Rótulos e o Tipo). Quem não altera o comparativo também usa o Configurar, para os Gráficos.",
+      "Saíram o campo Exercício (o exercício é o da referência) e o destaque com os nomes dos cenários; a legenda mostra as cores das colunas. O mês escolhido vale também no Painel de Bordo do comparativo.",
+      "Os Centros de Custo e as Linhas trazem as comparações, e, com duas a quatro comparações, cada uma ganha a Diferença e o Atingimento depois do total dela, na cor dela. O botão de seta recolhe todos os meses e mostra a tabela do total em diante.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T18:25",
+    versao: "1.12.0",
+    processo: "Comparativos de Resultados",
+    tela: "Painel de Bordo",
+    rota: "/analises-gerenciais/comparativos-resultados",
+    itens: [
+      "O botão Configurar, em amarelo-ouro, antes do Exportar, substitui o Configurar Gráficos e abre o modal Configurar Comparativo, com os Gráficos no fim. Saiu o destaque com os nomes dos cenários, e o mês escolhido vale também na tela Resultados.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T18:25",
+    versao: "1.12.0",
+    processo: "Resultados Empresariais",
+    tela: "Resultados",
+    rota: RESULTADOS,
+    itens: [
+      "As abas Departamentos, Centros de Custo e Linhas seguem as mesmas regras de comparação das outras abas: na Comparação Padrão, o comparado e as variações; na PROVA, cada cenário lado a lado. Um cenário sintético, sem centros de custo nem linhas, fica fora da tabela, com um aviso. As colunas Diferença, Atingimento e Eficiência ficam na cor do cenário comparado.",
+      "Na Comparação PROVA, cada cenário ganha a Diferença e o Atingimento depois do total dele.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T18:25",
+    versao: "1.12.0",
+    processo: "Cenários Analíticos",
+    tela: "Resultados",
+    rota: "/cenarios/analiticos/0/resultados",
+    itens: [
+      "As colunas Diferença, Atingimento e Eficiência ficam na cor do cenário comparado.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T18:25",
+    versao: "1.12.0",
+    processo: "Cenários Sintéticos",
+    tela: "Resultados",
+    rota: "/cenarios/sinteticos/0/resultados",
+    itens: [
+      "As colunas Diferença, Atingimento e Eficiência ficam na cor do cenário comparado.",
+    ],
+  },
   // 08/12/2026, versão 1.11.0, pedidos do Adão de 07 e 08/12: a Reformulação dos Indicadores (os cinco tipos), os Comparativos de
   // Resultados, a Depreciação em DL, DT e DC, os meses no rodapé dos extratos, as receitas de Serviços no Extrato da Linha, o Excluir
   // Selecionados dos investimentos e os totais dos colaboradores numa linha.

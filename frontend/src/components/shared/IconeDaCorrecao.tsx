@@ -42,8 +42,8 @@ export function IconeDaCorrecao({ campo, original, atual, origem }: { campo: "ce
                   : origem.tipo === "redistribuicao"
                     ? "Pela redistribuição de gastos (Cadastros Gerais / Controladoria / Redistribuições de Gastos): o movimento é dividido entre os centros da regra, e este é um deles."
                     : campo === "centro"
-                    ? "Pela reclassificação do cadastro (Cadastros da Apuração › Reclassificações › Por Fornecedor): o centro de custo imperativo do fornecedor."
-                    : "Pela reclassificação do cadastro (Cadastros da Apuração › Reclassificações › Por Conta)."}
+                    ? "Pela reclassificação do cadastro (Cadastros Gerais › Contábil): o centro de custo imperativo do fornecedor (Reclassificações por Fornecedor) ou o Centro de Custo Reclassificado (Reclassificações por Conta)."
+                    : "Pela reclassificação do cadastro (Cadastros Gerais › Contábil › Reclassificações por Conta)."}
               </DialogDescription>
             </DialogHeader>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">

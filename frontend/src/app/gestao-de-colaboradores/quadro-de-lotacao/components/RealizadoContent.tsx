@@ -97,7 +97,8 @@ export function RealizadoContent() {
               rótulos das colunas.
             </li>
             <li>
-              “Comparação”, ao lado do título, escolhe o cenário marcado (Forecast, Orçamento, Anterior ou Vendido, nos Cenários Sintéticos e Analíticos) ou Sem
+              “Comparação”, ao lado do título, escolhe o cenário marcado (Forecast, Orçamento, Anterior ou Vendido, nos Cenários Sintéticos e Analíticos)
+              com a versão congelada (o já escolhido neste navegador continua na lista mesmo sem estar congelado) ou Sem
               Comparação; a escolha fica guardada neste navegador e vale também no Painel de Bordo. Na tabela, as colunas Cenário (os colaboradores do centro e do
               cargo no mês, na aba Quadro de Lotação do cenário) e Diferença (Fim do Mês − Cenário) aparecem quando o cenário é analítico e tem linhas nessa
               aba; as linhas só do cenário entram com o realizado zero.

@@ -384,7 +384,8 @@ export const paineisDeBordoService = {
     const automatica = fixa ? false : p.competenciaAutomatica || ficaAutomatica;
     // A competência guardada do automático: a última fechada de quando ele ficou automático.
     const ultima = ficaAutomatica ? await ultimaFechada() : null;
-    const comparacoes = await mudancaDasComparacoes(dados);
+    // As escolhas em uso no painel se regravam mesmo com o cenário não congelado (08/12/2026).
+    const comparacoes = await mudancaDasComparacoes(dados, comparacoesDoPainel(p, p));
     // A Comparação Padrão: no automático, pela marcação (a do cenário escolhido agora ou, ao ficar automático, a do de antes).
     const padrao =
       automatica && comparacoes.cenarioComparadoId !== undefined

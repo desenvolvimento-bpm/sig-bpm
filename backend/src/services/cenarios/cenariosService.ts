@@ -52,6 +52,7 @@ import { gerarXlsx, nomesDasAbas, type AbaEscrita } from "../../lib/xlsxEscrita.
 import { limparNome, nomeDoDepartamento, TIPO_ZIP, zipDeArquivos } from "../../lib/arquivosExportados.js";
 import { type Valor } from "../relatorios/painelDeBordo.js";
 import { limiteDaLinha, linhasDasVisoes, mesesAcima, totaisDaDRE } from "./comparativoCenario.js";
+import { cenariosParaEscolha, recusaDoNaoCongelado } from "./cenariosCongelados.js";
 import { ABAS_DRE, ABAS_METAS, acharAba, lerAbaDRE, lerAbaMetas, MESES, separarDespesasEExtra, type AbaDRELida, type AbaMetasLida } from "./leituraCenario.js";
 import {
   C as CONTAS_DAS_PREMISSAS,
@@ -650,6 +651,39 @@ export async function dreDoGrupo(cenarioId: string, grupo: string | string[]) {
     }
   }
   return { valores: somarNoGrupo(linhas, porConta, 12), consolidado, reajustado };
+}
+
+/**
+ * A DRE de uma linha numa divisão do cenário (linhasDoCenario), de janeiro até `ate`: os itens e os totais da receita à Margem de
+ * Contribuição em cada mês e os meses com a DRE (os da unidade da linha com algum valor), como as abas das unidades.
+ */
+function dreDaLinhaNaDivisao(
+  d: Awaited<ReturnType<typeof linhasDoCenario>>,
+  linhaId: string,
+  unidade: number,
+  est: Awaited<ReturnType<typeof estruturaDaDRE>>,
+  s: Set<string>,
+  ate: number,
+) {
+  const contas = d.valores.get(linhaId) ?? new Map<string, number[]>();
+  const valores = Array.from({ length: 12 }, (_, k) => {
+    const itens = new Map<string, number>();
+    for (const [codigo, lista] of contas) if (s.has(codigo) && lista[k]) itens.set(codigo, Math.round(lista[k] * 100) / 100);
+    return comTotais(itens, est, s);
+  });
+  const daUnidade = d.linhas.filter((x) => x.unidade === unidade).map((x) => d.valores.get(x.id));
+  const comValor = Array.from({ length: 12 }, (_, k) => daUnidade.some((cs) => !!cs && [...cs.values()].some((lista) => Math.abs(lista[k]) >= 0.005)));
+  return { valores: valores.slice(0, ate), comValor: comValor.slice(0, ate) };
+}
+
+/**
+ * A DRE de uma linha num cenário analítico de janeiro até `ate` (08/12/2026, pedido do Adão: a comparação das abas Linhas dos Resultados
+ * Empresariais e dos Comparativos de Resultados, pelas regras das outras abas), como a aba Linhas dos Resultados dele. `divisao`: a
+ * divisão do cenário já pedida (o Exportar de todas as linhas a calcula uma vez só por cenário).
+ */
+export async function dreDaLinhaNoCenario(cenarioId: string, linhaId: string, unidade: number, ate: number, divisao?: ReturnType<typeof linhasDoCenario>) {
+  const [est, d] = await Promise.all([estruturaDaDRE(), divisao ?? linhasDoCenario(cenarioId)]);
+  return dreDaLinhaNaDivisao(d, linhaId, unidade, est, escopo(est, DO_RESULTADO), ate);
 }
 
 /**
@@ -1744,6 +1778,9 @@ export const cenariosService = {
       exigirRateios(daOrigem.length ? daOrigem : await regrasDeRateio(), origem?.ano ?? dados.ano, `abrir um cenário analítico de ${origem?.ano ?? dados.ano}`, daOrigem.length ? "Configurações / Regras de Rateio" : undefined);
     }
     if (origem && origem.tipo !== tipo) throw new CenarioError(400, `${TIPOS[tipo]} só copiam de ${TIPOS[tipo]}: ${origem.nome} é de outro tipo.`);
+    // O Copiar de só de um cenário congelado (08/12/2026, decisão do Adão), como as listas de escolha (cenariosCongelados.ts).
+    const recusaDaOrigem = origem ? recusaDoNaoCongelado(origem) : null;
+    if (recusaDaOrigem) throw new CenarioError(400, recusaDaOrigem);
     const cenario = await prisma.$transaction(
       async (tx) => {
         const c = await tx.cenario.create({
@@ -2381,6 +2418,9 @@ export const cenariosService = {
       if (p.tipo === "CENARIO") {
         if (p.origemId === id) throw new CenarioError(400, "Escolha outro cenário: a referência não pode ser o próprio cenário.");
         const o = await obterOuFalhar(p.origemId, usuario);
+        // Só de um cenário congelado (08/12/2026, pedido do Adão: a lista da Origem traz só os congelados).
+        const recusa = recusaDoNaoCongelado(o);
+        if (recusa) throw new CenarioError(400, recusa);
         dre.push(...(await prisma.cenarioResultado.findMany({ where: { cenarioId: o.id, mes: { in: alvo } }, select: { visao: true, linhaDREId: true, mes: true, valor: true } })));
         indicadores.push(...(await prisma.cenarioIndicador.findMany({ where: { cenarioId: o.id, mes: { in: alvo } }, select: { indicador: true, mes: true, valor: true } })));
         preenchidos.push(...alvo);
@@ -2534,6 +2574,9 @@ export const cenariosService = {
     if (origemId === id) throw new CenarioError(400, "Escolha outro cenário: a referência não pode ser o próprio cenário.");
     const origem = await obterOuFalhar(origemId, usuario);
     if (origem.tipo !== "ANALITICO") throw new CenarioError(400, `Os cenários analíticos só importam de cenários analíticos: ${origem.nome} é sintético.`);
+    // Só de um cenário congelado (08/12/2026, pedido do Adão: a lista do Cenário traz só os congelados).
+    const recusa = recusaDoNaoCongelado(origem);
+    if (recusa) throw new CenarioError(400, recusa);
     const prisma = getPrismaClient();
     const nomeArquivo = `Cenário ${origem.nome} ${rotuloVersao(origem.versao)}${origem.ano !== c.ano ? ` (${origem.ano})` : ""}`;
     await prisma.$transaction(
@@ -2973,9 +3016,9 @@ export const cenariosService = {
    * A DRE de uma linha mês a mês no exercício do cenário, da receita à Margem de Contribuição (linhasDoCenario.ts: a DRE gravada de cada
    * unidade dividida entre as linhas pelos critérios da aba Linhas dos Resultados Empresariais, com as premissas e as regras do cenário).
    * `opcoes` (08/12/2026, os Comparativos de Resultados): `semComparado`, sem o cenário comparado do cenário; `ate`, só os meses de
-   * janeiro até ele (o total soma esses meses).
+   * janeiro até ele (o total soma esses meses); `outras`, as linhas da DRE que entram mesmo sem valor (as que só as comparações têm).
    */
-  async linhaDosResultados(id: string, linhaId: string, unidades: number[], usuario: Usuario = SISTEMA, opcoes: { semComparado?: boolean; ate?: number } = {}) {
+  async linhaDosResultados(id: string, linhaId: string, unidades: number[], usuario: Usuario = SISTEMA, opcoes: { semComparado?: boolean; ate?: number; outras?: Set<string> } = {}) {
     const c = await obterOuFalhar(id, usuario);
     exigirAnalitico(c);
     const doCadastro = (await linhasDoNegocio()).find((l) => l.id === linhaId && unidades.includes(l.unidade));
@@ -2986,18 +3029,7 @@ export const cenariosService = {
     const analitico = comparado?.tipo === "ANALITICO";
     const [est, divisao, doComparado] = await Promise.all([estruturaDaDRE(), linhasDoCenario(id), analitico ? linhasDoCenario(comparado.id) : null]);
     const s = escopo(est, DO_RESULTADO);
-    const daLinha = (d: Awaited<ReturnType<typeof linhasDoCenario>>) => {
-      const contas = d.valores.get(linhaId) ?? new Map<string, number[]>();
-      const valores = Array.from({ length: 12 }, (_, k) => {
-        const itens = new Map<string, number>();
-        for (const [codigo, lista] of contas) if (s.has(codigo) && lista[k]) itens.set(codigo, Math.round(lista[k] * 100) / 100);
-        return comTotais(itens, est, s);
-      });
-      // Os meses com a DRE (os da unidade com algum valor), como as abas das unidades.
-      const daUnidade = d.linhas.filter((x) => x.unidade === doCadastro.unidade).map((x) => d.valores.get(x.id));
-      const comValor = Array.from({ length: 12 }, (_, k) => daUnidade.some((cs) => !!cs && [...cs.values()].some((lista) => Math.abs(lista[k]) >= 0.005)));
-      return { valores: valores.slice(0, ate), comValor: comValor.slice(0, ate) };
-    };
+    const daLinha = (d: Awaited<ReturnType<typeof linhasDoCenario>>) => dreDaLinhaNaDivisao(d, linhaId, doCadastro.unidade, est, s, ate);
     const doCenario = daLinha(divisao);
     const linhasDaTabela = est.filter((x) => s.has(x.codigo));
     const u = doCadastro.unidade as 1 | 2 | 3;
@@ -3005,6 +3037,7 @@ export const cenariosService = {
     const comp = doComparado ? daLinha(doComparado) : null;
     const totais = comp ? new Map(montar(linhasDaTabela, u, comp.comValor, comp.valores, comp.valores, ACESSO_TOTAL).map((l) => [l.codigo, l.total as CelulaTotal])) : null;
     const sem = divisao.semLinha.find((x) => x.unidade === doCadastro.unidade);
+    const outras = new Set([...(totais?.keys() ?? []), ...(opcoes.outras ?? [])]);
     return {
       ano: c.ano,
       ate,
@@ -3012,7 +3045,7 @@ export const cenariosService = {
       comparado: analitico ? comparadoDaResposta(comparado) : null,
       comparadoSemLinhas: comparado && !analitico ? { nome: comparado.nome, ano: comparado.ano } : null,
       // Os valores abrem a composição (07/12/2026, pedido do Adão); os volumes, não.
-      linhas: montar(linhasDaTabela, u, doCenario.comValor, doCenario.valores, doCenario.valores, ACESSO_TOTAL, totais ? new Set(totais.keys()) : undefined).map((l) =>
+      linhas: montar(linhasDaTabela, u, doCenario.comValor, doCenario.valores, doCenario.valores, ACESSO_TOTAL, outras.size ? outras : undefined).map((l) =>
         comTotalComparado({ ...l, podeDetalhar: !l.volume }, totais),
       ),
       linha: descricaoDaLinhaDoNegocio(doCadastro),
@@ -5239,12 +5272,14 @@ export const cenariosService = {
    * O comparativo do cenário (12/10/2026): o cenário comparado, os cenários que o usuário pode escolher e, nos sintéticos, as
    * linhas da DRE (14/10/2026: totais, atribuições e contas; antes, só os totais), com a variação máxima (em %) de cada linha
    * verificada (nula: a linha não se verifica). Nos analíticos (21/11/2026, pedido do Adão), a variação de cada conta vem das
-   * combinações dos Índices de Comparação (indicesCenario.ts): sem as linhas aqui.
+   * combinações dos Índices de Comparação (indicesCenario.ts): sem as linhas aqui. Nas opções (08/12/2026, pedido do Adão), só os
+   * cenários congelados e o comparado já gravado (cenariosCongelados.ts).
    */
   async comparativo(id: string, usuario: Usuario = SISTEMA) {
     const c = await obterOuFalhar(id, usuario);
     // Os dois tipos (13/10/2026): o analítico se compara também com um sintético (o Orçamento Empresarial, por exemplo).
-    const outros = (await getPrismaClient().cenario.findMany({ where: { id: { not: id } }, orderBy: [{ ano: "desc" }, { criadoEm: "desc" }] })).filter((o) => alcanca(o, usuario));
+    const todos = (await getPrismaClient().cenario.findMany({ where: { id: { not: id } }, orderBy: [{ ano: "desc" }, { criadoEm: "desc" }] })).filter((o) => alcanca(o, usuario));
+    const outros = cenariosParaEscolha(todos, [c.comparadoComId]);
     const analitico = c.tipo === "ANALITICO";
     const limites = (c.variacoesMaximas ?? {}) as Record<string, number>;
     const linhas = analitico ? [] : totaisDaDRE(await estruturaDRE()).linhas;
@@ -5272,14 +5307,18 @@ export const cenariosService = {
    * Grava o comparativo: o cenário comparado (nulo desliga o comparativo; as variações máximas ficam guardadas) e, nos sintéticos,
    * as variações máximas das linhas verificadas (as contas, e os totais e atribuições sem contas); nos analíticos (21/11/2026), só o
    * cenário comparado — as variações vêm dos Índices de Comparação. Não vale para o cenário travado (14/10/2026: marcado ou com a
-   * versão congelada; antes, valia).
+   * versão congelada; antes, valia). O comparado novo é um cenário congelado (08/12/2026); o já gravado se regrava mesmo sem estar.
    */
   async gravarComparativo(id: string, dados: { comparadoComId: string | null; limites?: Record<string, number | null> }, usuario: Usuario) {
     const antes = await obterOuFalhar(id, usuario);
     exigirQuemCriou(antes, usuario);
     exigirEditavel(antes);
     if (dados.comparadoComId === id) throw new CenarioError(400, "Escolha outro cenário para comparar.");
-    if (dados.comparadoComId) await obterOuFalhar(dados.comparadoComId, usuario);
+    if (dados.comparadoComId) {
+      const comparado = await obterOuFalhar(dados.comparadoComId, usuario);
+      const recusa = dados.comparadoComId === antes.comparadoComId ? null : recusaDoNaoCongelado(comparado);
+      if (recusa) throw new CenarioError(400, recusa);
+    }
     const analitico = antes.tipo === "ANALITICO";
     let data: Prisma.CenarioUncheckedUpdateInput;
     if (analitico) data = { comparadoComId: dados.comparadoComId };

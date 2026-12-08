@@ -1,28 +1,24 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Pencil } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Abas } from "@/components/shared/Abas";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { useAbaLembrada } from "@/hooks/useAbaLembrada";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 
-import { MESES } from "@/app/competencias/[anoMes]/utils/formatacao";
 import { corDaMarcacao, type CenarioDoProva } from "@/app/relatorios/components/cenariosDoProva";
-import { ConfigurarGraficos } from "@/app/relatorios/components/ConfigurarGraficos";
 import { ExportarRelatorio } from "@/app/relatorios/components/ExportarRelatorio";
-import { RotulosDoGrafico, SeletorRotulos, SeletorTipoGrafico, useRotulosDosValores, useTipoGrafico } from "@/app/relatorios/components/GraficoRealizadoOrcado";
-import { Seletor } from "@/app/relatorios/components/SeletorPeriodo";
-import { ComoUsarDosCards, LegendaDoPainel, rotuloDoMesDosCards, SecoesDosIndicadores, useCoresDoPainel } from "@/app/relatorios/painel/PainelContent";
+import { RotulosDoGrafico, useRotulosDosValores, useTipoGrafico } from "@/app/relatorios/components/GraficoRealizadoOrcado";
+import { ComoUsarDosCards, rotuloDoMesDosCards, SecoesDosIndicadores, useCoresDoPainel } from "@/app/relatorios/painel/PainelContent";
 import { ExportarVariacoes, VisaoVariacoes, type FonteDasVariacoes } from "@/app/relatorios/painel/VisaoVariacoes";
 import { mensagemDeErro, TIPOS_DE_INDICADOR } from "@/app/relatorios/services/relatoriosService";
 
-import { ComparativoDialog } from "../../components/ComparativoDialog";
-import { LegendaDoComparativo } from "../../components/LegendaDoComparativo";
+import { ConfigurarComparativo } from "../../components/ComparativoDialog";
+import { AvisoDasComparacoesFora, LegendaDasCores, ReferenciaIndisponivel } from "../../components/LegendaDoComparativo";
+import { useMesDoComparativo } from "../../components/mesDoComparativo";
 import { comparativosService } from "../../services/comparativosService";
 
 /** As abas, como as do Painel de Bordo de Resultados Empresariais: Variações e uma por tipo de indicador. */
@@ -42,7 +38,9 @@ const Aviso = ({ children }: { children: ReactNode }) => <p className="rounded-s
  * Empresariais, já com a Reformulação dos Indicadores: a aba Variações e uma aba por tipo de indicador (Resultados, Performance,
  * Eficiência, Operação e Precificação), em cards — os Valores de Referência no lugar do realizado e os Valores para Comparação no lugar
  * do orçado (com uma comparação, os cards da Comparação Padrão; com duas a quatro, os cards PROVA, cada comparação na cor da posição
- * dela, como nas colunas da tela Resultados). Sem a Comparação dos Resultados Empresariais e sem os extratos.
+ * dela, como nas colunas da tela Resultados). Sem a Comparação dos Resultados Empresariais e sem os extratos. O Configurar
+ * (`ConfigurarComparativo`, 08/12/2026, pedido do Adão), no lugar do Configurar Gráficos, abre o modal do comparativo com os Gráficos
+ * (o Período, os Rótulos e o Tipo) no fim, como na tela Resultados.
  */
 export function ComparativoPainelContent() {
   const { id } = useParams<{ id: string }>();
@@ -54,8 +52,8 @@ export function ComparativoPainelContent() {
   const aba = ABAS.some((a) => a.chave === abaGuardada) ? abaGuardada : "resultados";
   const doTipo = TIPOS_DE_INDICADOR.find((t) => t.aba === aba);
   const naAbaVariacoes = aba === "variacoes";
-  const [ateEscolhido, setAte] = useState<number | null>(null);
-  const [editando, setEditando] = useState(false);
+  // O mês é o mesmo da tela Resultados do comparativo (08/12/2026, pedido do Adão).
+  const [ateEscolhido, setAte] = useMesDoComparativo(id);
   const [tipoGrafico, setTipoGrafico] = useTipoGrafico();
   const [comRotulos, setComRotulos] = useRotulosDosValores();
   const [cores] = useCoresDoPainel();
@@ -72,7 +70,6 @@ export function ComparativoPainelContent() {
   const disponiveis = c?.comparacoes.filter((x) => x.disponivel) ?? [];
   const prova: CenarioDoProva[] | null =
     disponiveis.length > 1 ? disponiveis.map((x) => ({ marcacao: x.posicao, rotulo: x.rotulo, cenario: x.nome, cor: corDaMarcacao(x.posicao) })) : null;
-  const comparados = prova?.map((x) => ({ rotulo: x.rotulo, cor: x.cor, dica: `${x.rotulo}: ${x.cenario}` }));
   const comparacaoDasVariacoes = { comparaCom: disponiveis[0]?.posicao ?? ("ORCAMENTO_EMPRESARIAL" as const), prova };
   const rotuloDaReferencia = c?.referencia?.rotulo ?? "Referência";
   const fonte: FonteDasVariacoes = { tipo: "comparativo", id, referencia: rotuloDaReferencia };
@@ -85,19 +82,25 @@ export function ComparativoPainelContent() {
           comoUsar={
             <ul>
               <li>
-                A barra do topo traz o comparativo, em amarelo-ouro (a lista troca de comparativo e fica na mesma tela), e as telas Resultados e
-                Painel de Bordo; à direita, a visualização (Particular ou Pública).
+                A barra do topo traz o comparativo, em amarelo-ouro (a lista troca de comparativo e fica na mesma tela), e as telas Resultados
+                e Painel de Bordo; à direita, a visualização (Particular ou Pública).
               </li>
               <li>
                 A tela é o Painel de Bordo de Resultados Empresariais com os valores do comparativo: os Valores de Referência no lugar do
-                realizado e os Valores para Comparação no lugar do orçado. A legenda, logo antes das abas, mostra a referência (com o quadrado
-                amarelo-ouro) e cada comparação (com o quadrado da cor dela nos cards e nos gráficos), só pelo nome e pela etiqueta da marcação;
-                passe o mouse num nome para ver se ele é a referência ou qual comparação.
+                realizado e os Valores para Comparação no lugar do orçado. Uma comparação indisponível (o cenário foi excluído ou ficou particular
+                de outro usuário) fica fora da tela, com um destaque que diz qual e por quê.
               </li>
               <li>
-                Em “Configurar Gráficos”, à direita do título, escolha o Período (o mês de referência, também o da aba Variações: no realizado,
-                entre as competências fechadas; num cenário, os doze meses; o acumulado vai de janeiro até ele), os Rótulos e o Tipo dos gráficos
-                (os dois guardados neste navegador). As legendas (as cores das séries e os sinais) ficam antes do botão.
+                “Configurar”, em amarelo-ouro, à direita do título e antes do Exportar, abre o modal Configurar Comparativo: o Nome, os Valores
+                de Referência, os Valores para Comparação e a Visualização (só quem criou o comparativo e os Administradores os alteram; para os
+                outros, ficam só para leitura) e, no fim, os Gráficos — o Período (o mês de referência, também o da aba Variações: no realizado,
+                entre as competências fechadas; num cenário, os doze meses; o acumulado vai de janeiro até ele; é o mesmo Até o Mês da tela
+                Resultados do comparativo), os Rótulos e o Tipo dos gráficos (os dois guardados neste navegador). “Gravar” grava o comparativo, quando algo dele mudou, e aplica os Gráficos; para quem só lê,
+                o botão é “Aplicar”. Com os Valores de Referência indisponíveis, o Configurar aparece só para quem altera o comparativo, sem os
+                Gráficos. As legendas ficam antes do botão, como na tela Resultados: os sinais (Melhor, Até 5% Var. e
+                Pior) e as cores das séries — a referência no quadrado amarelo-ouro e cada comparação na cor dela, com o rótulo (a marcação do
+                cenário, Realizado ou o nome e a versão do cenário); com duas a quatro, passe o mouse num rótulo para ver o nome do cenário. Na
+                aba Variações, a legenda dos sinais fica no destaque do Ordenar Por.
               </li>
               <li>As abas: Variações e uma por tipo de indicador — Resultados, Performance, Eficiência, Operação e Precificação.</li>
               <ComoUsarDosCards comparado="a comparação" />
@@ -117,7 +120,6 @@ export function ComparativoPainelContent() {
                 Uma comparação sem nenhum valor no período (o realizado no mês ainda não fechado) fica fora do card. Os valores não abrem os
                 extratos.
               </li>
-              {c?.podeAlterar ? <li>“Editar” abre o modal Editar Comparativo: o nome, os valores e a visualização.</li> : null}
               <li>
                 “Exportar”, o último botão, baixa os indicadores da aba em Excel ou PDF: os meses e o acumulado da referência e, depois, o mês e
                 o acumulado de cada comparação (no PDF, em páginas próprias, depois das dos meses). Na aba Variações, as variações de todas as
@@ -152,18 +154,8 @@ export function ComparativoPainelContent() {
             c && pronto ? (
               <div className="flex flex-wrap items-center justify-end gap-4">
                 {/* Na aba Variações, nenhuma legenda: a dos sinais fica no destaque do Ordenar Por. */}
-                {naAbaVariacoes ? null : <LegendaDoPainel tipo={tipoGrafico} cores={cores} comparado={prova ? null : (dados?.cenarioOrcado ?? null)} comparados={comparados} />}
-                <ConfigurarGraficos>
-                  <Seletor rotulo="Período" valor={String(ate)} onMudar={(v) => setAte(Number(v))} largura="w-36" opcoes={meses.map((m) => ({ valor: String(m), rotulo: MESES[m - 1] }))} />
-                  <SeletorRotulos com={comRotulos} onMudar={setComRotulos} />
-                  <SeletorTipoGrafico tipo={tipoGrafico} onMudar={setTipoGrafico} />
-                </ConfigurarGraficos>
-                {c.podeAlterar ? (
-                  <Button type="button" variant="outline" className="rounded-sm" onClick={() => setEditando(true)}>
-                    <Pencil className="size-4" />
-                    Editar
-                  </Button>
-                ) : null}
+                {naAbaVariacoes ? null : <LegendaDasCores c={c} tipo={tipoGrafico} />}
+                <ConfigurarComparativo c={c} meses={meses} ate={ate} onAte={setAte} tipo={[tipoGrafico, setTipoGrafico]} rotulos={[comRotulos, setComRotulos]} />
                 {naAbaVariacoes ? (
                   <ExportarVariacoes ano={c.ano!} ate={ate!} comparacao={comparacaoDasVariacoes} fonte={fonte} />
                 ) : doTipo ? (
@@ -174,11 +166,8 @@ export function ComparativoPainelContent() {
                   />
                 ) : null}
               </div>
-            ) : c?.podeAlterar ? (
-              <Button type="button" variant="outline" className="rounded-sm" onClick={() => setEditando(true)}>
-                <Pencil className="size-4" />
-                Editar
-              </Button>
+            ) : c ? (
+              <ConfigurarComparativo c={c} meses={meses} ate={ate} onAte={setAte} tipo={[tipoGrafico, setTipoGrafico]} rotulos={[comRotulos, setComRotulos]} />
             ) : null
           }
         />
@@ -188,16 +177,12 @@ export function ComparativoPainelContent() {
         ) : consulta.isPending || !c ? (
           <Carregando />
         ) : !c.referencia?.disponivel ? (
-          <p className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
-            Os Valores de Referência ({c.referencia?.nome ?? "nenhum"}) não estão disponíveis{c.referencia?.motivo ? `: ${c.referencia.motivo}` : ""}.{" "}
-            {c.podeAlterar ? "Use Editar para escolher outros." : "Quem criou o comparativo pode escolher outros."}
-          </p>
+          <ReferenciaIndisponivel c={c} />
         ) : !ate ? (
           <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhuma competência fechada no exercício da referência.</p>
         ) : (
           <>
-            <LegendaDoComparativo c={c} />
-            {disponiveis.length === 0 ? <Aviso>Nenhum dos Valores para Comparação está disponível: os cards mostram só a referência.</Aviso> : null}
+            <AvisoDasComparacoesFora c={c} soReferencia="os cards mostram só a referência" />
             <Abas rotulo="Painel de Bordo" ativa={aba} onMudar={setAba} abas={ABAS} />
             {naAbaVariacoes ? (
               <VisaoVariacoes ano={c.ano!} ate={ate} comparacao={comparacaoDasVariacoes} fonte={fonte} />
@@ -219,7 +204,6 @@ export function ComparativoPainelContent() {
             )}
           </>
         )}
-        {editando && c ? <ComparativoDialog key={c.atualizadoEm} comparativo={c} onFechar={() => setEditando(false)} /> : null}
       </div>
     </RotulosDoGrafico.Provider>
   );

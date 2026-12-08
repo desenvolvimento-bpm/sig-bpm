@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  centrosReclassificados,
   classificarLancamento,
   corrigirCentroEConta,
   filialDoDepartamento,
@@ -157,6 +158,50 @@ describe("corrigirCentroEConta (Reclassificações por Fornecedor e por Conta, 1
   it("movimento sem fornecedor (o balancete agregado) não muda de centro", () => {
     const r = corrigirCentroEConta(mov(null), regras, null);
     assert.deepEqual([r.centro, r.porFornecedor], [null, false]);
+  });
+});
+
+describe("Centro de Custo Reclassificado das Reclassificações por Conta (08/12/2026)", () => {
+  const ccOriginal = { id: "cc-orig", codigoRM: "1.01.001" };
+  const ccReclassificado = { id: "cc-recl", codigoRM: "1.11.001" };
+  const ccImperativo = { id: "cc-imp", codigoRM: "1.02.003" };
+  const ccContestacao = { id: "cc-ct", codigoRM: "1.05.001" };
+  const centroPorCodigo = new Map([ccOriginal, ccReclassificado, ccImperativo, ccContestacao].map((c) => [c.codigoRM, c]));
+  const rs = [
+    { codigoCentroCusto: "1.01.001", codigoCentroCustoDestino: "1.11.001", contaOrigemId: "conta-a", contaDestinoId: "conta-b" },
+    // A de antes: o centro reclassificado igual ao original.
+    { codigoCentroCusto: "1.01.001", codigoCentroCustoDestino: "1.01.001", contaOrigemId: "conta-c", contaDestinoId: "conta-d" },
+    // O reclassificado fora do cadastro não vale.
+    { codigoCentroCusto: "1.01.001", codigoCentroCustoDestino: "9.99.999", contaOrigemId: "conta-e", contaDestinoId: "conta-f" },
+  ];
+  const regras = {
+    contaDestino: new Map(rs.map((r) => [`${r.codigoCentroCusto}|${r.contaOrigemId}`, r.contaDestinoId])),
+    centroDestino: centrosReclassificados(rs, centroPorCodigo),
+    centroDoFornecedor: new Map([["SKIBA GAS", ccImperativo]]),
+  };
+  const mov = (contaResultadoId: string, cliForn: string | null = null) => ({ codigoCentroCusto: "1.01.001", contaResultadoId, cliForn });
+
+  it("só os centros reclassificados que mudam e estão no cadastro entram na regra", () => {
+    assert.deepEqual([...regras.centroDestino.keys()], ["1.01.001|conta-a"]);
+  });
+
+  it("o movimento vai para o centro e a conta reclassificados", () => {
+    const r = corrigirCentroEConta(mov("conta-a"), regras, null);
+    assert.deepEqual([r.centro, r.codigoCentroCusto, r.contaId, r.porConta], [ccReclassificado, "1.11.001", "conta-b", true]);
+  });
+
+  it("a reclassificação de antes (o centro igual ao original) só troca a conta, como antes", () => {
+    const r = corrigirCentroEConta(mov("conta-c"), regras, null);
+    assert.deepEqual([r.centro, r.codigoCentroCusto, r.contaId], [null, "1.01.001", "conta-d"]);
+  });
+
+  it("o centro imperativo do fornecedor e o da contestação valem por cima do reclassificado; a conta reclassificada continua", () => {
+    const doFornecedor = corrigirCentroEConta(mov("conta-a", "SKIBA GAS"), regras, null);
+    assert.deepEqual([doFornecedor.centro, doFornecedor.contaId], [ccImperativo, "conta-b"]);
+    const contestado = corrigirCentroEConta(mov("conta-a"), regras, { centroNovo: ccContestacao, contaNovaId: null });
+    assert.deepEqual([contestado.centro, contestado.contaId], [ccContestacao, "conta-b"]);
+    const soConta = corrigirCentroEConta(mov("conta-a"), regras, { centroNovo: null, contaNovaId: "conta-z" });
+    assert.deepEqual([soConta.centro, soConta.contaId], [ccReclassificado, "conta-z"]);
   });
 });
 

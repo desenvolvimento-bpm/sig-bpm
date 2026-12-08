@@ -50,9 +50,19 @@ export type OpcoesDoAgrupamento = { servicos?: boolean };
 /**
  * As bases que o servidor manda quando a tabela não tem as receitas nem a montagem (03/12/2026: a DRE de um grupo de centros, sobre as
  * bases do Consolidado): o valor de cada uma (a Receita Líquida de Montagem, a Complementar e a Montagem), pelo código da linha, em cada
- * mês (nulo: o mês sem valor), no total e no comparado (o `orcado` das linhas; nos cenários, só o total).
+ * mês (nulo: o mês sem valor), no total e no comparado (o `orcado` das linhas; nos cenários, só o total). `prova` (08/12/2026, a comparação
+ * das abas Centros de Custo dos Resultados Empresariais e dos Comparativos de Resultados): as de cada cenário da Comparação PROVA ou de
+ * cada comparação, pela chave dela no campo `prova` das linhas.
  */
-export type BasesDosServicos = Record<string, { meses: Array<number | null>; total: number | null; orcado?: { mes?: number | null; total: number | null } | null }>;
+export type BasesDosServicos = Record<
+  string,
+  {
+    meses: Array<number | null>;
+    total: number | null;
+    orcado?: { mes?: number | null; total: number | null } | null;
+    prova?: Record<string, { mes?: number | null; total: number | null }>;
+  }
+>;
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Só do servidor: as visões dos arquivos e as bases das DREs dos grupos de centros.
@@ -346,7 +356,9 @@ function juntarIndices(indices: Record<string, Indice>, origensPorAlvo: Map<stri
 function linhaDaBase(codigo: string, b: BasesDosServicos[string]): LinhaDosResultados {
   const c = (valor: number | null): Celula => ({ valor, pct: null, unitario: null });
   const orcado = b.orcado ? { ...(b.orcado.mes !== undefined ? { mes: c(b.orcado.mes) } : {}), total: c(b.orcado.total) } : undefined;
-  return { codigo, tipo: "ITEM", grupo: "", grupoSigla: "", descricao: "", podeDetalhar: false, meses: b.meses.map(c), total: c(b.total), orcado };
+  // As de cada cenário da PROVA ou comparação (08/12/2026), como o orçado.
+  const prova = b.prova ? Object.fromEntries(Object.entries(b.prova).map(([chave, p]) => [chave, { mes: c(p.mes ?? null), total: c(p.total) }])) : undefined;
+  return { codigo, tipo: "ITEM", grupo: "", grupoSigla: "", descricao: "", podeDetalhar: false, meses: b.meses.map(c), total: c(b.total), orcado, prova };
 }
 
 /**

@@ -389,7 +389,8 @@ const paraBusca = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
 /**
  * A escolha do cenário comparado (13/10/2026; antes, uma lista): a lista dos cenários, com a busca pelo nome e os
  * filtros "Apenas Vigentes" (a versão mais recente de cada cenário) e "Apenas com Marcação". Nos sintéticos, a escolha vale no
- * formulário e grava-se em "Gravar Comparativo"; nos analíticos (`grava`, 21/11/2026), o “Gravar” do modal a grava.
+ * formulário e grava-se em "Gravar Comparativo"; nos analíticos (`grava`, 21/11/2026), o “Gravar” do modal a grava. As opções
+ * (08/12/2026, pedido do Adão) são só os cenários congelados e o comparado já gravado (o servidor as monta).
  */
 function EscolherCenarioDialog({
   opcoes,
@@ -423,7 +424,8 @@ function EscolherCenarioDialog({
           <DialogTitle>Escolher Cenário Comparado</DialogTitle>
           <DialogDescription>
             O cenário com que este se compara, conta a conta e mês a mês: sintético ou analítico. Entre um sintético e um analítico, compara-se a
-            DRE; o que só os analíticos têm (como os centros de custo) só se compara entre analíticos.{" "}
+            DRE; o que só os analíticos têm (como os centros de custo) só se compara entre analíticos. A lista traz os cenários com a versão
+            congelada (Congelar Versão); o comparado já gravado continua nela mesmo sem estar congelado.{" "}
             {grava ? "“Gravar” grava a escolha." : "A escolha grava-se em “Gravar Comparativo”."}
           </DialogDescription>
         </DialogHeader>

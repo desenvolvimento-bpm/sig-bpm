@@ -99,8 +99,8 @@ export function ComparativosContent() {
           <ul>
             <li>
               Cada linha é um comparativo: o nome, os Valores de Referência, os Valores para Comparação, a visualização e quem o criou. Clique na
-              linha (ou em Visualizar, no menu Ações) para abrir o comparativo, na tela Resultados; a barra do topo dele leva ao Painel de
-              Bordo. Uma escolha riscada não está mais disponível para você (o cenário foi excluído ou ficou particular de outro usuário): passe
+              linha (ou em Visualizar, no menu Ações) para abrir o comparativo, na tela Resultados; a barra do topo dele leva também ao Painel
+              de Bordo. Nas duas telas, “Configurar”, antes do Exportar, abre o modal do comparativo com os campos dos gráficos no fim. Uma escolha riscada não está mais disponível para você (o cenário foi excluído ou ficou particular de outro usuário): passe
               o mouse para ver o motivo.
             </li>
             <li>
@@ -114,9 +114,10 @@ export function ComparativosContent() {
                 comparativo, o realizado; o quadrado de cada um é a cor das colunas dele na tela); e a Visualização. Nas listas, cada cenário
                 traz o nome, a versão e o exercício e as etiquetas: o tipo (Sintético ou Analítico), Vigente (a versão mais recente), a
                 marcação (Orçamento, Forecast, Anterior ou Vendido) e Particular; o realizado, as competências fechadas do exercício. O que já
-                está escolhido em outra lista fica desabilitado. Um comparativo Público só
-                usa cenários públicos. Criado, o comparativo abre. No menu Ações, “Editar” abre o mesmo modal (Editar Comparativo), e “Excluir”
-                pede a confirmação.
+                está escolhido em outra lista fica desabilitado. As listas trazem só os cenários com a versão congelada (Congelar Versão, em
+                Configurações / Cenário); no Editar, os cenários já gravados no comparativo continuam nelas mesmo sem estarem congelados. Um comparativo Público só
+                usa cenários públicos. Criado, o comparativo abre. No menu Ações, “Editar” abre o mesmo modal (Editar Comparativo, sem os campos dos
+                gráficos, que ficam no Configurar das telas do comparativo), e “Excluir” pede a confirmação.
               </li>
             ) : null}
             <li>Use os filtros nos rótulos das colunas.</li>

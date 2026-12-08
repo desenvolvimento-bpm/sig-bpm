@@ -3,9 +3,7 @@
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Pencil } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Abas } from "@/components/shared/Abas";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { CampoBusca } from "@/components/shared/Filtros";
@@ -17,13 +15,15 @@ import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { InfoAgrupamento } from "@/app/competencias/[anoMes]/dre/components/InfoAgrupamento";
 import { ESTILOS_NA_TABELA } from "@/app/relatorios/components/cenariosDoProva";
 import { ExportarRelatorio, type OpcaoExportar } from "@/app/relatorios/components/ExportarRelatorio";
-import { SeletorPeriodo } from "@/app/relatorios/components/SeletorPeriodo";
+import { MESES } from "@/app/competencias/[anoMes]/utils/formatacao";
+import { Seletor } from "@/app/relatorios/components/SeletorPeriodo";
 import { AvisoSemLinhas, PainelDeLinhas, TabelaResultados } from "@/app/relatorios/resultados/ResultadosContent";
 import { mensagemDeErro, type LinhaResultado, type Resultados } from "@/app/relatorios/services/relatoriosService";
 
-import { ComparativoDialog } from "../../components/ComparativoDialog";
-import { LegendaDoComparativo } from "../../components/LegendaDoComparativo";
-import { comparativosService, type ResultadosDoComparativo } from "../../services/comparativosService";
+import { ConfigurarComparativo } from "../../components/ComparativoDialog";
+import { AvisoDasComparacoesFora, LegendaDasCores, ReferenciaIndisponivel } from "../../components/LegendaDoComparativo";
+import { useMesDoComparativo } from "../../components/mesDoComparativo";
+import { comparativosService, type ComparacaoNaAba } from "../../services/comparativosService";
 
 /** As visões da DRE, como as abas de Resultados Empresariais › Resultados; Departamentos, Centros de Custo e Linhas só com centros na referência. */
 const TODAS_AS_VISOES: Array<{ chave: string; nome: string; aba?: "departamentos" | "centros" | "linhas" }> = [
@@ -51,8 +51,16 @@ const emLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")
 /** O destaque padrão (a borda esquerda amarelo-ouro), para os avisos dos dados. */
 const Aviso = ({ children }: { children: React.ReactNode }) => <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">{children}</p>;
 
+/**
+ * A comparação nas tabelas (08/12/2026, pedidos do Adão): com uma comparação no comparativo, a Diferença, o Atingimento e a Eficiência
+ * depois dela (a Comparação Padrão); com duas a quatro, lado a lado, com a Diferença e o Atingimento depois do total de cada uma (a
+ * PROVA), também numa aba em que só uma delas tem a dimensão. O botão de seta recolhe todos os meses, também o escolhido: a tabela mostra
+ * do total em diante.
+ */
+const opcoesDaTabela = (umaSo: boolean) => ({ variacoesComUmComparado: umaSo, variacoesNaProva: !umaSo, recolheTodosOsMeses: true });
+
 /** As comparações de uma aba nas colunas da tabela: o rótulo do mês e do acumulado, a cor da posição e as células de cada linha. */
-const comparadosDaAba = (d: ResultadosDoComparativo) =>
+const comparadosDaAba = (d: { comparacoes: ComparacaoNaAba[] }) =>
   d.comparacoes.length
     ? d.comparacoes.map((c) => ({
         chave: c.chave,
@@ -69,7 +77,7 @@ const comparadosDaAba = (d: ResultadosDoComparativo) =>
 const AvisosDaAba = ({ avisos }: { avisos: string[] }) => (avisos.length ? <div className="space-y-2">{avisos.map((a) => <Aviso key={a}>{a}</Aviso>)}</div> : null);
 
 /** Uma visão (o Consolidado ou uma unidade): a referência mês a mês e as comparações, como a de Resultados Empresariais. */
-function VisaoUnidade({ id, ate, visao, nome }: { id: string; ate: number; visao: number; nome: string }) {
+function VisaoUnidade({ id, ate, visao, nome, umaSo }: { id: string; ate: number; visao: number; nome: string; umaSo: boolean }) {
   const consulta = useQuery({ queryKey: ["comparativos-resultados", id, ate, "visao", visao], queryFn: () => comparativosService.visao(id, visao, ate) });
   if (consulta.isError) return <Erro erro={consulta.error} padrao="Erro ao carregar os resultados." />;
   if (consulta.isPending) return <Carregando />;
@@ -84,14 +92,14 @@ function VisaoUnidade({ id, ate, visao, nome }: { id: string; ate: number; visao
         nomeVisao={nome}
         consultas={false}
         comparados={comparadosDaAba(consulta.data)}
-        variacoesComUmComparado
+        {...opcoesDaTabela(umaSo)}
       />
     </div>
   );
 }
 
 /** A aba Departamentos: o Consolidado com cada departamento de CPP a DA aberto pelos grupos de centros de custo da referência. */
-function VisaoDepartamentos({ id, ate }: { id: string; ate: number }) {
+function VisaoDepartamentos({ id, ate, umaSo }: { id: string; ate: number; umaSo: boolean }) {
   const consulta = useQuery({ queryKey: ["comparativos-resultados", id, ate, "departamentos"], queryFn: () => comparativosService.departamentos(id, ate) });
   if (consulta.isError) return <Erro erro={consulta.error} padrao="Erro ao carregar os departamentos." />;
   if (consulta.isPending) return <Carregando />;
@@ -112,7 +120,7 @@ function VisaoDepartamentos({ id, ate }: { id: string; ate: number }) {
         nomeVisao="Departamentos"
         consultas={false}
         comparados={comparadosDaAba(consulta.data)}
-        variacoesComUmComparado
+        {...opcoesDaTabela(umaSo)}
       />
     </div>
   );
@@ -145,8 +153,26 @@ function useCentroEscolhido(id: string, ate: number, ativo: boolean, escolhido: 
   return { lista, itens, atual };
 }
 
-/** A aba Centros de Custo (só a referência, como nos Resultados Empresariais): a lista à esquerda e a DRE do escolhido, sem os extratos. */
-function VisaoCentros({ id, ate, escolhido, onEscolher }: { id: string; ate: number; escolhido: string | null; onEscolher: (g: string) => void }) {
+/**
+ * O aviso das comparações sem a dimensão da aba (08/12/2026): um cenário sintético não tem centros de custo nem linhas e fica fora da
+ * tabela (sem colunas vazias).
+ */
+function AvisoSemADimensao({ nomes, oQue }: { nomes: string[]; oQue: string }) {
+  if (!nomes.length) return null;
+  const um = nomes.length === 1;
+  return (
+    <Aviso>
+      {um ? `A comparação ${nomes[0]} é um cenário sintético` : `As comparações ${emLista(nomes)} são cenários sintéticos`} e não {um ? "tem" : "têm"} {oQue}: a tabela fica
+      sem {um ? "ela" : "elas"}.
+    </Aviso>
+  );
+}
+
+/**
+ * A aba Centros de Custo, como nos Resultados Empresariais: a lista à esquerda e a DRE do escolhido, sem os extratos, com as comparações
+ * no mesmo grupo (08/12/2026, pedido do Adão: as regras das outras abas). Os agrupadores S/ Centro de Custo, só do realizado, ficam sem elas.
+ */
+function VisaoCentros({ id, ate, escolhido, onEscolher, umaSo }: { id: string; ate: number; escolhido: string | null; onEscolher: (g: string) => void; umaSo: boolean }) {
   const [busca, setBusca] = useState("");
   const { lista, itens, atual } = useCentroEscolhido(id, ate, true, escolhido);
   const grupo = atual?.grupo ?? null;
@@ -191,17 +217,26 @@ function VisaoCentros({ id, ate, escolhido, onEscolher }: { id: string; ate: num
         ) : consulta.isPending || !consulta.data || !atual ? (
           <Carregando />
         ) : semCentro !== null ? (
-          <TabelaResultados key={atual.chave} dados={doSemCentro.data!} titulo={atual.nome} visao={{ semCentro }} nomeVisao={atual.nome} consultas={false} />
+          <>
+            <Aviso>Os agrupadores S/ Centro de Custo são só do realizado: as comparações não têm lançamentos sem centro de custo, e a tabela fica sem elas.</Aviso>
+            <TabelaResultados key={atual.chave} dados={doSemCentro.data!} titulo={atual.nome} visao={{ semCentro }} nomeVisao={atual.nome} consultas={false} recolheTodosOsMeses />
+          </>
         ) : (
-          <TabelaResultados
-            key={atual.chave}
-            dados={centro.data!}
-            titulo={grupo ?? ""}
-            visao={{ grupo: grupo! }}
-            nomeVisao={grupo ?? ""}
-            consultas={false}
-            aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data!.centros ?? []} periodo="no período" />}
-          />
+          <>
+            <AvisosDaAba avisos={centro.data!.avisos ?? []} />
+            <AvisoSemADimensao nomes={centro.data!.semCentros ?? []} oQue="centros de custo" />
+            <TabelaResultados
+              key={atual.chave}
+              dados={centro.data!}
+              titulo={grupo ?? ""}
+              visao={{ grupo: grupo! }}
+              nomeVisao={grupo ?? ""}
+              consultas={false}
+              aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data!.centros ?? []} periodo="no período" />}
+              comparados={comparadosDaAba({ comparacoes: centro.data!.comparacoes ?? [] })}
+              {...opcoesDaTabela(umaSo)}
+            />
+          </>
         )}
       </div>
     </div>
@@ -216,8 +251,11 @@ function useLinhaEscolhida(id: string, ate: number, ativo: boolean, escolhida: s
   return { lista, id: atual };
 }
 
-/** A aba Linhas (só a referência, como nos Resultados Empresariais): a lista por unidade e a DRE da escolhida, da receita à Margem de Contribuição. */
-function VisaoLinhas({ id, ate, escolhida, onEscolher }: { id: string; ate: number; escolhida: string | null; onEscolher: (l: string) => void }) {
+/**
+ * A aba Linhas, como nos Resultados Empresariais: a lista por unidade e a DRE da escolhida, da receita à Margem de Contribuição, com as
+ * comparações na mesma linha (08/12/2026, pedido do Adão: as regras das outras abas).
+ */
+function VisaoLinhas({ id, ate, escolhida, onEscolher, umaSo }: { id: string; ate: number; escolhida: string | null; onEscolher: (l: string) => void; umaSo: boolean }) {
   const { lista, id: linhaId } = useLinhaEscolhida(id, ate, true, escolhida);
   const linhas = lista.data?.linhas ?? [];
   const linha = useQuery({ queryKey: ["comparativos-resultados", id, ate, "linhas", linhaId], queryFn: () => comparativosService.linha(id, linhaId!, ate), enabled: linhaId !== null });
@@ -227,7 +265,17 @@ function VisaoLinhas({ id, ate, escolhida, onEscolher }: { id: string; ate: numb
   return (
     <div className="space-y-4">
       <AvisoSemLinhas semLinhas={lista.data?.semLinhas ?? []} />
-      <PainelDeLinhas linhas={linhas} id={linhaId} onEscolher={onEscolher} linha={linha} comExtrato={false} />
+      {linha.data ? <AvisosDaAba avisos={linha.data.avisos ?? []} /> : null}
+      {linha.data ? <AvisoSemADimensao nomes={linha.data.comparacoesSemLinhas ?? []} oQue="linhas" /> : null}
+      <PainelDeLinhas
+        linhas={linhas}
+        id={linhaId}
+        onEscolher={onEscolher}
+        linha={linha}
+        comExtrato={false}
+        recolheTodosOsMeses
+        comparacao={(d) => ({ comparados: comparadosDaAba({ comparacoes: (d as { comparacoes?: ComparacaoNaAba[] }).comparacoes ?? [] }), ...opcoesDaTabela(umaSo) })}
+      />
     </div>
   );
 }
@@ -235,8 +283,10 @@ function VisaoLinhas({ id, ate, escolhida, onEscolher }: { id: string; ate: numb
 /**
  * A tela Resultados de um comparativo (08/12/2026, Análises Gerenciais; pedido do Adão): uma cópia da tela Resultados Empresariais ›
  * Resultados com os Valores de Referência no lugar do realizado e os Valores para Comparação no lugar do orçado — as mesmas abas, os
- * níveis, os meses recolhidos, as cores e o Exportar, sem a Comparação, o Pesquisar e os extratos (nada abre os lançamentos). A outra
- * tela do comparativo, na barra do topo, é o Painel de Bordo.
+ * níveis, os meses recolhidos, as cores e o Exportar, sem a Comparação, o Pesquisar e os extratos (nada abre os lançamentos); no topo,
+ * a legenda das séries do Painel de Bordo (sem os sinais, que a tabela não pinta), o Até o Mês (sem o Exercício, que é o da referência)
+ * e o Configurar (`ConfigurarComparativo`), em amarelo-ouro, antes do Exportar — o modal do comparativo com os Gráficos no fim; o
+ * Período dele é o Até o Mês (08/12/2026, pedidos do Adão). A outra tela do comparativo, na barra do topo, é o Painel de Bordo.
  */
 export function ComparativoResultadosContent() {
   const { id } = useParams<{ id: string }>();
@@ -244,8 +294,8 @@ export function ComparativoResultadosContent() {
   const { nomeDaVisao } = useNomesDasUnidades();
   const consulta = useQuery({ queryKey: ["comparativos-resultados", "comparativo", id], queryFn: () => comparativosService.obter(id) });
   const c = consulta.data;
-  const [ateEscolhido, setAte] = useState<number | null>(null);
-  const [editando, setEditando] = useState(false);
+  // O mês é o mesmo do Painel de Bordo do comparativo (08/12/2026, pedido do Adão).
+  const [ateEscolhido, setAte] = useMesDoComparativo(id);
   const meses = c?.meses ?? [];
   const ate = ateEscolhido && meses.includes(ateEscolhido) ? ateEscolhido : meses[meses.length - 1];
   const VISOES = TODAS_AS_VISOES.map((v) => (/^[0-7]$/.test(v.chave) ? { ...v, nome: nomeDaVisao(v.chave) } : v));
@@ -258,6 +308,8 @@ export function ComparativoResultadosContent() {
   const { atual: centroAtual } = useCentroEscolhido(id, ate ?? 0, pronto && visao === "centros", escolhido);
   const { id: linhaEscolhida } = useLinhaEscolhida(id, ate ?? 0, pronto && visao === "linhas", linha);
   const nomeDaAba = VISOES.find((v) => v.chave === visao)?.nome ?? "";
+  // As comparações disponíveis: com uma, a Comparação Padrão nas tabelas; com duas a quatro, a PROVA.
+  const umaSo = (c?.comparacoes ?? []).filter((x) => x.disponivel).length === 1;
   // O Exportar, como o dos Resultados Empresariais: o que está na tela e os "todos" de cada aba.
   const doMes = { ate: ate ?? 0 };
   const atual: OpcaoExportar | null =
@@ -278,7 +330,6 @@ export function ComparativoResultadosContent() {
     ...(c?.abas.centros ? [{ chave: "centros", excel: "Todos os Centros de Custo (um por aba)", pdf: "Todos os Centros de Custo (um por página)", params: { ...doMes, escopo: "centros" } }] : []),
     ...(c?.abas.linhas ? [{ chave: "linhas", excel: "Todas as Linhas (uma por aba)", pdf: "Todas as Linhas (uma por página)", params: { ...doMes, escopo: "linhas" } }] : []),
   ];
-  const disponiveis = c?.comparacoes.filter((x) => x.disponivel) ?? [];
 
   return (
     <div className="space-y-6">
@@ -292,14 +343,15 @@ export function ComparativoResultadosContent() {
             </li>
             <li>
               A tela é a de Resultados Empresariais › Resultados com os valores do comparativo: os Valores de Referência no lugar do realizado
-              (os meses e o total) e os Valores para Comparação no lugar do orçado. A legenda, logo antes das abas, mostra a referência (com
-              o quadrado amarelo-ouro) e cada comparação (com o quadrado da cor das colunas dela, na ordem das comparações), só pelo nome: o
-              cenário com a versão, o exercício e a etiqueta da marcação (Anterior, Vendido, Orçado, Forecast…), quando houver; o realizado
-              com o exercício. Passe o mouse num nome para ver se ele é a referência ou qual comparação; numa comparação riscada, por que ela
-              ficou fora (o cenário foi excluído ou ficou particular de outro usuário).
+              (os meses e o total) e os Valores para Comparação no lugar do orçado. A legenda, antes de Até o Mês, traz as cores das colunas: a
+              referência no quadrado amarelo-ouro e cada comparação no quadrado da cor das colunas dela, com o rótulo das colunas (a marcação do
+              cenário, Realizado ou o nome e a versão do cenário); com uma comparação, o nome dela no fim, “(vs. …)”; com duas a quatro, passe o
+              mouse num rótulo para ver o nome do cenário. Uma comparação indisponível (o cenário foi excluído ou ficou particular de outro usuário) fica fora da tela, com um
+              destaque que diz qual e por quê.
             </li>
             <li>
-              Escolha o mês em Até o Mês: o exercício é o da referência. No realizado, só as competências fechadas aparecem; num cenário, os doze
+              Escolha o mês em Até o Mês (o exercício é o da referência; o Período do Configurar é o mesmo mês, e ele vale também no Painel de
+              Bordo do comparativo, como os Rótulos e o Tipo dos gráficos). No realizado, só as competências fechadas aparecem; num cenário, os doze
               meses. Cada comparação traz o mesmo mês no exercício dela (num cenário de outro exercício, valem os mesmos meses dele) e o
               acumulado de janeiro até ele; no realizado como comparação, o mês ainda não fechado fica em branco, e o acumulado soma só os
               fechados (um destaque avisa).
@@ -307,29 +359,44 @@ export function ComparativoResultadosContent() {
             <li>
               Com uma comparação, as colunas dela (rótulo preto) vêm depois do mês de referência e depois do total, com a Diferença (referência −
               comparação), o Atingimento (referência ÷ comparação − 100%, com o sinal: 106,5% aparece como +6,5%, e 92,5%, como -7,5%) e a
-              Eficiência (% da referência − % da comparação, em pontos percentuais). Com duas a quatro, elas ficam lado a lado, cada uma na cor da
-              posição dela (a primeira no preto e cinza, a segunda no cinza, a terceira no ouro forte e a quarta no ouro fraco), sem as
-              variações. Passe o mouse no rótulo para ver o nome inteiro. Aparecem as linhas com valor na referência e as que têm valor
-              diferente de zero numa das comparações.
+              Eficiência (% da referência − % da comparação, em pontos percentuais), no mesmo preto e cinza. Com duas a quatro, elas ficam lado a
+              lado, cada uma na cor da posição dela (a primeira no preto e cinza, a segunda no cinza, a terceira no ouro forte e a quarta no ouro
+              fraco), e o acumulado de cada uma vem seguido da Diferença e do Atingimento dela, na mesma cor, sem a Eficiência. Passe o mouse no
+              rótulo para ver o nome inteiro. Aparecem as linhas com valor na referência e as que têm valor diferente de zero numa das
+              comparações. Essas regras valem em todas as abas.
             </li>
             <li>
               Escolha a visão nas abas: Consolidado e cada unidade e, com a referência no realizado ou num cenário analítico, Departamentos,
               Centros de Custo (com a lista dos centros à esquerda; no realizado, começando pelos agrupadores S/ CENTRO DE CUSTO) e Linhas (com
-              a lista das linhas à esquerda, por unidade). Um cenário sintético não tem centros de custo nem linhas. Em Departamentos, os grupos
-              de centros são os da referência, e os de cada comparação entram no grupo com os mesmos centros de custo, pelo Código RM; uma
-              comparação num cenário sintético fica sem as linhas dos centros. Os Centros de Custo e as Linhas mostram só a referência, como em
-              Resultados Empresariais.
+              a lista das linhas à esquerda, por unidade). Um cenário sintético não tem centros de custo nem linhas. Em Departamentos e em
+              Centros de Custo, os grupos de centros são os da referência, e os de cada comparação entram no grupo com os mesmos centros de custo,
+              pelo Código RM (num cenário analítico, a DRE do grupo nele; no realizado, a do grupo nas competências fechadas); em Linhas, cada
+              comparação traz a mesma linha (no cenário analítico, a DRE da linha nele; no realizado, a gravada na etapa Linhas), com o % sobre a
+              receita da linha nela. Uma comparação num cenário sintético fica sem as linhas dos centros em Departamentos e fora da tabela em
+              Centros de Custo e em Linhas, com um destaque que avisa; numa aba em que só uma das comparações tem centros ou linhas, as colunas
+              continuam como nas outras abas (com duas a quatro comparações no comparativo, sem a Eficiência). Os agrupadores S/ CENTRO DE CUSTO
+              são só do realizado e ficam sem as comparações (um destaque avisa).
             </li>
             <li>
-              Os valores não abrem os lançamentos nem os extratos. O menu de níveis, o botão de seta dos meses anteriores, as setas dos grupos,
-              a rolagem lateral e as cores das linhas funcionam como em Resultados Empresariais.
+              Os valores não abrem os lançamentos nem os extratos. O menu de níveis, as setas dos grupos, a rolagem lateral e as cores das linhas
+              funcionam como em Resultados Empresariais. O botão de seta ao lado do menu de níveis recolhe (seta para a esquerda) todos os meses,
+              também o escolhido: a tabela mostra só a descrição e, do total em diante, o acumulado da referência, o de cada comparação e as
+              variações; a seta para a direita expande os meses de novo. A escolha fica guardada neste navegador.
             </li>
-            {c?.podeAlterar ? <li>“Editar” abre o modal Editar Comparativo: o nome, os valores e a visualização.</li> : null}
+            <li>
+              “Configurar”, em amarelo-ouro, antes do Exportar, abre o modal Configurar Comparativo: o Nome, os Valores de Referência, os Valores
+              para Comparação e a Visualização (só quem criou o comparativo e os Administradores os alteram; para os outros, ficam só para
+              leitura) e, no fim, os Gráficos — o Período (o mesmo mês do Até o Mês), os Rótulos e o Tipo dos gráficos do Painel de Bordo (os
+              dois guardados neste navegador). “Gravar” grava o comparativo, quando algo dele mudou, e aplica os Gráficos; para quem só lê, o
+              botão é “Aplicar”. Com os Valores de Referência indisponíveis, o Configurar aparece só para quem altera o comparativo, sem os
+              Gráficos.
+            </li>
             <li>
               “Exportar” baixa em Excel ou PDF o que está na tela (a Visão — também Departamentos —, o Centro de Custo ou a Linha Atual) e, de
               qualquer aba, todas as unidades e, com centros na referência, todos os centros de custo e todas as linhas (uma por aba ou por
-              página). Nas visões e em Departamentos, o arquivo traz depois do total o acumulado de cada comparação e, com uma só, a Diferença,
-              o Atingimento e a Eficiência; no PDF, essas colunas vêm em páginas próprias, depois das da DRE. Em Imagem, a Tabela Atual baixa
+              página). Em todas as abas (menos os agrupadores S/ CENTRO DE CUSTO), o arquivo traz depois do total o acumulado de cada comparação
+              e, com uma só, a Diferença, o Atingimento e a Eficiência; com duas a quatro, a Diferença e o Atingimento depois de cada uma; no PDF,
+              essas colunas vêm em páginas próprias, depois das da DRE. Em Imagem, a Tabela Atual baixa
               a tabela da tela num PNG, do jeito que está.
             </li>
           </ul>
@@ -351,14 +418,10 @@ export function ComparativoResultadosContent() {
         }
         acoes={
           c && pronto ? (
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <SeletorPeriodo ano={c.ano!} ate={ate!} anos={[c.ano!]} meses={meses} onAno={() => undefined} onAte={setAte} />
-              {c.podeAlterar ? (
-                <Button type="button" variant="outline" className="rounded-sm" onClick={() => setEditando(true)}>
-                  <Pencil className="size-4" />
-                  Editar
-                </Button>
-              ) : null}
+            <div className="flex flex-wrap items-center justify-end gap-4">
+              <LegendaDasCores c={c} semSinais />
+              <Seletor rotulo="Até o Mês" valor={String(ate)} onMudar={(v) => setAte(Number(v))} largura="w-36" opcoes={meses.map((m) => ({ valor: String(m), rotulo: MESES[m - 1] }))} />
+              <ConfigurarComparativo c={c} meses={meses} ate={ate} onAte={setAte} />
               <ExportarRelatorio
                 endereco={`/proxy/comparativos-resultados/${id}/exportar`}
                 opcoes={opcoesExportar}
@@ -366,11 +429,8 @@ export function ComparativoResultadosContent() {
                 imagem={{ nome: `${c.nome} - ${nomeDaAba}` }}
               />
             </div>
-          ) : c?.podeAlterar ? (
-            <Button type="button" variant="outline" className="rounded-sm" onClick={() => setEditando(true)}>
-              <Pencil className="size-4" />
-              Editar
-            </Button>
+          ) : c ? (
+            <ConfigurarComparativo c={c} meses={meses} ate={ate} onAte={setAte} />
           ) : null
         }
       />
@@ -380,29 +440,25 @@ export function ComparativoResultadosContent() {
       ) : consulta.isPending || !c ? (
         <Carregando />
       ) : !c.referencia?.disponivel ? (
-        <p className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
-          Os Valores de Referência ({c.referencia?.nome ?? "nenhum"}) não estão disponíveis{c.referencia?.motivo ? `: ${c.referencia.motivo}` : ""}.{" "}
-          {c.podeAlterar ? "Use Editar para escolher outros." : "Quem criou o comparativo pode escolher outros."}
-        </p>
+        <ReferenciaIndisponivel c={c} />
       ) : !ate ? (
         <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhuma competência fechada no exercício da referência.</p>
       ) : (
         <>
-          <LegendaDoComparativo c={c} />
-          {disponiveis.length === 0 ? <Aviso>Nenhum dos Valores para Comparação está disponível: a tabela mostra só a referência.</Aviso> : null}
+          <AvisoDasComparacoesFora c={c} soReferencia="a tabela mostra só a referência" />
           <Abas rotulo="Visão do comparativo" ativa={visao} onMudar={setVisao} abas={visoes.map((v) => ({ chave: v.chave, rotulo: v.nome }))} />
+          {/* Uma comparação disponível no comparativo: a Comparação Padrão em todas as abas; duas a quatro: a PROVA (08/12/2026). */}
           {visao === "departamentos" ? (
-            <VisaoDepartamentos id={id} ate={ate} />
+            <VisaoDepartamentos id={id} ate={ate} umaSo={umaSo} />
           ) : visao === "centros" ? (
-            <VisaoCentros id={id} ate={ate} escolhido={escolhido} onEscolher={setEscolhido} />
+            <VisaoCentros id={id} ate={ate} escolhido={escolhido} onEscolher={setEscolhido} umaSo={umaSo} />
           ) : visao === "linhas" ? (
-            <VisaoLinhas id={id} ate={ate} escolhida={linha} onEscolher={setLinha} />
+            <VisaoLinhas id={id} ate={ate} escolhida={linha} onEscolher={setLinha} umaSo={umaSo} />
           ) : (
-            <VisaoUnidade id={id} ate={ate} visao={Number(visao)} nome={nomeDaAba} />
+            <VisaoUnidade id={id} ate={ate} visao={Number(visao)} nome={nomeDaAba} umaSo={umaSo} />
           )}
         </>
       )}
-      {editando && c ? <ComparativoDialog key={c.atualizadoEm} comparativo={c} onFechar={() => setEditando(false)} /> : null}
     </div>
   );
 }

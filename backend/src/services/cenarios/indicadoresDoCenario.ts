@@ -5,6 +5,7 @@ import { originalDe } from "../relatorios/indicadoresDoSistema.js";
 import { compilarFormula } from "../relatorios/formulaIndicador.js";
 import { acumular, type DadosDoMes, type Indicador, type Parte } from "../relatorios/indicadores.js";
 import { acumularMeta } from "../relatorios/metasOrcamento.js";
+import { marcadosParaEscolha } from "./cenariosCongelados.js";
 import { gruposDoCenario } from "./centrosCenario.js";
 import { QUADROS_DE_LOTACAO, quadrosDeLotacao, VENDAS_LOTACAO } from "./lotacaoCenario.js";
 import { liberacaoTotal, LIBERACOES_DA_LISTA, LIBERACOES_DIGITADAS } from "./projetosCenario.js";
@@ -222,10 +223,15 @@ export const ROTULO_DA_MARCACAO: Record<MarcacaoCenario, string> = {
   PREVISAO: "Forecast",
 };
 
-/** Os cenários marcados do exercício (21/10/2026): as opções do Compara Com de Resultados Empresariais. */
-export async function cenariosMarcados() {
+/**
+ * Os cenários marcados (21/10/2026): as opções da Comparação de Resultados Empresariais e, desde 09/11/2026, da do Quadro de Lotação.
+ * Só os congelados (08/12/2026, pedido do Adão; cenariosCongelados.ts) e os das marcações de `manter`, as escolhas guardadas no
+ * navegador (a tela as manda), que continuam na lista mesmo com o cenário não congelado.
+ */
+export async function cenariosMarcados(manter: MarcacaoCenario[] = []) {
   // De qualquer exercício (22/10/2026), com o ano dele.
-  const cs = await getPrismaClient().cenario.findMany({ where: { marcacao: { not: null } }, select: { id: true, nome: true, ano: true, marcacao: true } });
+  const todos = await getPrismaClient().cenario.findMany({ where: { marcacao: { not: null } }, select: { id: true, nome: true, ano: true, marcacao: true, versaoSalvaEm: true } });
+  const cs = marcadosParaEscolha(todos, manter);
   // Na ordem do padrão da Comparação (23/10/2026): Forecast, Orçamento, Anterior e Vendido.
   const ordem: MarcacaoCenario[] = ["PREVISAO", "ORCAMENTO_EMPRESARIAL", "RESULTADOS_ANTERIORES", "RESULTADOS_VENDIDOS"];
   return cs

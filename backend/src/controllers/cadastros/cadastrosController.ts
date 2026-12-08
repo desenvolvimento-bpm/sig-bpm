@@ -63,6 +63,11 @@ export const cadastrosController = {
     return response.json({ data });
   },
 
+  /** As listas do modal das Reclassificações por Conta (08/12/2026): os centros de custo e as contas, com o que as lupas mostram. */
+  async opcoesDasReclassificacoes(_request: Request, response: Response) {
+    return response.json({ data: await cadastrosService.opcoesDasReclassificacoes() });
+  },
+
   async listarReclassificacoesFornecedor(request: Request, response: Response) {
     const parametros = lerParametros(request);
     if (!parametros.success) {

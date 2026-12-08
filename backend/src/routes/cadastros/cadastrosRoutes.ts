@@ -57,18 +57,27 @@ cadastrosRoutes.get(
   asyncHandler(cadastrosController.listarContasResultado),
 );
 
+// As Reclassificações por Conta (08/12/2026: uma aba da tela Contábil dos Cadastros Gerais).
 cadastrosRoutes.get(
   "/reclassificacoes",
   autenticacao,
-  verificarPermissao("cadastro_reclassificacoes.por_conta:ler"),
+  verificarPermissao("cadastro_contabil.reclassificacoes_conta:ler"),
   asyncHandler(cadastrosController.listarReclassificacoes),
 );
 
-// As reclassificações por fornecedor (13/11/2026): a aba Por Fornecedor da tela Reclassificações.
+// As listas do modal das Reclassificações por Conta (08/12/2026): os centros de custo e as contas, com o que as lupas mostram.
+cadastrosRoutes.get(
+  "/reclassificacoes/opcoes",
+  autenticacao,
+  verificarPermissao("cadastro_contabil.reclassificacoes_conta:editar"),
+  asyncHandler(cadastrosController.opcoesDasReclassificacoes),
+);
+
+// As reclassificações por fornecedor (13/11/2026; desde 08/12/2026, a aba Reclassificações por Fornecedor da tela Contábil).
 cadastrosRoutes.get(
   "/reclassificacoes-fornecedor",
   autenticacao,
-  verificarPermissao("cadastro_reclassificacoes.por_fornecedor:ler"),
+  verificarPermissao("cadastro_contabil.reclassificacoes_fornecedor:ler"),
   asyncHandler(cadastrosController.listarReclassificacoesFornecedor),
 );
 

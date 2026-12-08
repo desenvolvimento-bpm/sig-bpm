@@ -262,7 +262,7 @@ export const relatoriosExecutivosService = {
   async gravarConfiguracoes(id: string, dados: { cenarioComparadoId?: string | null; comparacaoProva?: MarcacaoCenario[] }, usuario: UsuarioDoRelatorio) {
     if (!usuario.edita) throw new SlidesError(403, "Só quem edita os Relatórios Executivos muda as configurações.");
     const r = await doRelatorio(id);
-    const muda = await mudancaDasComparacoes(dados);
+    const muda = await mudancaDasComparacoes(dados, r);
     await getPrismaClient().relatorioExecutivo.update({ where: { id }, data: muda });
     await auditar({
       usuarioId: usuario.id,

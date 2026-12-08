@@ -4,13 +4,15 @@ import type { Acesso } from "../acesso/acesso.js";
 import { auditar } from "../auditoriaService.js";
 import { nomeDaVisao } from "../cadastros/nomesDasUnidades.js";
 import { alcanca, cenariosService, dreDoCenario, dreDoGrupo, rotuloVersao } from "../cenarios/cenariosService.js";
+import { cenariosParaEscolha, recusaDoNaoCongelado } from "../cenarios/cenariosCongelados.js";
 import { gruposDoCenario } from "../cenarios/centrosCenario.js";
 import { calcularCenario, rotuloDaComparacao, type Comparacao } from "../cenarios/indicadoresDoCenario.js";
 import { gruposDoRealizado, juntarPelaLigacao, ligarGrupos, type GrupoDaLigacao } from "../cenarios/ligacaoDosGrupos.js";
 import { centrosNaDREDoCenario } from "../cenarios/premissasCenario.js";
 import { gruposDoRecorte, recorteDoPerfil, veGrupo, type RecorteDoUsuario } from "../cenarios/recorteCenario.js";
 import { ehGrupoSemCentro, veSemCentros, type GrupoSemCentro } from "../dre/semCentroService.js";
-import { baseDoPercentual, baseDoUnitario, basesDoConsolidado, COD } from "../relatorios/basesResultados.js";
+import { baseDoPercentual, baseDoUnitario, basesDoConsolidado, COD, type VisaoResultados } from "../relatorios/basesResultados.js";
+import { basesComAsComparacoes, codigosComValor, grupoNaFonte, linhaNaFonte, parDaAba, type DivisoesDosCenarios, type FonteDaComparacao, type ValoresDaAba } from "../relatorios/comparacaoDasAbas.js";
 import { centrosNaDRE } from "../relatorios/centrosNaDRE.js";
 import { AGRUPAMENTO_DOS_CENTROS, agrupamentoDaVisao, basesDosServicos } from "../relatorios/custosDeServicosAgrupados.js";
 import { montarDepartamentos } from "../relatorios/departamentosDaDRE.js";
@@ -18,6 +20,7 @@ import { arquivoDeIndicadores, arquivoDeResultados, identificacaoLivre, linhaCom
 import { indicadoresService, posicaoDosIndicadores } from "../relatorios/indicadoresService.js";
 import { ROTULO_DO_TIPO, TIPOS_DE_INDICADOR, type TipoDeIndicador } from "../relatorios/tiposDeIndicador.js";
 import { codigosDaUnidade, codigosDaVisao, estrutura, mesesDoExercicio, montar, orcadoDaVisao, resultadosService, valoresDaVisao, type LinhaEstrutura } from "../relatorios/resultadosService.js";
+import { linhasDoNegocio } from "../resultadosLinha/basesDasLinhas.js";
 import { resultadosLinhaService } from "../resultadosLinha/resultadosLinhaService.js";
 import { plural } from "../../utils/plural.js";
 
@@ -34,8 +37,10 @@ import { plural } from "../../utils/plural.js";
  *   mais, lado a lado (a Comparação PROVA). A cor das colunas de cada comparação vem da posição dela (as cores dos cenários da PROVA:
  *   `POSICOES`); as linhas trazem os valores em `prova`, pela posição.
  * - **As abas:** o Consolidado e as unidades; com a referência no realizado ou num cenário analítico, também Departamentos, Centros de
- *   Custo e Linhas (o sintético não tem centros de custo nem linhas). Nos Centros de Custo e nas Linhas, só a referência, como nos
- *   Resultados Empresariais (que não têm o orçado nelas).
+ *   Custo e Linhas (o sintético não tem centros de custo nem linhas). Desde 08/12/2026 (pedido do Adão: as regras de comparação das
+ *   outras abas), os Centros de Custo e as Linhas também trazem as comparações (comparacaoDasAbas.ts): cada uma no mesmo grupo (pelos
+ *   centros, ligacaoDosGrupos.ts) ou na mesma linha; uma comparação num cenário sintético, sem centros de custo nem linhas, fica fora
+ *   (`semCentros`, `comparacoesSemLinhas` avisam). Os agrupadores S/ Centro de Custo são só do realizado: sem as comparações.
  * - **Quem vê:** Particular, quem o criou e o Administrador; Pública, todos os que leem a tela. Um comparativo Público só usa cenários
  *   públicos; o cenário que ficar particular depois sai da tela de quem não o vê (a referência fica indisponível, com o aviso).
  * - **Quem altera e exclui:** quem o criou e o Administrador, com a edição da tela.
@@ -360,6 +365,31 @@ export function avisosDoRealizado(
   });
 }
 
+/** Uma comparação como fonte das abas de grupo e de linha (comparacaoDasAbas.ts): o cenário, com o tipo, ou o realizado de um exercício. */
+const fonteDaComparacao = (c: ComparacaoDaTela): FonteDaComparacao =>
+  c.fonte.tipo === "CENARIO" ? { tipo: "CENARIO", cenarioId: c.fonte.cenarioId, analitico: c.tipoCenario === "ANALITICO" } : { tipo: "REALIZADO", ano: c.fonte.ano };
+
+/**
+ * As comparações numa aba de grupo de centros ou de linha (08/12/2026): as que têm a dimensão, nas colunas (em `prova`, pela posição, como
+ * nas visões), com o aviso do realizado; os nomes das sem ela (os cenários sintéticos), para o aviso da tela; e as bases do CS agrupado.
+ */
+function comparacoesNaAba<L extends { codigo: string; tipo: string; grupoSigla: string }>(cs: ComparacaoDaTela[], os: Array<ValoresDaAba | null>, linhas: L[], visao: VisaoResultados, ate: number) {
+  const com = cs.flatMap((c, k) => (os[k] ? [{ c, o: os[k]! }] : []));
+  return {
+    comparacoes: comparacoesDaResposta(
+      com.map((x) => x.c),
+      ate,
+    ),
+    avisos: avisosDoRealizado(
+      com.map((x) => x.c),
+      com.map((x) => x.o),
+    ),
+    sem: cs.filter((_, k) => !os[k]).map((c) => c.nome),
+    linhas: linhas.map((l) => (l.tipo === "SECAO" ? l : { ...l, prova: Object.fromEntries(com.map((x) => [x.c.posicao, parDaAba(x.o, visao, l)])) })),
+    bases: com.map((x) => ({ chave: x.c.posicao as string, valores: x.o })),
+  };
+}
+
 /** Os grupos de centros por conta (os doze meses) em mapas por período: os meses de janeiro a `ate`. */
 const porMes = (m: Map<string, Map<string, number[]>>, ate: number, entra: (g: string) => boolean = () => true) =>
   new Map([...m].filter(([g]) => entra(g)).map(([g, contas]) => [g, Array.from({ length: ate }, (_, k) => new Map([...contas].map(([codigo, l]) => [codigo, l[k] ?? 0])))] as const));
@@ -422,8 +452,18 @@ function nomeValido(nome: string) {
   return n;
 }
 
-/** Confere as escolhas do cadastro: as fontes existem, o usuário as vê, nenhuma se repete, o realizado entra uma vez só e o Público só usa cenários públicos. */
-async function validar(d: DadosDoComparativo, u: UsuarioDoComparativo) {
+/** Os cenários escolhidos agora (08/12/2026): os das fontes que não estavam gravadas no comparativo, sem repetir. */
+export function cenariosEscolhidosAgora(fontes: Fonte[], gravadas: Fonte[]) {
+  const jaGravadas = new Set(gravadas.map(chaveDaFonte));
+  return [...new Set(fontes.flatMap((f) => (f.tipo === "CENARIO" && !jaGravadas.has(chaveDaFonte(f)) ? [f.cenarioId] : [])))];
+}
+
+/**
+ * Confere as escolhas do cadastro: as fontes existem, o usuário as vê, nenhuma se repete, o realizado entra uma vez só e o Público só usa
+ * cenários públicos. Desde 08/12/2026 (pedido do Adão), o cenário escolhido agora é congelado; os já gravados no comparativo (`gravadas`,
+ * ao alterar) se regravam mesmo sem estar.
+ */
+async function validar(d: DadosDoComparativo, u: UsuarioDoComparativo, gravadas: Fonte[] = []) {
   const nome = nomeValido(d.nome);
   if (!d.comparacoes.length) throw new ComparativoError(400, "Escolha ao menos um dos Valores para Comparação.");
   if (d.comparacoes.length > MAXIMO_DE_COMPARACOES) throw new ComparativoError(400, `Escolha até ${MAXIMO_DE_COMPARACOES} Valores para Comparação.`);
@@ -437,6 +477,12 @@ async function validar(d: DadosDoComparativo, u: UsuarioDoComparativo) {
     if (!x.disponivel) throw new ComparativoError(400, f.tipo === "REALIZADO" ? `Realizado ${f.ano}: nenhuma competência do exercício está fechada.` : "Cenário não encontrado.");
     if (d.visualizacao === "PUBLICA" && x.particular)
       throw new ComparativoError(400, `O cenário ${x.cenario!.nome} ${rotuloVersao(x.cenario!.versao)} é particular: um comparativo Público só usa cenários públicos. Escolha a visualização Particular ou outro cenário.`);
+  }
+  const novos = cenariosEscolhidosAgora(todas, gravadas);
+  if (novos.length) {
+    const cs = await getPrismaClient().cenario.findMany({ where: { id: { in: novos } }, select: { nome: true, versao: true, versaoSalvaEm: true } });
+    const recusa = cs.map(recusaDoNaoCongelado).find((r) => r !== null);
+    if (recusa) throw new ComparativoError(400, recusa);
   }
   return { nome, referencia: d.referencia, comparacoes: d.comparacoes, visualizacao: d.visualizacao };
 }
@@ -477,16 +523,20 @@ export const comparativosResultadosService = {
 
   /**
    * As opções do cadastro: o realizado de cada exercício com competência fechada (o mais recente primeiro) e os cenários que o usuário
-   * vê (sintéticos e analíticos), com a versão vigente de cada família marcada.
+   * vê (sintéticos e analíticos), com a versão vigente de cada família marcada. Dos cenários, só os congelados (08/12/2026, pedido do
+   * Adão) e, com `comparativoId` (o Editar Comparativo), os já gravados nele, que continuam escolhidos mesmo sem estar.
    */
-  async opcoes(u: UsuarioDoComparativo) {
+  async opcoes(u: UsuarioDoComparativo, comparativoId?: string) {
     const prisma = getPrismaClient();
-    const [fechados, cenarios] = await Promise.all([
+    const [fechados, todos, gravado] = await Promise.all([
       exerciciosFechados(),
-      prisma.cenario.findMany({ select: { ...CAMPOS_DO_CENARIO, familiaId: true }, orderBy: [{ ano: "desc" }, { nome: "asc" }, { versao: "desc" }] }),
+      prisma.cenario.findMany({ select: { ...CAMPOS_DO_CENARIO, familiaId: true, versaoSalvaEm: true }, orderBy: [{ ano: "desc" }, { nome: "asc" }, { versao: "desc" }] }),
+      comparativoId ? prisma.comparativoResultados.findUnique({ where: { id: comparativoId } }) : null,
     ]);
     const maior = new Map<string, number>();
-    for (const c of cenarios) maior.set(c.familiaId ?? c.id, Math.max(maior.get(c.familiaId ?? c.id) ?? 0, c.versao));
+    for (const c of todos) maior.set(c.familiaId ?? c.id, Math.max(maior.get(c.familiaId ?? c.id) ?? 0, c.versao));
+    const fontesGravadas = gravado && veComparativo(gravado, u) ? [lerFonte(gravado.referencia), ...lerFontes(gravado.comparacoes)] : [];
+    const cenarios = cenariosParaEscolha(todos, fontesGravadas.map((f) => (f?.tipo === "CENARIO" ? f.cenarioId : null)));
     return {
       maximoDeComparacoes: MAXIMO_DE_COMPARACOES,
       realizados: [...fechados].map(([ano, meses]) => ({ ano, nome: `Realizado ${ano}`, meses: meses.length })),
@@ -520,7 +570,7 @@ export const comparativosResultadosService = {
   async alterar(id: string, d: DadosDoComparativo, u: UsuarioDoComparativo) {
     const antes = await obterVisivel(id, u);
     if (!alteraComparativo(antes, u)) throw new ComparativoError(403, `O comparativo ${antes.nome} é de ${antes.criadoPorNome}: só quem o criou (ou o Administrador) o altera.`);
-    const v = await validar(d, u);
+    const v = await validar(d, u, [lerFonte(antes.referencia), ...lerFontes(antes.comparacoes)].filter((f): f is Fonte => f !== null));
     const c = await getPrismaClient().comparativoResultados.update({ where: { id }, data: { nome: v.nome, referencia: v.referencia, comparacoes: v.comparacoes, visualizacao: v.visualizacao, atualizadoPor: u.nome } });
     const deAntes = lerFonte(antes.referencia);
     await auditar({
@@ -712,26 +762,44 @@ export const comparativosResultadosService = {
     return { grupos: grupos.map((g) => ({ grupo: g.grupo })), semCentros: [] as Array<{ codigo: string; nome: string }> };
   },
 
-  /** Um grupo de centros de custo mês a mês até `ate` (ou, no realizado, um agrupador sem centro de custo), como nos Resultados Empresariais. */
+  /**
+   * Um grupo de centros de custo mês a mês até `ate` (ou, no realizado, um agrupador sem centro de custo, sem as comparações), como nos
+   * Resultados Empresariais, e (08/12/2026, pedido do Adão) as comparações no mesmo grupo, como nas visões: entram também as linhas que só
+   * elas têm; uma comparação num cenário sintético fica fora (`semCentros`).
+   */
   async centro(id: string, ate: number | undefined, grupo: { nome: string } | { semCentro: GrupoSemCentro }, u: UsuarioDoComparativo) {
-    const { ref } = await fontesDaTela(id, u);
+    const { ref, comparacoes } = await fontesDaTela(id, u);
     exigirComCentros(ref);
     if (ref.fonte.tipo === "REALIZADO") {
       if ("semCentro" in grupo) {
         if (!veSemCentros(u.acesso)) throw new ComparativoError(403, "Os movimentos sem centro de custo não são do seu recorte.");
         return resultadosService.semCentro(ref.fonte.ano, grupo.semCentro, ate, u.acesso, true);
       }
-      return resultadosService.centros(ref.fonte.ano, grupo.nome, ate, u.acesso, true);
+      const ano = ref.fonte.ano;
+      const [{ ultimo }, para] = await Promise.all([mesesDoExercicio(ano, ate, true), gruposDoRealizado()]);
+      const os = await Promise.all(comparacoes.map((c) => grupoNaFonte(fonteDaComparacao(c), grupo.nome, para, ultimo, u.acesso)));
+      const base = await resultadosService.centros(ano, grupo.nome, ultimo, u.acesso, true, new Set(os.flatMap((o) => (o ? codigosComValor(o) : []))));
+      const n = comparacoesNaAba(comparacoes, os, base.linhas, "centros", base.ate);
+      return { ...base, comparacoes: n.comparacoes, avisos: n.avisos, semCentros: n.sem, basesDosServicos: basesComAsComparacoes(base.basesDosServicos, null, n.bases), linhas: n.linhas };
     }
     if ("semCentro" in grupo) throw new ComparativoError(400, "Os cenários não têm os agrupadores sem centro de custo.");
     const cenarioId = ref.fonte.cenarioId;
-    const g = (await gruposDoCenario(cenarioId)).find((x) => x.grupo === grupo.nome);
+    const grupos = await gruposDoCenario(cenarioId);
+    const g = grupos.find((x) => x.grupo === grupo.nome);
     if (!g) throw new ComparativoError(404, "Grupo de centros de custo não encontrado.");
     if (!veGrupo(recorteDoPerfil(u), g)) throw new ComparativoError(403, "Fora do seu recorte: o seu perfil só vê os centros de custo dos seus departamentos ou os seus centros de custo.");
     const fim = ate ?? 12;
-    const [linhas, d] = await Promise.all([estrutura(), dreDoGrupo(cenarioId, grupo.nome)]);
+    const [linhas, d, os] = await Promise.all([
+      estrutura(),
+      dreDoGrupo(cenarioId, grupo.nome),
+      Promise.all(comparacoes.map((c) => grupoNaFonte(fonteDaComparacao(c), grupo.nome, grupos, fim, u.acesso))),
+    ]);
     const apurado = d.consolidado.comValor.slice(0, fim);
     const bases = d.consolidado.valores.slice(0, fim);
+    const montadas = montar(linhas, "centros", apurado, d.valores.slice(0, fim), bases, u.acesso, new Set(os.flatMap((o) => (o ? codigosComValor(o) : []))))
+      .filter((l) => l.tipo !== "SECAO")
+      .map((l) => ({ ...l, podeDetalhar: false }));
+    const n = comparacoesNaAba(comparacoes, os, montadas, "centros", fim);
     return {
       ano: ref.ano!,
       ate: fim,
@@ -739,10 +807,11 @@ export const comparativosResultadosService = {
       centros: g.centros.map((x) => ({ codigoRM: x.codigo, nome: x.nome })),
       meses: Array.from({ length: fim }, (_, k) => ({ mes: k + 1, rotulo: rotuloMes(ref.ano!, k + 1), apurado: apurado[k] })),
       reajustado: d.reajustado,
-      basesDosServicos: basesDosServicos(bases, apurado),
-      linhas: montar(linhas, "centros", apurado, d.valores.slice(0, fim), bases, u.acesso)
-        .filter((l) => l.tipo !== "SECAO")
-        .map((l) => ({ ...l, podeDetalhar: false })),
+      comparacoes: n.comparacoes,
+      avisos: n.avisos,
+      semCentros: n.sem,
+      basesDosServicos: basesComAsComparacoes(basesDosServicos(bases, apurado), null, n.bases),
+      linhas: n.linhas,
     };
   },
 
@@ -754,16 +823,24 @@ export const comparativosResultadosService = {
     return cenariosService.linhasDosResultados(ref.fonte.cenarioId, [1, 2, 3], usuarioDoCenario(u));
   },
 
-  /** A DRE de uma linha mês a mês até `ate` (só a referência), da receita à Margem de Contribuição. */
-  async linha(id: string, linhaId: string, ate: number | undefined, u: UsuarioDoComparativo) {
-    const { ref } = await fontesDaTela(id, u);
+  /**
+   * A DRE de uma linha mês a mês até `ate`, da receita à Margem de Contribuição, e (08/12/2026, pedido do Adão) as comparações na mesma
+   * linha, como nas visões: entram também as linhas da DRE que só elas têm; uma comparação num cenário sintético, sem linhas, fica fora
+   * (`comparacoesSemLinhas`). `divisoes`: as divisões dos cenários já pedidas (o Exportar de todas as linhas).
+   */
+  async linha(id: string, linhaId: string, ate: number | undefined, u: UsuarioDoComparativo, divisoes?: DivisoesDosCenarios) {
+    const { ref, comparacoes } = await fontesDaTela(id, u);
     exigirComCentros(ref);
-    if (ref.fonte.tipo === "REALIZADO") {
-      const r = await resultadosLinhaService.linha(ref.fonte.ano, ate, linhaId, false, [1, 2, 3], false, u.acesso);
-      return { ...r, linhas: r.linhas.map((l) => ({ ...l, podeDetalhar: false })) };
-    }
-    const r = await cenariosService.linhaDosResultados(ref.fonte.cenarioId, linhaId, [1, 2, 3], usuarioDoCenario(u), { semComparado: true, ate });
-    return { ...r, linhas: r.linhas.map((l) => ({ ...l, podeDetalhar: false })) };
+    const doCadastro = (await linhasDoNegocio()).find((x) => x.id === linhaId && [1, 2, 3].includes(x.unidade));
+    const fim = ref.fonte.tipo === "REALIZADO" ? (await mesesDoExercicio(ref.fonte.ano, ate, true)).ultimo : ate && ate >= 1 && ate <= 12 ? ate : 12;
+    const os = doCadastro ? await Promise.all(comparacoes.map((c) => linhaNaFonte(fonteDaComparacao(c), linhaId, doCadastro.unidade, fim, u.acesso, divisoes))) : comparacoes.map(() => null);
+    const outras = new Set(os.flatMap((o) => (o ? codigosComValor(o) : [])));
+    const r =
+      ref.fonte.tipo === "REALIZADO"
+        ? await resultadosLinhaService.linha(ref.fonte.ano, fim, linhaId, false, [1, 2, 3], false, u.acesso, outras)
+        : await cenariosService.linhaDosResultados(ref.fonte.cenarioId, linhaId, [1, 2, 3], usuarioDoCenario(u), { semComparado: true, ate: fim, outras });
+    const n = comparacoesNaAba(comparacoes, os, r.linhas, r.linha.unidade as 1 | 2 | 3, fim);
+    return { ...r, comparacoes: n.comparacoes, avisos: n.avisos, comparacoesSemLinhas: n.sem, linhas: n.linhas.map((l) => ({ ...l, podeDetalhar: false })) };
   },
 
   /**
@@ -874,13 +951,21 @@ export const comparativosResultadosService = {
    * Eficiência.
    */
   async exportar(id: string, escopo: EscopoDoComparativo, ate: number | undefined, formato: Formato, u: UsuarioDoComparativo) {
-    const { comparativo, ref } = await fontesDaTela(id, u);
-    const doVisao = async (visao: Visao): Promise<Bloco> => blocoComComparacoes(nomeDaVisao(visao), await this.visao(id, visao, ate, u), visao === 0, agrupamentoDaVisao(visao));
-    const doCentro = async (g: string): Promise<Bloco> => ({ nome: g, titulo: `Centro de Custo ${g}`, dados: await this.centro(id, ate, { nome: g }, u), agrupamento: AGRUPAMENTO_DOS_CENTROS });
+    const { comparativo, ref, comparacoes: daTela } = await fontesDaTela(id, u);
+    // Uma comparação só no comparativo: a Comparação Padrão, como na tela, também nas abas em que só uma das comparações tem a dimensão.
+    const padrao = daTela.length === 1;
+    const doVisao = async (visao: Visao): Promise<Bloco> => blocoComComparacoes(nomeDaVisao(visao), await this.visao(id, visao, ate, u), visao === 0, agrupamentoDaVisao(visao), padrao);
+    // Os grupos e as linhas com as comparações (08/12/2026), como na tela.
+    const doCentro = async (g: string): Promise<Bloco> => {
+      const dados = await this.centro(id, ate, { nome: g }, u);
+      return "comparacoes" in dados ? blocoComComparacoes(g, dados, false, AGRUPAMENTO_DOS_CENTROS, padrao, `Centro de Custo ${g}`) : { nome: g, titulo: `Centro de Custo ${g}`, dados, agrupamento: AGRUPAMENTO_DOS_CENTROS };
+    };
+    // A divisão de cada cenário entre as linhas, uma vez só no arquivo.
+    const divisoes: DivisoesDosCenarios = new Map();
     const daLinha = async (linhaId: string): Promise<Bloco> => {
-      const dados = await this.linha(id, linhaId, ate, u);
+      const dados = await this.linha(id, linhaId, ate, u, divisoes);
       const nome = `${dados.linha.nome} (${dados.linha.nomeUnidade})`;
-      return { nome, titulo: `Linha ${nome}`, dados, semUnitario: !linhaComUnitario(dados.linha.codigo), agrupamento: agrupamentoDaVisao(dados.linha.unidade) };
+      return blocoComComparacoes(nome, dados, !linhaComUnitario(dados.linha.codigo), agrupamentoDaVisao(dados.linha.unidade), padrao, `Linha ${nome}`);
     };
     let bs: Bloco[];
     let nomeDoEscopo: string;
@@ -888,7 +973,7 @@ export const comparativosResultadosService = {
       bs = [await doVisao(escopo.visao)];
       nomeDoEscopo = bs[0].nome;
     } else if (escopo.tipo === "departamentos") {
-      bs = [blocoComComparacoes("Departamentos", await this.departamentos(id, ate, u), true, agrupamentoDaVisao(0))];
+      bs = [blocoComComparacoes("Departamentos", await this.departamentos(id, ate, u), true, agrupamentoDaVisao(0), padrao)];
       nomeDoEscopo = "Departamentos";
     } else if (escopo.tipo === "unidades") {
       bs = [];
@@ -942,23 +1027,25 @@ export type EscopoDoComparativo =
   | { tipo: "linhas" };
 
 type BlocoDoComparativo = Bloco & { nomesDasComparacoes?: string[] };
-type DadosComComparacoes = Awaited<ReturnType<typeof comparativosResultadosService.visao>>;
+type DadosComComparacoes = Bloco["dados"] & { comparacoes: ReturnType<typeof comparacoesDaResposta> };
 
 /**
- * O bloco de uma visão (ou de Departamentos) no Exportar: com uma comparação, o total dela no campo do orçado e as variações (o
- * `comparado` dos arquivos); com mais, o total de cada uma lado a lado (`comparados`).
+ * O bloco de uma aba no Exportar (as visões, Departamentos e, desde 08/12/2026, os grupos de centros e as linhas): com uma comparação
+ * no comparativo (`padrao`), o total dela no campo do orçado e as variações (o `comparado` dos arquivos); com mais, o total de cada uma
+ * lado a lado, com a Diferença e o Atingimento (`comparados`), também quando só uma delas tem a dimensão da aba.
  */
-function blocoComComparacoes(nome: string, dados: DadosComComparacoes, semUnitario: boolean, agrupamento: Bloco["agrupamento"]): BlocoDoComparativo {
+function blocoComComparacoes(nome: string, dados: DadosComComparacoes, semUnitario: boolean, agrupamento: Bloco["agrupamento"], padrao: boolean, titulo = nome): BlocoDoComparativo {
   const cs = dados.comparacoes;
-  const umaSo = cs.length === 1 ? cs[0] : null;
+  const umaSo = padrao && cs.length === 1 ? cs[0] : null;
+  const daComparacao = (l: Bloco["dados"]["linhas"][number], chave: string) => (l as { prova?: Record<string, { mes: unknown; total: unknown } | undefined> }).prova?.[chave];
   return {
     nome,
-    titulo: nome,
-    dados: umaSo ? { ...dados, linhas: dados.linhas.map((l) => ({ ...l, ...("prova" in l && l.prova?.[umaSo.chave] ? { orcado: l.prova[umaSo.chave] } : {}) })) } : dados,
+    titulo,
+    dados: umaSo ? { ...dados, linhas: dados.linhas.map((l) => ({ ...l, ...(daComparacao(l, umaSo.chave) ? { orcado: daComparacao(l, umaSo.chave) } : {}) })) } : dados,
     semUnitario,
     agrupamento,
     comparado: umaSo ? { rotulo: umaSo.rotuloDoTotal } : null,
-    comparados: cs.length > 1 ? cs.map((c) => ({ chave: c.chave, rotulo: c.rotuloDoTotal })) : undefined,
+    comparados: !umaSo && cs.length ? cs.map((c) => ({ chave: c.chave, rotulo: c.rotuloDoTotal })) : undefined,
     nomesDasComparacoes: cs.map((c) => c.nome),
   };
 }

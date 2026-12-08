@@ -7,7 +7,7 @@ import { ReclassificacoesFornecedorContent } from "./ReclassificacoesFornecedorC
 export default function ReclassificacoesFornecedorPage() {
   return (
     <ProtectedLayout>
-      <PermissionGuard permission="cadastro_reclassificacoes.por_fornecedor:ler" fallback={<SemLeitura />}>
+      <PermissionGuard permission="cadastro_contabil.reclassificacoes_fornecedor:ler" fallback={<SemLeitura />}>
         <ReclassificacoesFornecedorContent />
       </PermissionGuard>
     </ProtectedLayout>

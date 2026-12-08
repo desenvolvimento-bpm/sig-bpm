@@ -73,7 +73,7 @@ export type Comparativo = {
   atualizadoPor: string | null;
   atualizadoEm: string;
   podeAlterar: boolean;
-  /** As escolhas como o cadastro as grava (o modal Editar Comparativo). */
+  /** As escolhas como o cadastro as grava (o modal Editar Comparativo, da lista, e o Configurar Comparativo, das telas). */
   dados: { referencia: Fonte | null; comparacoes: Fonte[] };
   referencia: FonteDescrita | null;
   /** Todas as comparações, na ordem, com a posição (a chave nas linhas e a cor das colunas). */
@@ -86,8 +86,13 @@ export type Comparativo = {
 
 /** Uma comparação nos dados de uma aba: a posição (a chave em `prova` nas linhas), o nome e os rótulos das colunas. */
 export type ComparacaoNaAba = { chave: MarcacaoComparavel; nome: string; rotulo: string; ano: number; tipo: "REALIZADO" | "CENARIO"; rotuloDoMes: string; rotuloDoTotal: string };
-/** Os dados de uma visão (ou de Departamentos): os dos Resultados Empresariais, com as comparações e os avisos. */
+/**
+ * Os dados de uma visão, de Departamentos ou (08/12/2026) de um grupo de centros: os dos Resultados Empresariais, com as comparações (as
+ * que têm a dimensão da aba), os avisos e as comparações sem centros de custo (os cenários sintéticos).
+ */
 export type ResultadosDoComparativo = Resultados & { comparacoes: ComparacaoNaAba[]; avisos: string[]; semCentros?: string[] };
+/** Os dados de uma linha (08/12/2026): os da aba Linhas, com as comparações, os avisos e as comparações sem linhas (os cenários sintéticos). */
+export type LinhaDoComparativo = ResultadosDaLinha & { comparacoes: ComparacaoNaAba[]; avisos: string[]; comparacoesSemLinhas?: string[] };
 export type CentrosDoComparativo = { grupos: Array<{ grupo: string }>; semCentros: Array<{ codigo: string; nome: string }> };
 
 /**
@@ -106,7 +111,8 @@ const doMes = (ate: number | undefined) => (ate ? { ate } : {});
 
 export const comparativosService = {
   listar: async () => (await api.get<{ data: { comparativos: ResumoDoComparativo[] } }>(base)).data.data.comparativos,
-  opcoes: async () => (await api.get<{ data: OpcoesDoComparativo }>(`${base}/opcoes`)).data.data,
+  /** As opções do modal: os cenários congelados (08/12/2026) e, com `comparativo` (o Editar e o Configurar), os já gravados nele. */
+  opcoes: async (comparativo?: string) => (await api.get<{ data: OpcoesDoComparativo }>(`${base}/opcoes`, { params: comparativo ? { comparativo } : {} })).data.data,
   obter: async (id: string) => (await api.get<{ data: Comparativo }>(`${base}/${id}`)).data.data,
   criar: async (d: DadosDoComparativo) => (await api.post<{ data: { id: string; nome: string } }>(base, d)).data.data,
   alterar: async (id: string, d: DadosDoComparativo) => (await api.put<{ data: { id: string; nome: string } }>(`${base}/${id}`, d)).data.data,
@@ -116,12 +122,12 @@ export const comparativosService = {
     (await api.get<{ data: ResultadosDoComparativo }>(`${base}/${id}/resultados`, { params: { visao: "departamentos", ...doMes(ate) } })).data.data,
   centros: async (id: string, ate?: number) => (await api.get<{ data: CentrosDoComparativo }>(`${base}/${id}/resultados`, { params: { visao: "centros", ...doMes(ate) } })).data.data,
   centro: async (id: string, grupo: string, ate?: number) =>
-    (await api.get<{ data: Resultados }>(`${base}/${id}/resultados`, { params: { visao: "centros", grupo, ...doMes(ate) } })).data.data,
+    (await api.get<{ data: ResultadosDoComparativo }>(`${base}/${id}/resultados`, { params: { visao: "centros", grupo, ...doMes(ate) } })).data.data,
   semCentro: async (id: string, codigo: string, ate?: number) =>
     (await api.get<{ data: Resultados }>(`${base}/${id}/resultados`, { params: { visao: "sem_centros", grupo: codigo, ...doMes(ate) } })).data.data,
   linhas: async (id: string, ate?: number) => (await api.get<{ data: LinhasResultados }>(`${base}/${id}/resultados`, { params: { visao: "linhas", ...doMes(ate) } })).data.data,
   linha: async (id: string, linha: string, ate?: number) =>
-    (await api.get<{ data: ResultadosDaLinha }>(`${base}/${id}/resultados`, { params: { visao: "linhas", linha, ...doMes(ate) } })).data.data,
+    (await api.get<{ data: LinhaDoComparativo }>(`${base}/${id}/resultados`, { params: { visao: "linhas", linha, ...doMes(ate) } })).data.data,
   /** Os indicadores de um tipo (uma aba do Painel de Bordo) até o mês `ate`. */
   indicadores: async (id: string, ate: number | undefined, tipo: TipoDeIndicador) =>
     (await api.get<{ data: IndicadoresDoComparativo }>(`${base}/${id}/indicadores`, { params: { tipo, ...doMes(ate) } })).data.data,

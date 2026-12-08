@@ -56,7 +56,7 @@ export function ConfiguracoesContent() {
               <>
                 <li>
                   Na aba Referência (opcional): carregue o resultado realizado das competências fechadas de um exercício (Média do Período ou Mês a
-                  Mês) ou outro cenário analítico. O realizado traz só as Médias de Referência — das premissas, dos centros de custo, da depreciação base, do
+                  Mês) ou outro cenário analítico com a versão congelada (a lista traz só os congelados). O realizado traz só as Médias de Referência — das premissas, dos centros de custo, da depreciação base, do
                   extra-operacional e dos indicadores manuais —, com os meses do cenário em branco (no Mês a Mês, também
                   cada mês fechado no seu mês, menos nas premissas das unidades); use “Replicar Médias”, aqui na Referência, depois do “Realocar”, para levar as médias aos
                   meses — nos Centros de Custo, também as das Remunerações e dos Encargos e Benefícios, direto, sem o Quadro de Lotação (cada grupo
@@ -167,7 +167,8 @@ export function ConfiguracoesContent() {
                   referência substitui a DRE e os indicadores do cenário, que depois se editam na tela Resultados.
                 </li>
                 <li>
-                  Em Cenários e Realizados, escolha em cada referência a Origem (o Resultado Realizado ou outro cenário, sintético ou analítico) e os
+                  Em Cenários e Realizados, escolha em cada referência a Origem (o Resultado Realizado ou outro cenário, sintético ou analítico, com a
+                  versão congelada: a lista traz só os congelados) e os
                   Meses do Cenário que ela preenche (De e Até). O realizado vai Mês a Mês (cada competência fechada do exercício que cai nesses meses, no
                   mês dela) ou pela Média Replicada (a média de um período, em todos esses meses); outro cenário leva a DRE e os indicadores dele, mês a
                   mês, para os mesmos meses. “Incluir Referência” abre a segunda (por exemplo, o realizado de Janeiro a Agosto e outro cenário de
@@ -191,7 +192,8 @@ export function ConfiguracoesContent() {
                 </li>
                 <li>
                   Na aba Comparativo e Reajustes, três quadros, um embaixo do outro: Cenário Comparado, Índices de Comparação e Índices de Reajuste
-                  (cada um com a sua permissão no perfil). Em Cenário Comparado, “Escolher Cenário” abre a lista dos cenários; escolha um (ou
+                  (cada um com a sua permissão no perfil). Em Cenário Comparado, “Escolher Cenário” abre a lista dos cenários com a versão congelada (o
+                  comparado já gravado continua nela mesmo sem estar congelado); escolha um (ou
                   “Nenhum”, que desliga o comparativo) e clique em “Gravar”.
                 </li>
                 <li>
@@ -254,7 +256,8 @@ export function ConfiguracoesContent() {
             <li>Na Referência, os meses fechados do exercício aparecem resumidos (por exemplo, “Fechada: de Janeiro a Agosto.”).</li>
             {analitico ? null : (
               <li>
-              Na aba Comparativo, escolha o cenário com que este se compara e a variação máxima (em %, para mais ou para menos) de cada conta, na
+              Na aba Comparativo, escolha o cenário com que este se compara (“Escolher Cenário” abre a lista dos cenários com a versão congelada; o
+              comparado já gravado continua nela mesmo sem estar congelado) e a variação máxima (em %, para mais ou para menos) de cada conta, na
               estrutura da DRE vigente (totais, atribuições e contas, desde Produção e Serviços (PS), com os volumes; sem os totais que só somam
               outros, como CPV, MB, MC, DFO, EBITDA, EBIT, NOPAT, RF, DF e RL; a seta no rótulo da coluna escolhe até que nível mostrar — em Totais e em Atribuições, Produção e Serviços (PS) aparece
               recolhida, como em Resultados Empresariais —, e as setas das linhas abrem e fecham cada grupo). A variação digitada num total ou numa atribuição vale para todas as contas abaixo dele; com contas de
@@ -279,8 +282,8 @@ export function ConfiguracoesContent() {
         sobre={
           analitico ? (
             <p>
-              Os dados do cenário e a base opcional das premissas dele: o resultado realizado ou outro cenário analítico (os analíticos só importam de
-              analíticos). A DRE do analítico é sempre calculada das premissas, dos centros de custo, dos investimentos e do extra-operacional. Na
+              Os dados do cenário e a base opcional das premissas dele: o resultado realizado ou outro cenário analítico com a versão congelada (os
+              analíticos só importam de analíticos). A DRE do analítico é sempre calculada das premissas, dos centros de custo, dos investimentos e do extra-operacional. Na
               referência realizada, os custos de cada conta vão para as linhas pela Correspondência Tarefa × Linha; o que não tem tarefa vai pelo volume.
               Os custos dos centros de custo vão às unidades da DRE pela Regra de Rateio de cada centro, entre as regras do cenário (a cópia das
               Regras de Rateio dos Cadastros Gerais): as das chaves dividem pelas bases das premissas do cenário ou pelos percentuais fixos.
@@ -288,7 +291,7 @@ export function ConfiguracoesContent() {
           ) : (
             <p>
               Os dados do cenário e a base opcional da DRE dele: um arquivo importado ou até duas referências, em meses distintos, entre o resultado
-              realizado e outros cenários. Sem referência, a DRE se digita inteira na tela Resultados, com os totais calculados pela Estrutura da DRE.
+              realizado e outros cenários com a versão congelada. Sem referência, a DRE se digita inteira na tela Resultados, com os totais calculados pela Estrutura da DRE.
             </p>
           )
         }

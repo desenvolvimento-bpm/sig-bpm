@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,9 @@ import { Quadradinho } from "./GraficoRealizadoOrcado";
  * (pedido do Adão), com o botão nas duas (Resultados e Painel de Bordo), e a mudança numa vale na outra na hora, também em
  * outra janela do navegador (o evento da escolha e o storage do navegador), com os dados recarregados.
  * Desde 31/10/2026 (pedido do Adão), num modal, com dois tipos: a Padrão (esse cenário) e a PROVA (dois ou mais dos cenários
- * marcados, lado a lado, com as cores dos objetos PROVA dos Relatórios Executivos).
+ * marcados, lado a lado, com as cores dos objetos PROVA dos Relatórios Executivos). Desde 08/12/2026 (pedido do Adão), as listas
+ * trazem só os cenários marcados com a versão congelada e os das escolhas guardadas neste navegador (`manter`, que o servidor mantém
+ * nas opções mesmo sem estarem congelados).
  */
 const CHAVE = "sig.comparaCom";
 const CHAVE_DO_TIPO = "sig.comparacao.tipo";
@@ -91,7 +93,15 @@ export function useComparaCom(ano: number | null) {
       window.removeEventListener("storage", aoMudarNoNavegador);
     };
   }, []);
-  const consulta = useQuery({ queryKey: ["relatorios", "comparaveis", ano], queryFn: () => relatoriosService.comparaveis(ano!), enabled: ano !== null });
+  // As escolhas guardadas (a Padrão e as da PROVA) ficam nas opções mesmo com o cenário não congelado (08/12/2026); trocada a escolha,
+  // a lista anterior vale até a nova chegar.
+  const manter = [...new Set([...(escolhida ? [escolhida] : []), ...escolhidasProva])];
+  const consulta = useQuery({
+    queryKey: ["relatorios", "comparaveis", ano, manter.join(",")],
+    queryFn: () => relatoriosService.comparaveis(ano!, manter),
+    enabled: ano !== null,
+    placeholderData: keepPreviousData,
+  });
   const opcoes = consulta.data ?? [];
   // Sem escolha (ou a escolhida sem cenário marcado), a primeira marcação que houver na ORDEM (23/10/2026; antes, o Orçamento
   // mesmo sem cenário: o orçado zero para quem nunca tinha escolhido outra).
@@ -203,7 +213,7 @@ function ComparacaoDialog({ opcoes, inicial, onAplicar, onFechar }: { opcoes: Co
           <DialogTitle>Comparação de Resultados Empresariais</DialogTitle>
           <DialogDescription>
             Com quais cenários marcados (Análises Gerenciais / Cenários Sintéticos) o realizado se compara, em Resultados e no Painel de Bordo (as Variações e os cards
-            dos indicadores). A escolha fica guardada neste navegador.
+            dos indicadores). As listas trazem os cenários com a versão congelada e os já escolhidos neste navegador. A escolha fica guardada neste navegador.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2" role="radiogroup" aria-label="Tipo da comparação">
@@ -221,7 +231,7 @@ function ComparacaoDialog({ opcoes, inicial, onAplicar, onFechar }: { opcoes: Co
             rotulo="PROVA"
             detalhe="Até quatro cenários lado a lado, cada um na cor dele: o atual e o acumulado de cada um, sem as variações; nos cards, uma linha por cenário."
             desabilitada={!podeProva}
-            dica={podeProva ? undefined : "A Comparação PROVA precisa de dois ou mais cenários marcados."}
+            dica={podeProva ? undefined : "A Comparação PROVA precisa de dois ou mais cenários marcados e congelados."}
           />
         </div>
         {tipo === "padrao" ? (

@@ -76,8 +76,10 @@ export const comparativosResultadosController = {
     return responder(response, () => s.listar(usuario(request)));
   },
 
+  // ?comparativo= (08/12/2026, o Editar Comparativo): os cenários já gravados nele ficam nas opções mesmo sem estarem congelados.
   opcoes(request: Request, response: Response) {
-    return responder(response, () => s.opcoes(usuario(request)));
+    const comparativo = idSchema.safeParse(request.query.comparativo);
+    return responder(response, () => s.opcoes(usuario(request), comparativo.success ? comparativo.data : undefined));
   },
 
   criar(request: Request, response: Response) {

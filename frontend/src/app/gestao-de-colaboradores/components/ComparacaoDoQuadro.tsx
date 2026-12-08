@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { Seletor } from "@/app/relatorios/components/SeletorPeriodo";
 
@@ -92,15 +92,24 @@ function guardar(valor: string) {
 /**
  * A Comparação do Quadro de Lotação (09/11/2026, etapa 4): um dos cenários marcados (Forecast, Orçamento, Anterior e
  * Vendido), como a de Resultados Empresariais, ou nenhum. A escolha fica guardada neste navegador e vale no Quadro de
- * Lotação e no Painel de Bordo; de início, a de Resultados (ou a primeira marcação que houver).
+ * Lotação e no Painel de Bordo; de início, a de Resultados (ou a primeira marcação que houver). Desde 08/12/2026 (pedido do
+ * Adão), a lista traz só os cenários marcados com a versão congelada e o da escolha guardada neste navegador (a do Quadro ou, sem
+ * ela, a de Resultados), que o servidor mantém nas opções mesmo sem estar congelado.
  */
 export function useComparacaoDoQuadro() {
   const naTela = typeof window !== "undefined";
   const [escolhida, setEscolhida] = useState<string | null>(() => (naTela ? ler(CHAVE) : null));
-  const opcoes = useQuery({ queryKey: ["quadro", "comparacao", "opcoes"], queryFn: () => quadroService.comparacao(null) });
+  const deResultados = naTela ? ler(CHAVE_DE_RESULTADOS) : null;
+  // A escolha guardada do Quadro (sem ela, a de Resultados, o ponto de partida) fica nas opções mesmo sem estar congelada (08/12/2026).
+  const guardada = escolhida ?? deResultados;
+  const manter = guardada && guardada !== "NENHUMA" ? [guardada as MarcacaoComparavel] : [];
+  const opcoes = useQuery({
+    queryKey: ["quadro", "comparacao", "opcoes", manter.join(",")],
+    queryFn: () => quadroService.comparacao(null, manter),
+    placeholderData: keepPreviousData,
+  });
   const lista = opcoes.data?.opcoes ?? [];
   const tem = (m: string | null) => !!m && lista.some((o) => o.marcacao === m);
-  const deResultados = naTela ? ler(CHAVE_DE_RESULTADOS) : null;
   const marcacao = (escolhida === "NENHUMA" ? null : tem(escolhida) ? escolhida : tem(deResultados) ? deResultados : (lista[0]?.marcacao ?? null)) as MarcacaoComparavel | null;
   const comparado = useQuery({ queryKey: ["quadro", "comparacao", marcacao], queryFn: () => quadroService.comparacao(marcacao), enabled: marcacao !== null });
   return {

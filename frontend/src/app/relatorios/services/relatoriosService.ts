@@ -2,6 +2,7 @@ import type { RedistribuicaoDoMovimento } from "@/components/shared/EtiquetaRedi
 import { api } from "@/lib/api";
 import type { LancamentoDetalhe } from "../../competencias/[anoMes]/dre/services/dreService";
 import type { Natureza } from "../../competencias/[anoMes]/receita-previa/services/receitaPreviaService";
+import type { BasesDosServicos } from "@/lib/custosDeServicosAgrupados";
 
 export type MesRelatorio = { mes: number; rotulo: string; apurado: boolean };
 /** Valor, participação (fração: 0,25 = 25%) e valor unitário (R$/m³); null quando não se aplica ou o mês não foi apurado. */
@@ -65,8 +66,21 @@ export type Resultados = {
   centros?: Array<{ codigoRM: string | null; nome: string }>;
   /** Nas obras: o código (centro 1.98 ou 1.99) e o nome da obra. */
   obra?: { codigo: string; nome: string };
-  /** Na aba Departamentos (23/11/2026): o nome do cenário do orçado, quando ele é sintético (sem centros de custo). */
+  /**
+   * Nas abas Departamentos e Centros de Custo (23/11/2026; 08/12/2026, também na aba Centros de Custo): o nome do cenário do orçado,
+   * quando ele é sintético (sem centros de custo).
+   */
   orcadoSemCentros?: string | null;
+  /** Na aba Linhas (08/12/2026): o nome do cenário do orçado, quando ele é sintético (sem linhas). */
+  orcadoSemLinhas?: string | null;
+  /**
+   * Na Comparação PROVA (08/12/2026), nas abas Departamentos e Centros de Custo e na aba Linhas: os cenários dela sintéticos, sem centros
+   * de custo ou sem linhas, pelo rótulo e o nome ("Orçado (Orçamento Empresarial)"), para o aviso.
+   */
+  provaSemCentros?: string[];
+  provaSemLinhas?: string[];
+  /** As bases do CS agrupado da DRE de um grupo de centros (custosDeServicosAgrupados.ts). */
+  basesDosServicos?: BasesDosServicos | null;
 };
 /** Os grupos dos movimentos sem centro de custo com lançamento no período (14/10/2026), com o total do exercício. */
 export type SemCentrosResultados = { ano: number; ate: number; grupos: Array<{ codigo: string; nome: string; total: string }> };
@@ -363,11 +377,18 @@ export const relatoriosService = {
     (await api.get<{ data: string[] }>("/proxy/relatorios/resultados/pesquisa/fornecedores", { params: periodo(ano, ate) })).data.data,
   resultados: async (ano: number, ate: number | undefined, visao: number, comparaCom?: MarcacaoComparavel, prova?: MarcacaoComparavel[]) =>
     (await api.get<{ data: Resultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao, ...comparado(comparaCom), ...comProva(prova) } })).data.data,
-  /** A aba Departamentos (23/11/2026): a DRE do Consolidado com os departamentos abertos pelos centros de custo, com o orçado da Comparação Padrão. */
-  departamentos: async (ano: number, ate: number | undefined, comparaCom?: MarcacaoComparavel) =>
-    (await api.get<{ data: Resultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: "departamentos", ...comparado(comparaCom) } })).data.data,
-  /** Os cenários marcados do exercício (21/10/2026): as opções do Compara Com. */
-  comparaveis: async (ano: number) => (await api.get<{ data: Comparavel[] }>("/proxy/relatorios/comparaveis", { params: { ano } })).data.data,
+  /**
+   * A aba Departamentos (23/11/2026): a DRE do Consolidado com os departamentos abertos pelos centros de custo, com o orçado da Comparação
+   * Padrão ou (08/12/2026) os cenários da PROVA.
+   */
+  departamentos: async (ano: number, ate: number | undefined, comparaCom?: MarcacaoComparavel, prova?: MarcacaoComparavel[]) =>
+    (await api.get<{ data: Resultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: "departamentos", ...comparado(comparaCom), ...comProva(prova) } })).data.data,
+  /**
+   * Os cenários marcados (21/10/2026): as opções da Comparação. Desde 08/12/2026, só os congelados e os das marcações de `manter` (as
+   * escolhas guardadas no navegador).
+   */
+  comparaveis: async (ano: number, manter: MarcacaoComparavel[] = []) =>
+    (await api.get<{ data: Comparavel[] }>("/proxy/relatorios/comparaveis", { params: { ano, ...(manter.length ? { manter: manter.join(",") } : {}) } })).data.data,
   centros: async (ano: number, ate: number | undefined) =>
     (await api.get<{ data: CentrosResultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: "centros" } })).data.data,
   semCentros: async (ano: number, ate: number | undefined) =>
@@ -380,13 +401,23 @@ export const relatoriosService = {
    */
   linhas: async (ano: number, ate: number | undefined) =>
     (await api.get<{ data: LinhasResultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: "linhas" } })).data.data,
-  linha: async (ano: number, ate: number | undefined, linha: string, rateios: boolean) =>
-    (await api.get<{ data: ResultadosDaLinha }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: rateios ? "rateios_linhas" : "linhas", linha } })).data.data,
+  /** `comparacao` (08/12/2026, a aba Linhas): o cenário da Comparação Padrão ou os da PROVA na linha, como nas visões. */
+  linha: async (ano: number, ate: number | undefined, linha: string, rateios: boolean, comparacao?: { comparaCom: MarcacaoComparavel; prova?: MarcacaoComparavel[] }) =>
+    (
+      await api.get<{ data: ResultadosDaLinha }>("/proxy/relatorios/resultados", {
+        params: { ...periodo(ano, ate), visao: rateios ? "rateios_linhas" : "linhas", linha, ...(comparacao ? { comparar: 1, ...comparado(comparacao.comparaCom), ...comProva(comparacao.prova) } : {}) },
+      })
+    ).data.data,
   /** O extrato de um valor da aba Linhas (02/12/2026): o mês, a linha e o item da DRE (ou o total, pelos itens dele). */
   extratoDaLinha: async (ano: number, mes: number, linha: string, codigo: string) =>
     (await api.get<{ data: ExtratoDaLinha }>("/proxy/relatorios/resultados/linhas/extrato", { params: { ano, mes, linha, codigo } })).data.data,
-  centro: async (ano: number, ate: number | undefined, grupo: string) =>
-    (await api.get<{ data: Resultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: "centros", grupo } })).data.data,
+  /** `comparacao` (08/12/2026, a aba Centros de Custo): o cenário da Comparação Padrão ou os da PROVA no grupo, como nas visões. */
+  centro: async (ano: number, ate: number | undefined, grupo: string, comparacao?: { comparaCom: MarcacaoComparavel; prova?: MarcacaoComparavel[] }) =>
+    (
+      await api.get<{ data: Resultados }>("/proxy/relatorios/resultados", {
+        params: { ...periodo(ano, ate), visao: "centros", grupo, ...(comparacao ? { comparar: 1, ...comparado(comparacao.comparaCom), ...comProva(comparacao.prova) } : {}) },
+      })
+    ).data.data,
   /**
    * Os indicadores (as abas dos tipos do Painel de Bordo, 07/12/2026). `etapa`: o Painel de Bordo do Fechamento Mensal, que vê o mês
    * aberto; sem ela, só as competências fechadas. `tipo`: só os desse tipo (sem ele, os das abas que o usuário lê).

@@ -146,9 +146,16 @@ export const quadroService = {
         };
       }>(`${base}/quadro/competencias/${anoMes}/realizado`, { params: comparacao ? { comparacao } : {} }),
     ),
-  /** A Comparação (09/11/2026): os cenários marcados e, com a marcação, o cenário dela mês a mês. */
-  comparacao: (comparacao: MarcacaoComparavel | null) =>
-    dados(api.get<{ data: { opcoes: OpcaoDaComparacao[]; comparado: CenarioComparado | null } }>(`${base}/comparacao`, { params: comparacao ? { comparacao } : {} })),
+  /**
+   * A Comparação (09/11/2026): os cenários marcados e, com a marcação, o cenário dela mês a mês. Nas opções (08/12/2026), só os
+   * congelados e os das marcações de `manter` (as escolhas guardadas no navegador).
+   */
+  comparacao: (comparacao: MarcacaoComparavel | null, manter: MarcacaoComparavel[] = []) =>
+    dados(
+      api.get<{ data: { opcoes: OpcaoDaComparacao[]; comparado: CenarioComparado | null } }>(`${base}/comparacao`, {
+        params: { ...(comparacao ? { comparacao } : {}), ...(manter.length ? { manter: manter.join(",") } : {}) },
+      }),
+    ),
   /** Sem o ano (12/11/2026), o da competência mais recente; `sentidos`: o comportamento de cada indicador no cadastro. */
   painel: (ano?: number) =>
     dados(

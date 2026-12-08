@@ -1,4 +1,5 @@
 import { getPrismaClient } from "../../config/prisma.js";
+import { departamentoDaLinha, gestaoDoCentro } from "../acesso/recorteDepartamento.js";
 import type { ListarCadastroInput, ListarPrecosInput } from "../../schemas/cadastros/listarCadastroSchema.js";
 
 type Pagina<T> = {
@@ -105,8 +106,8 @@ export const cadastrosService = {
   },
 
   /**
-   * Reclassificações de conta por centro de custo. O centro é guardado pelo
-   * código do RM, sem relação no banco; o nome é buscado à parte para a tela.
+   * As Reclassificações por Conta. Os centros (o original e, desde 08/12/2026, o reclassificado) são guardados pelo código do RM,
+   * sem relação no banco; o nome é buscado à parte para a tela.
    */
   async listarReclassificacoes(input: ListarCadastroInput) {
     const prisma = getPrismaClient();
@@ -116,6 +117,7 @@ export const cadastrosService = {
       ? {
           OR: [
             { codigoCentroCusto: { contains: busca, mode: "insensitive" as const } },
+            { codigoCentroCustoDestino: { contains: busca, mode: "insensitive" as const } },
             { contaOrigem: { reduzido: { contains: busca, mode: "insensitive" as const } } },
             { contaOrigem: { descricao: { contains: busca, mode: "insensitive" as const } } },
             { contaDestino: { reduzido: { contains: busca, mode: "insensitive" as const } } },
@@ -136,6 +138,7 @@ export const cadastrosService = {
         select: {
           id: true,
           codigoCentroCusto: true,
+          codigoCentroCustoDestino: true,
           motivo: true,
           ativo: true,
           contaOrigem: conta,
@@ -146,16 +149,49 @@ export const cadastrosService = {
     ]);
 
     const centros = await prisma.centroCusto.findMany({
-      where: { codigoRM: { in: [...new Set(itens.map((i) => i.codigoCentroCusto))] } },
+      where: { codigoRM: { in: [...new Set(itens.flatMap((i) => [i.codigoCentroCusto, i.codigoCentroCustoDestino]))] } },
       select: { codigoRM: true, nomeRM: true, departamento: true, atribuicao: true },
     });
     const centroPorCodigo = new Map(centros.map((c) => [c.codigoRM, c]));
 
     return {
-      itens: itens.map((i) => ({ ...i, centro: centroPorCodigo.get(i.codigoCentroCusto) ?? null })),
+      itens: itens.map((i) => ({ ...i, centro: centroPorCodigo.get(i.codigoCentroCusto) ?? null, centroDestino: centroPorCodigo.get(i.codigoCentroCustoDestino) ?? null })),
       total,
       pagina: input.pagina,
       porPagina: input.porPagina,
+    };
+  },
+
+  /**
+   * As listas do modal das Reclassificações por Conta (08/12/2026, pedido do Adão), como as do Contestar das Contestações de Gastos: os
+   * centros de custo do cadastro com código (os ativos e os já usados numa reclassificação), com o departamento do recorte (nulo no
+   * centro que não é de um departamento da DRE), a atribuição e o balde; e as contas analíticas, com o departamento do recorte e a linha
+   * da DRE (o grupo e a descrição). A tela filtra a Conta Reclassificada: as ativas com linha na DRE, do departamento do Centro de Custo
+   * Reclassificado ou do Extra-Operacional.
+   */
+  async opcoesDasReclassificacoes() {
+    const prisma = getPrismaClient();
+    const usadas = await prisma.reclassificacaoConta.findMany({ select: { codigoCentroCusto: true, codigoCentroCustoDestino: true } });
+    const codigos = [...new Set(usadas.flatMap((r) => [r.codigoCentroCusto, r.codigoCentroCustoDestino]))];
+    const [centros, contas] = await Promise.all([
+      prisma.centroCusto.findMany({
+        where: { codigoRM: { not: null }, OR: [{ ativo: true }, { codigoRM: { in: codigos } }] },
+        orderBy: { codigoRM: "asc" },
+        select: { id: true, codigoRM: true, nomeRM: true, departamento: true, atribuicao: true, balde: true, ativo: true },
+      }),
+      prisma.contaResultado.findMany({
+        where: { tipoConta: "ANALITICA" },
+        orderBy: { reduzido: "asc" },
+        select: { id: true, reduzido: true, descricao: true, departamento: true, atribuicao: true, balde: true, ativo: true, linhaDRE: { select: { codigo: true, grupo: true, grupoSigla: true, descricao: true } } },
+      }),
+    ]);
+    return {
+      centros: centros.map((c) => ({ ...c, departamentoDoRecorte: gestaoDoCentro(c.departamento) })),
+      contas: contas.map(({ linhaDRE, ...c }) => ({
+        ...c,
+        departamentoDoRecorte: linhaDRE ? departamentoDaLinha(linhaDRE) : null,
+        linha: linhaDRE ? { grupo: linhaDRE.grupo, descricao: linhaDRE.descricao } : null,
+      })),
     };
   },
 

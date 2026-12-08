@@ -50,8 +50,11 @@ export async function colaboradoresPorCentro(cenario: { id: string; tipo: string
 }
 
 export const comparacaoDoQuadroService = {
-  /** Os cenários marcados: as opções da Comparação. */
-  opcoes: () => cenariosMarcados(),
+  /**
+   * Os cenários marcados: as opções da Comparação. Só os congelados (08/12/2026, pedido do Adão) e os das marcações de `manter` (as
+   * escolhas guardadas no navegador), como na Comparação de Resultados Empresariais.
+   */
+  opcoes: (manter: MarcacaoCenario[] = []) => cenariosMarcados(manter),
 
   /** O cenário de uma marcação e os indicadores dele mês a mês (null: nenhum cenário com a marcação). */
   async doCenario(marcacao: MarcacaoCenario) {
