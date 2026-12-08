@@ -6,11 +6,12 @@ import { plural } from "../../utils/plural.js";
 import { ativoDaPlanilha, CAMPOS_DA_MATRIZ, COLUNAS_DOS_CARGOS, hojeNoBrasil, paragrafosComMarcador } from "./camposDosCargos.js";
 import { tipoDoTexto, type TipoDoColaborador } from "./tiposDoColaborador.js";
 import { travaDoLancamentoInicial } from "./travaDoLancamentoInicial.js";
+import { matriculaDoTexto } from "./matricula.js";
 
 /**
  * As importações da tela Cadastros da Gestão de Colaboradores (06/11/2026, pedido do Adão): a planilha de Cargos (07/12/2026:
  * antes, Funções; a coluna Cargo e as da descrição do cargo, opcionais) e a do Lançamento Inicial (Unidade, Tipo, Cargo e Centro de
- * Custo, um colaborador por linha). Os cabeçalhos de antes (Função, Competências) ainda valem. Primeiro a prévia, linha a linha; com uma linha inválida (um tipo, uma função ou um centro de custo
+ * Custo, um colaborador por linha; desde 08/12/2026, também a Matrícula, opcional). Os cabeçalhos de antes (Função, Competências) ainda valem. Primeiro a prévia, linha a linha; com uma linha inválida (um tipo, uma função ou um centro de custo
  * não cadastrado…), a importação é cancelada: nada se grava até a planilha vir certa. Gravar relê o arquivo e confere tudo
  * de novo.
  *
@@ -90,6 +91,8 @@ const COLUNAS: Record<TipoImportacaoColaboradores, Coluna[]> = {
   "lancamento-inicial": [
     { chave: "unidade", rotulo: "Unidade", cabecalhos: ["UNIDADE"], obrigatoria: true },
     { chave: "tipo", rotulo: "Tipo", cabecalhos: ["TIPO"], obrigatoria: true },
+    // A Matrícula depois do Tipo (08/12/2026, pedido do Adão): opcional (a planilha sem ela continua aceita), um número inteiro.
+    opcional("matricula", "Matrícula"),
     COLUNA_CARGO,
     { chave: "centro", rotulo: "Centro de Custo", cabecalhos: ["CENTRO DE CUSTO", "CENTRO"], obrigatoria: true },
     // Sem os valores do colaborador (17/11/2026, pedido do Adão): as colunas de salário e de benefícios da planilha, se houver,
@@ -264,10 +267,16 @@ export type CamposDoColaborador = { unidade: string; tipo: string; funcao: strin
 export type ColaboradorResolvido = { unidadeNegocioId: string; vinculo: TipoDoColaborador; funcaoId: string; centroCustoId: string };
 
 /**
+ * O nome sem o "(inativo)" que o Exportar do Lançamento Inicial põe nos cargos e nos centros inativos (08/12/2026): o cadastro é
+ * achado, e a linha é recusada por estar inativo, não por não estar cadastrado. `chave`: já pela chaveDoNome.
+ */
+const semInativo = (chave: string) => chave.replace(/\s*\(INATIV[OA]\)$/, "");
+
+/**
  * Os cadastros de uma linha como a do Lançamento Inicial pelos textos da planilha (09/11/2026: também a aba Quadro de
  * Lotação dos cenários analíticos): a unidade pelo nome ou pelo código, o tipo (CLT, PJ, Aprendiz ou Estagiário), a função
- * pelo nome (ativa) e o centro de custo pelo código, pelo "código - nome" ou pelo nome (ativo). Devolve os motivos de recusa
- * ou os cadastros.
+ * pelo nome (ativa) e o centro de custo pelo código, pelo "código - nome", pelo "código · nome" (o do Exportar, 08/12/2026) ou
+ * pelo nome (ativo). Devolve os motivos de recusa ou os cadastros.
  */
 /**
  * O resolvedor dos cadastros de uma linha de colaborador (a unidade, o tipo, a função e o centro, pelos nomes). `fonte`
@@ -290,8 +299,8 @@ export async function resolvedorDeColaboradores(
   const porNome = new Map<string, typeof centros>();
   for (const c of centros) porNome.set(chaveDoNome(c.nomeRM), [...(porNome.get(chaveDoNome(c.nomeRM)) ?? []), c]);
   const centroDe = (v: string) => {
-    const chave = chaveDoNome(v);
-    // O código, o "código - nome" ou o nome.
+    // O código, o "código - nome", o "código · nome" (o do Exportar do Lançamento Inicial, 08/12/2026) ou o nome.
+    const chave = semInativo(chaveDoNome(v)).replace(/ · /g, " - ");
     const codigo = chave.split(" - ")[0].trim();
     const pelos = centroPorCodigo.get(chave) ?? centroPorCodigo.get(codigo);
     if (pelos) return pelos;
@@ -305,7 +314,7 @@ export async function resolvedorDeColaboradores(
     else if (!unidade) motivos.push(`A unidade ${valores.unidade} não está cadastrada.`);
     const vinculo = tipoDoTexto(valores.tipo);
     if (!vinculo) motivos.push(valores.tipo ? `O tipo ${valores.tipo} não é CLT, PJ, Aprendiz nem Estagiário.` : "Sem o tipo (CLT, PJ, Aprendiz ou Estagiário).");
-    const funcao = funcaoPorNome.get(chaveDoNome(valores.funcao));
+    const funcao = funcaoPorNome.get(semInativo(chaveDoNome(valores.funcao)));
     if (!valores.funcao) motivos.push("Sem o cargo.");
     else if (!funcao) motivos.push(`O cargo ${valores.funcao} não está cadastrado.`);
     else if (!funcao.ativo) motivos.push(`O cargo ${funcao.nome} está inativo.`);
@@ -319,14 +328,27 @@ export async function resolvedorDeColaboradores(
   };
 }
 
-/** A prévia do Lançamento Inicial: os cadastros de cada linha. */
+/**
+ * A prévia do Lançamento Inicial: os cadastros de cada linha e a Matrícula (08/12/2026: um número inteiro, opcional, que não se
+ * repete na planilha).
+ */
 async function previaLancamentoInicial(db: Db, itens: Array<{ linha: number; valores: Record<string, string> }>) {
   const resolver = await resolvedorDeColaboradores(db);
-  const gravar: Array<ColaboradorResolvido & { linhaArquivo: number }> = [];
+  const gravar: Array<ColaboradorResolvido & { matricula: number | null; linhaArquivo: number }> = [];
+  // A primeira linha de cada matrícula.
+  const linhaDaMatricula = new Map<number, number>();
+  for (const { linha, valores } of itens) {
+    const m = matriculaDoTexto(valores.matricula);
+    if (typeof m === "number" && !linhaDaMatricula.has(m)) linhaDaMatricula.set(m, linha);
+  }
   const linhas: LinhaDaPrevia[] = itens.map(({ linha, valores }) => {
     const r = resolver(valores as CamposDoColaborador);
-    if (!r.cadastros || r.motivos.length) return { linha, valores, situacao: "INVALIDA", motivo: r.motivos.join(" ") };
-    gravar.push({ ...r.cadastros, linhaArquivo: linha });
+    const matricula = matriculaDoTexto(valores.matricula);
+    const motivos = [...r.motivos];
+    if (matricula === undefined) motivos.push(`Matrícula: “${valores.matricula}” não é um número inteiro.`);
+    else if (matricula !== null && linhaDaMatricula.get(matricula) !== linha) motivos.push(`Matrícula repetida na planilha (linha ${linhaDaMatricula.get(matricula)}).`);
+    if (!r.cadastros || motivos.length || matricula === undefined) return { linha, valores, situacao: "INVALIDA", motivo: motivos.join(" ") };
+    gravar.push({ ...r.cadastros, matricula, linhaArquivo: linha });
     return { linha, valores, situacao: "NOVA" };
   });
   return { linhas, gravar };

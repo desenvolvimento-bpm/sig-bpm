@@ -35,6 +35,11 @@ export type Movimentacao = {
   funcao: string;
   motivo: string | null;
   origem: "INICIATIVA_EMPRESA" | "PEDIDO_COLABORADOR" | null;
+  /** A Reposição (08/12/2026): Sim ou Não; null nas registradas antes dela. */
+  reposicao: boolean | null;
+  matricula: number | null;
+  /** A Data de Admissão do desligamento (aaaa-mm-dd). */
+  dataAdmissao: string | null;
   status: StatusMovimentacao;
   geradaPorDesligamento: boolean;
   vagaGerada: boolean;
@@ -61,7 +66,12 @@ export type NovaMovimentacao = {
   funcaoId: string;
   motivo: string | null;
   origem: "INICIATIVA_EMPRESA" | "PEDIDO_COLABORADOR" | null;
-  gerarVaga: boolean;
+  /** A Reposição (08/12/2026): Sim ou Não, obrigatória; null enquanto não escolhida. */
+  reposicao: boolean | null;
+  /** A Matrícula como se digita (só algarismos); vazia: sem ela. */
+  matricula: string;
+  /** A Data de Admissão (aaaa-mm-dd): só no desligamento. */
+  dataAdmissao: string | null;
 };
 
 export type IndicadoresDoMes = { quadroDeLotacao: number; turnover: number | null; contratacoes: number; positivas: number; negativas: number };

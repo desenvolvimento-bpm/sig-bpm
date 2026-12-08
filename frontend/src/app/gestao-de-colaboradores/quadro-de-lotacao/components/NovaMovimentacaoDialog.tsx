@@ -38,9 +38,10 @@ function Campo({ id, rotulo, obrigatorio, children, largo }: { id: string; rotul
 
 /**
  * O modal Nova Movimentação (06/11/2026): o Tipo de Movimentação e a Classificação (13/11/2026, pedido do Adão: o tipo
- * primeiro, e a lista da Classificação só com as do tipo), a data (hoje, por padrão), o centro de custo, o tipo (CLT, PJ,
- * Aprendiz ou Estagiário), a função, o motivo e, num desligamento (contagem Negativa), a Origem e, ao lado dela, a caixa
- * "Gerar Vaga em Aberto", marcada.
+ * primeiro, e a lista da Classificação só com as do tipo); a data (hoje, por padrão) e, ao lado, a Reposição (Sim ou Não, em
+ * qualquer tipo); o centro de custo; o tipo (CLT, PJ, Aprendiz ou Estagiário) e, ao lado, a Matrícula; o cargo; o motivo e, num
+ * desligamento (contagem Negativa), a Origem e, ao lado dela, a Data de Admissão (08/12/2026, pedido do Adão; sem a caixa Gerar
+ * Vaga em Aberto).
  */
 export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; onFechar: () => void }) {
   const queryClient = useQueryClient();
@@ -54,7 +55,9 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
     funcaoId: "",
     motivo: null,
     origem: null,
-    gerarVaga: true,
+    reposicao: null,
+    matricula: "",
+    dataAdmissao: null,
   });
   const muda = (parte: Partial<NovaMovimentacao>) => setV((x) => ({ ...x, ...parte }));
   const o = opcoes.data;
@@ -64,18 +67,14 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
   const classificacoes = (o?.classificacoes ?? []).filter((c) => !!v.tipoMovimentacaoId && c.tipoMovimentacaoId === v.tipoMovimentacaoId);
 
   const registrar = useMutation({
-    mutationFn: () => quadroService.registrar(anoMes, { ...v, origem: desligamento ? v.origem : null, gerarVaga: desligamento && v.gerarVaga }),
+    mutationFn: () => quadroService.registrar(anoMes, { ...v, origem: desligamento ? v.origem : null, dataAdmissao: desligamento ? v.dataAdmissao : null }),
     onSuccess: () => {
-      toast.success(
-        tipo?.aprovacao === "MANUAL"
-          ? "Movimentação registrada como Pendente: aguarda a aprovação na aba Aprovações."
-          : `Movimentação registrada e aprovada${desligamento && v.gerarVaga ? ", com a vaga em aberto" : ""}.`,
-      );
+      toast.success(tipo?.aprovacao === "MANUAL" ? "Movimentação registrada como Pendente: aguarda a aprovação na aba Aprovações." : "Movimentação registrada e aprovada.");
       void queryClient.invalidateQueries({ queryKey: ["quadro"] });
       onFechar();
     },
   });
-  const completo = v.tipoMovimentacaoId && v.data && v.centroCustoId && v.funcaoId && (!desligamento || v.origem);
+  const completo = v.tipoMovimentacaoId && v.data && v.reposicao !== null && v.centroCustoId && v.funcaoId && (!desligamento || (v.origem && v.dataAdmissao));
 
   return (
     <Dialog open onOpenChange={(aberto) => (!aberto ? onFechar() : undefined)}>
@@ -129,13 +128,17 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
             <Campo id="mov-data" rotulo="Data da Movimentação" obrigatorio>
               <Input id="mov-data" type="date" value={v.data} min={`${anoMes}-01`} max={`${anoMes}-31`} onChange={(e) => muda({ data: e.target.value })} className="rounded-sm" />
             </Campo>
-            <Campo id="mov-vinculo" rotulo="Tipo" obrigatorio>
-              <select id="mov-vinculo" value={v.vinculo} onChange={(e) => muda({ vinculo: e.target.value as TipoDoColaborador })} className={classeSelect}>
-                {TIPOS_DO_COLABORADOR.map((t) => (
-                  <option key={t} value={t}>
-                    {ROTULO_DO_TIPO[t]}
-                  </option>
-                ))}
+            {/* A Reposição no lugar em que ficava o Tipo (08/12/2026, pedido do Adão). */}
+            <Campo id="mov-reposicao" rotulo="Reposição" obrigatorio>
+              <select
+                id="mov-reposicao"
+                value={v.reposicao === null ? "" : v.reposicao ? "SIM" : "NAO"}
+                onChange={(e) => muda({ reposicao: e.target.value === "" ? null : e.target.value === "SIM" })}
+                className={classeSelect}
+              >
+                <option value="">Escolha…</option>
+                <option value="SIM">Sim</option>
+                <option value="NAO">Não</option>
               </select>
             </Campo>
             <Campo id="mov-centro" rotulo="Centro de Custo" obrigatorio largo>
@@ -147,6 +150,27 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
                   </option>
                 ))}
               </select>
+            </Campo>
+            {/* O Tipo antes do Cargo e, ao lado, a Matrícula, com meia largura (08/12/2026, pedido do Adão). */}
+            <Campo id="mov-vinculo" rotulo="Tipo" obrigatorio>
+              <select id="mov-vinculo" value={v.vinculo} onChange={(e) => muda({ vinculo: e.target.value as TipoDoColaborador })} className={classeSelect}>
+                {TIPOS_DO_COLABORADOR.map((t) => (
+                  <option key={t} value={t}>
+                    {ROTULO_DO_TIPO[t]}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+            <Campo id="mov-matricula" rotulo="Matrícula">
+              <Input
+                id="mov-matricula"
+                inputMode="numeric"
+                maxLength={10}
+                value={v.matricula}
+                // Só os algarismos: a matrícula é um número inteiro.
+                onChange={(e) => muda({ matricula: e.target.value.replace(/\D/g, "") })}
+                className="rounded-sm"
+              />
             </Campo>
             <Campo id="mov-funcao" rotulo="Cargo" obrigatorio largo>
               <select id="mov-funcao" value={v.funcaoId} onChange={(e) => muda({ funcaoId: e.target.value })} className={classeSelect}>
@@ -184,14 +208,17 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
                     ))}
                   </select>
                 </Campo>
-                {/* Ao lado da Origem, com a explicação na linha de baixo. */}
-                <label className="flex items-start gap-2 self-end text-sm text-gray-900">
-                  <input type="checkbox" checked={v.gerarVaga} onChange={(e) => muda({ gerarVaga: e.target.checked })} className="mt-0.5 size-4 shrink-0 accent-black" />
-                  <span>
-                    Gerar Vaga em Aberto
-                    <span className="block text-xs text-gray-500">Uma Abertura de Vaga com os mesmos dados, já aprovada.</span>
-                  </span>
-                </label>
+                {/* Depois da Origem, a Data de Admissão do colaborador desligado (até a data da movimentação). */}
+                <Campo id="mov-admissao" rotulo="Data de Admissão" obrigatorio>
+                  <Input
+                    id="mov-admissao"
+                    type="date"
+                    value={v.dataAdmissao ?? ""}
+                    max={v.data || undefined}
+                    onChange={(e) => muda({ dataAdmissao: e.target.value || null })}
+                    className="rounded-sm"
+                  />
+                </Campo>
               </>
             ) : null}
           </div>

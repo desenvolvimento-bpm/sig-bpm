@@ -3,11 +3,12 @@ import { describe, it } from "node:test";
 
 import { gerarXlsx, type AbaEscrita } from "../src/lib/xlsxEscrita.js";
 import { CHAVES_DA_MATRIZ } from "../src/services/acesso/telas.js";
-import { chaveDoNome, ImportacaoColaboradoresError, lerCompetencia, lerPlanilha } from "../src/services/colaboradores/importacaoCadastros.js";
+import { chaveDoNome, ImportacaoColaboradoresError, lerCompetencia, lerPlanilha, resolvedorDeColaboradores } from "../src/services/colaboradores/importacaoCadastros.js";
 import { ativoDaPlanilha, CAMPOS_DA_MATRIZ, COLUNAS_DOS_CARGOS, paragrafosComMarcador, textoComMarcadores } from "../src/services/colaboradores/camposDosCargos.js";
 import { abaDosCargos, type CargoExportado, pdfDosCargos, quebrar } from "../src/services/colaboradores/exportacaoCargos.js";
 import { largura } from "../src/lib/pdfEscrita.js";
 import { ROTULO_DO_TIPO, tipoDoTexto } from "../src/services/colaboradores/tiposDoColaborador.js";
+import { matriculaDoTexto } from "../src/services/colaboradores/matricula.js";
 import { calcularQuadros, departamentosDoGrupo, indicadoresDoMes } from "../src/services/colaboradores/quadroService.js";
 import { formulaEfetiva, montarIndicador } from "../src/services/relatorios/catalogoIndicadores.js";
 import { lerItem } from "../src/services/relatorios/formulaIndicador.js";
@@ -100,7 +101,7 @@ describe("Gestão de Colaboradores (06/11/2026)", () => {
     const semCentro = gerarXlsx([aba("QL", [["UNIDADE", "TIPO", "FUNÇÃO"], ["Matriz", "CLT", "Analista"]])]);
     assert.throws(() => lerPlanilha(semCentro, "lancamento-inicial"), (e) => e instanceof ImportacaoColaboradoresError && /CENTRO DE CUSTO/.test(e.message));
     const certo = gerarXlsx([aba("QL", [["Unidade", "Tipo", "Função", "Centro de Custo"], ["Matriz", "Aprendiz", "Jovem Aprendiz", "1.01 - CONTROLADORIA"]])]);
-    assert.deepEqual(lerPlanilha(certo, "lancamento-inicial").itens[0].valores, { unidade: "Matriz", tipo: "Aprendiz", funcao: "Jovem Aprendiz", centro: "1.01 - CONTROLADORIA" });
+    assert.deepEqual(lerPlanilha(certo, "lancamento-inicial").itens[0].valores, { unidade: "Matriz", tipo: "Aprendiz", matricula: "", funcao: "Jovem Aprendiz", centro: "1.01 - CONTROLADORIA" });
     assert.deepEqual(lerCompetencia("2026-11"), { ano: 2026, mes: 11 });
     assert.throws(() => lerCompetencia("2026-13"), ImportacaoColaboradoresError);
     assert.throws(() => lerCompetencia(undefined), ImportacaoColaboradoresError);
@@ -114,7 +115,40 @@ describe("Gestão de Colaboradores (06/11/2026)", () => {
       ]),
     ]);
     const { valores } = lerPlanilha(arquivo, "lancamento-inicial").itens[0];
-    assert.deepEqual(valores, { unidade: "Matriz", tipo: "CLT", funcao: "Soldador", centro: "1.11.00000001" });
+    assert.deepEqual(valores, { unidade: "Matriz", tipo: "CLT", matricula: "", funcao: "Soldador", centro: "1.11.00000001" });
+  });
+
+  it("o Excel do Exportar do Lançamento Inicial volta pelo Importar (08/12/2026): o centro “código · nome” e o “(inativo)”", async () => {
+    const funcoes = [
+      { id: "f1", nome: "Soldador", ativo: true },
+      { id: "f2", nome: "Pintor", ativo: false },
+    ];
+    const db = { colaboradorFuncao: { findMany: async () => funcoes } } as never;
+    const resolver = await resolvedorDeColaboradores(db, {
+      unidades: [{ id: "u1", codigo: 1, nome: "Matriz" }],
+      centros: [
+        { id: "c1", codigoRM: "1.11.00000001", nomeRM: "FORMAS", ativo: true },
+        { id: "c2", codigoRM: "1.11.00000002", nomeRM: "ARMAÇÃO", ativo: false },
+      ],
+    });
+    const linha = (funcao: string, centro: string) => resolver({ unidade: "Matriz", tipo: "CLT", funcao, centro });
+    // Os formatos do centro: o do Exportar, o "código - nome", o código e o nome.
+    for (const centro of ["1.11.00000001 · FORMAS", "1.11.00000001 - FORMAS", "1.11.00000001", "Formas"]) assert.equal(linha("Soldador", centro).cadastros?.centroCustoId, "c1", centro);
+    // O cargo e o centro inativos, como o Exportar os escreve: achados, e recusados por estarem inativos.
+    assert.deepEqual(linha("Pintor (inativo)", "1.11.00000002 · ARMAÇÃO (inativo)").motivos, ["O cargo Pintor está inativo.", "O centro de custo 1.11.00000002 está inativo."]);
+    assert.deepEqual(linha("Soldador (inativo)", "1.11.00000001 · FORMAS").motivos, []);
+  });
+
+  it("a Matrícula do Lançamento Inicial (08/12/2026): a coluna opcional, um número inteiro", () => {
+    const arquivo = gerarXlsx([aba("QL", [["Unidade", "Tipo", "MATRICULA", "Cargo", "Centro de Custo"], ["Matriz", "CLT", 12345, "Soldador", "1.11.00000001"]])]);
+    assert.equal(lerPlanilha(arquivo, "lancamento-inicial").itens[0].valores.matricula, "12345");
+    assert.equal(matriculaDoTexto("12345"), 12345);
+    assert.equal(matriculaDoTexto(" 00042 "), 42);
+    assert.equal(matriculaDoTexto("12345.0"), 12345);
+    assert.equal(matriculaDoTexto(678), 678);
+    assert.equal(matriculaDoTexto(""), null);
+    assert.equal(matriculaDoTexto(null), null);
+    for (const errada of ["12.345", "A123", "-5", "0", "1,5", 1.5, "99999999999"]) assert.equal(matriculaDoTexto(errada), undefined, String(errada));
   });
 
   it("o quadro: o Lançamento Inicial no mês dele, só as aprovadas contam, e o final passa ao mês seguinte", () => {

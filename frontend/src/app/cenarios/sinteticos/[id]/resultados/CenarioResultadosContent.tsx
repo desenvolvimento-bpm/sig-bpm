@@ -443,7 +443,7 @@ export function CenarioResultadosContent() {
                 analítico, o grupo traz também o comparativo, como nas unidades: o total do grupo com os mesmos centros de custo no comparado (pelo
                 Código RM, mesmo com outro nome; o % sobre o Consolidado dele), a Diferença, o Atingimento e a Eficiência. Um comparado sintético não tem centros de custo: no lugar dele, a
                 coluna do comparado (com o rótulo Ritmo Realizado e o exercício da referência, como RITMO REALIZADO/26) traz a Média de Referência de cada conta do grupo (a média do realizado
-                carregada em Configurações / Referência) × 12 — parado sobre o rótulo, a dica diz isso; a da Depreciação do Patrimônio, a Média de Referência da Depreciação Base de Despesas × 12, na participação do grupo —, sem o % (a referência não tem as bases do Consolidado; a Eficiência fica com o traço). Sem a Média de
+                carregada em Configurações / Referência, a de todos os centros do grupo, também os juntados a ele) × 12 — parado sobre o rótulo, a dica diz isso; a da Depreciação do Patrimônio, a Média de Referência da Depreciação Base de Despesas × 12, na participação do grupo —, sem o % (a referência não tem as bases do Consolidado; a Eficiência fica com o traço). Sem a Média de
                 Referência no cenário, a aba fica sem o comparativo, com o aviso.
               </li>
             ) : null}

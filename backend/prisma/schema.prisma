@@ -3872,6 +3872,8 @@ model ColaboradorCargaInicial {
   mes              Int
   unidadeNegocioId String             @map("unidade_negocio_id")
   vinculo          VinculoColaborador
+  /// A matrícula do colaborador (08/12/2026, pedido do Adão): um número inteiro, opcional, sem repetir no Lançamento Inicial.
+  matricula        Int?
   funcaoId         String             @map("funcao_id")
   centroCustoId    String             @map("centro_custo_id")
   /// A linha da planilha importada (nulo nos registros incluídos pela tela). Sem os valores (os salários e os benefícios,
@@ -3962,8 +3964,14 @@ model ColaboradorMovimentacao {
   motivo             String?
   /// Só nos desligamentos (as movimentações de contagem negativa).
   origem             OrigemDesligamento?
+  /// Se a movimentação é uma reposição (08/12/2026, pedido do Adão): Sim ou Não, em qualquer tipo; nulo nas registradas antes.
+  reposicao          Boolean?
+  /// A matrícula do colaborador (08/12/2026): um número inteiro, opcional (a vaga não tem).
+  matricula          Int?
+  /// A data de admissão do colaborador desligado (08/12/2026): só nos desligamentos.
+  dataAdmissao       DateTime?                @map("data_admissao") @db.Date
   status             StatusMovimentacaoQuadro
-  /// A Abertura de Vaga gerada por um desligamento ("Gerar Vaga em Aberto"): o desligamento que a gerou.
+  /// A Abertura de Vaga que um desligamento gerava (a caixa "Gerar Vaga em Aberto", fora do modal desde 08/12/2026): o desligamento.
   geradaPorId        String?                  @map("gerada_por_id")
   registradaPor      String?                  @map("registrada_por")
   registradaPorNome  String?                  @map("registrada_por_nome")

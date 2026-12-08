@@ -2,7 +2,7 @@ import { getPrismaClient } from "../../config/prisma.js";
 import type { MarcacaoCenario, OrigemDesligamento, VinculoColaborador } from "../../generated/prisma/enums.js";
 import { auditar } from "../auditoriaService.js";
 import { plural } from "../../utils/plural.js";
-import { chaveDoNome } from "./importacaoCadastros.js";
+import { matriculaDoTexto } from "./matricula.js";
 import { TIPOS_DO_COLABORADOR } from "./tiposDoColaborador.js";
 import { gruposDoCadastro, type GrupoDoCenario } from "../cenarios/centrosCenario.js";
 import type { Acesso } from "../acesso/acesso.js";
@@ -23,9 +23,9 @@ const doRecorte = (acesso: Acesso | undefined, centro: { id: string; departament
  * - **Competências próprias:** abertas e fechadas aqui, fora do Fechamento Mensal. Só a aberta recebe movimentações (e
  *   aprovações); fechar exige nenhuma pendente.
  * - **Movimentações:** uma por colaborador ou vaga, com a data dentro do mês da competência. A aprovação vem do tipo
- *   (Cadastros › Movimentações): Automática nasce Aprovada; Manual nasce Pendente, até a aba Aprovações aprovar ou reprovar. Um
- *   desligamento (contagem Negativa) pede a Origem e, com "Gerar Vaga em Aberto", cria a Abertura de Vaga com os mesmos
- *   dados (sem a Origem e a Classificação), já aprovada.
+ *   (Cadastros › Movimentações): Automática nasce Aprovada; Manual nasce Pendente, até a aba Aprovações aprovar ou reprovar. Toda
+ *   movimentação diz se é uma Reposição (Sim ou Não) e pode trazer a Matrícula; um desligamento (contagem Negativa) pede também a
+ *   Origem e a Data de Admissão (08/12/2026, pedido do Adão; sem a caixa "Gerar Vaga em Aberto", que criava a Abertura de Vaga).
  * - **O quadro:** o saldo inicial é o Lançamento Inicial, no mês dele, ou o saldo final da competência anterior; o final
  *   soma as movimentações aprovadas de contagem Positiva e subtrai as de Negativa (as Nulas, as vagas, não mudam o quadro).
  *   Por centro de custo e tipo (CLT, PJ, Aprendiz ou Estagiário).
@@ -318,6 +318,9 @@ function apresentar(m: MovimentacaoLida) {
     funcao: m.funcao.nome,
     motivo: m.motivo,
     origem: m.origem,
+    reposicao: m.reposicao,
+    matricula: m.matricula,
+    dataAdmissao: m.dataAdmissao?.toISOString().slice(0, 10) ?? null,
     status: m.status,
     geradaPorDesligamento: !!m.geradaPor,
     vagaGerada: m.vagasGeradas.length > 0,
@@ -338,7 +341,12 @@ export type NovaMovimentacao = {
   funcaoId: string;
   motivo?: string | null;
   origem?: OrigemDesligamento | null;
-  gerarVaga?: boolean;
+  /** A Reposição (08/12/2026): Sim ou Não, em qualquer tipo. */
+  reposicao: boolean;
+  /** A Matrícula (08/12/2026): um número inteiro, opcional (conferida por matriculaDoTexto). */
+  matricula?: number | string | null;
+  /** A Data de Admissão (08/12/2026, aaaa-mm-dd): só no desligamento, obrigatória nele. */
+  dataAdmissao?: string | null;
 };
 
 export const quadroService = {
@@ -461,48 +469,49 @@ export const quadroService = {
     if (!TIPOS_DO_COLABORADOR.includes(v.vinculo)) throw new QuadroError(400, "O tipo é CLT, PJ, Aprendiz ou Estagiário.");
     const desligamento = tipo.contagem === "NEGATIVA";
     if (desligamento && !v.origem) throw new QuadroError(400, "Escolha a origem do desligamento.");
-    // A vaga em aberto: o tipo Abertura de Vaga do cadastro.
-    const tipoVaga =
-      desligamento && v.gerarVaga
-        ? (await db.colaboradorTipoMovimentacao.findMany({ where: { ativo: true } })).find((t) => chaveDoNome(t.nome) === chaveDoNome("Abertura de Vaga"))
-        : null;
-    if (desligamento && v.gerarVaga && !tipoVaga) throw new QuadroError(400, "Para gerar a vaga em aberto, o cadastro precisa da movimentação Abertura de Vaga, ativa.");
+    if (typeof v.reposicao !== "boolean") throw new QuadroError(400, "Escolha se a movimentação é uma reposição (Sim ou Não).");
+    const matricula = matriculaDoTexto(v.matricula);
+    if (matricula === undefined) throw new QuadroError(400, "A matrícula é um número inteiro, sem pontos nem letras.");
+    // A Data de Admissão do desligamento: obrigatória, até a data da movimentação.
+    const dataAdmissao = desligamento && v.dataAdmissao ? new Date(`${v.dataAdmissao}T00:00:00Z`) : null;
+    if (desligamento && (!dataAdmissao || Number.isNaN(dataAdmissao.getTime()))) throw new QuadroError(400, "Informe a data de admissão do colaborador desligado.");
+    if (dataAdmissao && dataAdmissao.getTime() > data.getTime()) throw new QuadroError(400, "A data de admissão não pode ser depois da data da movimentação.");
 
-    const base = {
-      competenciaId: c.id,
-      data,
-      centroCustoId: centro.id,
-      vinculo: v.vinculo,
-      funcaoId: funcao.id,
-      motivo: v.motivo?.trim() || null,
-      registradaPor: quem.id,
-      registradaPorNome: quem.nome,
-    };
-    const criada = await db.$transaction(async (tx) => {
-      const m = await tx.colaboradorMovimentacao.create({
-        data: {
-          ...base,
-          tipoMovimentacaoId: tipo.id,
-          classificacaoId: classificacao?.id ?? null,
-          origem: desligamento ? v.origem : null,
-          status: tipo.aprovacao === "AUTOMATICA" ? "APROVADA" : "PENDENTE",
-          ...(tipo.aprovacao === "AUTOMATICA" ? { decididaEm: new Date(), decididaPorNome: "Automática" } : {}),
-        },
-      });
-      // A vaga do desligamento: aprovada por padrão.
-      if (tipoVaga) {
-        await tx.colaboradorMovimentacao.create({
-          data: { ...base, tipoMovimentacaoId: tipoVaga.id, status: "APROVADA", decididaEm: new Date(), decididaPorNome: "Automática", geradaPorId: m.id },
-        });
-      }
-      return m;
+    const criada = await db.colaboradorMovimentacao.create({
+      data: {
+        competenciaId: c.id,
+        data,
+        centroCustoId: centro.id,
+        vinculo: v.vinculo,
+        funcaoId: funcao.id,
+        motivo: v.motivo?.trim() || null,
+        registradaPor: quem.id,
+        registradaPorNome: quem.nome,
+        tipoMovimentacaoId: tipo.id,
+        classificacaoId: classificacao?.id ?? null,
+        origem: desligamento ? v.origem : null,
+        reposicao: v.reposicao,
+        matricula,
+        dataAdmissao,
+        status: tipo.aprovacao === "AUTOMATICA" ? "APROVADA" : "PENDENTE",
+        ...(tipo.aprovacao === "AUTOMATICA" ? { decididaEm: new Date(), decididaPorNome: "Automática" } : {}),
+      },
     });
     await auditar({
       usuarioId: quem.id,
       acao: "CRIACAO",
       entidade: "colaborador_movimentacao",
       entidadeId: criada.id,
-      depois: { tipo: tipo.nome, data: v.data, centroCustoId: centro.id, vinculo: v.vinculo, status: criada.status, vagaGerada: !!tipoVaga },
+      depois: {
+        tipo: tipo.nome,
+        data: v.data,
+        centroCustoId: centro.id,
+        vinculo: v.vinculo,
+        reposicao: v.reposicao,
+        matricula,
+        dataAdmissao: dataAdmissao ? v.dataAdmissao : null,
+        status: criada.status,
+      },
       metadados: { competencia: mesAno(c.ano, c.mes) },
     });
     return criada;
@@ -513,7 +522,7 @@ export const quadroService = {
     const m = (await db.colaboradorMovimentacao.findUnique({ where: { id }, include: { ...INCLUIR, competencia: true } })) as (MovimentacaoLida & { competencia: { ano: number; mes: number; status: string } }) | null;
     if (!m) throw new QuadroError(404, "Movimentação não encontrada.");
     exigirAberta(m.competencia);
-    // A vaga gerada sai junto com o desligamento (onDelete: Cascade).
+    // A vaga que o desligamento gerou (até 08/12/2026, com a caixa Gerar Vaga em Aberto) sai junto (onDelete: Cascade).
     await db.colaboradorMovimentacao.delete({ where: { id } });
     await auditar({ usuarioId: quem.id, acao: "EXCLUSAO", entidade: "colaborador_movimentacao", entidadeId: id, antes: apresentar(m), metadados: { competencia: mesAno(m.competencia.ano, m.competencia.mes) } });
   },

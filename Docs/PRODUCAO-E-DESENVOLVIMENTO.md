@@ -317,7 +317,8 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | 1.9.0 | 07/12/2026 16:11 | #15 | `b9f95034` | Novidades: versão do SIG, Realizado por Obra › Premissas, Cargos, depreciação nos centros dos analíticos, Centro de Custo dos investimentos |
 | 1.10.0 | 07/12/2026 17:47 | #16 | `51aee93d` | Novidades: aba Linhas dos Resultados dos analíticos (Composição do Valor, comparativo), Departamento em todas as unidades dos investimentos |
 | 1.11.0 | 08/12/2026 15:20 | #17 | `6870d900` | Novidades: Reformulação dos Indicadores (cinco tipos), Comparativos de Resultados, Depreciação em DL, DT e DC, meses no rodapé dos extratos |
-| 1.12.0 | 08/12/2026 | #18 | — | Novidades: Reclassificações em Contábil (Centro de Custo Reclassificado), Configurar dos Comparativos, comparações das abas Departamentos, Centros de Custo e Linhas, só cenários congelados nas listas |
+| 1.12.0 | 08/12/2026 18:11 | #18 | `39dbb84d` | Novidades: Reclassificações em Contábil (Centro de Custo Reclassificado), Configurar dos Comparativos, comparações das abas Departamentos, Centros de Custo e Linhas, só cenários congelados nas listas |
+| 1.13.0 | 08/12/2026 | #19 | — | Novidades: Matrícula e Reposição na Gestão de Colaboradores, Média de Referência que segue os centros de custo nos analíticos |
 
 ## Publicar uma alteração (desde 20/10/2026)
 

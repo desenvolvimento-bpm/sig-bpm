@@ -6,6 +6,7 @@ import { CAMPOS_DA_MATRIZ, GRUPO_DA_MATRIZ, hojeNoBrasil, textoComMarcadores, te
 import type { Campo, DefinicaoCadastro, Opcao, Valores } from "./definicoesCadastros.js";
 import { RegraCadastroError } from "./erroCadastro.js";
 import { departamentoEUnidade } from "../../colaboradores/departamentoEUnidade.js";
+import { matriculaDoTexto } from "../../colaboradores/matricula.js";
 
 /**
  * Os cadastros da Gestão de Colaboradores (06/11/2026, pedido do Adão; a tela Cadastros dos Processos Administrativos), na
@@ -317,13 +318,16 @@ const lancamentoInicial: DefinicaoCadastro = {
   explicacao: "Um colaborador do quadro de lotação do início da competência do Lançamento Inicial. Para trocar a competência, importe a planilha de novo.",
   // Com competências fechadas na Gestão de Colaboradores, o quadro inicial não muda (13/11/2026, pedido do Adão).
   trava: travaDoLancamentoInicial,
-  // A tabela com só as colunas do modal (16/11/2026, pedido do Adão): sem a Competência (no destaque acima da tabela). Sem os
+  // A tabela com só as colunas do modal (16/11/2026, pedido do Adão): sem a Competência (no destaque acima da tabela); com a
+  // Matrícula depois do Tipo (08/12/2026). Sem os
   // valores do colaborador (17/11/2026, pedido do Adão: os salários e os benefícios saíram da tela e da importação; as colunas do
   // banco ficam, sem uso, até a migração que as tira).
   campos: [
     { nome: "competencia", rotulo: "Competência", tipo: "texto", derivado: true, noFormulario: false, naTabela: false, estreita: true },
     { nome: "unidadeNegocioId", rotulo: "Unidade", tipo: "opcao", obrigatorio: true, opcoes: opcoesUnidades },
     { nome: "vinculo", rotulo: "Tipo", tipo: "opcao", obrigatorio: true, opcoes: async () => opcoesDe(ROTULO_VINCULO) },
+    // A Matrícula depois do Tipo (08/12/2026, pedido do Adão): inteira, opcional, sem repetir no Lançamento Inicial.
+    { nome: "matricula", rotulo: "Matrícula", tipo: "inteiro", estreita: true },
     // O Cargo com a largura das duas colunas do modal (16/11/2026, pedido do Adão).
     { nome: "funcaoId", rotulo: "Cargo", tipo: "opcao", obrigatorio: true, larguraInteira: true, opcoes: opcoesFuncoes },
     { nome: "centroCustoId", rotulo: "Centro de Custo", tipo: "opcao", obrigatorio: true, larguraInteira: true, opcoes: opcoesCentros },
@@ -337,7 +341,7 @@ const lancamentoInicial: DefinicaoCadastro = {
       departamentoEUnidade(db),
     ]);
     return itens
-      .filter((i) => contem(busca, i.funcao.nome, i.centroCusto.nomeRM, i.centroCusto.codigoRM, ROTULO_VINCULO[i.vinculo]))
+      .filter((i) => contem(busca, i.funcao.nome, i.centroCusto.nomeRM, i.centroCusto.codigoRM, ROTULO_VINCULO[i.vinculo], i.matricula === null ? null : String(i.matricula)))
       .map(({ funcao: _f, centroCusto, ...i }) => {
         // O departamento (do cadastro Departamentos, pelo grupo da DRE do centro) e a unidade, para os quadros de destaque (18/11/2026).
         const d = du.departamento(centroCusto);
@@ -371,7 +375,13 @@ const lancamentoInicial: DefinicaoCadastro = {
       db.centroCusto.findUnique({ where: { id: centroCustoId }, select: { id: true } }),
     ]);
     if (!u || !f || !c) throw new RegraCadastroError(400, "Unidade, cargo ou centro de custo inexistente.");
-    return { ano: atual.ano, mes: atual.mes, unidadeNegocioId, vinculo, funcaoId, centroCustoId };
+    const matricula = matriculaDoTexto(v.matricula);
+    if (matricula === undefined) throw new RegraCadastroError(400, "A matrícula é um número inteiro, sem pontos nem letras.");
+    if (matricula !== null) {
+      const outro = await db.colaboradorCargaInicial.findFirst({ where: { matricula, ...(id ? { id: { not: id } } : {}) }, select: { id: true } });
+      if (outro) throw new RegraCadastroError(409, `A matrícula ${matricula} já está em outro colaborador do Lançamento Inicial.`);
+    }
+    return { ano: atual.ano, mes: atual.mes, unidadeNegocioId, vinculo, matricula, funcaoId, centroCustoId };
   },
   async gravar(db, d, id) {
     const dados = d as Prisma.ColaboradorCargaInicialUncheckedCreateInput;
