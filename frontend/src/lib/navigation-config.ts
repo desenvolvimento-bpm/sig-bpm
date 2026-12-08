@@ -9,6 +9,7 @@ import {
   CalendarCheck,
   ChartPie,
   ClipboardList,
+  GitCompareArrows,
   GitFork,
   SlidersHorizontal,
   Factory,
@@ -119,6 +120,15 @@ export const navGrupos: NavGrupo[] = [
       },
       // Demonstrativos Financeiros (27/10/2026), em desenvolvimento.
       { title: "Demonstrativos Financeiros", href: "/analises-gerenciais/demonstrativos-financeiros", icon: FileSpreadsheet, emDesenvolvimento: true },
+      // Os Comparativos de Resultados (08/12/2026, pedido do Adão), acima dos Cenários Analíticos: a lista dos comparativos e as telas de
+      // cada um, Resultados e Painel de Bordo, na barra do comparativo (BarraDoComparativo), como as de um cenário.
+      {
+        title: "Comparativos de Resultados",
+        href: "/analises-gerenciais/comparativos-resultados",
+        icon: GitCompareArrows,
+        permission: "comparativos_resultados:ler",
+        recurso: "COMPARATIVOS_RESULTADOS",
+      },
       // Os Cenários Analíticos e Sintéticos (11/11/2026, pedido do Adão; antes, na Criação de Cenários), os analíticos acima.
       { title: "Cenários Analíticos", href: "/cenarios/analiticos", icon: Workflow, permission: "cenarios_analiticos_lista:ler", recurso: "CENARIOS_ANALITICOS" },
       { title: "Cenários Sintéticos", href: "/cenarios/sinteticos", icon: Layers, permission: "cenarios_lista:ler", recurso: "CENARIOS_SINTETICOS" },
@@ -137,6 +147,9 @@ export const navGrupos: NavGrupo[] = [
         recurso: "REALIZADO_POR_OBRA",
         telas: [
           { title: "Resultados", href: "/realizado-por-obra/resultados", icon: ListOrdered, permission: "realizado_obra_resultados:ler" },
+          // O Painel de Bordo (07/12/2026, pedido do Adão: a Reformulação dos Indicadores), depois de Resultados: os indicadores da venda,
+          // em cards, uma aba por tipo.
+          { title: "Painel de Bordo", href: "/realizado-por-obra/painel", icon: LayoutDashboard, permission: "realizado_obra_painel:ler" },
           // As Premissas (07/12/2026, pedido do Adão), depois de Resultados: os Rateios por Linha e os Créditos e Estornos.
           { title: "Premissas", href: "/realizado-por-obra/premissas", icon: SlidersHorizontal, permission: "realizado_obra_premissas:ler" },
         ],
@@ -344,13 +357,17 @@ export const navGrupos: NavGrupo[] = [
           },
           {
             title: "Analítico",
-            href: "/cadastros/estrutura-indicadores",
+            href: "/cadastros/indicadores-resultados",
             icon: Gauge,
             permission: "cadastro_analitico:ler",
-            // O Painel de Bordo antes dos Indicadores (19/10/2026).
+            // Uma aba por tipo de indicador (07/12/2026, pedido do Adão: a Reformulação dos Indicadores), no lugar de Painel de Bordo e
+            // Indicadores.
             abas: [
-              { title: "Painel de Bordo", href: "/cadastros/painel-bordo", icon: Gauge, permission: "cadastro_analitico.painel_bordo:ler" },
-              { title: "Indicadores", href: "/cadastros/estrutura-indicadores", icon: Gauge, permission: "cadastro_analitico.estrutura_indicadores:ler" },
+              { title: "Resultados", href: "/cadastros/indicadores-resultados", icon: Gauge, permission: "cadastro_analitico.resultados:ler" },
+              { title: "Performance", href: "/cadastros/indicadores-performance", icon: Gauge, permission: "cadastro_analitico.performance:ler" },
+              { title: "Eficiência", href: "/cadastros/indicadores-eficiencia", icon: Gauge, permission: "cadastro_analitico.eficiencia:ler" },
+              { title: "Operação", href: "/cadastros/indicadores-operacao", icon: Gauge, permission: "cadastro_analitico.operacao:ler" },
+              { title: "Precificação", href: "/cadastros/indicadores-precificacao", icon: Gauge, permission: "cadastro_analitico.precificacao:ler" },
             ],
           },
         ],
@@ -438,8 +455,9 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   [/^\/cadastros\/linhas(\/|$)/, "cadastro_controladoria.linhas:ler"],
   [/^\/cadastros\/centros-custo(\/|$)/, "cadastro_contabil.centros_custo:ler"],
   [/^\/cadastros\/contas-resultado(\/|$)/, "cadastro_contabil.contas_resultado:ler"],
-  [/^\/cadastros\/estrutura-indicadores(\/|$)/, "cadastro_analitico.estrutura_indicadores:ler"],
-  [/^\/cadastros\/painel-bordo(\/|$)/, "cadastro_analitico.painel_bordo:ler"],
+  // Os Indicadores por tipo (07/12/2026, a Reformulação dos Indicadores); os endereços antigos levam à aba Resultados.
+  [/^\/cadastros\/indicadores-(resultados|performance|eficiencia|operacao|precificacao)(\/|$)/, "cadastro_analitico.$1:ler"],
+  [/^\/cadastros\/(estrutura-indicadores|painel-bordo)(\/|$)/, "cadastro_analitico:ler"],
   [/^\/cadastros\/regras-rateio(\/|$)/, "cadastro_controladoria.regras_rateio:ler"],
   [/^\/cadastros\/redistribuicoes-gastos(\/|$)/, "cadastro_controladoria.redistribuicoes:ler"],
   [/^\/cadastros\/rateios-sem-tarefa(\/|$)/, "cadastro_controladoria.rateios_sem_tarefa:ler"],
@@ -456,6 +474,7 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   [/^\/divergencias(\/|$)/, "divergencia:ler"],
   [/^\/analises-gerenciais\/relatorios-executivos(\/|$)/, "relatorios_executivos:ler"],
   [/^\/analises-gerenciais\/paineis-de-bordo(\/|$)/, "paineis_de_bordo:ler"],
+  [/^\/analises-gerenciais\/comparativos-resultados(\/|$)/, "comparativos_resultados:ler"],
   [/^\/central-de-conectividade\/biblioteca-de-apis(\/|$)/, "biblioteca_apis:ler"],
   [/^\/central-de-conectividade\/acessos(\/|$)/, "conectividade_acessos:ler"],
   [/^\/central-de-conectividade\/externo(\/|$)/, "conectividade_externo:ler"],
@@ -480,6 +499,7 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   // O Realizado por Obra (03/11/2026): a tela Resultados.
   [/^\/realizado-por-obra\/resultados(\/|$)/, "realizado_obra_resultados:ler"],
   [/^\/realizado-por-obra\/premissas(\/|$)/, "realizado_obra_premissas:ler"],
+  [/^\/realizado-por-obra\/painel(\/|$)/, "realizado_obra_painel:ler"],
   [/^\/relatorios\/resultados(\/|$)/, "relatorio_resultados:ler"],
   // A antiga tela Indicadores leva à aba Indicadores do Painel de Bordo (19/10/2026).
   [/^\/relatorios\/indicadores(\/|$)/, "relatorio_painel:ler"],
@@ -504,14 +524,16 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   [/^\/competencias\/[^/]+\/lancamentos-manuais/, "lancamentos_manuais.controladoria:ler"],
   [/^\/competencias\/[^/]+\/lancamentos-contestacoes/, "lancamentos_manuais.contestacoes:ler"],
   [/^\/competencias\/[^/]+\/listas/, "listas_operacionais:ler"],
-  // As abas das telas Totais e Prévias (27/10/2026).
+  // As abas da tela Prévias (27/10/2026). O Painel de Bordo do mês (07/12/2026; antes, a tela Totais): a tela; as abas, nele. Os
+  // endereços antigos dos Rateios, das Linhas e dos Indicadores levam às telas novas (Resultados e Painel de Bordo).
   [/^\/competencias\/[^/]+\/receita-previa/, "previas.receita:ler"],
-  [/^\/competencias\/[^/]+\/rateios/, "totais.rateios:ler"],
+  [/^\/competencias\/[^/]+\/painel/, "totais:ler"],
+  [/^\/competencias\/[^/]+\/rateios/, "dre:ler"],
   [/^\/competencias\/[^/]+\/estoque/, "previas.estoque:ler"],
   [/^\/competencias\/[^/]+\/conferencia-planilha/, "conferencia:ler"],
   [/^\/competencias\/[^/]+\/dre/, "dre:ler"],
-  [/^\/competencias\/[^/]+\/linhas/, "linhas_mes:ler"],
-  [/^\/competencias\/[^/]+\/indicadores/, "totais.indicadores:ler"],
+  [/^\/competencias\/[^/]+\/linhas/, "dre:ler"],
+  [/^\/competencias\/[^/]+\/indicadores/, "totais:ler"],
   [/^\/competencias(\/|$)/, "fechamento:ler"],
 ];
 
@@ -550,7 +572,11 @@ export const pageTitles: Record<string, string> = {
   "/cadastros/precos-contrato": "Preços do Contrato",
   "/cadastros/unidades": "Unidades de Negócio",
   "/cadastros/linhas": "Linhas",
-  "/cadastros/estrutura-indicadores": "Indicadores",
+  "/cadastros/indicadores-resultados": "Indicadores de Resultados",
+  "/cadastros/indicadores-performance": "Indicadores de Performance",
+  "/cadastros/indicadores-eficiencia": "Indicadores de Eficiência",
+  "/cadastros/indicadores-operacao": "Indicadores de Operação",
+  "/cadastros/indicadores-precificacao": "Indicadores de Precificação",
   "/cadastros/regras-rateio": "Regras de Rateio",
   "/cadastros/rateios-sem-tarefa": "Rateios sem Tarefa",
   "/cadastros/redistribuicoes-gastos": "Redistribuições de Gastos",
@@ -598,6 +624,11 @@ export function migalhas(pathname: string, rotuloDaEtapa: (chave: string) => str
   // Um painel de bordo (31/10/2026): "Painéis e Apresentações › Produção da Matriz"; o nome vem do painel (`rotuloDoRelatorio`).
   if (/^\/analises-gerenciais\/paineis-de-bordo\/[^/]+/.test(pathname)) {
     return [{ rotulo: "Painéis e Apresentações", href: "/analises-gerenciais/paineis-de-bordo" }, { rotulo: rotuloDoRelatorio ?? "Painel" }];
+  }
+  // As telas de um comparativo (08/12/2026), como as de um cenário: "Comparativos de Resultados › Painel de Bordo" (o nome fica na barra).
+  const comparativo = pathname.match(/^\/analises-gerenciais\/comparativos-resultados\/[^/]+(?:\/([^/]+))?/);
+  if (comparativo) {
+    return [{ rotulo: "Comparativos de Resultados", href: "/analises-gerenciais/comparativos-resultados" }, { rotulo: comparativo[1] === "painel" ? "Painel de Bordo" : "Resultados" }];
   }
   // Uma competência do Quadro de Lotação (06/11/2026; 12/11/2026, como no Fechamento Mensal: o processo leva à lista das
   // competências): "Gestão de Colaboradores › 11/2026 › Quadro de Lotação › Movimentações".

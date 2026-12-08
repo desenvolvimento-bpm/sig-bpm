@@ -24,7 +24,7 @@ export type TelaDoCatalogo = { codigo: string; nome: string; abas?: AbaDoCatalog
  * (12/11/2026, pedido do Adão): a tela dos cadastros da Gestão de Colaboradores (`colaboradores_cadastros`, antes no processo
  * Gestão de Colaboradores), agora "Gestão de Colaboradores".
  */
-export type ProcessoDoCatalogo = RecursoSistema | "RELATORIOS_EXECUTIVOS" | "PAINEIS_DE_BORDO" | "CADASTROS_AUXILIARES";
+export type ProcessoDoCatalogo = RecursoSistema | "RELATORIOS_EXECUTIVOS" | "PAINEIS_DE_BORDO" | "COMPARATIVOS_RESULTADOS" | "CADASTROS_AUXILIARES";
 export type GrupoDoCatalogo = { recurso: ProcessoDoCatalogo; nome: string; area: string; telas: TelaDoCatalogo[] };
 
 const UNIDADES: AbaDoCatalogo[] = [
@@ -54,13 +54,24 @@ const DA_PLANILHA: AbaDoCatalogo[] = UNIDADES.filter((a) => a.codigo !== "extra_
  * e foi para o Painel de Bordo, depois de Indicadores: os perfis que a liam em Resultados a leem no Painel de Bordo, com a tela
  * Painel de Bordo lida, e a chave dela em Resultados saiu (migração 20261202204500).
  */
-const CUSTOS_OPERACIONAIS: AbaDoCatalogo = { codigo: "custos_operacionais", nome: "Custos Operacionais" };
+// Desde 07/12/2026 (a Reformulação dos Indicadores), os Custos Operacionais são os indicadores do tipo Precificação: a aba saiu dos
+// Painéis de Bordo (migração 20261208090000).
 /** A aba de uma visão da DRE (0 Consolidado, 1 a 7 as unidades). */
 export const ABA_DA_VISAO = ["consolidado", "matriz", "filial", "servicos", "despesas", "rn", "extra_operacional", "leben"] as const;
-const PAINEL: AbaDoCatalogo[] = [
+/**
+ * As abas dos tipos de indicador (07/12/2026, pedido do Adão: a Reformulação dos Indicadores), nos Painéis de Bordo e em Cadastros
+ * Gerais / Analítico: Resultados, Performance, Eficiência, Operação e Precificação. Resultados e Performance são as chaves de antes
+ * (os itens do antigo cadastro do Painel de Bordo).
+ */
+export const TIPOS_DE_INDICADOR: AbaDoCatalogo[] = [
   { codigo: "resultados", nome: "Resultados" },
   { codigo: "performance", nome: "Performance" },
+  { codigo: "eficiencia", nome: "Eficiência" },
+  { codigo: "operacao", nome: "Operação" },
+  { codigo: "precificacao", nome: "Precificação" },
 ];
+/** As abas dos Painéis de Bordo (07/12/2026): Variações e uma por tipo de indicador. */
+const PAINEL: AbaDoCatalogo[] = [{ codigo: "variacoes", nome: "Variações" }, ...TIPOS_DE_INDICADOR];
 
 /** As telas de um cenário (sintético ou analítico), com o prefixo da área do tipo. */
 function telasDoCenario(base: string, analitico: boolean): TelaDoCatalogo[] {
@@ -135,7 +146,9 @@ function telasDoCenario(base: string, analitico: boolean): TelaDoCatalogo[] {
     // A aba Indicadores no Painel de Bordo, depois de Performance (19/10/2026; antes, a tela Indicadores e, por um dia, a
     // aba Metas; a chave continua `metas`): todos os indicadores do cenário. A aba Custos Operacionais (02/12/2026; antes, nos
     // Resultados), depois de Indicadores.
-    { codigo: `${base}_painel`, nome: "Painel de Bordo", abas: [...PAINEL, { codigo: "metas", nome: "Indicadores" }, CUSTOS_OPERACIONAIS] },
+    // Desde 07/12/2026 (a Reformulação dos Indicadores): Variações (nova; de quem lia Resultados) e uma aba por tipo de indicador, no
+    // lugar de Indicadores (metas) e Custos Operacionais (migração 20261208090000).
+    { codigo: `${base}_painel`, nome: "Painel de Bordo", abas: PAINEL },
     {
       codigo: `${base}_reajustes`,
       // Nos analíticos, "Histórico", com a aba "Alterações" (19/10/2026); a chave não muda.
@@ -155,6 +168,15 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
   // desenvolvimento. A área de leitura do grupo continua a mesma nos dois.
   { recurso: "RELATORIOS_EXECUTIVOS", nome: "Relatórios Executivos", area: "analises_gerenciais", telas: [{ codigo: "relatorios_executivos", nome: "Relatórios Executivos" }] },
   { recurso: "PAINEIS_DE_BORDO", nome: "Painéis e Apresentações", area: "analises_gerenciais", telas: [{ codigo: "paineis_de_bordo", nome: "Painéis e Apresentações" }] },
+  // Os Comparativos de Resultados (08/12/2026, pedido do Adão), acima dos Cenários Analíticos: a lista dos comparativos e as telas de cada
+  // um, Resultados e Painel de Bordo (as de Resultados Empresariais com os Valores de Referência e os de Comparação). Ler vê os comparativos (os seus e os públicos);
+  // Editar também cria e altera ou exclui os seus. Os perfis receberam a ação dos Painéis e Apresentações (migração 20261208120000).
+  {
+    recurso: "COMPARATIVOS_RESULTADOS",
+    nome: "Comparativos de Resultados",
+    area: "analises_gerenciais",
+    telas: [{ codigo: "comparativos_resultados", nome: "Comparativos de Resultados" }],
+  },
   { recurso: "CENARIOS_SINTETICOS", nome: "Cenários Sintéticos", area: "cenarios", telas: telasDoCenario("cenarios", false) },
   { recurso: "CENARIOS_ANALITICOS", nome: "Cenários Analíticos", area: "cenarios_analiticos", telas: telasDoCenario("cenarios_analiticos", true) },
   // O Realizado por Obra (03/11/2026, pedido do Adão; antes, o processo Resultados por Obra, em desenvolvimento): os
@@ -169,6 +191,9 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
     area: "realizado_obra",
     telas: [
       { codigo: "realizado_obra_resultados", nome: "Resultados" },
+      // O Painel de Bordo (07/12/2026, pedido do Adão: a Reformulação dos Indicadores), depois de Resultados: os indicadores da obra, em
+      // cards, uma aba por tipo, com a leitura da tela; os perfis que liam os Resultados daqui o herdaram (migração 20261208090000).
+      { codigo: "realizado_obra_painel", nome: "Painel de Bordo", abasPelaTela: true, abas: TIPOS_DE_INDICADOR },
       {
         codigo: "realizado_obra_premissas",
         nome: "Premissas",
@@ -211,7 +236,8 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
       {
         codigo: "relatorio_painel",
         nome: "Painel de Bordo",
-        abas: [...PAINEL, { codigo: "variacoes", nome: "Variações" }, { codigo: "indicadores", nome: "Indicadores" }, CUSTOS_OPERACIONAIS],
+        // Desde 07/12/2026 (a Reformulação dos Indicadores): Variações e uma aba por tipo de indicador, em cards (migração 20261208090000).
+        abas: PAINEL,
       },
     ],
   },
@@ -255,12 +281,11 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
       // Totais e Prévias (27/10/2026, pedido do Adão): telas com abas, no lugar das telas Indicadores, Rateios, Receita e
       // Estoque (as chaves antigas indicadores_mes, rateios, receita e estoque, migradas para as abas).
       {
+        // O Painel de Bordo (07/12/2026, pedido do Adão; antes, Totais; a chave continua), depois de Resultados: Variações e uma aba por
+        // tipo de indicador, em cards. Os Rateios foram para a tela Resultados (dre.rateios) — migração 20261208090000.
         codigo: "totais",
-        nome: "Totais",
-        abas: [
-          { codigo: "indicadores", nome: "Indicadores" },
-          { codigo: "rateios", nome: "Rateios" },
-        ],
+        nome: "Painel de Bordo",
+        abas: PAINEL,
       },
       {
         codigo: "previas",
@@ -276,11 +301,20 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
       {
         codigo: "dre",
         nome: "Resultados",
-        abas: [...UNIDADES, CENTROS, { codigo: "sem_centros", nome: "Sem Centros de Custo" }, OBRAS, { codigo: "impostos", nome: "Impostos" }],
+        // Desde 07/12/2026 (pedido do Adão): a aba Linhas (antes, a etapa Linhas, linhas_mes) depois de Centros de Custo, e a aba Rateios
+        // (antes, na tela Totais) antes de Impostos (migração 20261208090000). Os Sem Centros de Custo ficam no topo da lista da aba
+        // Centros de Custo (a chave sem_centros continua: quem não a tem não os vê).
+        abas: [
+          ...UNIDADES,
+          CENTROS,
+          { codigo: "linhas", nome: "Linhas" },
+          { codigo: "sem_centros", nome: "Sem Centros de Custo" },
+          OBRAS,
+          { codigo: "rateios", nome: "Rateios" },
+          { codigo: "impostos", nome: "Impostos" },
+        ],
       },
-      // A etapa Linhas (26/10/2026): a DRE de cada unidade dividida entre as linhas, gravada na apuração. Editar grava as
-      // linhas de uma competência fechada antes dela.
-      { codigo: "linhas_mes", nome: "Linhas" },
+
       { codigo: "conferencia", nome: "Conferência", abas: DA_PLANILHA },
       { codigo: "divergencia", nome: "Divergências" },
     ],
@@ -410,10 +444,9 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
         codigo: "cadastro_analitico",
         nome: "Analítico",
         abas: [
-          // O cadastro dos itens do Painel de Bordo (17/10/2026); antes dos Indicadores desde 19/10/2026.
-          { codigo: "painel_bordo", nome: "Painel de Bordo" },
-          // "Indicadores" desde 18/10/2026 (antes, Estrutura dos Indicadores); a chave não muda.
-          { codigo: "estrutura_indicadores", nome: "Indicadores" },
+          // Uma aba por tipo de indicador (07/12/2026, pedido do Adão: a Reformulação dos Indicadores), no lugar de Painel de Bordo e
+          // Indicadores (migração 20261208090000).
+          ...TIPOS_DE_INDICADOR,
         ],
       },
     ],

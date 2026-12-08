@@ -20,14 +20,33 @@ import { useEffect } from "react";
 export const EH_DESENVOLVIMENTO = process.env.NODE_ENV === "development";
 export const EH_PRE_CONTESTACOES = process.env.NEXT_PUBLIC_AMBIENTE === "pre-contestacoes";
 export const EH_SERVICOS_AGRUPADOS = process.env.NEXT_PUBLIC_AMBIENTE === "servicos-agrupados";
-export const EH_TESTE = process.env.NEXT_PUBLIC_AMBIENTE === "teste" || EH_PRE_CONTESTACOES || EH_SERVICOS_AGRUPADOS;
+/** A base teste Reformulação dos Indicadores (07/12/2026, porta 3500, `npm run indicadores`). */
+export const EH_INDICADORES = process.env.NEXT_PUBLIC_AMBIENTE === "indicadores";
+export const EH_TESTE = process.env.NEXT_PUBLIC_AMBIENTE === "teste" || EH_PRE_CONTESTACOES || EH_SERVICOS_AGRUPADOS || EH_INDICADORES;
 
 /**
  * A cor da marca, em RGB, para o ícone: o vermelho do desenvolvimento (red-600), o laranja do teste (orange-500), o
- * violeta da Pré-Contestações (violet-600) ou o azul-petróleo da Custos de Serviços Agrupados (teal-600).
+ * violeta da Pré-Contestações (violet-600), o azul-petróleo da Custos de Serviços Agrupados (teal-600) ou o fúcsia da
+ * Reformulação dos Indicadores (fuchsia-600).
  */
-const COR_DO_ICONE: [number, number, number] = EH_PRE_CONTESTACOES ? [124, 58, 237] : EH_SERVICOS_AGRUPADOS ? [13, 148, 136] : EH_TESTE ? [249, 115, 22] : [220, 38, 38];
-const COR_DA_BORDA = EH_PRE_CONTESTACOES ? "border-violet-600" : EH_SERVICOS_AGRUPADOS ? "border-teal-600" : EH_TESTE ? "border-orange-500" : "border-red-600";
+const COR_DO_ICONE: [number, number, number] = EH_PRE_CONTESTACOES
+  ? [124, 58, 237]
+  : EH_SERVICOS_AGRUPADOS
+    ? [13, 148, 136]
+    : EH_INDICADORES
+      ? [192, 38, 211]
+      : EH_TESTE
+        ? [249, 115, 22]
+        : [220, 38, 38];
+const COR_DA_BORDA = EH_PRE_CONTESTACOES
+  ? "border-violet-600"
+  : EH_SERVICOS_AGRUPADOS
+    ? "border-teal-600"
+    : EH_INDICADORES
+      ? "border-fuchsia-600"
+      : EH_TESTE
+        ? "border-orange-500"
+        : "border-red-600";
 
 /** A borda em volta da tela, por cima de tudo e sem pegar os cliques, e o ícone da aba na cor do ambiente. */
 export function BordaDoDesenvolvimento() {
@@ -112,6 +131,16 @@ export function EtiquetaDoDesenvolvimento() {
         className="shrink-0 rounded-sm bg-teal-800 px-2 py-0.5 text-xs font-bold text-white"
       >
         Custos de Serviços Agrupados
+      </span>
+    );
+  }
+  if (EH_INDICADORES) {
+    return (
+      <span
+        title="Base teste Reformulação dos Indicadores (porta 3500): a versão compilada da reformulação, com a cópia da produção de 07/12/2026 13:04"
+        className="shrink-0 rounded-sm bg-fuchsia-800 px-2 py-0.5 text-xs font-bold text-white"
+      >
+        Reformulação dos Indicadores
       </span>
     );
   }

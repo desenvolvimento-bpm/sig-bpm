@@ -16,6 +16,8 @@ node_modules/
 .env.pre-contestacoes
 # A base teste Custos de Serviços Agrupados (01/12/2026), como o teste.
 .env.servicos-agrupados
+# A base teste Reformulação dos Indicadores (07/12/2026), como o teste.
+.env.indicadores
 !.env.example
 
 # Build
@@ -29,6 +31,10 @@ dist-pre-contestacoes/
 # A compilação da base teste Custos de Serviços Agrupados (01/12/2026).
 dist-servicos-agrupados/
 .next-servicos-agrupados/
+# A compilação e os arquivos da base teste Reformulação dos Indicadores (07/12/2026).
+dist-indicadores/
+.next-indicadores/
+uploads-indicadores/
 
 # Debug
 npm-debug.log*

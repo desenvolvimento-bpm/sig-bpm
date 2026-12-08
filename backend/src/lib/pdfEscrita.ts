@@ -39,6 +39,9 @@ const ESPECIAIS: Record<string, { codigo: number; largura: number }> = {
   "’": { codigo: 0x92, largura: 222 },
   "“": { codigo: 0x93, largura: 333 },
   "”": { codigo: 0x94, largura: 333 },
+  // As aspas angulares simples (08/12/2026): o "›" da faixa "Tipo › Departamento" dos indicadores (a Reformulação dos Indicadores) saía "?".
+  "‹": { codigo: 0x8b, largura: 333 },
+  "›": { codigo: 0x9b, largura: 333 },
 };
 
 /** O espaço entre "R$" e o número na moeda formatada (Intl, pt-BR). */

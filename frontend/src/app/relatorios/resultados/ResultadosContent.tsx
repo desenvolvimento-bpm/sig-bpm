@@ -42,6 +42,7 @@ import { useNomesDasUnidades } from "@/hooks/useNomesDasUnidades";
 import { ehAConta } from "@/lib/contasDaDRE";
 import { AGRUPA_CUSTOS_DE_SERVICOS, agrupaNaVisao, agruparResultados, codigosAgrupados, ehServicos } from "@/lib/custosDeServicosAgrupados";
 import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
+import { navegacaoEntre } from "@/components/shared/NavegacaoDosMeses";
 
 /** As visões da DRE, como as abas Resultados (…) da planilha, e os centros de custo. */
 const TODAS_AS_VISOES: Array<{ chave: string; aba: string; nome: string; foraDaTela?: boolean }> = [
@@ -155,6 +156,7 @@ export function TabelaResultados({
   estatico,
   soOMes = false,
   comparados,
+  variacoesComUmComparado = false,
   estiloDoOrcado,
   rotulosDoTotal,
   consultaDaVenda,
@@ -191,7 +193,24 @@ export function TabelaResultados({
    * Os cenários lado a lado no lugar do orçado (31/10/2026: a Tabela PROVA dos Relatórios Executivos), cada um com o
    * rótulo, a dica, o estilo (a classe do rótulo e o fundo de cada linha) e as células dele; sem as colunas da variação.
    */
-  comparados?: Array<{ chave: string; rotulo: string; dica?: string; estilo: EstiloDoComparado; celulas: (l: LinhaResultado) => { mes?: Celula; total: Celula } | null | undefined }>;
+  /**
+   * `rotuloDoMes` e `rotuloDoTotal` (08/12/2026, os Comparativos de Resultados): os rótulos inteiros das colunas do mês e do acumulado (o
+   * exercício de cada comparação é o dela); sem eles, o rótulo com o mês e o exercício da tabela.
+   */
+  comparados?: Array<{
+    chave: string;
+    rotulo: string;
+    dica?: string;
+    estilo: EstiloDoComparado;
+    celulas: (l: LinhaResultado) => { mes?: Celula; total: Celula } | null | undefined;
+    rotuloDoMes?: string;
+    rotuloDoTotal?: string;
+  }>;
+  /**
+   * Com um só dos `comparados`, a Diferença, o Atingimento e a Eficiência depois dele, como na Comparação Padrão (08/12/2026: os
+   * Comparativos de Resultados com uma comparação).
+   */
+  variacoesComUmComparado?: boolean;
   /** O estilo do orçado (31/10/2026: o do cenário, numa Tabela Padrão de um slide com blocos PROVA); sem ele, o preto e o cinza. */
   estiloDoOrcado?: EstiloDoComparado;
   /**
@@ -317,7 +336,7 @@ export function TabelaResultados({
     { chave: "diferenca", rotulo: "DIFERENÇA", largura: 96, celula: diferenca },
     { chave: "atingimento", rotulo: "ATINGIMENTO", largura: 96, celula: atingimento },
     { chave: "eficiencia", rotulo: "EFICIÊNCIA", largura: 84, celula: eficiencia },
-  ].filter((v) => !comparados && (estatico?.colunas?.[v.chave as "diferenca" | "atingimento" | "eficiencia"] ?? true));
+  ].filter((v) => (!comparados || (variacoesComUmComparado && comparados.length === 1)) && (estatico?.colunas?.[v.chave as "diferenca" | "atingimento" | "eficiencia"] ?? true));
   const LARGURAS_DA_VARIACAO = variacoes.map((v) => v.largura);
   const th = "px-1.5 py-2 text-right text-xs font-bold whitespace-nowrap text-gray-900";
   // Os índices dos cenários analíticos (21/11/2026, pedido do Adão): o Índice de Reajuste de cada linha antes de Janeiro e, com um
@@ -327,6 +346,18 @@ export function TabelaResultados({
   const LARGURA_DO_INDICE = 160;
   // A visão dos lançamentos da consulta aberta: a da tabela ou, numa venda, a do mês (nula: o mês sem os lançamentos).
   const visaoDaConsulta = consulta ? (consultaDaVenda ? consultaDaVenda.visao(dados.meses.indexOf(consulta.mes)) : visao) : null;
+  // O valor de um mês abre a consulta da linha (os lançamentos, as listas ou a memória de cálculo): o mês apurado, com valor e, numa
+  // venda, com a visão dos lançamentos dele.
+  const abreNoMes = (l: LinhaResultado, i: number) => {
+    const m = dados.meses[i];
+    const c = l.meses[i];
+    return abre(l) && !!m?.apurado && !!c && c.valor !== null && (!consultaDaVenda || !detalhavel(l) || consultaDaVenda.visao(i) !== null);
+  };
+  // O mês anterior e o seguinte da consulta aberta (08/12/2026, pedido do Adão), entre os que abrem na mesma linha: os botões no centro do
+  // rodapé do extrato.
+  const navegacaoDaConsulta = consulta
+    ? navegacaoEntre(dados.meses, consulta.mes, (i) => abreNoMes(consulta.linha, i), (m) => setConsulta({ linha: consulta.linha, mes: m }))
+    : null;
   // O mês (1 a 12) do exercício ou, no Realizado por Obra, cujos meses passam do exercício, o ano e o mês (AAAAMM).
   const anoMes = (m: MesRelatorio) => (m.mes > 12 ? `${Math.floor(m.mes / 100)}-${String(m.mes % 100).padStart(2, "0")}` : `${dados.ano}-${String(m.mes).padStart(2, "0")}`);
   // Descrição; em cada mês, o valor e o % (e o R$/m³ no de referência); o total com o % e o R$/m³.
@@ -426,7 +457,7 @@ export function TabelaResultados({
                 {i === referencia && unitarioNoMes ? <th className={th}>R$/m³</th> : null}
                 {i === referencia && comOrcadoNoMes
                   ? comparados
-                    ? comparados.map((c) => <Fragment key={c.chave}>{rotulosDoOrcado(`${c.rotulo.toUpperCase()} ${m.rotulo}`, false, c.estilo.rotulo, c.dica, true)}</Fragment>)
+                    ? comparados.map((c) => <Fragment key={c.chave}>{rotulosDoOrcado(c.rotuloDoMes ?? `${c.rotulo.toUpperCase()} ${m.rotulo}`, false, c.estilo.rotulo, c.dica, true)}</Fragment>)
                     : rotulosDoOrcado(`${ROTULO} ${m.rotulo}`, false)
                   : null}
               </Fragment>
@@ -446,7 +477,7 @@ export function TabelaResultados({
             ) : null}
             {comOrcado
               ? comparados
-                ? comparados.map((c) => <Fragment key={c.chave}>{rotulosDoOrcado(`${c.rotulo.toUpperCase()} TOTAL/${ano}`, true, c.estilo.rotulo, c.dica, true)}</Fragment>)
+                ? comparados.map((c) => <Fragment key={c.chave}>{rotulosDoOrcado(c.rotuloDoTotal ?? `${c.rotulo.toUpperCase()} TOTAL/${ano}`, true, c.estilo.rotulo, c.dica, true)}</Fragment>)
                 : rotulosDoOrcado(rotuloDoOrcadoTotal, true)
               : null}
           </tr>
@@ -515,7 +546,7 @@ export function TabelaResultados({
                 {l.meses.map((c, i) => {
                   if (!mostra(i)) return null;
                   const m = dados.meses[i];
-                  const abreMes = clicavel && m.apurado && c.valor !== null && (!consultaDaVenda || !detalhavel(l) || consultaDaVenda.visao(i) !== null);
+                  const abreMes = abreNoMes(l, i);
                   // Na edição, o valor de uma conta abre a edição dele; o marcado (conta e mês) fica contornado.
                   const editaMes = !!edicao && edicao.editavel(l);
                   const marcado = editaMes && edicao!.linhasMarcadas.has(l.codigo) && edicao!.mesesMarcados.has(i);
@@ -566,6 +597,7 @@ export function TabelaResultados({
           visao={visaoDaConsulta}
           rotuloMes={consulta.mes.rotulo}
           nota={consultaDaVenda?.nota(consulta.linha, dados.meses.indexOf(consulta.mes))}
+          navegacao={navegacaoDaConsulta}
           onFechar={() => setConsulta(null)}
         />
       ) : null}
@@ -584,6 +616,7 @@ export function TabelaResultados({
             const v = consulta.linha.meses[dados.meses.indexOf(consulta.mes)]?.valor;
             return v === null || v === undefined ? null : String(v);
           })()}
+          navegacao={navegacaoDaConsulta}
           onFechar={() => setConsulta(null)}
         />
       ) : null}
@@ -714,7 +747,7 @@ export function AvisoSemLinhas({ semLinhas }: { semLinhas: string[] }) {
   return semLinhas.length ? (
     <div className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
       {semLinhas.length === 1 ? "A competência" : "As competências"} {semLinhas.join(", ")} {semLinhas.length === 1 ? "foi fechada" : "foram fechadas"} antes da
-      etapa Linhas e {semLinhas.length === 1 ? "aparece" : "aparecem"} sem valor: grave as linhas em Fechamento Mensal › competência › Linhas.
+      etapa Linhas e {semLinhas.length === 1 ? "aparece" : "aparecem"} sem valor: grave as linhas em Fechamento Mensal › competência › Resultados, aba Linhas.
     </div>
   ) : null;
 }
@@ -740,9 +773,9 @@ function VisaoLinhas({ ano, ate, escolhida, onEscolher }: { ano: number; ate: nu
 
 /**
  * A lista das linhas à esquerda, por unidade, e a DRE da escolhida: a aba Linhas dos Resultados Empresariais, com um mês só (`soOMes`,
- * 27/10/2026) a etapa Linhas do Fechamento Mensal e, com `rateios` (07/12/2026), a aba Rateios por Linha das Premissas do Realizado por
- * Obra (o extrato pelo `buscarExtrato` dela) e, com `aoAbrirValor` (07/12/2026), a aba Linhas dos Resultados dos cenários analíticos (sem
- * lançamentos, os valores abrem a Composição do Valor dela).
+ * sem as colunas do exercício) a aba Linhas da tela Resultados do Fechamento Mensal, com `rateios`, a aba Rateios por Linha das
+ * Premissas do Realizado por Obra (o extrato pelo `buscarExtrato` dela) e, com `aoAbrirValor` (07/12/2026), a aba Linhas dos Resultados
+ * dos cenários analíticos (sem lançamentos, os valores abrem a Composição do Valor dela).
  */
 export function PainelDeLinhas({
   linhas,
@@ -751,9 +784,11 @@ export function PainelDeLinhas({
   linha,
   rateios = false,
   soOMes = false,
+  comRateiosSemTarefa = false,
   buscarExtrato,
   aoAbrirValor,
   doCenario = false,
+  comExtrato = true,
 }: {
   linhas: LinhaDoNegocio[];
   id: string | null;
@@ -761,6 +796,13 @@ export function PainelDeLinhas({
   linha: UseQueryResult<ResultadosDaLinha>;
   rateios?: boolean;
   soOMes?: boolean;
+  /**
+   * O aviso dos Rateios sem Tarefa (o que a linha recebeu por eles) acima da DRE e o destaque deles no extrato: nenhuma tela o pede
+   * (07/12/2026, pedido do Adão: saiu também da aba Linhas do Fechamento Mensal).
+   */
+  comRateiosSemTarefa?: boolean;
+  /** Sem `comExtrato` (08/12/2026: os Comparativos de Resultados, sem os extratos), os valores não abrem nada. */
+  comExtrato?: boolean;
   /** O extrato de um valor (sem ele, o da aba Linhas dos Resultados Empresariais; nos `rateios`, só com ele). */
   buscarExtrato?: (ano: number, mes: number, linha: string, codigo: string) => Promise<ExtratoDaLinha>;
   /** O que o clique num valor abre no lugar do extrato (07/12/2026: a composição dos valores da aba Linhas dos cenários analíticos). */
@@ -772,12 +814,11 @@ export function PainelDeLinhas({
   const escolhidaAgora = linhas.find((l) => l.id === id);
   // O extrato de um valor (02/12/2026, pedido do Adão): o item (ou o total) e o mês clicados.
   const [extrato, setExtrato] = useState<{ linha: LinhaResultado; mes: MesRelatorio } | null>(null);
-  // O destaque dos Rateios sem Tarefa (02/12/2026) só na etapa Linhas do Fechamento Mensal: saiu da aba Linhas dos Resultados Empresariais
-  // em 07/12/2026 (pedido do Adão), com o destaque deles no extrato.
-  const comRateioSemTarefa = soOMes && !rateios;
+  // O aviso e o destaque dos Rateios sem Tarefa, só com `comRateiosSemTarefa`.
+  const comRateioSemTarefa = comRateiosSemTarefa && !rateios;
   const recebido = comRateioSemTarefa && linha.data ? (linha.data.rateioSemTarefa ?? 0) : 0;
   const semExtrato = comRateioSemTarefa && linha.data ? (linha.data.mesesSemExtrato ?? []) : [];
-  const abreExtrato = !rateios || !!buscarExtrato;
+  const abreExtrato = comExtrato && (!rateios || !!buscarExtrato);
   return (
       <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
         <div className="rounded-sm border border-gray-200 bg-white">
@@ -854,6 +895,13 @@ export function PainelDeLinhas({
             destacaSemTarefa={comRateioSemTarefa}
             rateios={rateios}
             buscar={buscarExtrato}
+            // O mês anterior e o seguinte (08/12/2026, pedido do Adão): os meses apurados em que o mesmo valor tem extrato.
+            navegacao={navegacaoEntre(
+              linha.data.meses,
+              extrato.mes,
+              (i) => !!linha.data?.meses[i]?.apurado && extrato.linha.meses[i] !== undefined && extrato.linha.meses[i].valor !== null,
+              (m) => setExtrato({ linha: extrato.linha, mes: m }),
+            )}
             onFechar={() => setExtrato(null)}
           />
         ) : null}
@@ -999,8 +1047,9 @@ export function ResultadosContent() {
               é o da Comparação Padrão (também com a PROVA escolhida): cada grupo do cenário entra no centro com os mesmos centros de custo, pelo
               Código RM, mesmo com outro nome no cenário; um grupo do cenário com centros de mais de um centro daqui fica numa linha própria, com o
               nome dele. No orçado, a depreciação de cada investimento com Centro de Custo (Premissas do cenário, aba Investimentos) entra no grupo
-              dele, e o resto da Depreciação do Patrimônio (a da unidade Despesas, sem centro) entra nos grupos pela participação de cada um na mesma
-              conta do realizado da Referência do cenário. O de um cenário sintético não tem centros, e as linhas dos centros ficam sem ele. As linhas dos centros não abrem os
+              dele, na conta do investimento (em Despesas, a Depreciação do Patrimônio do Departamento dele: Logística, Técnicas, Comerciais ou
+              Administrativas), e o resto da Depreciação do Patrimônio das Despesas Administrativas (a da unidade Despesas, sem centro) entra nos
+              grupos pela participação de cada um na mesma conta do realizado da Referência do cenário. O de um cenário sintético não tem centros, e as linhas dos centros ficam sem ele. As linhas dos centros não abrem os
               lançamentos; as demais, como no Consolidado.
             </li>
             <li>
@@ -1011,7 +1060,10 @@ export function ResultadosContent() {
               da Linha: os movimentos que o formaram, por conta, centro de custo e filial, com o passo de cada um. No extrato, “Balancete” (na coluna Ações) abre os movimentos do
               balancete da conta, no centro de custo e na filial do grupo, como nos extratos das demais abas: com os Itens e o Contestar, pelas regras das
               Contestações de Gastos. O extrato segue o recorte do seu perfil: os itens fora dele não abrem, e os totais mostram só os movimentos que você
-              consulta (um destaque avisa).
+              consulta (um destaque avisa). Nas linhas de Serviços, a Receita Bruta e a Líquida de Serviços (e os totais delas) abrem, na Vedação e nas
+              complementares, a tabela das medições da linha na Receita Prévia (a obra, o tipo de faturamento, o andamento e as receitas bruta e líquida
+              de cada uma) e, na Montagem, o saldo: os lançamentos de serviços de montagem, menos os impostos (na receita líquida), a Vedação e as
+              complementares (cada uma com o valor dela), conferido com o valor da linha, e os lançamentos, cuja conta abre o Balancete.
             </li>
             <li>
               Em Centros de Custo, a lista começa pelos agrupadores sem centro de custo, em maiúsculas e negrito — S/ CENTRO DE CUSTO (MATRIZ), (FILIAL),
@@ -1042,7 +1094,7 @@ export function ResultadosContent() {
               “Comparação”, ao lado do período, abre o modal Comparação de Resultados Empresariais, com os cenários marcados (Forecast, Orçamento,
               Anterior e Vendido, nos Cenários Sintéticos e Analíticos), de qualquer exercício (num cenário de outro exercício, valem os mesmos meses dele): escolha o
               tipo, Padrão ou PROVA, e os cenários, e clique em Aplicar. O botão mostra a escolha: o nome da marcação, na Padrão, ou PROVA, com as cores
-              dos cenários. A escolha fica guardada neste navegador e vale também no Painel de Bordo (os cards e as abas Variações, Indicadores e Custos Operacionais), que tem o mesmo
+              dos cenários. A escolha fica guardada neste navegador e vale também no Painel de Bordo (as Variações e os cards dos indicadores), que tem o mesmo
               botão: mudar numa tela muda a outra, que recarrega sozinha.
             </li>
             <li>
@@ -1061,6 +1113,11 @@ export function ResultadosContent() {
               cenário. Os centros de custo e as linhas não têm orçado.
             </li>
             <li>Clique no valor de um mês, numa linha com lupa, para ver os lançamentos de origem daquele mês (ou, nas linhas de volume, as listas somadas por obra, com o “Exportar” no canto de baixo, à direita: a tabela em Excel, com o total); clicar na descrição abre o mês de referência. Nas linhas de Receita Bruta e Líquida de Frete, de Montagem e Complementar, a parte da receita prévia traz no extrato a tabela dos itens importados na Receita Prévia (os valores e, nos serviços, o andamento de cada medição), com uma aba por origem quando há mais de uma; nas demais receitas (Pré-Fabricado e Devoluções e Inventários), o botão abre a memória de cálculo.</li>
+            <li>
+              No centro do rodapé dos extratos (os lançamentos de origem, as listas por obra e o Extrato da Linha), “&lt; Maio” e “Julho &gt;” abrem o mesmo
+              extrato no mês anterior e no seguinte, pelo nome do mês: só os meses fechados com valor na linha; sem um deles (o primeiro ou o último), o
+              botão não aparece.
+            </li>
             <li>
               No extrato, clique na conta de um lançamento contábil para ver o balancete dela no mês (o modal Balancete): os movimentos do
               balancete importado no fechamento, com a emissão, o cliente ou fornecedor e o histórico de cada um. Abre no centro
@@ -1151,7 +1208,9 @@ export function ResultadosContent() {
             <p>
               O RN traz os lançamentos manuais do rateio RN: as Assessorias e Consultorias das Despesas Administrativas (DA), o imposto de renda e a
               contribuição social (DML) e as receitas e despesas financeiras. A Leben é uma cópia do RN: as mesmas contas, com os lançamentos manuais do
-              rateio LEBEN. Cada unidade mostra as linhas que a Estrutura da DRE dá a ela, com zero nos meses em que a linha não tem valor apurado.
+              rateio LEBEN. Cada unidade mostra as linhas que a Estrutura da DRE dá a ela, e o Consolidado, todas as linhas da estrutura, com
+              zero nos meses em que a linha não tem valor apurado (como a Depreciação das Despesas de Logística, Técnicas e Comerciais nos meses
+              apurados antes dela).
             </p>
             <p>
               Nos centros de custo, cada mês mostra o mesmo recorte da DRE: os custos e despesas de mão de obra, gastos gerais e depreciação. No início

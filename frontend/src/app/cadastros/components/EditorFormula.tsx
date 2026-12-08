@@ -23,11 +23,14 @@ import { useNomesDasUnidades } from "@/hooks/useNomesDasUnidades";
 // O "Comercial e Administrativo" ([IND]) saiu da lista em 06/11/2026 (os indicadores-base ficam sem itens: o valor registrado
 // com o nome deles; os demais usam o Indicador); os itens já gravados continuam aparecendo pelo nome. O Quadro de Lotação e os
 // Movimentos do QL (a Gestão de Colaboradores) entraram logo abaixo do Indicador.
+// Os rótulos da Reformulação dos Indicadores (07/12/2026, pedido do Adão): "Listas Operacionais" (os totalizadores das listas de
+// rateio, as listas das abas Comercial e Administrativo — opções "INDICADOR|nome", que inserem [INDICADOR|nome] — e os totais do
+// Quadro de Lotação) e "Outro Indicador" (os indicadores de todas as abas de Cadastros Gerais / Analítico).
 const TIPOS = [
   { valor: "DRE", rotulo: "Linha da DRE" },
-  { valor: "LISTA", rotulo: "Totalizador das Listas" },
+  { valor: "LISTA", rotulo: "Listas Operacionais" },
   { valor: "META", rotulo: "Meta do Orçamento" },
-  { valor: "INDICADOR", rotulo: "Indicador" },
+  { valor: "INDICADOR", rotulo: "Outro Indicador" },
   { valor: "QL", rotulo: "Quadro de Lotação" },
   { valor: "MQL", rotulo: "Movimentos do QL" },
   // O valor registrado no mês com o nome do indicador (09/11/2026): o item dos indicadores sem processo de coleta ainda.
@@ -115,6 +118,7 @@ export function EditorFormula({
     if (partes[0] === "DRE") return `${rotulos.get(`DRE|${partes[2]}`) ?? partes[2]} (${VISOES.find((v) => v.valor === partes[1])?.rotulo ?? partes[1]})`;
     // O indicador pelo nome (a opção traz o grupo antes: "Produção › …").
     const noAno = partes[2] === "ACUM" ? " (Acumulado no Ano)" : "";
+    // Também os das Listas Operacionais (as listas das abas Comercial e Administrativo), que são indicadores.
     if (partes[0] === "INDICADOR") return `${partes[1]}${noAno}`;
     // O Quadro de Lotação (o total ou um departamento) e os Movimentos do QL (06/11/2026).
     if (partes[0] === "QL") {

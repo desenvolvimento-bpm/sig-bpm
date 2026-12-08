@@ -9,7 +9,7 @@ import { usePermissions } from "@/context/PermissionContext";
 import { TabelaIndicadores, valor, valorCurto } from "@/app/relatorios/indicadores/TabelaIndicadores";
 import { GraficoIndicadorDialog } from "@/app/relatorios/indicadores/GraficoIndicadorDialog";
 import { RotulosDoGrafico, type TipoGrafico } from "@/app/relatorios/components/GraficoRealizadoOrcado";
-import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
+import { mensagemDeErro, TIPOS_DE_INDICADOR } from "@/app/relatorios/services/relatoriosService";
 
 import { EditarIndicadorDialog, type MesEmEdicao } from "../../../components/IndicadoresManuais";
 import { AvisoMarcado, estaTravado } from "../../../components/AvisoMarcado";
@@ -21,10 +21,12 @@ import { useTipoDoCenario } from "../../../components/tipoDoCenario";
  * chave da aba no perfil continua `metas`), o compilado de todos os indicadores. Os Indicadores Manuais ficam na tela
  * Resultados (sintéticos) ou nas Premissas (analíticos).
  */
-const ABAS = [{ chave: "metas", rotulo: "Indicadores" }];
+// Desde 07/12/2026 (a Reformulação dos Indicadores): uma aba por tipo de indicador (Resultados, Performance, Eficiência, Operação e
+// Precificação), cada uma com os indicadores do tipo, no lugar da aba Indicadores (metas).
+const ABAS = TIPOS_DE_INDICADOR.map((t) => ({ chave: t.aba, rotulo: t.nome }));
 const DA_ABA: Record<string, (i: IndicadorDoCenario) => boolean> = {
   manuais: (i) => i.classe === "MANUAL",
-  metas: () => true,
+  ...Object.fromEntries(TIPOS_DE_INDICADOR.map((t) => [t.aba, (i: IndicadorDoCenario) => i.tipo === t.tipo])),
 };
 
 /** As abas dos indicadores que o perfil lê (no Painel de Bordo do cenário). */
@@ -56,7 +58,10 @@ export function IndicadoresDoCenario({ id, aba, tipo, comRotulos }: { id: string
   const [comGrafico, setComGrafico] = useState<IndicadorDoCenario | null>(null);
   const consulta = useQuery({ queryKey: ["cenarios", id, "indicadores"], queryFn: () => cenariosService.indicadores(id) });
   const dados = consulta.data;
-  const daAba = DA_ABA[aba] ? (dados?.indicadores.filter(DA_ABA[aba]) ?? []) : [];
+  // Na ordem dos Painéis de Bordo (07/12/2026): o departamento e a ordem dentro dele (as faixas da tabela são os departamentos).
+  const daAba = DA_ABA[aba]
+    ? (dados?.indicadores.filter(DA_ABA[aba]) ?? []).sort((a, b) => (a.ordemDoDepartamento ?? 0) - (b.ordemDoDepartamento ?? 0) || (a.ordem ?? 0) - (b.ordem ?? 0))
+    : [];
   const manuais = aba === "manuais";
   // Nos Indicadores Manuais que se editam, o clique no valor de um mês abre o modal Editar Valor (16/11/2026), como nas demais
   // tabelas dos cenários; o clique no indicador abre o gráfico.
@@ -64,13 +69,7 @@ export function IndicadoresDoCenario({ id, aba, tipo, comRotulos }: { id: string
 
   return (
     <div className="space-y-6">
-      {aba === "metas" ? (
-        <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-2 text-sm text-gray-600">
-          Os indicadores do cenário: os que saem da DRE (na tela Resultados) e os Indicadores Manuais (
-          {analitico ? "nas Premissas, aba Indicadores Manuais, com a Liberação de Projetos: Matriz e Filial; o Total é a soma delas" : "na tela Resultados, aba Indicadores Manuais"}), com as
-          eficiências calculadas e os importados ({analitico ? "os GME" : "liberação de projetos, GME"}). Não se editam aqui.
-        </p>
-      ) : null}
+
       {manuais && cenario.data && travado && editaAba ? <AvisoMarcado cenario={cenario.data} oQue="os Indicadores Manuais" varios /> : null}
       {manuais && analitico ? (
         <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-2 text-sm text-gray-600">

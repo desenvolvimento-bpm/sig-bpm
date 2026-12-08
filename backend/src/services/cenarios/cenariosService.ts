@@ -12,11 +12,12 @@ import { INDICADORES_DAS_LISTAS } from "../relatorios/catalogoIndicadores.js";
 import { carregarNomesDoSistema, nomesAntigos } from "../relatorios/indicadoresDoSistema.js";
 import { basesDoConsolidado, COD } from "../relatorios/basesResultados.js";
 import { basesDosServicos } from "../relatorios/custosDeServicosAgrupados.js";
-import { codigosDaUnidade, estrutura, montar } from "../relatorios/resultadosService.js";
+import { codigosDaUnidade, codigosDaVisao, estrutura, montar } from "../relatorios/resultadosService.js";
 import { montarDepartamentos } from "../relatorios/departamentosDaDRE.js";
 import { estrutura as estruturaDRE } from "../dre/dreService.js";
 import { contasDaUnidade, ErroEdicao, gravarValores, linhasDaUnidade, linhasDoConsolidado, recalcular, UNIDADES, type Alteracao } from "./edicaoCenario.js";
-import { indicadoresService } from "../relatorios/indicadoresService.js";
+import { indicadoresService, posicaoDosIndicadores } from "../relatorios/indicadoresService.js";
+import type { TipoDeIndicador } from "../relatorios/tiposDeIndicador.js";
 import { calcularCenario, rotuloDaComparacao, rotuloDoComparado, type CalculoDoCenario } from "./indicadoresDoCenario.js";
 import { montarCustosOperacionais, rotuloDaMedia, serieDoCenario } from "../relatorios/custosOperacionais.js";
 import {
@@ -49,9 +50,7 @@ import {
 import { abaConsolidado, type OrigensDasContas } from "./consolidadoDosCentros.js";
 import { gerarXlsx, nomesDasAbas, type AbaEscrita } from "../../lib/xlsxEscrita.js";
 import { limparNome, nomeDoDepartamento, TIPO_ZIP, zipDeArquivos } from "../../lib/arquivosExportados.js";
-import { montarPainel } from "../relatorios/painelService.js";
 import { type Valor } from "../relatorios/painelDeBordo.js";
-import { quadrosDoPainel } from "../relatorios/cadastroPainel.js";
 import { limiteDaLinha, linhasDasVisoes, mesesAcima, totaisDaDRE } from "./comparativoCenario.js";
 import { ABAS_DRE, ABAS_METAS, acharAba, lerAbaDRE, lerAbaMetas, MESES, separarDespesasEExtra, type AbaDRELida, type AbaMetasLida } from "./leituraCenario.js";
 import {
@@ -125,8 +124,10 @@ import {
 } from "./recorteCenario.js";
 import { dadosDasVerificacoes, responsavelDa, ROTULO_DA_ABA, textoDosMeses, TITULO_DA_VERIFICACAO, verificar, type Verificacao } from "./verificacoesCenario.js";
 import {
+  CONTAS_DA_DEPRECIACAO,
   CONTAS_DEPRECIACAO,
   contaDeDepreciacao,
+  contaDoInvestimento,
   contasExtra,
   depreciacaoMensal,
   depreciacaoNosMeses,
@@ -289,9 +290,9 @@ const compartilhamentosDe = (c: { compartilhamentos?: unknown }): Compartilhamen
   Array.isArray(c.compartilhamentos) ? (c.compartilhamentos as Compartilhamento[]).filter((x) => x && typeof x.usuarioId === "string") : [];
 /**
  * Quem vê o cenário: todos, no público; no particular, quem o criou, o Administrador e (21/11/2026) os usuários convidados no
- * Compartilhar — que usam as telas pelo seu perfil (o só de leitura só lê).
+ * Compartilhar — que usam as telas pelo seu perfil (o só de leitura só lê). Também os Comparativos de Resultados (08/12/2026) a usam.
  */
-const alcanca = (c: { visualizacao: VisualizacaoCenario; criadoPorId: string | null; compartilhamentos?: unknown }, u: Usuario) =>
+export const alcanca = (c: { visualizacao: VisualizacaoCenario; criadoPorId: string | null; compartilhamentos?: unknown }, u: Usuario) =>
   c.visualizacao === "PUBLICA" || !!u.admin || (!!c.criadoPorId && c.criadoPorId === u.id) || (!!u.id && compartilhamentosDe(c).some((x) => x.usuarioId === u.id));
 /** Quem muda a visualização e a Edição das Configurações de um cenário: quem o criou e o Administrador. */
 const mudaVisualizacao = (c: { criadoPorId: string | null }, u: Usuario) => !!u.admin || (!!c.criadoPorId && c.criadoPorId === u.id);
@@ -433,7 +434,7 @@ async function conteudo(ids: string[]) {
  * A DRE de um cenário numa visão, mês a mês: os valores da visão e as bases (as do Consolidado em Despesas, no Extra-Operacional e no
  * RN, cuja tabela abre com a ROL do Consolidado, como em Resultados Empresariais) e os meses com valor.
  */
-async function dreDoCenario(cenarioId: string, visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7) {
+export async function dreDoCenario(cenarioId: string, visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7) {
   const visoes = basesDoConsolidado(visao) ? [visao, 0] : [visao];
   const rs = await getPrismaClient().cenarioResultado.findMany({ where: { cenarioId, visao: { in: visoes } }, select: { visao: true, mes: true, valor: true, linhaDRE: { select: { codigo: true } } } });
   const mapas = (v: number) => {
@@ -608,7 +609,7 @@ const comparadoDaResposta = (c: { nome: string; ano: number; marcacao: MarcacaoC
  * o total de cada grupo da DRE, que somam as contas; e o Consolidado do cenário (as bases do % e do R$/m³). Com mais de um grupo
  * (24/11/2026: os grupos do comparado ligados a um grupo do cenário pelo Código RM, ligacaoDosGrupos.ts), a soma deles.
  */
-async function dreDoGrupo(cenarioId: string, grupo: string | string[]) {
+export async function dreDoGrupo(cenarioId: string, grupo: string | string[]) {
   const nomes = typeof grupo === "string" ? [grupo] : grupo;
   const prisma = getPrismaClient();
   const [linhas, gravados, consolidado, c, grupos] = await Promise.all([
@@ -706,11 +707,13 @@ const TOTAL_ZERO: CelulaTotal = { valor: 0, pct: null, unitario: null };
 
 /**
  * Os totais do exercício do cenário comparado numa visão, por linha (13/10/2026): o valor, o % e o R$/m³ do total,
- * como a coluna do total da tabela dele. Vão no lugar do orçado dos Resultados Empresariais (só o total, sem o mês).
+ * como a coluna do total da tabela dele. Vão no lugar do orçado dos Resultados Empresariais (só o total, sem o mês). O sintético
+ * com as linhas da visão (08/12/2026), como a tela Resultados dele: as incluídas na estrutura depois dele, com zero.
  */
-async function totaisDoComparado(comparadoId: string, visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7, linhas: Awaited<ReturnType<typeof estrutura>>) {
-  const d = await dreDoCenario(comparadoId, visao);
-  return new Map(montar(linhas, visao, d.comValor, d.valores, d.consolidado, ACESSO_TOTAL).map((l) => [l.codigo, l.total as CelulaTotal]));
+async function totaisDoComparado(comparado: { id: string; tipo: string }, visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7, linhas: Awaited<ReturnType<typeof estrutura>>) {
+  const d = await dreDoCenario(comparado.id, visao);
+  const daVisao = comparado.tipo !== "ANALITICO" && d.comValor.some(Boolean) ? new Set(await codigosDaVisao(visao)) : undefined;
+  return new Map(montar(linhas, visao, d.comValor, d.valores, d.consolidado, ACESSO_TOTAL, daVisao).map((l) => [l.codigo, l.total as CelulaTotal]));
 }
 /** A linha com o total do comparado (no campo do orçado, só o total). */
 const comTotalComparado = <L extends { codigo: string; tipo: string }>(l: L, totais: Map<string, CelulaTotal> | null) =>
@@ -1978,12 +1981,20 @@ export const cenariosService = {
     const c = await obterOuFalhar(id, usuario);
     const [linhas, d, comparado] = await Promise.all([estrutura(), dreDoCenario(id, visao), comparadoDe(c)]);
     // Com um cenário comparado (13/10/2026), cada linha traz o total dele; entram também as linhas que só ele tem.
-    const totais = comparado ? await totaisDoComparado(comparado.id, visao, linhas) : null;
+    const totais = comparado ? await totaisDoComparado(comparado, visao, linhas) : null;
     // No RN dos analíticos (26/11/2026, pedido do Adão), as linhas que a Estrutura da DRE dá ao RN — as contas da tabela RN da aba
     // Extra-Operacional das Premissas —, com zero nos meses sem valor, como em Resultados Empresariais: a DRE calculada só grava as
     // contas com valor, e as Assessorias e Consultorias da DA sem valor não apareciam.
     // Também no Extra-Operacional (27/11/2026, o teste da separação): as contas dele vêm da mesma aba das Premissas.
-    const doRN = c.tipo === "ANALITICO" && (visao === 5 || visao === 6 || visao === 7) && d.comValor.some(Boolean) ? await codigosDaUnidade(visao) : [];
+    // Nos sintéticos (08/12/2026, pedido do Adão: as Depreciações de DL, DT e DC em todas as telas com DRE), as linhas da visão, como em
+    // Resultados Empresariais: o cenário guarda todas as linhas, zeradas também, e as incluídas na estrutura depois dele entram com zero.
+    const doRN = !d.comValor.some(Boolean)
+      ? []
+      : c.tipo === "ANALITICO"
+        ? visao === 5 || visao === 6 || visao === 7
+          ? await codigosDaUnidade(visao)
+          : []
+        : await codigosDaVisao(visao);
     const outras = new Set([...(totais?.keys() ?? []), ...doRN]);
     return {
       ano: c.ano,
@@ -1998,51 +2009,15 @@ export const cenariosService = {
     };
   },
 
-  /**
-   * O Painel de Bordo do cenário (13/10/2026), como o de Resultados Empresariais: os mesmos quadros (Resultados e
-   * Performance), com o cenário no lugar do realizado e o cenário comparado (o comparativo) no lugar do orçado — sem
-   * comparado, essa parte fica vazia. O mês de referência é `ate` (dezembro, sem ele); o acumulado vai de janeiro a ele.
-   */
-  async painel(id: string, ate: number, usuario: Usuario = SISTEMA) {
-    const c = await obterOuFalhar(id, usuario);
-    const comparado = await comparadoDe(c);
-    const [doCenario, doComparado] = await Promise.all([calcularCenario(id), comparado ? calcularCenario(comparado.id) : null]);
-    const valores = (k: CalculoDoCenario | null) => {
-      const porNome = new Map((k?.indicadores ?? []).map((i) => [i.indicador.nome, i]));
-      const doMes = (mes: number): Valor => (n) => porNome.get(n)?.partes[mes - 1]?.valor ?? null;
-      const acumulado: Valor = (n) => {
-        const i = porNome.get(n);
-        return k && i ? k.acumulado(i, ate) : null;
-      };
-      return { doMes, acumulado };
-    };
-    const cen = valores(doCenario);
-    const comp = valores(doComparado);
-    const periodos = { mes: [cen.doMes(ate), comp.doMes(ate)] as [Valor, Valor], acumulado: [cen.acumulado, comp.acumulado] as [Valor, Valor] };
-    const quadros = await quadrosDoPainel();
-    const serie = Array.from({ length: ate }, (_, k) => ({ rotulo: MESES[k], realizado: cen.doMes(k + 1), orcado: comp.doMes(k + 1) }));
-    // A unidade de cada indicador (02/12/2026: os termos da Metodologia, no modal do card).
-    const unidades = new Map([...(doComparado?.indicadores ?? []), ...doCenario.indicadores].map((i) => [i.indicador.nome, i.indicador.unidade]));
-    const unidadeDe = (n: string) => unidades.get(n) ?? null;
-    return {
-      ano: c.ano,
-      ate,
-      rotuloMes: `${MESES[ate - 1]}/${c.ano}`,
-      rotuloAcumulado: `ACUMULADO/${c.ano}`,
-      mesApurado: true,
-      cenarioOrcado: comparado?.nome ?? null,
-      mesesSemMeta: [],
-      comparado: comparadoDaResposta(comparado),
-      abas: [
-        // Os itens do cadastro do Painel de Bordo (17/10/2026).
-        { chave: "resultados", titulo: "Resultados", quadros: montarPainel(quadros.resultados, periodos, serie, [], unidadeDe) },
-        { chave: "performance", titulo: "Performance", quadros: montarPainel(quadros.performance, periodos, serie, [], unidadeDe) },
-      ],
-    };
-  },
+  // O Painel de Bordo do cenário (13/10/2026: os cards do antigo cadastro do Painel de Bordo) saiu em 07/12/2026 (a Reformulação
+  // dos Indicadores): as abas dos tipos leem os indicadores (abaixo), com o tipo.
 
   /** Os indicadores do cenário, mês a mês e acumulados, com a classe de cada um (as abas da tela). */
-  async indicadores(id: string, usuario: Usuario = SISTEMA, recortar = false) {
+  /**
+   * `ate` (07/12/2026, os cards do Painel de Bordo do cenário): o Período, o mês de referência (1 a 12; sem ele, dezembro) — o acumulado
+   * do cenário, do comparado e do Percentual sob o Valor vai de janeiro até ele.
+   */
+  async indicadores(id: string, usuario: Usuario = SISTEMA, recortar = false, tipos?: TipoDeIndicador[], ate = 12) {
     const c = await obterOuFalhar(id, usuario);
     // `recortar` (12/11/2026): a aba Indicadores Manuais das Premissas, com o Acesso às Informações Por Recorte, só com os
     // indicadores manuais dos grupos dos departamentos do recorte (o Painel de Bordo mostra todos).
@@ -2061,17 +2036,23 @@ export const cenariosService = {
     const comparados = new Map((doComparado?.indicadores ?? []).map((i) => [i.indicador.nome, i]));
     const acumuladoComparado = (nome: string) => {
       const i = comparados.get(nome);
-      return doComparado && i ? doComparado.acumulado(i, 12) : null;
+      return doComparado && i ? doComparado.acumulado(i, ate) : null;
     };
+    // A posição de cada indicador (07/12/2026, a Reformulação dos Indicadores): o tipo (as abas do Painel de Bordo) e o departamento.
+    const posicao = await posicaoDosIndicadores();
     return {
       ano: c.ano,
-      ate: 12,
+      ate,
       comparado: comparadoDaResposta(comparado),
       meses: Array.from({ length: 12 }, (_, k) => ({ mes: k + 1, rotulo: rotuloMes(c.ano, k + 1), apurado: true })),
       indicadores: calculo.indicadores
         .filter((i) => !recorte || i.classe !== "MANUAL" || veDepartamentos(recorte, departamentosDoGrupoDoIndicador(i.indicador.grupo)))
+        .filter((i) => !tipos || tipos.includes(i.indicador.tipo as TipoDeIndicador))
         .map((i) => ({
+        id: i.indicador.id ?? null,
         grupo: i.indicador.grupo,
+        tipo: i.indicador.tipo ?? null,
+        ...posicao(i.indicador),
         numero: i.indicador.numero,
         nome: i.indicador.nome,
         sentido: i.indicador.sentido,
@@ -2080,7 +2061,11 @@ export const cenariosService = {
         acumulado: i.indicador.acumulado,
         classe: i.classe,
         meses: i.partes.map((p) => p?.valor ?? null),
-        total: calculo.acumulado(i, 12),
+        total: calculo.acumulado(i, ate),
+        // O Percentual sob o Valor (07/12/2026): o do cenário em cada mês e no acumulado até o Período.
+        percentual: i.indicador.percentual
+          ? { casas: i.indicador.percentual.casas, meses: i.partes.map((p) => p?.pct?.valor ?? null), total: i.indicador.percentual.acumular(i.partes.slice(0, ate)) }
+          : null,
         digitados: i.digitados,
         // A Liberação de Projetos digitada (Matriz e Filial) recalcula a DRE do analítico (25/11/2026: pelo ID, e não pelo nome).
         recalculaDRE: LIBERACOES_DIGITADAS.has(i.indicador.nome),
@@ -2101,7 +2086,7 @@ export const cenariosService = {
     const c = await obterOuFalhar(id, usuario);
     exigirSintetico(c, "a DRE é calculada a partir das premissas e não se edita");
     const [linhas, est, d, comparado] = await Promise.all([estrutura(), estruturaDRE(), dreDoCenario(id, visao), comparadoDe(c)]);
-    const totais = comparado ? await totaisDoComparado(comparado.id, visao, linhas) : null;
+    const totais = comparado ? await totaisDoComparado(comparado, visao, linhas) : null;
     const todas = visao === 0 ? linhasDoConsolidado(est) : linhasDaUnidade(est, visao);
     const meses = Array.from({ length: 12 }, () => true);
     return {
@@ -2669,7 +2654,7 @@ export const cenariosService = {
     // Com o Acesso às Informações Por Recorte (12/11/2026), só as alterações do recorte (as do cenário inteiro, todos).
     const recorte = recorteDoCenario(c, usuario);
     const grupos = recorte ? new Map((await gruposDoCenario(id)).map((g) => [g.grupo, g])) : new Map();
-    const unidadeDaConta = (conta: string) => CONTAS_DEPRECIACAO.find((d) => d.conta === conta)?.unidade ?? null;
+    const unidadeDaConta = (conta: string) => CONTAS_DA_DEPRECIACAO.find((d) => d.conta === conta)?.unidade ?? null;
     // As alterações da lista dos investimentos (19/11/2026), todos as veem, como veem a lista inteira.
     const rs = recorte ? todas.filter((x) => veAlteracao(recorte, x, grupos, unidadeDaConta)) : todas;
     const porCodigo = new Map(est.map((l) => [l.codigo, l]));
@@ -2987,13 +2972,16 @@ export const cenariosService = {
   /**
    * A DRE de uma linha mês a mês no exercício do cenário, da receita à Margem de Contribuição (linhasDoCenario.ts: a DRE gravada de cada
    * unidade dividida entre as linhas pelos critérios da aba Linhas dos Resultados Empresariais, com as premissas e as regras do cenário).
+   * `opcoes` (08/12/2026, os Comparativos de Resultados): `semComparado`, sem o cenário comparado do cenário; `ate`, só os meses de
+   * janeiro até ele (o total soma esses meses).
    */
-  async linhaDosResultados(id: string, linhaId: string, unidades: number[], usuario: Usuario = SISTEMA) {
+  async linhaDosResultados(id: string, linhaId: string, unidades: number[], usuario: Usuario = SISTEMA, opcoes: { semComparado?: boolean; ate?: number } = {}) {
     const c = await obterOuFalhar(id, usuario);
     exigirAnalitico(c);
     const doCadastro = (await linhasDoNegocio()).find((l) => l.id === linhaId && unidades.includes(l.unidade));
     if (!doCadastro) throw new CenarioError(404, "A linha não existe ou não é de uma unidade que o seu perfil lê.");
-    const comparado = await comparadoDe(c);
+    const ate = opcoes.ate && opcoes.ate >= 1 && opcoes.ate <= 12 ? opcoes.ate : 12;
+    const comparado = opcoes.semComparado ? null : await comparadoDe(c);
     // O comparativo (07/12/2026, pedido do Adão) só com um comparado analítico: as linhas dele pelos mesmos critérios; o sintético não tem linhas.
     const analitico = comparado?.tipo === "ANALITICO";
     const [est, divisao, doComparado] = await Promise.all([estruturaDaDRE(), linhasDoCenario(id), analitico ? linhasDoCenario(comparado.id) : null]);
@@ -3008,7 +2996,7 @@ export const cenariosService = {
       // Os meses com a DRE (os da unidade com algum valor), como as abas das unidades.
       const daUnidade = d.linhas.filter((x) => x.unidade === doCadastro.unidade).map((x) => d.valores.get(x.id));
       const comValor = Array.from({ length: 12 }, (_, k) => daUnidade.some((cs) => !!cs && [...cs.values()].some((lista) => Math.abs(lista[k]) >= 0.005)));
-      return { valores, comValor };
+      return { valores: valores.slice(0, ate), comValor: comValor.slice(0, ate) };
     };
     const doCenario = daLinha(divisao);
     const linhasDaTabela = est.filter((x) => s.has(x.codigo));
@@ -3019,8 +3007,8 @@ export const cenariosService = {
     const sem = divisao.semLinha.find((x) => x.unidade === doCadastro.unidade);
     return {
       ano: c.ano,
-      ate: 12,
-      meses: Array.from({ length: 12 }, (_, k) => ({ mes: k + 1, rotulo: rotuloMes(c.ano, k + 1), apurado: doCenario.comValor[k] })),
+      ate,
+      meses: Array.from({ length: ate }, (_, k) => ({ mes: k + 1, rotulo: rotuloMes(c.ano, k + 1), apurado: doCenario.comValor[k] })),
       comparado: analitico ? comparadoDaResposta(comparado) : null,
       comparadoSemLinhas: comparado && !analitico ? { nome: comparado.nome, ano: comparado.ano } : null,
       // Os valores abrem a composição (07/12/2026, pedido do Adão); os volumes, não.
@@ -3553,7 +3541,8 @@ export const cenariosService = {
       const gravado = new Map(base.filter((p) => p.chave === chave).map((p) => [p.mes, Number(p.valor)]));
       const valoresBase = Array.from({ length: 12 }, (_, k) => gravado.get(k + 1) ?? 0);
       const dosInvestimentos = Array<number>(12).fill(0);
-      for (const i of daDepreciacao.filter((x) => x.unidade === d.unidade && x.conta === d.conta)) depreciacaoNosMeses(i).forEach((v, k) => (dosInvestimentos[k] += v));
+      // Todos os da unidade (08/12/2026: em Despesas, também os da Logística, do Técnico e do Comercial, na conta do departamento deles).
+      for (const i of daDepreciacao.filter((x) => x.unidade === d.unidade)) depreciacaoNosMeses(i).forEach((v, k) => (dosInvestimentos[k] += v));
       const secao = d.nomeUnidade.toUpperCase();
       const linha = (k: string, rotulo: string, tipo: "PREMISSA" | "CALCULO", valores: number[], gravados: boolean[], referencia: number | null = null) => ({ chave: k, secao, grupo: null, rotulo, und: "R$", tipo, casas: 2, referencia, valores, gravados });
       return [
@@ -3739,7 +3728,8 @@ export const cenariosService = {
           const valores = {
             nomeReferencia: dados.nomeReferencia,
             unidade: dados.unidade,
-            conta: contaDeDepreciacao(dados.unidade)!.conta,
+            // A conta de depreciação da unidade; em Despesas, a do Departamento (08/12/2026: DL, DT, DC ou DA).
+            conta: contaDoInvestimento(dados.unidade, departamento)!,
             descricao: dados.descricao,
             condicaoPagamento: dados.condicaoPagamento,
             inicio: dados.inicio,
@@ -3754,11 +3744,12 @@ export const cenariosService = {
           else await tx.cenarioInvestimento.create({ data: { ...valores, cenarioId: id, criadoPorId: usuario.id || null, ordem: await tx.cenarioInvestimento.count({ where: { cenarioId: id } }) } });
         }
         // A alteração que não muda a depreciação (o Centro de Custo, o nome, a descrição…) não pede o Recalcular (07/12/2026): a DRE
-        // continua a mesma, e os Resultados por centro a repartem na hora.
+        // continua a mesma, e os Resultados por centro a repartem na hora. O Departamento que muda a conta (08/12/2026) pede.
         const mesmaDepreciacao =
           !!atual &&
           !!dados &&
           atual.unidade === dados.unidade &&
+          atual.conta === contaDoInvestimento(dados.unidade, departamento) &&
           atual.inicio === dados.inicio &&
           atual.vidaUtil === dados.vidaUtil &&
           Number(atual.valorTotal).toFixed(2) === dados.valorTotal.toFixed(2) &&
@@ -3774,7 +3765,7 @@ export const cenariosService = {
         usuarioNome: usuario.nome,
         tipo: "VALOR",
         modo: "DIGITADO",
-        contas: [{ codigo: contaDeDepreciacao(dados?.unidade ?? atual!.unidade)!.conta, descricao: dados?.descricao ?? atual!.descricao }],
+        contas: [{ codigo: (dados ? contaDoInvestimento(dados.unidade, departamento) : atual!.conta)!, descricao: dados?.descricao ?? atual!.descricao }],
         descricao: `Investimentos · ${!dados ? "Excluído" : atual ? "Alterado" : "Novo"}: ${dados?.descricao ?? atual!.descricao}`,
         // Os trechos de investimento (`i`, 19/11/2026): quem edita a aba Investimentos os vê com qualquer recorte.
         alcance: trechos([
@@ -4995,7 +4986,8 @@ export const cenariosService = {
     const camposDoInvestimento = (i: DadosDoInvestimento) => ({
       nomeReferencia: i.nomeReferencia,
       unidade: i.unidade,
-      conta: contaDeDepreciacao(i.unidade)!.conta,
+      // Em Despesas, a conta do Departamento (08/12/2026).
+      conta: contaDoInvestimento(i.unidade, i.unidade === 4 ? (i.departamento ?? null) : null)!,
       descricao: i.descricao,
       condicaoPagamento: i.condicaoPagamento,
       departamento: i.unidade === 4 ? (i.departamento ?? null) : null,

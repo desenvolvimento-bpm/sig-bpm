@@ -105,6 +105,7 @@ export const ROTULO_ENTIDADE: Record<string, string> = {
   tabela_estaca: "Tabela de estacas",
   relatorio_executivo: "Relatório Executivo",
   painel_de_bordo: "Painel de Bordo",
+  comparativo_resultados: "Comparativo de Resultados",
   api: "APIs",
   api_bloqueio: "Bloqueio nas APIs",
   sistema_externo: "Sistema externo",

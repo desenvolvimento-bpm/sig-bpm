@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Tooltip as Dica } from "@base-ui/react/tooltip";
 
 import { degradeDoRealizado, useRotulosDoGrafico, type MesDoGrafico, type TipoGrafico } from "./GraficoRealizadoOrcado";
@@ -9,8 +9,10 @@ const OURO = "#ffcc00";
 const PRETO = "var(--cor-grafico-orcado)";
 /** A altura do desenho (o viewBox é 100 × 100, esticado na largura e na altura da caixa). */
 const TOPO = 4;
-/** Com os rótulos (na vertical, 13/10/2026), mais espaço em cima para o rótulo do maior valor. */
+/** Com os rótulos (na vertical, 13/10/2026), mais espaço em cima para o rótulo do maior valor (antes de medir: o primeiro desenho). */
 const TOPO_COM_ROTULOS = 34;
+/** O espaço dos rótulos medido, no máximo (em % da altura): o resto fica para as colunas. */
+const ESPACO_MAXIMO_DOS_ROTULOS = 70;
 const numero = (v: number | null): v is number => v !== null && Number.isFinite(v);
 
 /**
@@ -72,7 +74,10 @@ export function MiniGrafico({
   comRotulos?: boolean;
   /** Os valores da escala à esquerda (sem os rótulos, 13/10/2026), no mesmo formato dos rótulos. */
   comEscala?: boolean;
-  /** O espaço em cima para os rótulos, em % da altura (o gráfico grande de Indicadores precisa de menos). */
+  /**
+   * O espaço em cima para os rótulos, em % da altura, no primeiro desenho (o gráfico grande de Indicadores precisa de menos);
+   * depois, o espaço é o dos rótulos medidos.
+   */
   topoComRotulos?: number;
   /**
    * O fator do valor para a unidade mostrada na escala (19/10/2026): 1e-6 nos milhões, 1e-3 nos milhares, 100 nos
@@ -97,6 +102,36 @@ export function MiniGrafico({
   // página): dentro do card, ela era cortada pela borda dele (o Zoom, os cards de Indicadores dos Relatórios Executivos, a
   // caixa do acumulado), e, nos cards PROVA, com uma linha por cenário, é mais alta.
   const [grafico, setGrafico] = useState<HTMLDivElement | null>(null);
+  // Com os rótulos (08/12/2026): a altura do gráfico e a do maior rótulo em cima (os positivos e os zeros) e embaixo (os negativos),
+  // em px, medidas na tela, para o espaço dos rótulos ser o que eles ocupam. O tamanho do rótulo não depende do espaço (só a
+  // posição): a medida se firma no segundo desenho. Medidas de novo quando o gráfico muda de tamanho, quando os rótulos mudam (o
+  // texto ou quais há; não o estilo, que muda com a medida) e quando as fontes terminam de chegar.
+  const [medidas, setMedidas] = useState<{ altura: number; cima: number; baixo: number } | null>(null);
+  const medir = useCallback(() => {
+    if (!grafico) return;
+    const altura = grafico.clientHeight;
+    let cima = 0;
+    let baixo = 0;
+    grafico.querySelectorAll<HTMLElement>("[data-rotulo-do-valor]").forEach((el) => {
+      if (el.dataset.rotuloDoValor === "baixo") baixo = Math.max(baixo, el.offsetHeight);
+      else cima = Math.max(cima, el.offsetHeight);
+    });
+    setMedidas((m) => (m && m.altura === altura && m.cima === cima && m.baixo === baixo ? m : { altura, cima, baixo }));
+  }, [grafico]);
+  useEffect(() => {
+    if (!grafico || !comRotulos) return;
+    const tamanho = new ResizeObserver(() => medir());
+    tamanho.observe(grafico);
+    const rotulosMudaram = new MutationObserver(() => medir());
+    rotulosMudaram.observe(grafico, { childList: true, subtree: true, characterData: true });
+    let vivo = true;
+    document.fonts?.ready.then(() => vivo && medir());
+    return () => {
+      vivo = false;
+      tamanho.disconnect();
+      rotulosMudaram.disconnect();
+    };
+  }, [grafico, comRotulos, medir]);
   const faixaDoMes = useMemo(
     () =>
       foco === null || !grafico
@@ -125,11 +160,16 @@ export function MiniGrafico({
   const faixa = max - min || 1;
   // Com os rótulos, o espaço deles em cima dos positivos e, havendo negativos, também embaixo (13/10/2026: os rótulos dos
   // negativos saíam do gráfico, por cima dos meses).
-  // O espaço cresce com o rótulo mais comprido do lado (o padrão vale para uns 4 caracteres, como "10,2"), até a metade.
-  // No acumulado, os rótulos 2 px maiores pedem o espaço na mesma proporção (14 ÷ 12).
-  const espaco = (lado: number[]) => Math.min(50, ((acumulado ? 14 / 12 : 1) * topoComRotulos * Math.max(4, ...lado.map((v) => formatarCurto(v).length))) / 4.5);
-  const topo = comRotulos && max > 0 ? espaco(valores.filter((v) => v > 0)) : TOPO;
-  const pe = comRotulos && min < 0 ? espaco(valores.filter((v) => v < 0)) : 0;
+  // O espaço é o do rótulo mais comprido do lado, medido na tela (08/12/2026): a altura dele (em pé, com o contorno e a folga de
+  // 3 px) sobre a altura do gráfico, até 70%. Antes, uma estimativa pelo número de caracteres, até a metade — os rótulos
+  // compridos (46.604,03, na Precificação) passavam do card. Antes de medir (o primeiro desenho), a estimativa: o padrão vale
+  // para uns 4 caracteres, como "10,2"; no acumulado, os rótulos 2 px maiores pedem o espaço na mesma proporção (14 ÷ 12).
+  const estimado = (lado: number[]) => Math.min(50, ((acumulado ? 14 / 12 : 1) * topoComRotulos * Math.max(4, ...lado.map((v) => formatarCurto(v).length))) / 4.5);
+  const espaco = (lado: number[], px: number | undefined) =>
+    medidas && medidas.altura > 0 && px ? Math.min(ESPACO_MAXIMO_DOS_ROTULOS, ((px + 4) / medidas.altura) * 100) : estimado(lado);
+  // Os zeros também têm rótulo em cima (todos os valores zerados: as colunas no pé do espaço).
+  const topo = comRotulos && valores.some((v) => v >= 0) ? espaco(valores.filter((v) => v >= 0), medidas?.cima) : TOPO;
+  const pe = comRotulos && min < 0 ? espaco(valores.filter((v) => v < 0), medidas?.baixo) : 0;
   const util = 100 - topo - pe;
   const y = (v: number) => topo + ((max - v) / faixa) * util;
   const zero = y(0);
@@ -283,6 +323,7 @@ export function MiniGrafico({
                       }}
                     >
                       <span
+                        data-rotulo-do-valor={negativo ? "baixo" : "cima"}
                         className={`shrink-0 rounded-[2px] border bg-white py-0.5 font-bold whitespace-nowrap text-gray-900 [writing-mode:vertical-rl] ${acumulado ? "text-[14px] leading-[16px]" : "text-[12px] leading-[14px]"} ${area && k === 2 ? "" : "mx-auto"}`}
                         // Na vertical, lido de baixo para cima: o texto em pé, girado meia volta.
                         style={{ transform: "rotate(180deg)", borderColor: s.cor }}

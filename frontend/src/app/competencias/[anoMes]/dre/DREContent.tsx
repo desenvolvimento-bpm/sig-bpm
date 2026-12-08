@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, useMemo, useState, type ReactNode } from "react";
-import { useParams } from "next/navigation";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Search, Sigma } from "lucide-react";
 
@@ -16,6 +16,8 @@ import { CampoBusca } from "@/components/shared/Filtros";
 import { lerAnoMes, moeda, moedaInteira } from "../utils/formatacao";
 import { formato } from "@/app/relatorios/services/relatoriosService";
 import { CreditosDoMes, ExportarCreditosDoMes } from "../impostos/components/CreditosDoMes";
+import { AbaLinhas, BotaoGravarLinhas } from "../linhas/LinhasContent";
+import { AbaRateios, AcoesDosRateios, SeloDosRateios, SobreOsRateios } from "../rateios/RateiosContent";
 import { DetalheDialog } from "./components/DetalheDialog";
 import { ExportarDRE } from "./components/ExportarDRE";
 import { AcoesApuracao, SituacaoApuracao, TextoApuracao } from "./components/PainelApuracao";
@@ -33,8 +35,11 @@ const ehVolume = (l: LinhaDRE) => l.grupoSigla === "P" || l.grupoSigla === "S";
 const COLUNA = { valor: "w-36", pct: "w-24", unitario: "w-28" };
 const volume = (v: string) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
-/** Consolidado, uma das unidades (1 a 5), a visão por centro de custo, a dos movimentos sem centro, a por obra ou os créditos de impostos. */
-type Visao = "consolidado" | "centros" | "sem_centros" | "obras" | "impostos" | number;
+/**
+ * Consolidado, uma das unidades (1 a 7), a visão por centro de custo (com os movimentos sem centro no topo da lista), as linhas, a por
+ * obra, os rateios ou os créditos de impostos.
+ */
+type Visao = "consolidado" | "centros" | "linhas" | "obras" | "rateios" | "impostos" | number;
 const ABA_DA_UNIDADE = ["consolidado", "matriz", "filial", "servicos", "despesas", "rn", "extra_operacional", "leben"];
 const VISOES: Array<{ visao: Visao; aba: string; nome: string }> = [
   { visao: "consolidado", aba: "consolidado", nome: "Consolidado" },
@@ -45,11 +50,15 @@ const VISOES: Array<{ visao: Visao; aba: string; nome: string }> = [
       return u.nome;
     },
   })),
+  // Os movimentos sem centro de custo ficam no topo da lista de Centros de Custo (07/12/2026, pedido do Adão, como em Resultados
+  // Empresariais), para quem lê a aba sem_centros no perfil.
   { visao: "centros", aba: "centros", nome: "Centros de Custo" },
-  // Os movimentos sem centro de custo (15/10/2026), como em Resultados Empresariais.
-  { visao: "sem_centros", aba: "sem_centros", nome: "Sem Centros de Custo" },
+  // A DRE de cada unidade dividida entre as linhas, gravada na apuração (07/12/2026, pedido do Adão: depois de Centros de Custo).
+  { visao: "linhas", aba: "linhas", nome: "Linhas" },
   { visao: "obras", aba: "obras", nome: "Obras" },
-  // Os Créditos de Impostos do mês (04/11/2026, pedido do Adão; de 03/11/2026, a etapa Impostos), como em Resultados Empresariais.
+  // Os percentuais de cada chave de rateio do mês (07/12/2026, pedido do Adão: antes de Impostos).
+  { visao: "rateios", aba: "rateios", nome: "Rateios" },
+  // Os Créditos de Impostos do mês, como em Resultados Empresariais.
   { visao: "impostos", aba: "impostos", nome: "Impostos" },
 ];
 
@@ -226,7 +235,7 @@ const SemApuracao = () => (
     Nenhuma apuração ainda. Apure os rateios e a receita prévia do mês e, depois, a DRE.
   </div>
 );
-/** Centros de Custo, Sem Centros de Custo e Obras saem dos lançamentos desde a importação do balancete (15/10/2026). */
+/** Centros de Custo (com os S/ Centro de Custo) e Obras saem dos lançamentos desde a importação do balancete. */
 const SemLancamento = ({ oQue }: { oQue: string }) => (
   <div className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">
     {oQue} Esta aba se consulta desde a importação do balancete, antes da apuração, com os lançamentos já classificados.
@@ -276,21 +285,69 @@ function linhasDoCentro(linhas: LinhaDRE[]) {
     });
 }
 
-function VisaoCentros({ anoMes, escolhido, onEscolher }: { anoMes: string; escolhido: string | null; onEscolher: (grupo: string) => void }) {
+/**
+ * Os agrupadores dos movimentos sem centro de custo no topo da lista dos centros (07/12/2026, pedido do Adão, como em Resultados
+ * Empresariais), em maiúsculas e em negrito: "S/ CENTRO DE CUSTO (MATRIZ)"… A chave deles leva o prefixo, para não se confundir com um
+ * centro.
+ */
+const PREFIXO_SEM_CENTRO = "sem:";
+const SUFIXO_SEM_CENTRO: Record<string, string> = {
+  PRODUCAO_MATRIZ: "MATRIZ",
+  PRODUCAO_FILIAL: "FILIAL",
+  DVV_MATRIZ: "DVV MATRIZ",
+  DVV_FILIAL: "DVV FILIAL",
+  SERVICOS: "SERVIÇOS",
+  LOGISTICA: "LOGÍSTICA",
+  TECNICO: "TÉCNICO",
+  COMERCIAL: "COMERCIAL",
+  ADMINISTRATIVO: "ADMINISTRATIVO",
+};
+const nomeSemCentro = (g: { codigo: string; nome: string }) => `S/ CENTRO DE CUSTO (${SUFIXO_SEM_CENTRO[g.codigo] ?? g.nome.toUpperCase()})`;
+
+/** Um item da lista dos centros: um agrupamento de centros ou um agrupador sem centro de custo. */
+type ItemDosCentros = { chave: string; nome: string; grupo: string | null; semCentro: string | null };
+
+/**
+ * A lista dos centros do mês e o escolhido: o escolhido, enquanto existir no mês; senão, o primeiro da lista (os S/ Centro de Custo
+ * vêm antes, para quem os vê: quem lê a aba Sem Centros de Custo no perfil, menos o Coordenador, que vê só os centros dele). A lista e o
+ * escolhido, também para o Exportar.
+ */
+function useCentroEscolhido(anoMes: string, ativo: boolean, escolhido: string | null) {
+  const { user } = useAuth();
+  const { hasPermission } = usePermissions();
+  const comSemCentros = hasPermission("dre.sem_centros:ler") && (!user?.acesso.recorteCentro || !!user.acesso.recorteDepartamento);
+  const grupos = useQuery({ queryKey: ["dre", anoMes, "grupos"], queryFn: () => dreService.grupos(anoMes), enabled: ativo });
+  const semCentros = useQuery({ queryKey: ["dre", anoMes, "sem-centros"], queryFn: () => dreService.semCentros(anoMes), enabled: ativo && comSemCentros });
+  const itens: ItemDosCentros[] = [
+    ...(comSemCentros ? (semCentros.data?.grupos ?? []) : []).map((g) => ({ chave: `${PREFIXO_SEM_CENTRO}${g.codigo}`, nome: nomeSemCentro(g), grupo: null, semCentro: g.codigo })),
+    ...(grupos.data?.grupos ?? []).map((g) => ({ chave: g.grupo, nome: g.grupo, grupo: g.grupo, semCentro: null })),
+  ];
+  const atual = (escolhido ? itens.find((i) => i.chave === escolhido) : undefined) ?? itens[0] ?? null;
+  const carregando = grupos.isPending || (comSemCentros && semCentros.isPending);
+  return { itens, atual, carregando, erro: grupos.error ?? (comSemCentros ? semCentros.error : null) };
+}
+
+function VisaoCentros({ anoMes, centros, onEscolher }: { anoMes: string; centros: ReturnType<typeof useCentroEscolhido>; onEscolher: (chave: string) => void }) {
   const { user } = useAuth();
   const [busca, setBusca] = useState("");
-  const grupos = useQuery({ queryKey: ["dre", anoMes, "grupos"], queryFn: () => dreService.grupos(anoMes) });
-  const lista = grupos.data?.grupos ?? [];
-  const centros = useQuery({
-    queryKey: ["dre", anoMes, "centros", escolhido],
-    queryFn: () => dreService.centros(anoMes, escolhido!),
-    enabled: escolhido !== null,
+  const { itens, atual, carregando, erro } = centros;
+  const grupo = atual?.grupo ?? null;
+  const semCentro = atual?.semCentro ?? null;
+  const centro = useQuery({
+    queryKey: ["dre", anoMes, "centros", grupo],
+    queryFn: () => dreService.centros(anoMes, grupo!),
+    enabled: grupo !== null,
   });
-  const linhas = useMemo(() => linhasDoCentro(centros.data?.linhas ?? []), [centros.data]);
+  const doSemCentro = useQuery({
+    queryKey: ["dre", anoMes, "sem-centro", semCentro],
+    queryFn: () => dreService.semCentro(anoMes, semCentro!),
+    enabled: semCentro !== null,
+  });
+  const linhas = useMemo(() => linhasDoCentro(centro.data?.linhas ?? []), [centro.data]);
 
-  if (grupos.isError) return <Erro erro={grupos.error} padrao="Erro ao carregar os centros de custo." />;
-  if (grupos.isPending) return <Carregando />;
-  if (lista.length === 0) {
+  if (erro) return <Erro erro={erro} padrao="Erro ao carregar os centros de custo." />;
+  if (carregando) return <Carregando />;
+  if (itens.length === 0) {
     return user?.acesso.recorteDepartamento ? (
       <div className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">
         Nenhum centro de custo dos seus departamentos tem lançamento neste mês.
@@ -300,25 +357,26 @@ function VisaoCentros({ anoMes, escolhido, onEscolher }: { anoMes: string; escol
     );
   }
   const t = busca.trim().toLowerCase();
-  const filtrados = lista.filter((g) => !t || g.grupo.toLowerCase().includes(t));
+  const filtrados = itens.filter((i) => !t || i.nome.toLowerCase().includes(t));
+  const consulta = semCentro !== null ? doSemCentro : centro;
   return (
-    // A lista dos centros, com busca, à esquerda da DRE do centro (E11 do levantamento de layout); sem o total de cada um (09/10/2026).
+    // A lista dos centros, com busca, à esquerda da DRE do centro (E11 do levantamento de layout); sem o total de cada um.
     <div className="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
       <div className="rounded-sm border border-gray-200 bg-white lg:sticky lg:top-[calc(var(--topo-tabela,0px)+1rem)]">
         <div className="border-b border-gray-200 p-2">
           <CampoBusca rotulo="Buscar centro de custo" valor={busca} onMudar={setBusca} placeholder="Centro de Custo…" largura="w-full" />
         </div>
         <ul className="max-h-[60vh] overflow-y-auto py-1" aria-label="Centros de custo">
-          {filtrados.map((g) => (
-            <li key={g.grupo}>
+          {filtrados.map((i) => (
+            <li key={i.chave}>
               <button
                 type="button"
-                onClick={() => onEscolher(g.grupo)}
-                aria-current={g.grupo === escolhido ? "true" : undefined}
-                className={`flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm ${g.grupo === escolhido ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
+                onClick={() => onEscolher(i.chave)}
+                aria-current={i.chave === atual?.chave ? "true" : undefined}
+                className={`flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm ${i.semCentro ? "font-bold" : ""} ${i.chave === atual?.chave ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
               >
-                <span className="min-w-0 truncate" title={g.grupo}>
-                  {g.grupo}
+                <span className="min-w-0 truncate" title={i.nome}>
+                  {i.nome}
                 </span>
               </button>
             </li>
@@ -328,19 +386,21 @@ function VisaoCentros({ anoMes, escolhido, onEscolher }: { anoMes: string; escol
       </div>
 
       <div className="min-w-0">
-        {centros.isError ? (
-          <Erro erro={centros.error} padrao="Erro ao carregar o centro de custo." />
-        ) : centros.isPending ? (
+        {consulta.isError ? (
+          <Erro erro={consulta.error} padrao="Erro ao carregar o centro de custo." />
+        ) : consulta.isPending || !atual ? (
           <Carregando />
+        ) : semCentro !== null ? (
+          <TabelaDRE key={atual.chave} linhas={doSemCentro.data!.linhas} anoMes={anoMes} visao={{ semCentro }} titulo={atual.nome} />
         ) : (
           <>
             <TabelaDRE
-              key={escolhido ?? ""}
+              key={atual.chave}
               linhas={linhas}
               anoMes={anoMes}
-              visao={{ grupo: escolhido! }}
-              titulo={escolhido ?? ""}
-              aoLadoDoTitulo={<InfoAgrupamento grupo={escolhido ?? ""} centros={centros.data?.centros ?? []} />}
+              visao={{ grupo: grupo! }}
+              titulo={grupo ?? ""}
+              aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data?.centros ?? []} />}
             />
             {linhas.length === 0 ? (
               <p className="mt-3 text-sm text-gray-600">Este centro não tem custos nem despesas de mão de obra ou de gastos gerais neste mês.</p>
@@ -419,52 +479,6 @@ function VisaoObras({ anoMes, escolhida, onEscolher }: { anoMes: string; escolhi
   );
 }
 
-/**
- * Os movimentos sem centro de custo (15/10/2026; antes, só em Resultados Empresariais): os grupos (Produção Matriz,
- * Produção Filial, Serviços, Logística…) com lançamento de mão de obra ou de gastos gerais sem centro do cadastro, à
- * esquerda da DRE do grupo, como em Obras.
- */
-function VisaoSemCentros({ anoMes, escolhido, onEscolher }: { anoMes: string; escolhido: string | null; onEscolher: (grupo: string) => void }) {
-  const grupos = useQuery({ queryKey: ["dre", anoMes, "sem-centros"], queryFn: () => dreService.semCentros(anoMes) });
-  const lista = grupos.data?.grupos ?? [];
-  const dre = useQuery({
-    queryKey: ["dre", anoMes, "sem-centro", escolhido],
-    queryFn: () => dreService.semCentro(anoMes, escolhido!),
-    enabled: escolhido !== null,
-  });
-  if (grupos.isError) return <Erro erro={grupos.error} padrao="Erro ao carregar os movimentos sem centro de custo." />;
-  if (grupos.isPending) return <Carregando />;
-  if (lista.length === 0) return <SemLancamento oQue="Nenhum lançamento de mão de obra ou de gastos gerais sem centro de custo neste mês." />;
-  return (
-    <div className="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
-      <div className="rounded-sm border border-gray-200 bg-white lg:sticky lg:top-[calc(var(--topo-tabela,0px)+1rem)]">
-        <ul className="max-h-[60vh] overflow-y-auto py-1" aria-label="Grupos sem centro de custo">
-          {lista.map((g) => (
-            <li key={g.codigo}>
-              <button
-                type="button"
-                onClick={() => onEscolher(g.codigo)}
-                aria-current={g.codigo === escolhido ? "true" : undefined}
-                className={`block w-full truncate px-3 py-1.5 text-left text-sm ${g.codigo === escolhido ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
-              >
-                {g.nome}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="min-w-0">
-        {dre.isError ? (
-          <Erro erro={dre.error} padrao="Erro ao carregar o grupo." />
-        ) : dre.isPending ? (
-          <Carregando />
-        ) : (
-          <TabelaDRE key={escolhido ?? ""} linhas={dre.data.linhas} anoMes={anoMes} visao={{ semCentro: escolhido! }} titulo={`Sem Centro de Custo · ${dre.data.grupo.nome}`} />
-        )}
-      </div>
-    </div>
-  );
-}
 
 export function DREContent() {
   // O nome das unidades no cadastro nas abas (25/11/2026): a tela se desenha de novo quando os nomes chegam.
@@ -475,29 +489,35 @@ export function DREContent() {
   // As abas que o perfil lê (14/10/2026).
   const { hasPermission } = usePermissions();
   const visoes = VISOES.filter((v) => hasPermission(`dre.${v.aba}:ler`));
-  // A visão (a aba) lembrada ao recarregar (30/10/2026): guardada como texto; a de uma unidade, o número dela.
+  // A visão (a aba) lembrada ao recarregar (30/10/2026): guardada como texto; a de uma unidade, o número dela. A lembrada "sem_centros"
+  // é a de Centros de Custo, onde os S/ Centro de Custo ficam.
   const [visaoLembrada, setVisaoLembrada] = useAbaLembrada("visao", "consolidado");
-  const visaoEscolhida: Visao = /^\d+$/.test(visaoLembrada) ? Number(visaoLembrada) : (visaoLembrada as Visao);
+  const visaoEscolhida: Visao = /^\d+$/.test(visaoLembrada) ? Number(visaoLembrada) : visaoLembrada === "sem_centros" ? "centros" : (visaoLembrada as Visao);
   const setVisao = (v: Visao) => setVisaoLembrada(String(v));
   const visao: Visao | null = visoes.some((v) => v.visao === visaoEscolhida) ? visaoEscolhida : (visoes[0]?.visao ?? null);
+  // A aba pedida no endereço (?aba=linhas, ?aba=rateios: os endereços das antigas telas Linhas e Rateios levam a esta, na aba delas):
+  // vira a lembrada, e o endereço volta ao da tela.
+  const router = useRouter();
+  const pathname = usePathname();
+  useEffect(() => {
+    const pedida = new URLSearchParams(window.location.search).get("aba");
+    if (!pedida) return;
+    if (VISOES.some((v) => String(v.visao) === pedida)) setVisaoLembrada(pedida);
+    router.replace(pathname);
+    // Só ao abrir a tela.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const leConsolidado = visoes.some((v) => v.visao === "consolidado");
   const [avisos, setAvisos] = useState<string[]>([]);
-  // O centro de custo escolhido fica aqui: o Exportar dele vai para a linha das abas, como nas demais visões.
-  const [grupo, setGrupo] = useState<string | null>(null);
-  const grupos = useQuery({ queryKey: ["dre", anoMes, "grupos"], queryFn: () => dreService.grupos(anoMes), enabled: periodo !== null && visao === "centros" });
-  // O escolhido vale enquanto existir no mês; senão, o primeiro da lista.
-  const listaGrupos = grupos.data?.grupos ?? [];
-  const grupoEscolhido = (grupo && listaGrupos.some((g) => g.grupo === grupo) ? grupo : listaGrupos[0]?.grupo) ?? null;
+  // O centro de custo (ou o S/ Centro de Custo) escolhido fica aqui: o Exportar dele vai para a linha do título, como nas demais visões.
+  const [centro, setCentro] = useState<string | null>(null);
+  const centros = useCentroEscolhido(anoMes, periodo !== null && visao === "centros", centro);
+  const centroEscolhido = centros.atual;
   // A obra escolhida, do mesmo jeito: vale enquanto tiver lançamento no mês; senão, a primeira da lista.
   const [obra, setObra] = useState<string | null>(null);
   const obras = useQuery({ queryKey: ["dre", anoMes, "obras"], queryFn: () => dreService.obras(anoMes), enabled: periodo !== null && visao === "obras" });
   const listaObras = obras.data?.obras ?? [];
   const obraEscolhida = (obra && listaObras.some((o) => o.codigo === obra) ? obra : listaObras[0]?.codigo) ?? null;
-  // O grupo sem centro de custo escolhido, do mesmo jeito.
-  const [semCentro, setSemCentro] = useState<string | null>(null);
-  const semCentros = useQuery({ queryKey: ["dre", anoMes, "sem-centros"], queryFn: () => dreService.semCentros(anoMes), enabled: periodo !== null && visao === "sem_centros" });
-  const listaSemCentros = semCentros.data?.grupos ?? [];
-  const semCentroEscolhido = (semCentro && listaSemCentros.some((g) => g.codigo === semCentro) ? semCentro : listaSemCentros[0]?.codigo) ?? null;
 
   // A consolidada também traz o estado da competência e da apuração para o cabeçalho.
   const consolidado = useQuery({
@@ -524,20 +544,22 @@ export function DREContent() {
   const cabecalho = leConsolidado ? consolidado.data : unidade.data;
   const consulta = visao === "consolidado" ? consolidado : unidade;
 
-  // O Exportar (21/10/2026: na linha do título, no fim da barra, desde 30/10/2026; antes, ao lado das abas). Centros, sem
-  // centros e obras: o Exportar desde a importação do balancete (15/10/2026).
+  // O Exportar, na linha do título, no fim da barra. Centros (e os S/ Centro de Custo) e obras: o Exportar desde a importação do
+  // balancete. As abas Linhas e Rateios não têm Exportar (a DRE das linhas se exporta em Resultados Empresariais › Resultados › Linhas).
   const exportar =
     visao === "centros" ? (
-      grupoEscolhido ? <ExportarDRE anoMes={anoMes} visao={{ grupo: grupoEscolhido }} /> : null
-    ) : visao === "sem_centros" ? (
-      semCentroEscolhido ? <ExportarDRE anoMes={anoMes} visao={{ semCentro: semCentroEscolhido }} /> : null
-    ) : visao === "obras" ? (
+      centroEscolhido ? (
+        <ExportarDRE anoMes={anoMes} visao={centroEscolhido.semCentro ? { semCentro: centroEscolhido.semCentro } : { grupo: centroEscolhido.grupo! }} />
+      ) : null
+    ) : visao === "linhas" || visao === "rateios" ? null : visao === "obras" ? (
       obraEscolhida ? <ExportarDRE anoMes={anoMes} visao={{ obra: obraEscolhida }} /> : null
     ) : visao === "impostos" ? (
       <ExportarCreditosDoMes anoMes={anoMes} />
     ) : visao !== null && cabecalho?.apuradoEm ? (
-      <ExportarDRE anoMes={anoMes} visao={visao} />
+      <ExportarDRE anoMes={anoMes} visao={visao as "consolidado" | number} />
     ) : null;
+  // O botão da aba, antes do Exportar: o Apurar Rateios (Rateios) e o Gravar (Linhas, na competência fechada sem as linhas gravadas).
+  const acaoDaAba = visao === "rateios" ? <AcoesDosRateios anoMes={anoMes} /> : visao === "linhas" ? <BotaoGravarLinhas anoMes={anoMes} /> : null;
 
   return (
     <div className="space-y-6">
@@ -545,14 +567,41 @@ export function DREContent() {
         titulo="Resultados"
         comoUsar={
           <ul>
-            <li>Escolha a visão nas abas: Consolidado, cada unidade (com o RN e a Leben), Centros de Custo, Sem Centros de Custo, Obras (com a lista dos centros, dos grupos ou das obras à esquerda) ou Impostos (os Créditos de Impostos). Aparecem só as abas que o seu perfil lê (Controle de Usuários / Perfis).</li>
             <li>
-              Centros de Custo, Sem Centros de Custo e Obras saem dos lançamentos do balancete: consultam-se desde a importação, antes da apuração (com
-              o que já está classificado). Depois da apuração, os centros de custo mostram os valores apurados.
+              Escolha a visão nas abas: Consolidado, cada unidade (com o RN e a Leben), Centros de Custo, Linhas, Obras (com a lista dos centros, das
+              linhas ou das obras à esquerda), Rateios (os percentuais de cada chave de rateio) ou Impostos (os Créditos de Impostos). Aparecem só as
+              abas que o seu perfil lê (Controle de Usuários / Perfis).
             </li>
             <li>
-              Em Sem Centros de Custo, os lançamentos de mão de obra e de gastos gerais sem centro de custo do cadastro, por grupo (pelo departamento da
-              conta e pela filial), como em Resultados Empresariais.
+              Centros de Custo e Obras saem dos lançamentos do balancete: consultam-se desde a importação, antes da apuração (com o que já está
+              classificado). Depois da apuração, os centros de custo mostram os valores apurados.
+            </li>
+            <li>
+              No topo da lista de Centros de Custo, em negrito, os S/ CENTRO DE CUSTO (MATRIZ, FILIAL, DVV MATRIZ, DVV FILIAL, SERVIÇOS…): os
+              lançamentos de mão de obra e de gastos gerais sem centro de custo do cadastro, por grupo (pelo departamento da conta e pela filial),
+              como em Resultados Empresariais. Aparecem para quem lê os Sem Centros de Custo no perfil (menos o recorte por centro de custo).
+            </li>
+            <li>
+              Em Linhas, escolha a linha na lista à esquerda, por unidade: a tabela mostra a DRE dela no mês, da receita à Margem de Contribuição, com o
+              % e (só nas linhas Estrutura, Alveolares, Estacas e Montagem) o R$/m³ da unidade dela, como a aba Linhas dos Resultados Empresariais. O
+              valor de um item (menos os volumes) abre o Extrato da Linha: os movimentos que o formaram, com o passo de cada um. Nas linhas de Serviços, a Receita Bruta e a Líquida de Serviços abrem, na Vedação e nas complementares, as medições da
+              linha na Receita Prévia (o andamento e as receitas de cada uma) e, na Montagem, o saldo: os lançamentos de serviços de montagem, menos os
+              impostos (na receita líquida), a Vedação e as complementares. A lista traz as linhas das unidades (Matriz, Filial e Serviços) cujas abas o seu perfil lê nesta tela, e a linha inativa só quando tem
+              valor no mês. O destaque acima da tabela diz quando as linhas foram gravadas (a apuração as grava por último) ou o que falta para
+              gravá-las. Uma competência fechada sem as linhas gravadas mostra o botão Gravar, à direita do título: grava as linhas e as obras uma
+              vez, com as Regras de Rateio e as tarefas de hoje; a fechada com as linhas e sem as obras grava só as obras. Depois, só reabrindo e
+              reapurando. O exercício de cada linha, mês a mês, fica em Resultados Empresariais › Resultados, na aba Linhas.
+            </li>
+            <li>
+              Para levar o custo de uma tarefa à linha dela, escolha a linha na coluna do custo em Cadastros Gerais › Linhas › Correspondência Tarefa ×
+              Linha e reapure; para corrigir as linhas, ajuste as Regras de Rateio, as tarefas das linhas ou os documentos (etapa Importações) e
+              reapure. As tarefas sem linha e sem regra e a Sem Tarefa estão na etapa Divergências.
+            </li>
+            <li>
+              Em Rateios, cada seção é uma chave de rateio, com o volume total no título e um card por destino: o percentual em destaque e o volume
+              apurado. Um “Hoje:” em amarelo, sob o volume, é o volume atual das listas, diferente do apurado: reapure para usá-lo. Para conferir os
+              volumes de origem, veja as Listas Operacionais. “Apurar Rateios” (ou “Reapurar Rateios”), à direita do título, apura os percentuais
+              do mês; depois da apuração da competência, a aba fica congelada: o que mudar só entra ao reapurar a competência.
             </li>
             <li>Clique numa linha com lupa para ver os lançamentos de origem; nas linhas de volume (Produção, Expedição, Montagem, Acompanhamento), as listas somadas por obra, com o “Exportar” no canto de baixo, à direita (a tabela em Excel, com o total). Nas linhas de Receita Bruta e Líquida de Frete, de Montagem e Complementar, a parte da receita prévia traz no extrato a tabela dos itens importados (os valores e, nos serviços, o andamento de cada medição); nas demais receitas (Pré-Fabricado e Devoluções e Inventários), o botão abre a memória de cálculo.</li>
             <li>
@@ -634,14 +683,15 @@ export function DREContent() {
             <li>
               O aviso amarelo “Entradas ou cadastros alterados depois da apuração” lista o que mudou — as entradas do mês e, com a competência ainda
               aberta, qualquer Cadastro da Controladoria (Unidades, Centros de Custo, Contas de Resultado, Linhas, Estrutura da DRE, Regras de
-              Rateio, Indicadores e Painel de Bordo): reapure para usar; até lá, a competência não fecha. O aviso vermelho “Apuração
+              Rateio e os Indicadores): reapure para usar; até lá, a competência não fecha. O aviso vermelho “Apuração
               bloqueada” aparece quando uma competência anterior tem entradas ou cadastros alterados: reapure as anteriores, em ordem, pelos botões
               “Ir para MM/AAAA”.
             </li>
-            <li>Com o mês conferido, “Fechar Competência” congela os valores — os meses se fecham em ordem: com uma competência anterior em aberto, o botão fica desabilitado (passe o mouse para ver o motivo). Na confirmação, um aviso lista as telas do mês sem nenhum valor (Importações sem requisições nem notas fiscais, Lançamentos, Prévias › Receita, Totais › Indicadores, Prévias › Estoque, Conferência), para conferir antes de fechar; ele não impede o fechamento. “Reaberturas” mostra o histórico das reaberturas.</li>
+            <li>Com o mês conferido, “Fechar Competência” congela os valores — os meses se fecham em ordem: com uma competência anterior em aberto, o botão fica desabilitado (passe o mouse para ver o motivo). Na confirmação, um aviso lista as telas do mês sem nenhum valor (Importações sem requisições nem notas fiscais, Lançamentos, Prévias › Receita, Painel de Bordo (os indicadores importados ou digitados), Prévias › Estoque, Conferência), para conferir antes de fechar; ele não impede o fechamento. “Reaberturas” mostra o histórico das reaberturas.</li>
             <li>
               “Exportar”, na linha do título, baixa a DRE da aba aberta em Excel ou PDF; em Excel, também um arquivo por centro de custo (num ZIP, com o
-              departamento e o centro no nome de cada arquivo). Em Impostos, ele leva as duas tabelas, com a unidade de cada linha.
+              departamento e o centro no nome de cada arquivo). Em Impostos, ele leva as duas tabelas, com a unidade de cada linha. Linhas e Rateios
+              não têm Exportar: a DRE das linhas se exporta em Resultados Empresariais › Resultados, na aba Linhas.
             </li>
           </ul>
         }
@@ -667,7 +717,9 @@ export function DREContent() {
             <p>
               O RN soma os lançamentos manuais do rateio RN: as Assessorias e Consultorias das Despesas Administrativas (DA), o imposto de renda e a
               contribuição social (DML) e as receitas e despesas financeiras. A Leben é uma cópia do RN: as mesmas contas, com os lançamentos manuais do
-              rateio LEBEN. Cada unidade mostra as linhas que a Estrutura da DRE dá a ela; no mês apurado, a linha sem valor apurado aparece com zero.
+              rateio LEBEN. Cada unidade mostra as linhas que a Estrutura da DRE dá a ela, e o Consolidado, todas as linhas da estrutura; no mês
+              apurado, a linha sem valor apurado (como a Depreciação das Despesas de Logística, Técnicas e Comerciais nos meses apurados antes
+              dela) aparece com zero.
             </p>
             <p>
               Em Impostos, os créditos de impostos do mês em cada unidade (Matriz e Filial): o Creditado e o Estornado das contas de Matérias Primas, de
@@ -677,11 +729,38 @@ export function DREContent() {
               mês a mês, está em Realizado por Obra › Premissas › Créditos e Estornos.
             </p>
             <p>
+              Em Linhas, a DRE de cada unidade (Matriz, Filial e Serviços) dividida entre as linhas de produto e de obra, da receita à Margem de
+              Contribuição. A apuração grava as linhas por último, depois da DRE, e o fechamento as congela: mudar as Regras de Rateio, as tarefas
+              das linhas ou os documentos depois de apurar pede reapurar, como os outros cadastros e entradas. A receita vem da Receita Prévia das
+              linhas; em Serviços, a receita de montagem da DRE é o balancete menos as complementares (a Vedação fica com as medições dela, e a
+              Montagem, com o resto). Os custos e as despesas variáveis de venda vêm dos lançamentos que formaram cada valor da unidade, e cada
+              lançamento vai às linhas por esta ordem: a tarefa das requisições e das notas fiscais (Cadastros Gerais › Linhas › Tarefas), na linha
+              da coluna do custo; no resto, a Regra de Rateio do centro de custo; nos centros de obra, o Rateio sem Tarefa da Origem (só entre as
+              linhas da unidade); a Regra de Rateio da conta e, por último, o volume da unidade (Cadastros Gerais › Controladoria › Regras de Rateio
+              e Rateios sem Tarefa). A tarefa sem linha que nenhuma regra leva vira uma divergência da competência (etapa Divergências). A
+              apuração divide também cada linha entre as obras dela, para o Realizado por Obra.
+            </p>
+            <SobreOsRateios anoMes={anoMes} />
+            <p>
               <TextoApuracao anoMes={anoMes} />
             </p>
           </>
         }
-        acoes={<AcoesApuracao anoMes={anoMes} onAvisos={setAvisos} exportar={visao === null ? null : exportar} />}
+        selo={visao === "rateios" ? <SeloDosRateios anoMes={anoMes} /> : null}
+        acoes={
+          <AcoesApuracao
+            anoMes={anoMes}
+            onAvisos={setAvisos}
+            exportar={
+              visao === null ? null : (
+                <>
+                  {acaoDaAba}
+                  {exportar}
+                </>
+              )
+            }
+          />
+        }
       />
 
       <SituacaoApuracao anoMes={anoMes} />
@@ -708,11 +787,13 @@ export function DREContent() {
       </div>
 
       {visao === "centros" ? (
-        <VisaoCentros key={anoMes} anoMes={anoMes} escolhido={grupoEscolhido} onEscolher={setGrupo} />
-      ) : visao === "sem_centros" ? (
-        <VisaoSemCentros key={anoMes} anoMes={anoMes} escolhido={semCentroEscolhido} onEscolher={setSemCentro} />
+        <VisaoCentros key={anoMes} anoMes={anoMes} centros={centros} onEscolher={setCentro} />
+      ) : visao === "linhas" ? (
+        <AbaLinhas key={anoMes} anoMes={anoMes} />
       ) : visao === "obras" ? (
         <VisaoObras key={anoMes} anoMes={anoMes} escolhida={obraEscolhida} onEscolher={setObra} />
+      ) : visao === "rateios" ? (
+        <AbaRateios key={anoMes} anoMes={anoMes} />
       ) : visao === "impostos" ? (
         <CreditosDoMes key={anoMes} anoMes={anoMes} />
       ) : consulta.isError ? (

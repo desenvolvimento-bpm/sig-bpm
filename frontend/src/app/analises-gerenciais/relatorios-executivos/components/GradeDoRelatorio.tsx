@@ -325,20 +325,13 @@ function nomeDoBloco(b: Bloco) {
 }
 
 /**
- * O card com os nomes atuais do cadastro (30/11/2026, pedido do Adão), achado pelo ID como o próprio card: o nome, a
- * abreviação e o quadro do card do Painel de Bordo; o nome do indicador. O bloco guarda os nomes de quando o card entrou;
- * sem os dados, sem o ID ou com o card fora do cadastro, ficam esses. Vale no Configurar Gráfico e no Copiar.
+ * O card com o nome atual do cadastro (30/11/2026, pedido do Adão), achado pelo ID como o próprio card: o nome do indicador. O
+ * bloco guarda o nome de quando o card entrou; sem os dados, sem o ID ou com o indicador fora do cadastro, fica esse. Vale no
+ * Configurar Gráfico e no Copiar. Os cards do antigo Painel de Bordo (PAINEL) são cards de indicador desde a Reformulação dos
+ * Indicadores (07/12/2026): um que tenha sobrado fica como está.
  */
 function comNomesAtuais<T extends Bloco>(b: T, dados: DadosDoRelatorio | undefined): T {
   if (!dados) return b;
-  if (b.tipo === "PAINEL" && b.cardId) {
-    for (const a of dados.painel.abas)
-      for (const q of a.quadros) {
-        const i = q.itens.find((x) => x.id === b.cardId);
-        if (i) return { ...b, titulo: i.titulo, sigla: i.sigla, quadro: q.titulo } as T;
-      }
-    return b;
-  }
   if (b.tipo === "INDICADOR" && b.indicadorId) {
     const i = dados.indicadores.indicadores.find((x) => x.id === b.indicadorId);
     return i ? ({ ...b, nome: i.nome } as T) : b;
@@ -1548,37 +1541,15 @@ function ConteudoDoBloco({
   // O card PROVA (31/10/2026): os cenários da Comparação PROVA do relatório (Configurações); sem nenhum marcado, o aviso.
   const cenarios = ehProva(b) ? comCor(dados.prova.cenarios) : null;
   if (cenarios && !cenarios.length) return indisponivel("Nenhum cenário da Comparação PROVA (Configurações) está marcado (Análises Gerenciais / Cenários Sintéticos).");
-  if (b.tipo === "PAINEL") {
-    // Pelo ID do card (25/11/2026: o nome, o quadro e a sigla mudam no cadastro); o bloco sem ele, pela identidade.
-    const item = b.cardId
-      ? dados.painel.abas.flatMap((a) => a.quadros.flatMap((q) => q.itens)).find((i) => i.id === b.cardId)
-      : dados.painel.abas.find((a) => a.chave === b.aba)?.quadros.find((q) => q.titulo === b.quadro)?.itens.find((i) => i.titulo === b.titulo && i.sigla === b.sigla);
-    if (!item) return indisponivel(`O card ${b.titulo} (${b.quadro}) não está mais no Painel de Bordo.`);
-    const comparacoes = cenarios?.flatMap((c): ComparacaoDoCard[] => {
-      const p = item.prova?.[c.marcacao];
-      return p ? [{ rotulo: c.rotulo, cor: c.cor, dica: `${c.rotulo} (${c.cenario})`, marcacao: c.marcacao, ...p }] : [];
-    });
-    const card = (
-      <CardDoPainel
-        i={item}
-        rotuloMes={dados.painel.rotuloMes}
-        tipo={b.tipoGrafico ?? tipo}
-        cores={cores}
-        comGrafico={b.comGrafico && !semGrafico}
-        soAcumulado={!!b.soAcumulado}
-        periodos={b.periodos}
-        comRotulos={b.comRotulos ?? false}
-        comparacoes={comparacoes}
-        corDoOrcado={cenarios ? undefined : corDoOrcado}
-      />
-    );
-    // Sem o nome do grupo em cima do card (22/10/2026; antes, "PRODUÇÃO: MATRIZ"…): o card ocupa o bloco inteiro.
-    return <CardComZoom zoom={b.zoom}>{card}</CardComZoom>;
-  }
+  // Os cards do antigo Painel de Bordo são cards de indicador (07/12/2026, a Reformulação dos Indicadores): um que tenha sobrado avisa.
+  if (b.tipo === "PAINEL") return indisponivel(`O card ${b.titulo} (${b.quadro}) não está mais no Painel de Bordo: adicione o indicador dele com Cards Padrão ou Cards PROVA.`);
   // Pelo ID do indicador (25/11/2026: o nome muda no cadastro); o bloco sem ele, pelo nome.
   const i = b.indicadorId ? dados.indicadores.indicadores.find((x) => x.id === b.indicadorId) : dados.indicadores.indicadores.find((x) => x.nome === b.nome);
   if (!i) return indisponivel(`O indicador ${b.nome} não está mais no cadastro Indicadores (Cadastros Gerais / Analítico).`);
   const ate = dados.indicadores.ate;
+  // O mês do Atual ("OUT/2026"): o mês dos indicadores ("OUT/26") com o exercício inteiro.
+  const doMes = dados.indicadores.meses.find((m) => m.mes === ate)?.rotulo.split("/")[0];
+  const rotuloMes = doMes ? `${doMes}/${dados.indicadores.ano}` : String(dados.indicadores.ano);
   // O card do indicador é o card do Painel de Bordo (22/10/2026), com a formatação do indicador: "Atual" e "Acumulado" com a
   // unidade entre parênteses, os valores sem ela, o destaque do desvio, o gráfico (o modo do ícone) e, à direita do nome,
   // o botão Metodologia (02/12/2026: a Metodologia, o grupo e o comportamento no modal). Nos percentuais, a escala dos gráficos em % (antes, em fração: 0,05 no lugar de 5).
@@ -1594,10 +1565,11 @@ function ConteudoDoBloco({
     sentido: i.sentido as ItemPainel["sentido"],
     formato: "PCT",
     formatoAcumulado: "PCT",
-    base: null,
+    // O Percentual sob o Valor (07/12/2026), como o dos cards do antigo Painel de Bordo: "48,4% (/RL)".
+    base: i.percentual ? { rotulo: "(/RL)", casas: i.percentual.casas } : null,
     separar: false,
-    mes: blocoComparado(i.meses[ate - 1] ?? null, i.orcado[ate - 1] ?? null, i.sentido, !!dados.indicadores.cenarioOrcado),
-    acumulado: blocoComparado(i.total, i.totalOrcado, i.sentido, !!dados.indicadores.cenarioOrcado),
+    mes: { ...blocoComparado(i.meses[ate - 1] ?? null, i.orcado[ate - 1] ?? null, i.sentido, !!dados.indicadores.cenarioOrcado), base: i.percentual?.meses[ate - 1] ?? null },
+    acumulado: { ...blocoComparado(i.total, i.totalOrcado, i.sentido, !!dados.indicadores.cenarioOrcado), base: i.percentual?.total ?? null },
     serie: daSerie,
   };
   // O card PROVA do indicador (31/10/2026): o realizado contra o orçado de cada cenário, com a regra do painel.
@@ -1620,7 +1592,7 @@ function ConteudoDoBloco({
     <CardComZoom zoom={b.zoom}>
       <CardDoPainel
         i={item}
-        rotuloMes={dados.painel.rotuloMes}
+        rotuloMes={rotuloMes}
         tipo={b.tipoGrafico ?? tipo}
         cores={cores}
         comGrafico={modo !== "NENHUM" && !semGrafico}

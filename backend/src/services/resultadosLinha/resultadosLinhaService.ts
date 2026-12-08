@@ -29,7 +29,9 @@ import { basesDoRateio, dividirPelasObras, pesosDasObras, ratearEntreObras, SEM_
 import { carregarRegras, pesosDaRegra, regraDoBaldeNoMes, regraNoMes, semTarefaNoMes, type RegraCarregada } from "../rateios/regrasDeRateio.js";
 import { nomeDaUnidade } from "../cadastros/nomesDasUnidades.js";
 import { descricaoDeOrigem } from "../dre/descricaoDeOrigem.js";
-import { LINHA_COM_O_RESTO_DA_MONTAGEM } from "../../lib/linhas.js";
+import { LINHA_COM_O_RESTO_DA_MONTAGEM, LINHAS_DE_MONTAGEM } from "../../lib/linhas.js";
+import { detalhamentoService } from "../dre/detalhamentoService.js";
+import { RegraDREError } from "../dre/dreService.js";
 import { sincronizarDivergenciasDasTarefas } from "./divergenciasDasTarefas.js";
 
 /**
@@ -779,6 +781,104 @@ function itemNoRecorte(acesso: Acesso, item: { grupoSigla: string; codigo: strin
   return podeVerMovimentos(acesso, item) || (acesso.recorteCentro && podeVerLinhaNoCentro(acesso, item));
 }
 
+/**
+ * As receitas das linhas de Serviços no extrato da aba Linhas (08/12/2026, pedido do Adão), no lugar das linhas "Receita Prévia": numa
+ * receita só de itens brutos (ROB) ou só de líquidos (ROL) — a Receita Bruta e a Líquida de Serviços e os totais delas —,
+ *
+ * - na Vedação e nas complementares, as naturezas da Receita Prévia que formaram o valor (MONTAGEM, COMPLEMENTAR), para a tela mostrar
+ *   a tabela dos andamentos e das receitas das medições da linha (a memória de cálculo da Receita Prévia de Serviços);
+ * - na Montagem (a linha com o resto da receita de montagem, `LINHA_COM_O_RESTO_DA_MONTAGEM`), o saldo: os lançamentos de serviços de
+ *   montagem (os da Receita Bruta de Montagem da DRE de Serviços, no sinal da DRE), menos os impostos (na líquida: os lançamentos menos a
+ *   receita das linhas de Serviços somadas), menos a Vedação e as complementares (o valor de cada uma no mesmo item).
+ *
+ * Nula quando não se aplica: outra unidade, um valor com custos, a parte que seguiu a receita da unidade (o passo Volume da Unidade, sem
+ * medição da linha), os lançamentos que o perfil não consulta.
+ */
+type ReceitaDeServicos =
+  | { tipo: "PREVIA"; componente: "BRUTA" | "LIQUIDA"; naturezas: string[]; linha: string }
+  | {
+      tipo: "SALDO";
+      componente: "BRUTA" | "LIQUIDA";
+      /** O item da DRE dos lançamentos (a Receita Bruta de Montagem), para o Balancete de cada um. */
+      itemDosLancamentos: string;
+      lancamentos: Array<Extract<Awaited<ReturnType<typeof detalhamentoService.detalhar>>["blocos"][number], { lancamentos: unknown }>["lancamentos"][number]>;
+      totalDosLancamentos: number;
+      impostos: number | null;
+      vedacao: Array<{ nome: string; valor: number }>;
+      complementares: Array<{ nome: string; valor: number }>;
+      semLinha: number;
+      saldo: number;
+    };
+async function receitaDasLinhasDeServicos(a: {
+  ano: number;
+  mes: number;
+  competenciaId: string;
+  linha: LinhaDoNegocio;
+  itens: Array<{ id: string; codigo: string }>;
+  fatorDo: (linhaDREId: string) => number;
+  vistas: Array<{ nivel: string; linhaDREId: string }>;
+  porCodigo: Map<string, LinhaDRE>;
+  acesso: Acesso;
+}): Promise<ReceitaDeServicos | null> {
+  const grupos = new Set(a.itens.map((i) => prefixo(i.codigo)));
+  if (a.linha.unidade !== 3 || grupos.size !== 1 || !a.vistas.length) return null;
+  const componente = grupos.has("ROB") ? "BRUTA" : grupos.has("ROL") ? "LIQUIDA" : null;
+  if (!componente) return null;
+  if (a.linha.codigo !== LINHA_COM_O_RESTO_DA_MONTAGEM) {
+    if (a.vistas.some((o) => o.nivel !== "RECEITA")) return null;
+    const codigoDo = new Map(a.itens.map((i) => [i.id, i.codigo]));
+    const naturezas = [...new Set(a.vistas.map((o) => NATUREZA_DA_RECEITA[(codigoDo.get(o.linhaDREId) ?? "").split(".")[1] ?? ""]).filter((x): x is string => !!x))];
+    return naturezas.length ? { tipo: "PREVIA", componente, naturezas, linha: a.linha.codigo } : null;
+  }
+  // Os lançamentos de serviços de montagem: os da Receita Bruta de Montagem da DRE de Serviços (sem a Receita Prévia que ela tira).
+  const rbm = [...a.porCodigo.values()].find((l) => l.tipo === "ITEM" && l.codigo.split(".")[1] === "RBM" && l.unidades.includes(3));
+  if (!rbm) return null;
+  let extrato: Awaited<ReturnType<typeof detalhamentoService.detalhar>>;
+  try {
+    extrato = await detalhamentoService.detalhar(a.ano, a.mes, rbm.codigo, { unidade: 3 }, a.acesso);
+  } catch (e) {
+    if (e instanceof RegraDREError) return null;
+    throw e;
+  }
+  const blocos = extrato.blocos.flatMap((b) => (b.tipo === "PREVIA" ? [] : [b]));
+  const totalDosLancamentos = blocos.reduce((t, b) => t + Number(b.total), 0);
+  // O valor de cada linha de Serviços no item (as origens gravadas, com o fator de cada item num total).
+  const [origens, linhas] = await Promise.all([
+    getPrismaClient().resultadoLinhaOrigem.findMany({
+      where: { competenciaId: a.competenciaId, unidade: 3, linhaDREId: { in: a.itens.map((i) => i.id) } },
+      select: { linhaId: true, linhaDREId: true, valor: true },
+    }),
+    linhasDoNegocio(),
+  ]);
+  const porLinha = new Map<string | null, number>();
+  for (const o of origens) porLinha.set(o.linhaId, (porLinha.get(o.linhaId) ?? 0) + a.fatorDo(o.linhaDREId) * Number(o.valor));
+  const daLinha = new Map(linhas.map((l) => [l.id, l]));
+  const vedacao: Array<{ nome: string; valor: number; ordem: number }> = [];
+  const complementares: Array<{ nome: string; valor: number; ordem: number }> = [];
+  let semLinha = 0;
+  for (const [id, valor] of porLinha) {
+    if (id === a.linha.id || Math.abs(valor) < 0.005) continue;
+    const l = id ? daLinha.get(id) : undefined;
+    if (!l) semLinha += valor;
+    else (LINHAS_DE_MONTAGEM.has(l.codigo) ? vedacao : complementares).push({ nome: l.nome, valor, ordem: l.ordem });
+  }
+  const somaDasLinhas = [...porLinha.values()].reduce((t, v) => t + v, 0);
+  const semOrdem = (xs: typeof vedacao) => xs.sort((x, y) => x.ordem - y.ordem).map(({ nome, valor }) => ({ nome, valor }));
+  return {
+    tipo: "SALDO",
+    componente,
+    itemDosLancamentos: rbm.codigo,
+    lancamentos: blocos.flatMap((b) => b.lancamentos),
+    totalDosLancamentos,
+    // Na líquida, os impostos: os lançamentos (brutos) menos a receita líquida de todas as linhas de Serviços.
+    impostos: componente === "LIQUIDA" ? totalDosLancamentos - somaDasLinhas : null,
+    vedacao: semOrdem(vedacao),
+    complementares: semOrdem(complementares),
+    semLinha,
+    saldo: porLinha.get(a.linha.id) ?? 0,
+  };
+}
+
 export const resultadosLinhaService = {
   /**
    * A etapa Linhas da apuração (26/10/2026): divide a DRE apurada de cada unidade entre as linhas dela e grava o valor de
@@ -1067,6 +1167,12 @@ export const resultadosLinhaService = {
       }))
       .sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
     const total = linhas.reduce((t, x) => t + x.valor, 0);
+    // As receitas das linhas de Serviços (08/12/2026, pedido do Adão): a memória das medições da Vedação e das complementares e o saldo da
+    // Montagem, no lugar das linhas "Receita Prévia". Só com todos os movimentos à vista (sem o recorte) e fora dos rateios.
+    const receitaDeServicos =
+      !rateios && vistas.length === origens.length
+        ? await receitaDasLinhasDeServicos({ ano, mes, competenciaId: c.id, linha: doCadastro, itens, fatorDo, vistas, porCodigo, acesso })
+        : null;
     return {
       linha: descricaoDaLinha(doCadastro),
       competencia: rotulo(ano, mes),
@@ -1080,6 +1186,7 @@ export const resultadosLinhaService = {
       // Fora do recorte do usuário ficaram movimentos (o total é só o dos que ele vê).
       recortado: vistas.length < origens.length,
       unidade: doCadastro.unidade,
+      receitaDeServicos,
     };
   },
 

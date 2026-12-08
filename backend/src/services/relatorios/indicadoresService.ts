@@ -1,12 +1,26 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { valoresDoQuadro } from "../colaboradores/quadroService.js";
 import { acumular, type DadosDoMes } from "./indicadores.js";
-import { catalogoDeIndicadores, TOTAIS_SINTETICOS } from "./catalogoIndicadores.js";
+import { catalogoDeIndicadores, TOTAIS_DA_LOTACAO, TOTAIS_SINTETICOS } from "./catalogoIndicadores.js";
 import { totaisDaCompetencia } from "../volumes/volumesService.js";
 import { orcamentoDoExercicio, type CenariosDoProva } from "./orcamento.js";
 import { rotuloDaComparacao, type Comparacao } from "../cenarios/indicadoresDoCenario.js";
 import { mesesDoExercicio } from "./resultadosService.js";
 import { indicadoresParaReferencias, nomeDaReferencia } from "./referenciasDosIndicadores.js";
+import { CONSOLIDADO, departamentosDosIndicadores, type TipoDeIndicador } from "./tiposDeIndicador.js";
+
+/**
+ * A posição de cada indicador nos Painéis de Bordo (07/12/2026, a Reformulação dos Indicadores): o departamento (o Consolidado
+ * primeiro, depois os departamentos na ordem do cadastro) e a ordem dentro dele. `departamentos`: os do cadastro, na ordem.
+ */
+export async function posicaoDosIndicadores() {
+  const deps = await departamentosDosIndicadores(getPrismaClient());
+  const porId = new Map(deps.map((d) => [d.id, d]));
+  return (i: { departamentoId?: string | null; ordem?: number; grupo: string }) => {
+    const d = i.departamentoId ? porId.get(i.departamentoId) : null;
+    return { departamento: d?.rotulo ?? (i.departamentoId ? i.grupo : CONSOLIDADO), ordemDoDepartamento: d ? d.ordem : 0, ordem: i.ordem ?? 0 };
+  };
+}
 
 /**
  * Os dados de um mês: a DRE de todas as visões e os volumes congelados dos
@@ -17,7 +31,7 @@ import { indicadoresParaReferencias, nomeDaReferencia } from "./referenciasDosIn
  */
 export async function dadosDoMes(competenciaId: string, apurado: boolean, metasDoOrcamento?: Map<string, number> | null): Promise<DadosDoMes> {
   const prisma = getPrismaClient();
-  const [dre, volumes, importados, digitados, totaisListas, competencia, referencias] = await Promise.all([
+  const [dre, volumes, importados, digitados, totaisListas, competencia, referencias, lotacao] = await Promise.all([
     apurado
       ? prisma.resultadoApurado.findMany({
           where: { competenciaId, centroCustoId: null },
@@ -33,6 +47,12 @@ export async function dadosDoMes(competenciaId: string, apurado: boolean, metasD
     prisma.competencia.findUnique({ where: { id: competenciaId }, select: { ano: true, mes: true } }),
     // Os valores guardam o ID do indicador (25/11/2026): o nome atual, pelo cadastro.
     indicadoresParaReferencias(prisma),
+    // A aba Quadro de Lotação das Listas (07/12/2026, os totais dela nas Listas Operacionais da Metodologia): a importação em vigor.
+    prisma.importacao.findFirst({
+      where: { competenciaId, tipo: "QUADRO_LOTACAO", status: "CONCLUIDA", substituidaEm: null },
+      orderBy: { importadoEm: "desc" },
+      select: { lotacoes: { select: { clt: true, pj: true, total: true } } },
+    }),
   ]);
   // O Quadro de Lotação do mês (os itens [QL] e [MQL], 06/11/2026), da competência dele no mesmo mês.
   const doQuadro = competencia ? await valoresDoQuadro(competencia.ano, competencia.mes) : null;
@@ -51,6 +71,9 @@ export async function dadosDoMes(competenciaId: string, apurado: boolean, metasD
     quadro: (k) => doQuadro?.quadro(k) ?? null,
     movimentosQL: (tipo) => doQuadro?.movimentos(tipo) ?? null,
     lista: (c) => {
+      // Os totais da aba Quadro de Lotação: com a lista importada, mesmo sem a apuração.
+      const daLotacao = TOTAIS_DA_LOTACAO[c];
+      if (daLotacao) return lotacao ? lotacao.lotacoes.reduce((s, l) => s + l[daLotacao.campo], 0) : NaN;
       if (!apurado) return NaN;
       const sintetico = TOTAIS_SINTETICOS[c];
       return sintetico ? sintetico.codigos.reduce((s, x) => s + totalDaLista(x), 0) : totalDaLista(c);
@@ -75,7 +98,15 @@ export const indicadoresService = {
    * `prova` (31/10/2026, os cards PROVA dos Relatórios Executivos): os orçados de outros cenários, cada um com a marcação;
    * cada indicador traz, em `prova`, o orçado de cada mês e o acumulado de cada um deles.
    */
-  async listar(ano: number, ate?: number, somenteFechadas = false, comparaCom: Comparacao = "ORCAMENTO_EMPRESARIAL", prova: CenariosDoProva = []) {
+  async listar(
+    ano: number,
+    ate?: number,
+    somenteFechadas = false,
+    comparaCom: Comparacao = "ORCAMENTO_EMPRESARIAL",
+    prova: CenariosDoProva = [],
+    /** Só os indicadores destes tipos (07/12/2026: as abas dos Painéis de Bordo que o usuário lê); sem ele, todos. */
+    tipos?: TipoDeIndicador[],
+  ) {
     const { ultimo, meses } = await mesesDoExercicio(ano, ate, somenteFechadas);
     const fechados = new Set(meses.filter((m) => m.competenciaId !== null).map((m) => m.mes));
     const competencias = new Map(
@@ -86,8 +117,9 @@ export const indicadoresService = {
     // O orçado de cada mês, para o gráfico do indicador, como no Painel de Bordo: o cenário Orçamento Empresarial (sem ele, zero).
     const orcamento = await orcamentoDoExercicio(comparaCom);
     const metas = meses.map((m) => orcamento.porMes[m.mes - 1]);
-    // Os indicadores do cadastro Estrutura dos Indicadores, com as fórmulas.
+    // Os indicadores do cadastro, com as fórmulas (todos se calculam: a Metodologia de um cita os de outros tipos).
     const catalogo = await catalogoDeIndicadores();
+    const posicao = await posicaoDosIndicadores();
     const dados = encadearMeses(
       await Promise.all(meses.map((m) => (competencias.has(m.mes) ? dadosDoMes(competencias.get(m.mes)!, m.competenciaId !== null, orcamento.porMes[m.mes - 1]) : null))),
     );
@@ -110,12 +142,15 @@ export const indicadoresService = {
       // O nome do comparado nos rótulos (21/10/2026): "Orçado" no Orçamento Empresarial; nos outros, o nome da marcação.
       rotuloComparado: rotuloDaComparacao(comparaCom, orcamento.cenario),
       meses: meses.map(({ mes, rotulo, competenciaId }) => ({ mes, rotulo, apurado: competenciaId !== null })),
-      indicadores: catalogo.map((i) => {
+      indicadores: catalogo.filter((i) => !tipos || tipos.includes(i.tipo as TipoDeIndicador)).map((i) => {
         const partes = dados.map((d) => (d ? i.calculo(d) : null));
         return {
           // O ID do indicador (25/11/2026): os blocos dos relatórios e dos painéis acham o card por ele.
           id: i.id ?? null,
           grupo: i.grupo,
+          // O tipo, o departamento e a ordem (07/12/2026, a Reformulação dos Indicadores): as abas e os quadros dos Painéis de Bordo.
+          tipo: i.tipo ?? null,
+          ...posicao(i),
           numero: i.numero,
           nome: i.nome,
           sentido: i.sentido,
@@ -125,6 +160,8 @@ export const indicadoresService = {
           meses: partes.map((p) => p?.valor ?? null),
           apurados: meses.map((m) => apurados.has(`${competencias.get(m.mes)}|${i.nome}`)),
           total: acumular(i, partes),
+          // O Percentual sob o Valor (07/12/2026): o do mês e o acumulado, para o card.
+          percentual: i.percentual ? { casas: i.percentual.casas, meses: partes.map((p) => p?.pct?.valor ?? null), total: i.percentual.acumular(partes) } : null,
           /** O orçado de cada mês e o acumulado do orçado (zero sem o cenário Orçamento Empresarial ou sem o valor nele). */
           orcado: metas.map((m) => m.get(i.nome) ?? 0),
           totalOrcado: orcamento.acumulado(i, ultimo),

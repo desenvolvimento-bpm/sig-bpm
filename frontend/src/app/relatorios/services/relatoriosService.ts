@@ -1,5 +1,7 @@
 import type { RedistribuicaoDoMovimento } from "@/components/shared/EtiquetaRedistribuicao";
 import { api } from "@/lib/api";
+import type { LancamentoDetalhe } from "../../competencias/[anoMes]/dre/services/dreService";
+import type { Natureza } from "../../competencias/[anoMes]/receita-previa/services/receitaPreviaService";
 
 export type MesRelatorio = { mes: number; rotulo: string; apurado: boolean };
 /** Valor, participação (fração: 0,25 = 25%) e valor unitário (R$/m³); null quando não se aplica ou o mês não foi apurado. */
@@ -110,12 +112,57 @@ export type ExtratoDaLinha = {
   recortado: boolean;
   /** A unidade da linha (1 Matriz, 2 Filial, 3 Serviços). */
   unidade: number;
+  /**
+   * As receitas das linhas de Serviços (08/12/2026, pedido do Adão), no lugar das linhas "Receita Prévia": na Vedação e nas
+   * complementares, as naturezas da Receita Prévia (a tabela dos andamentos e das receitas das medições da linha); na Montagem, o saldo
+   * (os lançamentos de serviços de montagem, menos os impostos na líquida, a Vedação e as complementares). Nula quando não se aplica.
+   */
+  receitaDeServicos?: ReceitaDeServicosDaLinha | null;
 };
+
+export type ReceitaDeServicosDaLinha =
+  | { tipo: "PREVIA"; componente: "BRUTA" | "LIQUIDA"; naturezas: Natureza[]; linha: string }
+  | {
+      tipo: "SALDO";
+      componente: "BRUTA" | "LIQUIDA";
+      /** O item da DRE dos lançamentos (a Receita Bruta de Montagem), para o Balancete de cada um. */
+      itemDosLancamentos: string;
+      lancamentos: LancamentoDetalhe[];
+      totalDosLancamentos: number;
+      impostos: number | null;
+      vedacao: Array<{ nome: string; valor: number }>;
+      complementares: Array<{ nome: string; valor: number }>;
+      semLinha: number;
+      saldo: number;
+    };
+
+/**
+ * Os tipos de indicador (07/12/2026, pedido do Adão: a Reformulação dos Indicadores): uma aba de Cadastros Gerais / Analítico e dos
+ * Painéis de Bordo cada; a aba de cada um (as chaves das permissões) e o nome.
+ */
+export const TIPOS_DE_INDICADOR = [
+  { tipo: "RESULTADOS", aba: "resultados", nome: "Resultados" },
+  { tipo: "PERFORMANCE", aba: "performance", nome: "Performance" },
+  { tipo: "EFICIENCIA", aba: "eficiencia", nome: "Eficiência" },
+  { tipo: "OPERACAO", aba: "operacao", nome: "Operação" },
+  { tipo: "PRECIFICACAO", aba: "precificacao", nome: "Precificação" },
+] as const;
+export type TipoDeIndicador = (typeof TIPOS_DE_INDICADOR)[number]["tipo"];
+export const nomeDoTipo = (t: string | null | undefined) => TIPOS_DE_INDICADOR.find((x) => x.tipo === t)?.nome ?? t ?? "";
 
 export type Indicador = {
   /** O ID do indicador no cadastro (25/11/2026: os cards dos relatórios e dos painéis o acham por ele). */
   id?: string | null;
+  /** O nome do departamento (07/12/2026; antes, o grupo): "Produção (Matriz)", "Comercial"… ou "Consolidado". */
   grupo: string;
+  /**
+   * O tipo, o departamento e a ordem (07/12/2026, a Reformulação dos Indicadores): a aba e o quadro dos Painéis de Bordo. O
+   * Consolidado tem a ordem 0 do departamento (vem primeiro).
+   */
+  tipo?: TipoDeIndicador | null;
+  departamento?: string;
+  ordemDoDepartamento?: number;
+  ordem?: number;
   numero: string;
   nome: string;
   sentido: string;
@@ -129,6 +176,11 @@ export type Indicador = {
   /** O orçado de cada mês e o acumulado do orçado: o cenário Orçamento Empresarial do exercício (zero sem ele). */
   orcado: Array<number | null>;
   totalOrcado: number | null;
+  /**
+   * O Percentual sob o Valor (07/12/2026, a Reformulação dos Indicadores): o do realizado em cada mês e no acumulado, que o card mostra
+   * sob o valor, com o rótulo (/RL), em 1 ou 2 casas; nulo, sem percentual.
+   */
+  percentual?: { casas: 1 | 2; meses: Array<number | null>; total: number | null } | null;
   /** A Média de Referência (os indicadores manuais dos analíticos, 15/10/2026). */
   referencia?: number | null;
   /** Nos cards PROVA e na Comparação PROVA (31/10/2026): o orçado de cada mês e o acumulado de cada cenário marcado. */
@@ -336,16 +388,18 @@ export const relatoriosService = {
   centro: async (ano: number, ate: number | undefined, grupo: string) =>
     (await api.get<{ data: Resultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao: "centros", grupo } })).data.data,
   /**
-   * A aba Custos Operacionais do Painel de Bordo (26/11/2026; 02/12/2026: saiu de Resultados): os custos em R$/dia e R$/m³ dos meses
-   * fechados, com a Média Mensal do comparado da Comparação Padrão e, na PROVA, a de cada cenário dela.
+   * Os indicadores (as abas dos tipos do Painel de Bordo, 07/12/2026). `etapa`: o Painel de Bordo do Fechamento Mensal, que vê o mês
+   * aberto; sem ela, só as competências fechadas. `tipo`: só os desse tipo (sem ele, os das abas que o usuário lê).
    */
-  custosOperacionais: async (ano: number, ate: number | undefined, comparaCom?: MarcacaoComparavel, prova?: MarcacaoComparavel[]) =>
-    (await api.get<{ data: CustosOperacionais }>("/proxy/relatorios/painel/custos-operacionais", { params: { ...periodo(ano, ate), ...comparado(comparaCom), ...comProva(prova) } })).data.data,
-  /** `etapa`: a etapa Indicadores do Fechamento Mensal, que vê o mês aberto; sem ela, só as competências fechadas. */
-  indicadores: async (ano: number, ate: number | undefined, etapa = false, comparaCom?: MarcacaoComparavel, prova?: MarcacaoComparavel[]) =>
-    (await api.get<{ data: Indicadores }>("/proxy/relatorios/indicadores", { params: { ...periodo(ano, ate), ...(etapa ? { etapa: 1 } : {}), ...comparado(comparaCom), ...comProva(prova) } })).data.data,
-  painel: async (ano: number, ate: number | undefined, comparaCom?: MarcacaoComparavel, prova?: MarcacaoComparavel[]) =>
-    (await api.get<{ data: Painel }>("/proxy/relatorios/painel", { params: { ...periodo(ano, ate), ...comparado(comparaCom), ...comProva(prova) } })).data.data,
+  indicadores: async (ano: number, ate: number | undefined, etapa = false, comparaCom?: MarcacaoComparavel, prova?: MarcacaoComparavel[], tipo?: TipoDeIndicador) =>
+    (
+      await api.get<{ data: Indicadores }>("/proxy/relatorios/indicadores", {
+        params: { ...periodo(ano, ate), ...(etapa ? { etapa: 1 } : {}), ...comparado(comparaCom), ...comProva(prova), ...(tipo ? { tipo } : {}) },
+      })
+    ).data.data,
+  /** As Variações do Painel de Bordo do Fechamento Mensal (07/12/2026): os Resultados de uma unidade com o mês aberto (?etapa=1). */
+  resultadosDoMes: async (ano: number, ate: number | undefined, visao: number, comparaCom?: MarcacaoComparavel) =>
+    (await api.get<{ data: Resultados }>("/proxy/relatorios/resultados", { params: { ...periodo(ano, ate), visao, etapa: 1, ...comparado(comparaCom) } })).data.data,
 };
 
 export function mensagemDeErro(error: unknown, padrao: string) {

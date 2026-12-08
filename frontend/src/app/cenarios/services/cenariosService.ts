@@ -2,7 +2,7 @@ import { api } from "@/lib/api";
 import type { DadosDaRedistribuicao, FornecedorDaCombinacao, OpcoesDaRedistribuicao, Redistribuicao } from "@/app/cadastros/services/redistribuicoesService";
 import type { Opcao, Registro } from "@/app/cadastros/services/edicaoService";
 
-import type { CustosOperacionais, Indicador, LinhasResultados, MesRelatorio, Painel, Resultados, ResultadosDaLinha } from "@/app/relatorios/services/relatoriosService";
+import type { Indicador, LinhasResultados, MesRelatorio, Resultados, ResultadosDaLinha } from "@/app/relatorios/services/relatoriosService";
 import type { TipoDoColaborador } from "@/app/gestao-de-colaboradores/services/tiposDoColaborador";
 
 export type MarcacaoCenario = "ORCAMENTO_EMPRESARIAL" | "RESULTADOS_ANTERIORES" | "RESULTADOS_VENDIDOS" | "PREVISAO";
@@ -828,12 +828,6 @@ export const cenariosService = {
         `/proxy/cenarios/${id}/resultados/departamentos`,
       )
     ).data.data,
-  /**
-   * A aba Custos Operacionais do Painel de Bordo (26/11/2026; sintéticos e analíticos; 02/12/2026: saiu dos Resultados): os custos em
-   * R$/dia e R$/m³ do cenário de janeiro até o Período do painel (`ate`), com a Média Mensal do comparado.
-   */
-  custosOperacionais: async (id: string, ate: number) =>
-    (await api.get<{ data: CustosOperacionais }>(`/proxy/cenarios/${id}/painel/custos-operacionais`, { params: { ate } })).data.data,
   /** A aba Centros de Custo dos Resultados dos analíticos (19/11/2026): os grupos com valor e a DRE de um grupo. */
   centrosDosResultados: async (id: string) =>
     (await api.get<{ data: { ano: number; grupos: Array<{ grupo: string; departamento: string; total: number }> } }>(`/proxy/cenarios/${id}/resultados/centros`)).data.data,
@@ -856,11 +850,10 @@ export const cenariosService = {
         { params: { grupo } },
       )
     ).data.data,
-  /** O Painel de Bordo do cenário no mês `ate` (1 a 12): o cenário × o comparado. */
-  painel: async (id: string, ate: number) =>
-    (await api.get<{ data: Painel & { comparado: { nome: string; ano: number } | null } }>(`/proxy/cenarios/${id}/painel`, { params: { ate } })).data.data,
   /** `aba` "manuais" (12/11/2026): a aba Indicadores Manuais das Premissas, no recorte do usuário. */
-  indicadores: async (id: string, aba?: "manuais") => (await api.get<{ data: IndicadoresDoCenario }>(`/proxy/cenarios/${id}/indicadores`, { params: aba ? { aba } : undefined })).data.data,
+  /** `ate` (07/12/2026, os cards do Painel de Bordo): o Período (1 a 12); o acumulado vai de janeiro até ele. */
+  indicadores: async (id: string, aba?: "manuais", ate?: number) =>
+    (await api.get<{ data: IndicadoresDoCenario }>(`/proxy/cenarios/${id}/indicadores`, { params: { ...(aba ? { aba } : {}), ...(ate ? { ate } : {}) } })).data.data,
   /** Congelar Versão: trava o cenário. */
   /** Recalcula a DRE do analítico com as regras de rateio de hoje (14/10/2026), com os reajustes como estão (aplicados ou não). */
   recalcular: async (id: string) => (await api.post<{ data: Cenario }>(`/proxy/cenarios/${id}/recalcular`)).data.data,

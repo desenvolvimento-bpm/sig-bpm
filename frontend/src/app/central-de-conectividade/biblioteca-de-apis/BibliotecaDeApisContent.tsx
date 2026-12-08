@@ -292,7 +292,7 @@ export function BibliotecaDeApisContent() {
               Visual, a tabela com os meses recolhidos, uma por aba.
             </li>
             <li>
-              Os Custos Operacionais trazem a aba Custos Operacionais do Painel de Bordo (de Resultados Empresariais ou de um cenário; no cenário, de janeiro
+              Os Custos Operacionais trazem, em tabela, os indicadores de Precificação do Painel de Bordo (de Resultados Empresariais ou de um cenário; no cenário, de janeiro
               até o mês pedido em mes): os custos de produção e de serviços, com a Unidade (R$/dia ou R$/m³), a média de cada trimestre, a Média Mensal e a
               Média Mensal do comparado (com o rótulo da marcação dele: Média Orçada, Prevista, Anterior ou Vendida), com a Diferença e o Atingimento, na
               Comparação Padrão; em Visual, a tabela da tela.

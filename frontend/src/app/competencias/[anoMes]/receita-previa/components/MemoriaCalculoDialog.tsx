@@ -38,6 +38,12 @@ type Props = {
   onFechar: () => void;
 };
 
+/**
+ * A linha de um item como o servidor a liga ao cadastro (backend/src/lib/linhas.ts, chaveDaLinha): em maiúsculas, com hífen no lugar dos
+ * espaços ("Turn Key" e "TURN-KEY" dão TURN-KEY), comparada com o Código da linha.
+ */
+const chaveDaLinha = (texto: string | null) => (texto ?? "").trim().toUpperCase().replace(/\s*-\s*|\s+/g, "-");
+
 /** O número da obra, sem a letra nem os zeros à esquerda (G887305, 1.98.00887305 → 887305), como no servidor. */
 const numeroDaObra = (codigo: string | null) => (codigo ?? "").split(".").pop()!.replace(/\D/g, "").replace(/^0+/, "");
 
@@ -208,8 +214,11 @@ export function MemoriaCalculoDialog({ anoMes, unidade, natureza, variacao = fal
   );
 }
 
-/** Os itens da linha da receita prévia (a consulta, a mesma do modal e do extrato), agrupados por origem e por obra. */
-function useGruposDaMemoria(anoMes: string, unidade: number, natureza: Natureza, variacao: boolean, obra?: string) {
+/**
+ * Os itens da linha da receita prévia (a consulta, a mesma do modal e do extrato), agrupados por origem e por obra. `linha` (08/12/2026: o
+ * extrato da aba Linhas de Resultados): só os itens da linha do cadastro, pelo Código.
+ */
+function useGruposDaMemoria(anoMes: string, unidade: number, natureza: Natureza, variacao: boolean, obra?: string, linha?: string) {
   const consulta = useQuery({
     queryKey: ["receita-previa", anoMes, "itens", unidade, natureza],
     queryFn: () => receitaPreviaService.itens(anoMes, unidade, natureza),
@@ -220,11 +229,11 @@ function useGruposDaMemoria(anoMes: string, unidade: number, natureza: Natureza,
       GRUPOS_ORIGEM.map((g) => ({
         ...g,
         linhas: agrupar(
-          (data?.itens ?? []).filter((i) => i.origem === g.origem && doExtrato(i, variacao) && (!obra || numeroDaObra(i.obra) === obra)),
+          (data?.itens ?? []).filter((i) => i.origem === g.origem && doExtrato(i, variacao) && (!obra || numeroDaObra(i.obra) === obra) && (!linha || chaveDaLinha(i.linha) === linha)),
           g.origem,
         ),
       })).filter((g) => g.linhas.length > 0),
-    [data, variacao, obra],
+    [data, variacao, obra, linha],
   );
   return { ...consulta, grupos };
 }
@@ -233,7 +242,8 @@ function useGruposDaMemoria(anoMes: string, unidade: number, natureza: Natureza,
  * O corpo da memória de cálculo: as abas das origens (Produção, Expedição, Saídas, Devoluções, Serviços e Lanç. Manuais, só as com
  * itens) e a tabela da escolhida. `embutida` (23/11/2026, pedido do Adão: no extrato das linhas de Receita Bruta e Líquida de Frete e
  * de Montagem de Resultados, no lugar do botão que abria a memória): a tabela com altura máxima e rolagem própria, e as abas só com
- * mais de uma origem.
+ * mais de uma origem. `linha` (08/12/2026, pedido do Adão: o extrato da Receita de Serviços da Vedação e das complementares, na aba Linhas
+ * de Resultados): só os itens da linha, pelo Código dela.
  */
 export function MemoriaDaReceita({
   anoMes,
@@ -241,6 +251,7 @@ export function MemoriaDaReceita({
   natureza,
   variacao = false,
   obra,
+  linha,
   embutida = false,
 }: {
   anoMes: string;
@@ -248,9 +259,10 @@ export function MemoriaDaReceita({
   natureza: Natureza;
   variacao?: boolean;
   obra?: string;
+  linha?: string;
   embutida?: boolean;
 }) {
-  const { isPending, isError, grupos } = useGruposDaMemoria(anoMes, unidade, natureza, variacao, obra);
+  const { isPending, isError, grupos } = useGruposDaMemoria(anoMes, unidade, natureza, variacao, obra, linha);
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const ativo = grupos.find((g) => g.origem === escolhido) ?? grupos[0];
   if (isError) return <p className="text-sm text-red-700">Erro ao carregar a memória de cálculo.</p>;

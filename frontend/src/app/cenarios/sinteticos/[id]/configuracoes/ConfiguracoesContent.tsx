@@ -265,8 +265,8 @@ export function ConfiguracoesContent() {
               </li>
             )}
             <li>
-              Com um cenário comparado, a tela Resultados e a aba Indicadores do Painel de Bordo trazem, em preto e cinza depois do total, os totais dele (e, nos Resultados, a
-              Diferença, o Atingimento e a Eficiência), e a tela {analitico ? "Histórico" : "Reajustes"} ganha a aba Justificativas, com as contas acima da variação.
+              Com um cenário comparado, a tela Resultados traz, em preto e cinza depois do total, os totais dele (com a Diferença, o Atingimento e a
+              Eficiência), os cards do Painel de Bordo comparam cada indicador com o dele, e a tela {analitico ? "Histórico" : "Reajustes"} ganha a aba Justificativas, com as contas acima da variação.
             </li>
             <li>
               Nas abas com tabela ({analitico ? "as cópias dos cadastros e os índices" : "o Comparativo"}), o destaque acima de cada tabela — o título, a descrição e, à

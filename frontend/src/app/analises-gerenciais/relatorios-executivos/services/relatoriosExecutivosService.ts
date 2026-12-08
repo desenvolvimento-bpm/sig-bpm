@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 
-import type { Indicadores, MarcacaoComparavel, Painel, Resultados } from "@/app/relatorios/services/relatoriosService";
+import type { Indicadores, MarcacaoComparavel, Resultados } from "@/app/relatorios/services/relatoriosService";
 import type { MarcacaoCenario } from "@/app/cenarios/services/cenariosService";
 import { nomeDaVisao } from "@/lib/nomesDasUnidades";
 
@@ -238,7 +238,11 @@ export type Relatorio = {
  * PROVA; nula: um cenário sem marcação).
  */
 export type ProvaDoRelatorio = { cenarios: Array<{ marcacao: MarcacaoComparavel; rotulo: string; cenario: string }>; marcacaoComparada: MarcacaoComparavel | null };
-export type DadosDoRelatorio = { painel: Painel; indicadores: Indicadores; prova: ProvaDoRelatorio };
+/**
+ * Os dados dos cards: os indicadores até o mês do documento e os cenários da Comparação PROVA. Os cards do antigo Painel de Bordo
+ * são cards de indicador (07/12/2026, a Reformulação dos Indicadores): o painel não vem.
+ */
+export type DadosDoRelatorio = { indicadores: Indicadores; prova: ProvaDoRelatorio };
 /**
  * As Configurações do relatório (22/10/2026): a Comparação Padrão — o cenário de comparação (nulo: o marcado como Orçamento
  * Empresarial, `marcado`) —, desde 31/10/2026 a Comparação PROVA (as marcações; vazia, todas), os cenários públicos com

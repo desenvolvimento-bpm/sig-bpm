@@ -52,10 +52,9 @@ cenariosRoutes.get("/:id/resultados/centro", autenticacao, tela("resultados", "l
 // Os indicadores: a aba Indicadores do Painel de Bordo (o controlador deixa só as abas permitidas) ou a aba Indicadores
 // Manuais (a da tela Resultados, nos sintéticos; a das Premissas, nos analíticos).
 cenariosRoutes.get("/:id/indicadores", autenticacao, verificarIndicadoresDoCenario, asyncHandler(c.indicadores));
-cenariosRoutes.get("/:id/painel", autenticacao, tela("painel"), asyncHandler(c.painel));
-// A aba Custos Operacionais do Painel de Bordo (26/11/2026; sintéticos e analíticos; 02/12/2026: saiu dos Resultados, depois de
-// Indicadores), com a permissão dela.
-cenariosRoutes.get("/:id/painel/custos-operacionais", autenticacao, tela("painel", "ler", "custos_operacionais"), asyncHandler(c.custosOperacionaisDoPainel));
+// O /painel (os cards do antigo cadastro do Painel de Bordo) e os Custos Operacionais saíram em 07/12/2026 (a Reformulação dos
+// Indicadores): as abas dos tipos do Painel de Bordo leem o /indicadores, com ?tipo=; os Custos Operacionais são os indicadores de
+// Precificação.
 // A edição da DRE do cenário pela ferramenta (12/10/2026).
 cenariosRoutes.get("/:id/edicao", autenticacao, tela("resultados", "editar", (r: Request) => abaDaVisao(r.query.visao ?? 0)), asyncHandler(c.edicao));
 cenariosRoutes.put("/:id/edicao/valores", autenticacao, express.json({ limit: "2mb" }), tela("resultados", "editar", abaDaVisaoDoCorpo), asyncHandler(c.gravarValores));

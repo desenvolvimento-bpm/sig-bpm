@@ -5,17 +5,16 @@ import type { NextRequest } from "next/server";
  * produção (porta 3000) e a de desenvolvimento (porta 3100), no mesmo computador, derrubariam a sessão uma da outra.
  */
 // O teste (21/10/2026, porta 3200), a base teste Pré-Contestações (16/11/2026, porta 3300) e a Custos de Serviços Agrupados
-// (01/12/2026, porta 3400) têm o deles: o mesmo banco do desenvolvimento (cada um no seu esquema), mas outra compilação.
+// (01/12/2026, porta 3400) e a Reformulação dos Indicadores (07/12/2026, porta 3500) têm o deles: o mesmo banco do
+// desenvolvimento (cada um no seu esquema), mas outra compilação.
+const COOKIE_DO_AMBIENTE: Record<string, string> = {
+  teste: "bpm_token_teste",
+  "pre-contestacoes": "bpm_token_pre_contestacoes",
+  "servicos-agrupados": "bpm_token_servicos_agrupados",
+  indicadores: "bpm_token_indicadores",
+};
 export const COOKIE_SESSAO =
-  process.env.NEXT_PUBLIC_AMBIENTE === "teste"
-    ? "bpm_token_teste"
-    : process.env.NEXT_PUBLIC_AMBIENTE === "pre-contestacoes"
-      ? "bpm_token_pre_contestacoes"
-      : process.env.NEXT_PUBLIC_AMBIENTE === "servicos-agrupados"
-        ? "bpm_token_servicos_agrupados"
-        : process.env.NODE_ENV === "production"
-          ? "bpm_token"
-          : "bpm_token_dev";
+  COOKIE_DO_AMBIENTE[process.env.NEXT_PUBLIC_AMBIENTE ?? ""] ?? (process.env.NODE_ENV === "production" ? "bpm_token" : "bpm_token_dev");
 
 /**
  * O cookie só "seguro" (enviado só por https) quando o pedido chegou por https — direto ou por um proxy na frente

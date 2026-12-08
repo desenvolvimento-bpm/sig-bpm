@@ -51,13 +51,21 @@ export type Parte = {
   operandos?: Record<string, number>;
   /** O acumulado de janeiro até o mês, pela Fórmula do Acumulado (o modo FORMULA do cadastro, 23/10/2026). */
   acumulado?: number | null;
+  /** O Percentual sob o Valor no mês (07/12/2026): o valor e os itens da fórmula dele, para o acumulado (a fórmula sobre a soma de cada item). */
+  pct?: { valor: number | null; operandos: Record<string, number> };
 };
 type Calculo = (m: DadosDoMes) => Parte;
 
 export type Indicador = {
   /** O ID do cadastro (25/11/2026: os blocos dos relatórios e dos painéis acham o indicador por ele). */
   id?: string;
+  /** O nome do departamento (07/12/2026, a Reformulação dos Indicadores; antes, o grupo): "Produção (Matriz)"… ou "Consolidado". */
   grupo: string;
+  /** O tipo (07/12/2026): RESULTADOS, PERFORMANCE, EFICIENCIA, OPERACAO ou PRECIFICACAO. */
+  tipo?: string;
+  /** O departamento (nulo: o Consolidado) e a ordem dentro dele e do tipo (07/12/2026). */
+  departamentoId?: string | null;
+  ordem?: number;
   /** O número do indicador no grupo, como na planilha; vazio nos indicadores principais do grupo. */
   numero: string;
   nome: string;
@@ -69,6 +77,11 @@ export type Indicador = {
   calculo: Calculo;
   /** A fórmula sobre a soma de cada item nos meses com valor (o acumulado SOMA do cadastro Estrutura dos Indicadores). */
   reavaliar?: (somas: Record<string, number>) => number | null;
+  /**
+   * O Percentual sob o Valor (07/12/2026, a Reformulação dos Indicadores; antes, o do cadastro do Painel de Bordo): o percentual que o
+   * card mostra sob o valor, como o (/RL), com 1 ou 2 casas; o do mês vem em cada parte (`pct`), e o acumulado, desta conta.
+   */
+  percentual?: { casas: 1 | 2; acumular: (partes: Array<Parte | null>) => number | null };
   /** O acumulado é o da Fórmula do Acumulado no último mês com valor (o modo FORMULA, 23/10/2026). */
   porFormula?: true;
 };
@@ -170,8 +183,12 @@ export function acumular(i: Pick<Indicador, "acumulado" | "reavaliar" | "porForm
   if (i.porFormula) return comDado[comDado.length - 1].acumulado ?? null;
   if (i.acumulado === "ATUAL") return comDado[comDado.length - 1].valor;
   if (i.reavaliar && comDado.every((p) => p.operandos)) {
+    // Os meses com todos os itens com valor (07/12/2026, a Reformulação dos Indicadores): também os em que a conta do mês não se faz
+    // (a divisão por zero, como a receita zerada num mês com custo), como no antigo Painel de Bordo e nos Custos Operacionais — o custo
+    // desse mês entra na soma do acumulado.
+    const comItens = partes.filter((p): p is Parte => p !== null && !!p.operandos && Object.values(p.operandos).every((v) => Number.isFinite(v)));
     const somas: Record<string, number> = {};
-    for (const p of comDado) for (const [k, v] of Object.entries(p.operandos!)) somas[k] = (somas[k] ?? 0) + v;
+    for (const p of comItens) for (const [k, v] of Object.entries(p.operandos!)) somas[k] = (somas[k] ?? 0) + v;
     return i.reavaliar(somas);
   }
   const itens = comDado.flatMap((p): Array<{ valor: number | null; peso?: number }> => p.componentes ?? [p]).filter((p) => p.valor !== null);

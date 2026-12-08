@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { type ColunaExportavel, ExportarTabela } from "@/components/shared/ExportarTabela";
+import { navegacaoEntre } from "@/components/shared/NavegacaoDosMeses";
 import { usePermissions } from "@/context/PermissionContext";
 import { useAcessibilidade, type Acessibilidade } from "@/lib/acessibilidade";
 import { plural } from "@/lib/texto";
@@ -18,6 +19,8 @@ import { Quadradinho } from "../components/GraficoRealizadoOrcado";
 import { BotaoRecolherGrupo, useGrupoRecolhido } from "./GrupoRecolhivel";
 import { formato, mensagemDeErro, relatoriosService, type Celula, type LinhaResultado, type MarcacaoComparavel, type MesRelatorio, type Resultados } from "../services/relatoriosService";
 import { useNomesDasUnidades } from "@/hooks/useNomesDasUnidades";
+import { cenariosService } from "@/app/cenarios/services/cenariosService";
+import { comparativosService } from "@/app/analises-gerenciais/comparativos-resultados/services/comparativosService";
 
 /**
  * A aba Variações do Painel de Bordo de Resultados Empresariais (18/11/2026, pedido do Adão; criada em Resultados e levada
@@ -50,12 +53,32 @@ const UNIDADES: Array<UnidadeDasVariacoes & { aba: string }> = [
   { visao: 5, nome: "RN", aba: "rn" },
   { visao: 7, nome: "Leben", aba: "leben" },
 ];
-/** As unidades que o perfil lê em Resultados (as abas delas). */
-function useUnidadesDasVariacoes(): UnidadeDasVariacoes[] {
+/**
+ * De onde vêm os Resultados das unidades (07/12/2026, a Reformulação dos Indicadores: a aba Variações em todos os Painéis de Bordo):
+ * os Resultados Empresariais (as competências fechadas; a aba de cada unidade em Resultados), o mês do Fechamento Mensal (com o mês
+ * aberto; a aba da unidade na tela Resultados do mês) ou um cenário (os Resultados dele, contra o cenário comparado; a aba da unidade
+ * nos Resultados do cenário).
+ */
+/**
+ * Também um comparativo (08/12/2026, o Painel de Bordo dos Comparativos de Resultados): as visões da tela Resultados dele, com os Valores
+ * de Referência no lugar do realizado (`referencia`: o rótulo deles, "Realizado", "Orçado"…) e as comparações no lugar do comparado.
+ */
+export type FonteDasVariacoes =
+  | { tipo: "resultados" }
+  | { tipo: "mes" }
+  | { tipo: "cenario"; id: string; base: "cenarios" | "cenarios_analiticos" }
+  | { tipo: "comparativo"; id: string; referencia: string };
+const DOS_RESULTADOS: FonteDasVariacoes = { tipo: "resultados" };
+const prefixoDaFonte = (f: Exclude<FonteDasVariacoes, { tipo: "comparativo" }>) => (f.tipo === "resultados" ? "relatorio_resultados" : f.tipo === "mes" ? "dre" : `${f.base}_resultados`);
+/** O nome dos valores principais nos cards: o realizado ou, no comparativo, o rótulo da referência. */
+const rotuloDaFonte = (f: FonteDasVariacoes) => (f.tipo === "comparativo" ? f.referencia : "Realizado");
+
+/** As unidades que o perfil lê nos Resultados da fonte (as abas delas); no comparativo, todas (a leitura dele vale nas abas). */
+function useUnidadesDasVariacoes(fonte: FonteDasVariacoes = DOS_RESULTADOS): UnidadeDasVariacoes[] {
   const { hasPermission } = usePermissions();
   // O nome das unidades no cadastro (25/11/2026: muda a qualquer momento).
   const { nomeDaUnidade } = useNomesDasUnidades();
-  return UNIDADES.filter((u) => hasPermission(`relatorio_resultados.${u.aba}:ler`)).map(({ visao }) => ({ visao, nome: nomeDaUnidade(visao) }));
+  return UNIDADES.filter((u) => fonte.tipo === "comparativo" || hasPermission(`${prefixoDaFonte(fonte)}.${u.aba}:ler`)).map(({ visao }) => ({ visao, nome: nomeDaUnidade(visao) }));
 }
 
 /** Os grupos da DRE que ficam de fora: as receitas, os impostos sobre elas e as Despesas Variáveis de Venda (DVV). */
@@ -212,7 +235,15 @@ type DefinicaoDoCard = Omit<Card, "variacoes" | "comparativos"> & { realizado: (
  * total) e contra o comparativo (o valor do cenário no mês). Acumulado: de janeiro ao mês, contra o acumulado do
  * comparativo. Na PROVA, o comparativo são os cenários, e as três maiores são as de maior medida contra algum deles.
  */
-export function variacoesDaUnidade(dados: Resultados, comparacao: ComparacaoDaTela, ordem: OrdemDasVariacoes): { mes: MesRelatorio; acumulado: string; departamentos: Departamento[] } {
+export function variacoesDaUnidade(
+  dados: Resultados,
+  comparacao: ComparacaoDaTela,
+  ordem: OrdemDasVariacoes,
+  /** Sem o comparado mês a mês (07/12/2026: os cenários, que comparam só o total do ano): sem o card Atual contra o comparado. */
+  semComparadoNoMes = false,
+  /** O nome dos valores principais (08/12/2026: no comparativo, o rótulo da referência), no card da Média. */
+  rotuloDoRealizado = "Realizado",
+): { mes: MesRelatorio; acumulado: string; departamentos: Departamento[] } {
   const linhas = semPrimeiroTotalDaRol(dados.linhas);
   const { acima } = estrutura(linhas);
   const porCodigo = new Map(linhas.map((l) => [l.codigo, l]));
@@ -227,7 +258,7 @@ export function variacoesDaUnidade(dados: Resultados, comparacao: ComparacaoDaTe
   const media: DefinicaoDoCard = {
     ...atual,
     chave: "atual-media",
-    titulo: anteriores.length ? `Vs. Realizado de ${periodoDasMedias}` : "Vs. Realizado dos Meses Anteriores",
+    titulo: anteriores.length ? `Vs. ${rotuloDoRealizado} de ${periodoDasMedias}` : `Vs. ${rotuloDoRealizado} dos Meses Anteriores`,
     dica: anteriores.length
       ? `A média dos ${plural(anteriores.length, "mês fechado", "meses fechados")} antes de ${mes.rotulo}: a soma de cada conta ÷ ${anteriores.length}, também os meses sem valor nela.`
       : "",
@@ -253,17 +284,26 @@ export function variacoesDaUnidade(dados: Resultados, comparacao: ComparacaoDaTe
   };
   // O comparativo: o cenário da Padrão ou os da PROVA, no mês ou no acumulado.
   const doProva = comparacao.prova ? comCor(dados.prova ?? []) : null;
+  // Um comparado sem nenhum valor no período (08/12/2026: o realizado como comparação de um comparativo, no mês ainda não fechado) fica
+  // fora do card, em vez de entrar como zero.
+  const temValor = (celula: (l: LinhaResultado) => Celula | undefined | null) => linhas.some((l) => celula(l)?.valor !== null && celula(l)?.valor !== undefined);
   const comparativo = (periodo: "mes" | "total", p: Pick<Card, "periodo" | "nomeDoPeriodo" | "rotuloDoPeriodo">): DefinicaoDoCard => {
     const realizado = periodo === "mes" ? doMes : doTotal;
     if (doProva) {
+      const comValor = doProva.filter((c) => temValor((l) => l.prova?.[c.marcacao]?.[periodo]));
+      const semValor = doProva.filter((c) => !comValor.includes(c));
       return {
         ...p,
         chave: `${p.periodo}-prova`,
-        titulo: `Vs. ${listaDosCenarios(doProva)}`,
-        dica: doProva.map((c) => `${c.rotulo}: ${c.cenario}`).join("\n"),
+        titulo: `Vs. ${listaDosCenarios(comValor.length ? comValor : doProva)}`,
+        dica: [...comValor.map((c) => `${c.rotulo}: ${c.cenario}`), ...semValor.map((c) => `${c.rotulo} (${c.cenario}): sem valores em ${p.rotuloDoPeriodo}`)].join("\n"),
         realizado,
-        ...(doProva.length ? {} : { aviso: "Nenhum cenário com as marcações da Comparação PROVA." }),
-        bases: doProva.map((c) => ({
+        ...(!doProva.length
+          ? { aviso: "Nenhum cenário com as marcações da Comparação PROVA." }
+          : !comValor.length
+            ? { aviso: `Sem os valores de ${listaDosCenarios(doProva)} em ${p.rotuloDoPeriodo}.` }
+            : {}),
+        bases: comValor.map((c) => ({
           chave: c.marcacao,
           rotulo: c.rotulo,
           dica: `${c.rotulo}: ${c.cenario}`,
@@ -276,19 +316,24 @@ export function variacoesDaUnidade(dados: Resultados, comparacao: ComparacaoDaTe
       };
     }
     const rotulo = dados.rotuloComparado ?? "Orçado";
+    const comValor = !!dados.cenarioOrcado && temValor((l) => l.orcado?.[periodo]);
     return {
       ...p,
       chave: `${p.periodo}-padrao`,
       titulo: `Vs. ${rotulo}`,
-      dica: dados.cenarioOrcado ? `O cenário ${dados.cenarioOrcado}` : "",
+      dica: dados.cenarioOrcado ? `${rotulo}: ${dados.cenarioOrcado}` : "",
       realizado,
-      ...(dados.cenarioOrcado ? {} : { aviso: "Nenhum cenário com a marcação escolhida na Comparação." }),
-      bases: dados.cenarioOrcado
+      ...(!dados.cenarioOrcado
+        ? { aviso: "Nenhum cenário com a marcação escolhida na Comparação." }
+        : !comValor
+          ? { aviso: `Sem os valores de ${dados.cenarioOrcado} em ${p.rotuloDoPeriodo}.` }
+          : {}),
+      bases: comValor
         ? [
             {
               chave: "padrao",
               rotulo,
-              dica: `O cenário ${dados.cenarioOrcado}`,
+              dica: `${rotulo}: ${dados.cenarioOrcado}`,
               cor: corDaMarcacao(comparacao.comparaCom),
               celula: (l: LinhaResultado) => {
                 const x = l.orcado?.[periodo];
@@ -299,7 +344,11 @@ export function variacoesDaUnidade(dados: Resultados, comparacao: ComparacaoDaTe
         : [],
     };
   };
-  const definicoes = [media, comparativo("mes", atual), comparativo("total", { periodo: "acumulado", nomeDoPeriodo: "Acumulado", rotuloDoPeriodo: acumulado })];
+  const definicoes = [
+    media,
+    ...(semComparadoNoMes ? [] : [comparativo("mes", atual)]),
+    comparativo("total", { periodo: "acumulado", nomeDoPeriodo: "Acumulado", rotuloDoPeriodo: acumulado }),
+  ];
   // As contas de cada departamento (o total acima delas), na ordem da DRE.
   const contas = new Map<string, LinhaResultado[]>();
   for (const l of linhas) {
@@ -355,14 +404,49 @@ export function variacoesDaUnidade(dados: Resultados, comparacao: ComparacaoDaTe
   return { mes, acumulado, departamentos };
 }
 
-/** As consultas das unidades: as mesmas das abas delas (a mesma chave), com a comparação da tela. */
-function useUnidades(ano: number, ate: number, unidades: UnidadeDasVariacoes[], comparacao: ComparacaoDaTela) {
+/**
+ * As consultas das unidades: as mesmas das abas delas (a mesma chave), com a comparação da tela. No cenário, os Resultados dele com o
+ * cenário comparado no lugar do orçado (o total do ano).
+ */
+function useUnidades(ano: number, ate: number, unidades: UnidadeDasVariacoes[], comparacao: ComparacaoDaTela, fonte: FonteDasVariacoes = DOS_RESULTADOS) {
   const marcacoes = comparacao.prova?.map((c) => c.marcacao);
   return useQueries({
-    queries: unidades.map((u) => ({
-      queryKey: ["relatorios", "resultados", ano, ate, "visao", u.visao, comparacao.comparaCom, marcacoes ?? null],
-      queryFn: () => relatoriosService.resultados(ano, ate, u.visao, comparacao.comparaCom, marcacoes),
-    })),
+    queries: unidades.map((u) =>
+      fonte.tipo === "comparativo"
+        ? {
+            // As visões da tela Resultados do comparativo (08/12/2026), no formato dos Resultados: com uma comparação, ela no lugar do
+            // orçado (a Comparação Padrão); com mais, cada uma em `prova`, pela posição, com o nome e o rótulo na lista dos cenários.
+            queryKey: ["comparativos-resultados", fonte.id, ate, "visao", u.visao, "variacoes"],
+            queryFn: async (): Promise<Resultados> => {
+              const d = await comparativosService.visao(fonte.id, u.visao, ate);
+              const umaSo = d.comparacoes.length === 1 ? d.comparacoes[0] : null;
+              return {
+                ...d,
+                cenarioOrcado: umaSo?.nome ?? null,
+                rotuloComparado: umaSo?.rotulo ?? "Comparado",
+                prova: d.comparacoes.map((c) => ({ marcacao: c.chave, rotulo: c.rotulo, cenario: c.nome })),
+                linhas: umaSo ? d.linhas.map((l) => ({ ...l, orcado: l.prova?.[umaSo.chave] })) : d.linhas,
+              };
+            },
+          }
+        : fonte.tipo === "cenario"
+        ? {
+            queryKey: ["cenarios", fonte.id, "resultados", u.visao],
+            queryFn: async (): Promise<Resultados> => {
+              const d = await cenariosService.resultados(fonte.id, u.visao);
+              return { ...d, cenarioOrcado: d.comparado?.nome ?? null, rotuloComparado: d.comparado?.nome ?? "Comparado" };
+            },
+          }
+        : fonte.tipo === "mes"
+          ? {
+              queryKey: ["relatorios", "resultados", "do-mes", ano, ate, "visao", u.visao, comparacao.comparaCom],
+              queryFn: () => relatoriosService.resultadosDoMes(ano, ate, u.visao, comparacao.comparaCom),
+            }
+          : {
+              queryKey: ["relatorios", "resultados", ano, ate, "visao", u.visao, comparacao.comparaCom, marcacoes ?? null],
+              queryFn: () => relatoriosService.resultados(ano, ate, u.visao, comparacao.comparaCom, marcacoes),
+            },
+    ),
   });
 }
 
@@ -370,12 +454,12 @@ function useUnidades(ano: number, ate: number, unidades: UnidadeDasVariacoes[], 
 type LinhaDoExportar = { unidade: string; departamento: string; periodo: string; comparacao: string; aviso: string; variacoes: Array<{ v: Variacao; c: Comparado }> };
 
 /** O Exportar da aba (os cards de todas as unidades, na ordem escolhida, em Excel ou PDF). */
-export function ExportarVariacoes({ ano, ate, comparacao }: { ano: number; ate: number; comparacao: ComparacaoDaTela }) {
-  const unidades = useUnidadesDasVariacoes();
-  const consultas = useUnidades(ano, ate, unidades, comparacao);
+export function ExportarVariacoes({ ano, ate, comparacao, fonte = DOS_RESULTADOS }: { ano: number; ate: number; comparacao: ComparacaoDaTela; fonte?: FonteDasVariacoes }) {
+  const unidades = useUnidadesDasVariacoes(fonte);
+  const consultas = useUnidades(ano, ate, unidades, comparacao, fonte);
   const [ordem] = useOrdemDasVariacoes();
   if (!unidades.length || consultas.some((c) => !c.data)) return null;
-  const montadas = unidades.map((u, k) => ({ unidade: u, ...variacoesDaUnidade(consultas[k].data!, comparacao, ordem) }));
+  const montadas = unidades.map((u, k) => ({ unidade: u, ...variacoesDaUnidade(consultas[k].data!, comparacao, ordem, fonte.tipo === "cenario", rotuloDaFonte(fonte)) }));
   // Uma linha por comparativo de cada card (na PROVA, uma por cenário, com as mesmas três contas).
   const linhas: LinhaDoExportar[] = montadas.flatMap((u) =>
     u.departamentos.flatMap((d) =>
@@ -399,7 +483,7 @@ export function ExportarVariacoes({ ano, ate, comparacao }: { ano: number; ate: 
     { chave: "comparacao", rotulo: "Comparação", valor: (l) => l.comparacao },
     ...Array.from({ length: QUANTAS }).flatMap((_, k): ColunaExportavel<LinhaDoExportar>[] => [
       { chave: `conta${k}`, rotulo: `${k + 1}ª Conta`, valor: (l) => (da(l, k) ? nomeDa(da(l, k).v) : k === 0 ? l.aviso : "") },
-      { chave: `valor${k}`, rotulo: `${k + 1}ª Realizado (R$)`, tipo: "numero", moeda: true, valor: (l) => da(l, k)?.v.valor, texto: (l) => (da(l, k) ? inteiro(da(l, k).v.valor) : "") },
+      { chave: `valor${k}`, rotulo: `${k + 1}ª ${rotuloDaFonte(fonte)} (R$)`, tipo: "numero", moeda: true, valor: (l) => da(l, k)?.v.valor, texto: (l) => (da(l, k) ? inteiro(da(l, k).v.valor) : "") },
       { chave: `base${k}`, rotulo: `${k + 1}ª Comparado (R$)`, tipo: "numero", moeda: true, valor: (l) => da(l, k)?.c.base, texto: (l) => (da(l, k) ? inteiro(da(l, k).c.base) : "") },
       { chave: `diferenca${k}`, rotulo: `${k + 1}ª Diferença (R$)`, tipo: "numero", moeda: true, valor: (l) => da(l, k)?.c.diferenca, texto: (l) => (da(l, k) ? diferencaDo(da(l, k).c) : "") },
       { chave: `atingimento${k}`, rotulo: `${k + 1}ª Atingimento (%)`, texto: (l) => (da(l, k) ? atingimentoDo(da(l, k).c) : "") },
@@ -412,7 +496,13 @@ export function ExportarVariacoes({ ano, ate, comparacao }: { ano: number; ate: 
 }
 
 /** Uma consulta aberta: os lançamentos do mês (o Atual) ou os meses do acumulado, cada um com os dele. */
-type Consulta = { linha: LinhaResultado; visao: number; unidade: string; mes: MesRelatorio } | { linha: LinhaResultado; visao: number; unidade: string; meses: MesRelatorio[]; periodo: string };
+// No Atual, `todos`: os meses da consulta da unidade, para o mês anterior e o seguinte no rodapé do extrato (08/12/2026).
+type Consulta =
+  | { linha: LinhaResultado; visao: number; unidade: string; mes: MesRelatorio; todos: MesRelatorio[] }
+  | { linha: LinhaResultado; visao: number; unidade: string; meses: MesRelatorio[]; periodo: string };
+
+/** O mês abre o extrato da conta: apurado e com valor nela (`i`: o índice do mês na consulta da unidade). */
+const abreOMes = (linha: LinhaResultado, meses: MesRelatorio[], i: number) => !!meses[i]?.apurado && linha.meses[i]?.valor !== null && linha.meses[i]?.valor !== undefined;
 
 /**
  * Os meses do acumulado de uma conta (o Acumulado): o realizado e o % de cada mês fechado; clicar num mês abre os
@@ -428,6 +518,8 @@ function MesesDaConta({ ano, consulta, onFechar }: { ano: number; consulta: Extr
         linha={linha.codigo}
         visao={{ unidade: consulta.visao }}
         rotuloMes={mes.rotulo}
+        // O mês anterior e o seguinte do acumulado (08/12/2026, pedido do Adão), no centro do rodapé do extrato.
+        navegacao={navegacaoEntre(meses, mes, (i) => abreOMes(linha, meses, i), setMes)}
         onFechar={() => setMes(null)}
       />
     );
@@ -562,6 +654,7 @@ function BlocoDaVariacao({
   ordem,
   cores,
   rotuloDoMes,
+  rotuloDoRealizado,
   onConsultar,
 }: {
   posicao: number;
@@ -570,10 +663,13 @@ function BlocoDaVariacao({
   ordem: OrdemDasVariacoes;
   cores: Record<Sinal, string>;
   rotuloDoMes: string;
-  onConsultar: (v: Variacao) => void;
+  /** O nome dos valores principais: o realizado ou, no comparativo, o rótulo da referência. */
+  rotuloDoRealizado: string;
+  /** Sem ele (o Fechamento Mensal e os cenários), sem a lupa dos gastos. */
+  onConsultar?: (v: Variacao) => void;
 }) {
   const separado = posicao > 0 ? "xl:border-l xl:border-gray-100 xl:pl-3" : "";
-  const abre = !!v && detalhavel(v.linha);
+  const abre = !!v && !!onConsultar && detalhavel(v.linha);
   const doAtual = card.periodo === "atual";
   const dicaDaLupa = doAtual
     ? `Ver os gastos de ${rotuloDoMes} por conta e por item: o extrato dos lançamentos de origem, os movimentos de cada conta e os itens deles`
@@ -596,7 +692,7 @@ function BlocoDaVariacao({
       {v ? (
         <>
           <div className="mt-1">
-            <p className="text-xs text-gray-600">Realizado</p>
+            <p className="text-xs text-gray-600">{rotuloDoRealizado}</p>
             <p className="flex items-center gap-1 text-2xl leading-tight font-extrabold whitespace-nowrap text-gray-900">
               {inteiro(v.valor)}
               {/* A lupa dos gastos por conta e por item: no Atual, o extrato do mês; no Acumulado, os meses da conta. */}
@@ -604,7 +700,7 @@ function BlocoDaVariacao({
                 <button
                   type="button"
                   data-fora-da-imagem
-                  onClick={() => onConsultar(v)}
+                  onClick={() => onConsultar?.(v)}
                   title={dicaDaLupa}
                   aria-label={`${dicaDaLupa} (${nomeDa(v)})`}
                   className="inline-flex size-7 shrink-0 items-center justify-center rounded-sm text-gray-500 hover:bg-gray-100 hover:text-gray-900"
@@ -626,7 +722,21 @@ function BlocoDaVariacao({
  * Um card na largura da tela: o período, com o comparativo entre parênteses (“Atual · SET/26 (Vs. Forecast)”), e as três
  * variações lado a lado (empilhadas na tela estreita).
  */
-function CardDasVariacoes({ card, ordem, cores, rotuloDoMes, onConsultar }: { card: Card; ordem: OrdemDasVariacoes; cores: Record<Sinal, string>; rotuloDoMes: string; onConsultar: (v: Variacao, card: Card) => void }) {
+function CardDasVariacoes({
+  card,
+  ordem,
+  cores,
+  rotuloDoMes,
+  rotuloDoRealizado,
+  onConsultar,
+}: {
+  card: Card;
+  ordem: OrdemDasVariacoes;
+  cores: Record<Sinal, string>;
+  rotuloDoMes: string;
+  rotuloDoRealizado: string;
+  onConsultar?: (v: Variacao, card: Card) => void;
+}) {
   return (
     <article className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3">
       <h4 className="text-lg font-bold text-gray-900" title={card.dica || undefined}>
@@ -641,7 +751,7 @@ function CardDasVariacoes({ card, ordem, cores, rotuloDoMes, onConsultar }: { ca
       ) : (
         <div className="mt-2 grid gap-4 xl:grid-cols-3 xl:gap-0">
           {Array.from({ length: QUANTAS }).map((_, i) => (
-            <BlocoDaVariacao key={i} posicao={i} v={card.variacoes[i]} card={card} ordem={ordem} cores={cores} rotuloDoMes={rotuloDoMes} onConsultar={(v) => onConsultar(v, card)} />
+            <BlocoDaVariacao key={i} posicao={i} v={card.variacoes[i]} card={card} ordem={ordem} cores={cores} rotuloDoMes={rotuloDoMes} rotuloDoRealizado={rotuloDoRealizado} onConsultar={onConsultar ? (v) => onConsultar(v, card) : undefined} />
           ))}
         </div>
       )}
@@ -693,9 +803,9 @@ function SubgrupoDoDepartamento({ nome, maiorEMelhor, arquivo, children }: { nom
  * A aba Variações: o Ordenar Por (com a legenda dos sinais) em destaque, flutuante ao rolar a tela, e, em cada unidade (que
  * recolhe e expande), os departamentos com os três cards de cada um.
  */
-export function VisaoVariacoes({ ano, ate, comparacao }: { ano: number; ate: number; comparacao: ComparacaoDaTela }) {
-  const unidades = useUnidadesDasVariacoes();
-  const consultas = useUnidades(ano, ate, unidades, comparacao);
+export function VisaoVariacoes({ ano, ate, comparacao, fonte = DOS_RESULTADOS }: { ano: number; ate: number; comparacao: ComparacaoDaTela; fonte?: FonteDasVariacoes }) {
+  const unidades = useUnidadesDasVariacoes(fonte);
+  const consultas = useUnidades(ano, ate, unidades, comparacao, fonte);
   const [ordem, escolherOrdem] = useOrdemDasVariacoes();
   const [acessibilidade] = useAcessibilidade();
   const cores = CORES_DO_SINAL[acessibilidade];
@@ -738,10 +848,10 @@ export function VisaoVariacoes({ ano, ate, comparacao }: { ano: number; ate: num
         const q = consultas[k];
         if (q.isError) return <p key={u.visao} className="rounded-sm border border-red-200 bg-red-50 p-4 text-sm text-red-700">{mensagemDeErro(q.error, `Erro ao carregar ${u.nome}.`)}</p>;
         if (!q.data) return <div key={u.visao} className="h-48 animate-pulse rounded-sm bg-gray-100" />;
-        const { mes, departamentos } = variacoesDaUnidade(q.data, comparacao, ordem);
+        const { mes, departamentos } = variacoesDaUnidade(q.data, comparacao, ordem, fonte.tipo === "cenario", rotuloDaFonte(fonte));
         const meses = q.data.meses;
         const consultar = (v: Variacao, card: Card) =>
-          setConsulta(card.periodo === "atual" ? { linha: v.linha, visao: u.visao, unidade: u.nome, mes } : { linha: v.linha, visao: u.visao, unidade: u.nome, meses, periodo: card.rotuloDoPeriodo });
+          setConsulta(card.periodo === "atual" ? { linha: v.linha, visao: u.visao, unidade: u.nome, mes, todos: meses } : { linha: v.linha, visao: u.visao, unidade: u.nome, meses, periodo: card.rotuloDoPeriodo });
         return (
           <SecaoDaUnidade key={u.visao} nome={u.nome} rotuloMes={mes.rotulo}>
             {departamentos.length === 0 ? <p className="rounded-sm border border-gray-200 bg-white p-4 text-sm text-gray-600">Nenhuma conta de custo ou despesa com valor no período.</p> : null}
@@ -749,7 +859,7 @@ export function VisaoVariacoes({ ano, ate, comparacao }: { ano: number; ate: num
               {departamentos.map((d) => (
                 <SubgrupoDoDepartamento key={d.codigo} nome={d.nome} maiorEMelhor={d.maiorEMelhor} arquivo={`Variações ${u.nome} ${mes.rotulo} - ${d.nome}`}>
                   {d.cards.map((card) => (
-                    <CardDasVariacoes key={card.chave} card={card} ordem={ordem} cores={cores} rotuloDoMes={mes.rotulo} onConsultar={consultar} />
+                    <CardDasVariacoes key={card.chave} card={card} ordem={ordem} cores={cores} rotuloDoMes={mes.rotulo} rotuloDoRealizado={rotuloDaFonte(fonte)} onConsultar={fonte.tipo === "resultados" ? consultar : undefined} />
                   ))}
                 </SubgrupoDoDepartamento>
               ))}
@@ -763,6 +873,8 @@ export function VisaoVariacoes({ ano, ate, comparacao }: { ano: number; ate: num
           linha={consulta.linha.codigo}
           visao={{ unidade: consulta.visao }}
           rotuloMes={consulta.mes.rotulo}
+          // O mês anterior e o seguinte da conta (08/12/2026, pedido do Adão), no centro do rodapé do extrato.
+          navegacao={navegacaoEntre(consulta.todos, consulta.mes, (i) => abreOMes(consulta.linha, consulta.todos, i), (m) => setConsulta({ ...consulta, mes: m }))}
           onFechar={() => setConsulta(null)}
         />
       ) : null}

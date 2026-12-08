@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, AlertTriangle, FileSearch } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 
@@ -14,6 +14,7 @@ import type { Natureza } from "../../receita-previa/services/receitaPreviaServic
 import { moeda } from "../../utils/formatacao";
 import { dreService, mensagemDeErro, UNIDADES, type BlocoDetalhe, type LancamentoDetalhe, type VisaoDetalhe } from "../services/dreService";
 import { IconeDaCorrecao } from "@/components/shared/IconeDaCorrecao";
+import { RodapeComMeses, type NavegacaoDosMeses } from "@/components/shared/NavegacaoDosMeses";
 
 import { RegrasDeRateioDialog } from "@/app/contestacoes-de-gastos/components/RegrasDeRateioDialog";
 
@@ -30,6 +31,8 @@ type Props = {
   rotuloMes?: string;
   /** Uma nota no alto do extrato (03/11/2026: no Realizado por Obra, a composição do valor da célula). */
   nota?: ReactNode;
+  /** O mês anterior e o seguinte da mesma linha (08/12/2026, pedido do Adão: as telas com vários meses), no centro do rodapé. */
+  navegacao?: NavegacaoDosMeses | null;
 };
 
 const nomeUnidade = (u?: number) => UNIDADES.find((x) => x.codigo === u)?.nome;
@@ -117,7 +120,7 @@ const contaTexto = (l: Lancamento) => `${(l.contaAdotada ?? l.conta).reduzido} �
  * (27/10/2026), o lançamento mostra o centro e a conta que valem, com o ícone que abre o original (antes, a conta
  * corrigida com "(Corrigida de: …)" em vermelho).
  */
-function TabelaLancamentos({ lancamentos, multiplica, onDocumentos }: { lancamentos: Lancamento[]; multiplica: boolean; onDocumentos?: (l: Lancamento) => void }) {
+export function TabelaLancamentos({ lancamentos, multiplica, onDocumentos }: { lancamentos: Lancamento[]; multiplica: boolean; onDocumentos?: (l: Lancamento) => void }) {
   const colunas = useMemo<Coluna<Lancamento>[]>(
     () => [
       { chave: "filial", rotulo: "Filial", tipo: "numero", valor: (l) => l.filial },
@@ -211,7 +214,7 @@ function TabelaLancamentos({ lancamentos, multiplica, onDocumentos }: { lancamen
 }
 
 /** Detalhamento de um valor da DRE até os lançamentos de origem. */
-export function DetalheDialog({ anoMes, linha, visao, onFechar, rotuloMes, nota }: Props) {
+export function DetalheDialog({ anoMes, linha, visao, onFechar, rotuloMes, nota, navegacao }: Props) {
   const [memoria, setMemoria] = useState<{ unidade: number; natureza: Natureza; obra?: string } | null>(null);
   // O lançamento cuja conta abre o balancete do mês (15/10/2026; o extrato volta ao fechar).
   const [documentos, setDocumentos] = useState<LancamentoDetalhe | null>(null);
@@ -268,14 +271,19 @@ export function DetalheDialog({ anoMes, linha, visao, onFechar, rotuloMes, nota 
         ) : null}
         {/* O extrato em Excel (24/10/2026): as movimentações numa aba e os detalhes, item a item, em outra. O pé fica preso
             embaixo (o DialogFooter), como o título em cima, para o botão aparecer sem rolar o extrato. À esquerda, as Regras de
-            Rateio do mês (04/11/2026). */}
-        {data ? (
-          <DialogFooter className="sm:justify-between">
-            <Button type="button" variant="outline" className="rounded-sm" onClick={() => setRegras(true)} title="As Regras de Rateio vigentes no mês">
-              Regras de Rateio
-            </Button>
-            <ExportarExtrato anoMes={anoMes} linha={linha} visao={visao} />
-          </DialogFooter>
+            Rateio do mês (04/11/2026); no centro, o mês anterior e o seguinte (08/12/2026), também enquanto o mês carrega. */}
+        {data || navegacao ? (
+          <RodapeComMeses
+            navegacao={navegacao}
+            esquerda={
+              data ? (
+                <Button type="button" variant="outline" className="rounded-sm" onClick={() => setRegras(true)} title="As Regras de Rateio vigentes no mês">
+                  Regras de Rateio
+                </Button>
+              ) : null
+            }
+            direita={data ? <ExportarExtrato anoMes={anoMes} linha={linha} visao={visao} /> : null}
+          />
         ) : null}
         {regras ? <RegrasDeRateioDialog anoMes={anoMes} onFechar={() => setRegras(false)} /> : null}
       </DialogContent>

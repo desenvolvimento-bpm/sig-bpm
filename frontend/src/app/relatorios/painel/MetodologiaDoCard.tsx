@@ -56,8 +56,9 @@ export function BotaoDaMetodologia(props: {
 }
 
 /**
- * O modal da Metodologia de um card (02/12/2026): a Metodologia (a fórmula por extenso), o percentual sob o realizado, o grupo
- * (nos cards de Indicadores) e o comportamento; embaixo, os valores usados no Atual (o mês) e no Acumulado — os do card (o
+ * O modal da Metodologia de um card (02/12/2026): a Metodologia (a fórmula por extenso), o percentual sob o realizado, o
+ * departamento (nos cards de indicador; 07/12/2026, a Reformulação dos Indicadores: o valor vem em `grupo`) e o comportamento;
+ * embaixo, os valores usados no Atual (o mês) e no Acumulado — os do card (o
  * realizado, o orçado ou os cenários dos cards PROVA, a variação e o percentual), nos números do card, e os de cada termo da
  * Metodologia (os indicadores da fórmula e do percentual), na unidade do indicador.
  */
@@ -139,7 +140,7 @@ function MetodologiaDoCard({
           ) : null}
           {i.grupo ? (
             <p>
-              <span className="font-semibold text-gray-900">Grupo: </span>
+              <span className="font-semibold text-gray-900">Departamento: </span>
               {i.grupo}
             </p>
           ) : null}

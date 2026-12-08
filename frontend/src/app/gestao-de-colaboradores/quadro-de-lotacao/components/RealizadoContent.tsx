@@ -90,10 +90,11 @@ export function RealizadoContent() {
               filtradas.
             </li>
             <li>
-              Acima da tabela, os quadros de destaque Por Unidade e Por Departamento: em cada card, os colaboradores do fim do mês e o percentual do total
-              (no título, entre parênteses). O departamento é o do cadastro Departamentos (Cadastros Gerais / Controladoria) com o grupo da DRE do centro de
-              custo (Produção, Montagem, Administrativo…); a unidade, a dos colaboradores do Lançamento Inicial no centro e no cargo (a linha só das
-              movimentações fica em Sem Unidade). Os quadros seguem os filtros dos rótulos das colunas.
+              Acima da tabela, um card de destaque com os colaboradores do fim do mês numa linha: o Total e os de cada unidade e de cada departamento, com o
+              percentual do total ao lado (parado sobre um número, a dica traz os colaboradores e o percentual). O departamento é o do cadastro
+              Departamentos (Cadastros Gerais / Controladoria) com o grupo da DRE do centro de custo (Produção, Montagem, Administrativo…); a unidade, a dos
+              colaboradores do Lançamento Inicial no centro e no cargo (a linha só das movimentações fica em Sem Unidade). O card segue os filtros dos
+              rótulos das colunas.
             </li>
             <li>
               “Comparação”, ao lado do título, escolhe o cenário marcado (Forecast, Orçamento, Anterior ou Vendido, nos Cenários Sintéticos e Analíticos) ou Sem
@@ -107,7 +108,8 @@ export function RealizadoContent() {
         acoes={<SeletorDaComparacao comparacao={comparacao} />}
         exportar={<ExportarTabela titulo={`Quadro de Lotação · Realizado · ${rotuloDoMes(anoMes)}`} colunas={colunas} linhas={tabela.filtradas} />}
       />
-      {/* Os quadros de destaque por Unidade e por Departamento (18/11/2026): os colaboradores do fim do mês, com os filtros da tabela. */}
+      {/* Os quadros de destaque por Unidade e por Departamento (18/11/2026): os colaboradores do fim do mês, com os filtros da tabela; desde
+          08/12/2026 (pedido do Adão), num card só, numa linha, como no Lançamento Inicial. */}
       <QuadrosPorDepartamentoEUnidade
         itens={tabela.filtradas.map((l) => ({ unidade: l.unidade, ordemDaUnidade: l.ordemDaUnidade, departamento: l.departamentoDoCadastro, ordemDoDepartamento: l.ordemDoDepartamento, quantidade: l.final }))}
       />

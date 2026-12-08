@@ -232,7 +232,7 @@ const movimentacoes: DefinicaoCadastro = {
     if (usos.length) return `A movimentação tem ${emLista(usos)}: inative-a em vez de excluir.`;
     const indicadores = await indicadoresComAMovimentacao(db, id);
     return indicadores.length
-      ? `A movimentação está na Metodologia ${plural(indicadores.length, "do indicador", "dos indicadores")} ${emLista(indicadores)} (Cadastros Gerais / Analítico / Indicadores): tire-a da fórmula antes de excluir.`
+      ? `A movimentação está na Metodologia ${plural(indicadores.length, "do indicador", "dos indicadores")} ${emLista(indicadores)} (Cadastros Gerais / Analítico, na aba do tipo de cada um): tire-a da fórmula antes de excluir.`
       : null;
   },
   remover: async (db, id) => void (await db.colaboradorTipoMovimentacao.delete({ where: { id } })),

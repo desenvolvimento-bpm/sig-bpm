@@ -36,6 +36,7 @@ import { arquivosGeraisRoutes } from "./routes/arquivosGerais/arquivosGeraisRout
 import { colaboradoresRoutes } from "./routes/colaboradores/colaboradoresRoutes.js";
 import { relatoriosExecutivosRoutes } from "./routes/analisesGerenciais/relatoriosExecutivosRoutes.js";
 import { paineisDeBordoRoutes } from "./routes/analisesGerenciais/paineisDeBordoRoutes.js";
+import { comparativosResultadosRoutes } from "./routes/analisesGerenciais/comparativosResultadosRoutes.js";
 import { apiExternaRoutes, conectividadeRoutes } from "./routes/conectividade/conectividadeRoutes.js";
 import { cenariosRoutes } from "./routes/cenarios/cenariosRoutes.js";
 import { movimentoRoutes } from "./routes/movimento/movimentoRoutes.js";
@@ -115,6 +116,8 @@ app.use("/gestao-de-colaboradores", colaboradoresRoutes);
 app.use("/relatorios-executivos", relatoriosExecutivosRoutes);
 // Os Painéis de Bordo (31/10/2026, Análises Gerenciais), feitos a partir dos Relatórios Executivos.
 app.use("/paineis-de-bordo", paineisDeBordoRoutes);
+// Os Comparativos de Resultados (08/12/2026, Análises Gerenciais): os Resultados Empresariais com os valores escolhidos.
+app.use("/comparativos-resultados", comparativosResultadosRoutes);
 // A Biblioteca de APIs (24/10/2026): a API externa (pelo /api/v1 do Next) e a tela.
 app.use("/v1", apiExternaRoutes);
 app.use("/conectividade", conectividadeRoutes);

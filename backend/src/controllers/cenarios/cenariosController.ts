@@ -3,6 +3,7 @@ import { auditar } from "../../services/auditoriaService.js";
 import { exportacaoCenarioService, type EscopoCentrosDoCenario, type EscopoResultadosDoCenario } from "../../services/cenarios/exportacaoCenario.js";
 import { temPermissao } from "../../middlewares/verificarPermissao.js";
 import { ABA_DA_VISAO } from "../../services/acesso/telas.js";
+import { ABA_DO_TIPO, TIPOS_DE_INDICADOR } from "../../services/relatorios/tiposDeIndicador.js";
 import { z } from "zod";
 
 import { CODIGO_ADMINISTRADOR } from "../../services/acesso/acesso.js";
@@ -300,7 +301,8 @@ export const cenariosController = {
   },
 
   /**
-   * A aba Custos Operacionais do Painel de Bordo (26/11/2026; de início, nos Resultados; 02/12/2026: no Painel de Bordo): os custos
+   * Os Custos Operacionais (26/11/2026; de início, nos Resultados; 02/12/2026: no Painel de Bordo; desde 07/12/2026, os indicadores de
+   * Precificação nas telas — a rota fica para a API cenario-custos-operacionais): os custos
    * em R$/dia e R$/m³ do cenário, por trimestre, de janeiro até ?ate=1..12 (o Período do painel; dezembro, sem ele).
    */
   custosOperacionaisDoPainel(request: Request, response: Response) {
@@ -788,39 +790,28 @@ export const cenariosController = {
     return responder(response, () => cenariosService.resultados(c, visao.data as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7, usuario(request)));
   },
 
-  /** O Painel de Bordo do cenário: ?ate=1..12 (dezembro, sem ele). */
-  painel(request: Request, response: Response) {
-    const c = id(request, response);
-    if (!c) return;
-    const ate = z.coerce.number().int().min(1).max(12).default(12).safeParse(request.query.ate);
-    if (!ate.success) return response.status(400).json({ error: "Mês inválido." });
-    // Só as abas permitidas (Resultados, Performance; 14/10/2026).
-    const base = String(response.locals.areaDoCenario ?? "cenarios");
-    return responder(response, async () => {
-      const r = await cenariosService.painel(c, ate.data, usuario(request));
-      return { ...r, abas: r.abas.filter((a) => request.user!.permissions.includes(`${base}_painel.${a.chave}:ler`)) };
-    });
-  },
-
   /**
-   * Os indicadores do cenário, só os das abas permitidas (14/10/2026): a aba Indicadores do Painel de Bordo traz todos; a
-   * dos Indicadores Manuais (Resultados, nos sintéticos; Premissas, nos analíticos), os manuais.
+   * Os indicadores do cenário, só os das abas permitidas (14/10/2026). Desde 07/12/2026 (a Reformulação dos Indicadores), as abas
+   * dos tipos do Painel de Bordo (Resultados, Performance, Eficiência, Operação e Precificação; ?tipo=, só um) trazem os indicadores
+   * dos tipos que o usuário lê; a dos Indicadores Manuais (Resultados, nos sintéticos; Premissas, nos analíticos; ?aba=manuais),
+   * os manuais.
    */
   indicadores(request: Request, response: Response) {
     const c = id(request, response);
     if (!c) return;
     const base = String(response.locals.areaDoCenario ?? "cenarios");
     const tem = (p: string) => request.user!.permissions.includes(`${p}:ler`);
-    // A aba Indicadores do Painel de Bordo traz todos; os Indicadores Manuais, a aba deles (nos sintéticos, na tela Resultados;
-    // nos analíticos, nas Premissas).
-    const todas = tem(`${base}_painel.metas`);
-    const resultados = todas;
-    const manuais = todas || tem(`${base}_${base === "cenarios_analiticos" ? "premissas" : "resultados"}.manuais`);
+    const tiposDoPainel = TIPOS_DE_INDICADOR.filter((t) => tem(`${base}_painel.${ABA_DO_TIPO[t]}`) && (request.query.tipo === undefined || request.query.tipo === t));
+    const doPainel = tiposDoPainel.length > 0;
+    const manuais = doPainel || tem(`${base}_${base === "cenarios_analiticos" ? "premissas" : "resultados"}.manuais`);
     // O Acesso às Informações Por Recorte (12/11/2026): a aba Indicadores Manuais (?aba=manuais) ou quem só a lê, recortada.
-    const recortar = request.query.aba === "manuais" || !todas;
+    const aDosManuais = request.query.aba === "manuais";
+    const recortar = aDosManuais || !doPainel;
     return responder(response, async () => {
-      const r = await cenariosService.indicadores(c, usuario(request), recortar);
-      return { ...r, indicadores: todas ? r.indicadores : r.indicadores.filter((i) => (i.classe === "MANUAL" ? manuais : i.classe === "RESULTADO" ? resultados : false)) };
+      // O Período dos cards do Painel de Bordo (?ate=1..12; sem ele, dezembro).
+      const ate = z.coerce.number().int().min(1).max(12).catch(12).parse(request.query.ate ?? 12);
+      const r = await cenariosService.indicadores(c, usuario(request), recortar, doPainel && !aDosManuais ? tiposDoPainel : undefined, ate);
+      return { ...r, indicadores: doPainel ? r.indicadores : r.indicadores.filter((i) => i.classe === "MANUAL" && manuais) };
     });
   },
 

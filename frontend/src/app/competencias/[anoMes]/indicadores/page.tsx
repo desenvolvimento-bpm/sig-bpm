@@ -1,15 +1,12 @@
 import { ProtectedLayout } from "@/components/layout/ProtectedLayout";
-import { PermissionGuard } from "@/components/shared/PermissionGuard";
-import { SemLeitura } from "@/components/shared/SemLeitura";
 
-import { IndicadoresDoMes } from "./IndicadoresDoMes";
+import { RedirecionarNoMes } from "../dre/components/RedirecionarNoMes";
 
+/** O endereço da antiga aba Totais › Indicadores do mês: o Painel de Bordo da competência. */
 export default function IndicadoresDoMesPage() {
   return (
     <ProtectedLayout>
-      <PermissionGuard permission="totais.indicadores:ler" fallback={<SemLeitura />}>
-        <IndicadoresDoMes />
-      </PermissionGuard>
+      <RedirecionarNoMes destino="painel" />
     </ProtectedLayout>
   );
 }

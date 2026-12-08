@@ -478,6 +478,8 @@ model Departamento {
   redistribuicoes  RedistribuicaoGasto[]
   /// As cópias do departamento nos cenários analíticos (20/11/2026, Cadastros por cenário, etapa 2).
   departamentosDosCenarios CenarioDepartamento[] @relation("DepartamentoDoCenario")
+  /// Os indicadores do departamento (07/12/2026, a Reformulação dos Indicadores).
+  indicadores      IndicadorEstrutura[]
 
   @@unique([unidadeNegocioId, nome])
   @@map("departamentos")
@@ -1387,8 +1389,17 @@ model IndicadorImportado {
 /// valores digitados e no Painel de Bordo.
 model IndicadorEstrutura {
   id           String   @id @default(uuid())
-  /// ORDEM: posição na tela (a da aba Realizado (SIG)).
+  /// ORDEM: a posição entre os indicadores do mesmo tipo e do mesmo departamento (1, 2, 3…; 07/12/2026, a Reformulação dos
+  /// Indicadores; antes, a posição na lista toda).
   ordem        Int      @default(0)
+  /// O tipo (07/12/2026, a Reformulação dos Indicadores; uma aba de Cadastros Gerais / Analítico e dos Painéis de Bordo):
+  /// RESULTADOS, PERFORMANCE, EFICIENCIA, OPERACAO ou PRECIFICACAO.
+  tipo         String   @default("OPERACAO")
+  /// O departamento (07/12/2026; antes, o Grupo): um do cadastro Departamentos; nulo, o Consolidado (a empresa toda).
+  departamentoId String? @map("departamento_id")
+  departamento Departamento? @relation(fields: [departamentoId], references: [id], onDelete: SetNull)
+  /// O nome do departamento ("Produção (Matriz)", "Comercial"… ou "Consolidado"), gravado com ele: o que liam o grupo (as
+  /// abas Comercial e Administrativo das Listas, o recorte) continua lendo esta coluna.
   grupo        String
   /// A numeração no grupo, como na planilha; vazia nos indicadores principais do grupo.
   numero       String   @default("")
@@ -1403,11 +1414,17 @@ model IndicadorEstrutura {
   /// O acumulado: SOMA, MEDIA_PONDERADA (pela fórmula do peso), ULTIMO ou SISTEMA (a conta fica no código).
   modo         String
   peso         String?
+  /// O Percentual sob o Valor (07/12/2026, a Reformulação dos Indicadores; antes, o do cadastro do Painel de Bordo): a fórmula do
+  /// percentual que o card mostra sob o valor, como o (/RL); nula, sem percentual. Gravada pelo ID dos indicadores, como a Metodologia.
+  percentual   String?
+  /// As casas do Percentual sob o Valor: 1 (48,4%) ou 2 (4,84%).
+  casasPercentual Int  @default(1) @map("casas_percentual")
   ativo        Boolean  @default(true)
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
   @@index([ordem])
+  @@index([tipo, departamentoId, ordem])
   @@map("indicadores_estrutura")
 }
 
@@ -3457,6 +3474,30 @@ model PainelDeBordoEditor {
   @@id([painelId, usuarioId])
   @@index([usuarioId])
   @@map("paineis_de_bordo_editores")
+}
+
+/// Um comparativo de resultados (08/12/2026, pedido do Adão; Análises Gerenciais / Comparativos de Resultados, acima dos Cenários
+/// Analíticos): o nome, os Valores de Referência (o realizado de um exercício ou um cenário), de um a quatro Valores para Comparação
+/// (cenários e, no máximo uma vez no comparativo, o realizado) e a visualização — Particular (só quem o criou e o Administrador) ou
+/// Pública (todos os que leem a tela). A tela do comparativo é a dos Resultados Empresariais com esses valores, sem a Comparação, o
+/// Pesquisar e os extratos (services/analisesGerenciais/comparativosResultadosService.ts).
+model ComparativoResultados {
+  id            String              @id @default(uuid())
+  nome          String
+  /// Os Valores de Referência: { tipo: "REALIZADO", ano } ou { tipo: "CENARIO", cenarioId }. Sem chave estrangeira: com o cenário
+  /// excluído, a tela do comparativo avisa.
+  referencia    Json                @db.Json
+  /// Os Valores para Comparação, na ordem da tela (a cor das colunas de cada um vem da posição), na mesma forma da referência.
+  comparacoes   Json                @db.Json
+  visualizacao  VisualizacaoCenario @default(PARTICULAR)
+  criadoPorId   String              @map("criado_por_id")
+  criadoPorNome String              @map("criado_por_nome")
+  criadoEm      DateTime            @default(now()) @map("criado_em")
+  atualizadoPor String?             @map("atualizado_por")
+  atualizadoEm  DateTime            @updatedAt @map("atualizado_em")
+
+  @@index([criadoPorId])
+  @@map("comparativos_resultados")
 }
 
 /// O cadastro do Painel de Bordo (17/10/2026; Cadastros da Controladoria / Analítico / Painel de Bordo): os itens das

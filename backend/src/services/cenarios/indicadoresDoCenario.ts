@@ -1,6 +1,6 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import type { MarcacaoCenario } from "../../generated/prisma/enums.js";
-import { INDICADORES_DAS_LISTAS, montarCatalogo, formulaEfetiva } from "../relatorios/catalogoIndicadores.js";
+import { INDICADORES_DAS_LISTAS, montarCatalogo, formulaEfetiva, naOrdemDosPaineis } from "../relatorios/catalogoIndicadores.js";
 import { originalDe } from "../relatorios/indicadoresDoSistema.js";
 import { compilarFormula } from "../relatorios/formulaIndicador.js";
 import { acumular, type DadosDoMes, type Indicador, type Parte } from "../relatorios/indicadores.js";
@@ -83,8 +83,8 @@ export async function calcularCenario(cenarioId: string): Promise<CalculoDoCenar
     prisma.cenario.findUniqueOrThrow({ where: { id: cenarioId }, select: { ano: true, tipo: true } }),
     prisma.cenarioResultado.findMany({ where: { cenarioId }, select: { visao: true, mes: true, valor: true, linhaDRE: { select: { codigo: true } } } }),
     prisma.cenarioIndicador.findMany({ where: { cenarioId }, select: { indicador: true, mes: true, valor: true, origem: true } }),
-    // Todos (os inativos também), para o item [INDICADOR]; só os ativos vão no resultado.
-    prisma.indicadorEstrutura.findMany({ orderBy: { ordem: "asc" } }),
+    // Todos (os inativos também), para o item [INDICADOR]; só os ativos vão no resultado. Na ordem dos Painéis de Bordo (07/12/2026).
+    prisma.indicadorEstrutura.findMany({ orderBy: { ordem: "asc" } }).then(naOrdemDosPaineis),
   ]);
   // As fórmulas com os nomes atuais (25/11/2026: gravadas pelo ID; o [MQL], 30/11/2026).
   const referencias = mapasDosIndicadores(gravada, await movimentacoesParaReferencias(prisma));

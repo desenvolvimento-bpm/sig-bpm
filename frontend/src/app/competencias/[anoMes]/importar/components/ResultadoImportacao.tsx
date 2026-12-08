@@ -689,7 +689,7 @@ function ConcluidaIndicadores({ imp }: { imp: ImportacaoDetalhe }) {
             Aba lida: {resumo.aba}.{" "}
             {metas
               ? "Os valores são o orçado do Painel de Bordo (Resultados Empresariais); não entram na apuração."
-              : "Os valores vão para a aba Indicadores do Painel de Bordo (Resultados Empresariais); não entram na apuração."}
+              : "Os valores vão para os indicadores do Painel de Bordo (Resultados Empresariais); não entram na apuração."}
           </p>
         </div>
       ) : null}

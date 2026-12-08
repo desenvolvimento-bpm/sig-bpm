@@ -141,7 +141,8 @@ export function CadastroDeColaboradores({ entidade, aba, rota, titulo, descricao
       onPaginaChange={tabela.setPagina}
       carregando={def.isPending || lista.isPending}
       aviso={
-        // Os quadros de destaque por Unidade e por Departamento (18/11/2026), com os registros da tabela (com os filtros dela).
+        // Os quadros de destaque por Unidade e por Departamento (18/11/2026), com os registros da tabela (com os filtros dela); desde
+        // 08/12/2026 (pedido do Adão), num card só, como os totais das listas das importações do Fechamento Mensal.
         lancamentoInicial && tabela.filtradas.length ? (
           <QuadrosPorDepartamentoEUnidade
             itens={tabela.filtradas.map((r) => ({

@@ -319,7 +319,7 @@ export function SlideDoRelatorio({
             <LegendaDoPainel
               tipo={tipo}
               cores={cores}
-              comparado={slide.blocos.some((b) => (b.tipo === "PAINEL" || b.tipo === "INDICADOR") && !ehProva(b)) ? dados?.painel.cenarioOrcado : null}
+              comparado={slide.blocos.some((b) => (b.tipo === "PAINEL" || b.tipo === "INDICADOR") && !ehProva(b)) ? dados?.indicadores.cenarioOrcado : null}
               comparados={seriesDaLegenda(slide.blocos, dados)}
             />
           ) : null}

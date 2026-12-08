@@ -74,6 +74,8 @@ export type DefinicaoCadastro = {
   trava?: string | null;
   revisao?: boolean;
   largo?: boolean;
+  /** O Reordenar arrastando as linhas da tabela (07/12/2026: os Indicadores, dentro de um departamento). */
+  reordenavel?: boolean;
 };
 /** As travas do registro: com movimentos, os campos-chave não mudam e a exclusão é recusada (11/10/2026). */
 export type Travas = { movimentos: string | null; campos: string[]; exclusao: string | null };
@@ -115,6 +117,8 @@ export const edicaoService = {
     (await api.get<{ data: ValoresDaMetodologia }>(`${base(entidade)}/valores-da-metodologia`)).data.data,
   testar: async (entidade: string, valores: Record<string, unknown>, id: string | null): Promise<TesteDaFormula> =>
     (await api.post<{ data: TesteDaFormula }>(`${base(entidade)}/testar`, valores, { params: id ? { id } : {} })).data.data,
+  /** O Reordenar (07/12/2026): a ordem nova de todos os registros de um grupo (os indicadores de um departamento), do primeiro ao último. */
+  reordenar: async (entidade: string, ids: string[]) => (await api.post<{ data: { ok: true } }>(`${base(entidade)}/reordenar`, { ids })).data.data,
 };
 
 export function mensagemDeErro(error: unknown, padrao: string) {

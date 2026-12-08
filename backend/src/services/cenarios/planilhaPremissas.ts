@@ -144,10 +144,22 @@ const DO_GRUPO_DO_INDICADOR: Record<string, Departamento> = {
   GME: "COMERCIAL",
   Administrativo: "ADMINISTRATIVO",
   Geral: "ADMINISTRATIVO",
+  // Os departamentos dos indicadores (07/12/2026, a Reformulação dos Indicadores: o grupo guarda o nome do departamento; a Produção
+  // da Matriz e a da Filial com a unidade entre parênteses), com o Consolidado no lugar do Geral.
+  Montagem: "SERVICOS",
+  Complementares: "SERVICOS",
+  "Extra-Operacional": "EXTRA",
+  Consolidado: "ADMINISTRATIVO",
 };
 
-/** Os departamentos de um grupo de indicadores (o Acesso às Informações Por Recorte, 12/11/2026): o GME com o Comercial; o Geral, com o Administrativo. */
-export const departamentosDoGrupoDoIndicador = (grupo: string): Departamento[] => (DO_GRUPO_DO_INDICADOR[grupo] ? [DO_GRUPO_DO_INDICADOR[grupo]] : []);
+/**
+ * Os departamentos de um grupo de indicadores (o Acesso às Informações Por Recorte, 12/11/2026): o GME com o Comercial; o Geral, com o
+ * Administrativo. Desde 07/12/2026, o nome do departamento do indicador ("Produção (Matriz)" conta como "Produção").
+ */
+export const departamentosDoGrupoDoIndicador = (grupo: string): Departamento[] => {
+  const d = DO_GRUPO_DO_INDICADOR[grupo] ?? DO_GRUPO_DO_INDICADOR[grupo.replace(/\s*\([^)]*\)$/, "")];
+  return d ? [d] : [];
+};
 
 /** O departamento de um grupo da DRE (CPP, CSM, DL…): as linhas do Quadro de Lotação, pelo grupo do centro (09/11/2026). */
 export const departamentoDoGrupoDRE = (grupoDRE: string | null | undefined): Departamento | null => DO_GRUPO_DRE[grupoDRE ?? ""] ?? null;
@@ -604,7 +616,7 @@ export function abaDeInvestimentos(investimentos: InvestimentoDaPlanilha[], iden
     [
       {
         valor:
-          "Altere os investimentos, apague os que saem ou inclua novos nas linhas em branco e importe o arquivo em Premissas / Importar Valores: esta aba substitui os seus investimentos (os que você incluiu) — os seus que não estão aqui saem do cenário; com o Nome de Referência de um investimento do cenário, ele é atualizado; com um nome novo, é incluído (o nome não se repete no cenário). Os investimentos de outros usuários que você apagar daqui continuam no cenário. O Departamento é o da unidade na Matriz e na Filial (Produção) e em Serviços (Serviços); em Despesas, é Logística, Técnico, Comercial, Administrativo ou Extra-Operacional (em branco, é dos cinco). O Centro de Custo é o nome de um grupo da aba Centros de Custo das Premissas (em branco, sem centro). A Depreciação Mensal é uma fórmula e não se importa.",
+          "Altere os investimentos, apague os que saem ou inclua novos nas linhas em branco e importe o arquivo em Premissas / Importar Valores: esta aba substitui os seus investimentos (os que você incluiu) — os seus que não estão aqui saem do cenário; com o Nome de Referência de um investimento do cenário, ele é atualizado; com um nome novo, é incluído (o nome não se repete no cenário). Os investimentos de outros usuários que você apagar daqui continuam no cenário. O Departamento é o da unidade na Matriz e na Filial (Produção) e em Serviços (Serviços); em Despesas, é Logística, Técnico, Comercial, Administrativo ou Extra-Operacional (em branco, é dos cinco), e a Depreciação do Patrimônio vai para a do Departamento (Logística, Técnico e Comercial nas Despesas de Logística, Técnicas e Comerciais; os outros, nas Despesas Administrativas). O Centro de Custo é o nome de um grupo da aba Centros de Custo das Premissas (em branco, sem centro). A Depreciação Mensal é uma fórmula e não se importa.",
         estilo: ESTILO.informacao,
       },
     ],

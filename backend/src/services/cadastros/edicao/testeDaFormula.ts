@@ -7,6 +7,7 @@ import { mesesDoExercicio } from "../../relatorios/resultadosService.js";
 import { compilarFormula, DEPARTAMENTOS_DO_QUADRO, FormulaInvalidaError, PARTES_DO_DEPARTAMENTO } from "../../relatorios/formulaIndicador.js";
 import { contaDaFormula } from "../../relatorios/painelDeBordo.js";
 import { RegraCadastroError } from "./definicoesCadastros.js";
+import { tipoDaEntidade } from "../../relatorios/tiposDeIndicador.js";
 import { comNomesNasFormulas, mapasDosIndicadores, movimentacoesParaReferencias } from "../../relatorios/referenciasDosIndicadores.js";
 
 /**
@@ -128,7 +129,8 @@ export async function testarFormula(entidade: string, v: Record<string, unknown>
       formato: texto(v.formato),
     };
   }
-  if (entidade !== "estrutura-indicadores") throw new RegraCadastroError(400, "Este cadastro não tem o Testar.");
+  // Os Indicadores de cada tipo (07/12/2026, a Reformulação dos Indicadores; antes, a estrutura-indicadores).
+  if (!tipoDaEntidade(entidade)) throw new RegraCadastroError(400, "Este cadastro não tem o Testar.");
   const modo = texto(v.modo) ?? "SOMA";
   const nome = texto(v.nome) ?? "(Indicador em teste)";
   const formula = modo === "SISTEMA" ? null : exigirFormula(texto(v.formula), "a Metodologia");

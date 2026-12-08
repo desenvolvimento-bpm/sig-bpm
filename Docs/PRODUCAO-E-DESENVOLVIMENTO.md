@@ -183,6 +183,35 @@ apuração e o banco continuam com o CSM e o CSC. Roda ao lado do teste, sem mex
 - Desativar: parar, apagar o esquema (`DROP SCHEMA servicos_agrupados CASCADE`), a compilação
   (`backend/dist-servicos-agrupados`, `frontend/.next-servicos-agrupados`) e a `backend/uploads-servicos-agrupados`.
 
+### A base teste Reformulação dos Indicadores
+
+Um quarto teste (pedido do Adão, 07/12/2026), para trabalhar na reformulação dos indicadores: os tipos Resultados, Performance,
+Eficiência, Operação e Precificação (as abas de Cadastros Gerais / Analítico e dos Painéis de Bordo, no lugar dos cadastros do Painel de
+Bordo e dos Indicadores), o Departamento no lugar do Grupo, o Painel de Bordo do Fechamento Mensal (antes, Totais) e do Realizado por
+Obra, e os Rateios e as Linhas como abas de Resultados do mês. O código fica numa cópia separada (a pasta `sig-bpm-indicadores`, ao lado
+da `sig-bpm`, branch `feature/reformulacao-dos-indicadores`). A reformulação foi levada ao desenvolvimento e ao teste em 08/12/2026 e
+publicada na versão 1.11.0, com o script dos dados rodado na produção logo depois do deploy; a cópia separada ficou no código de 07/12/2026.
+
+| | Reformulação dos Indicadores |
+|---|---|
+| Endereço | http://localhost:3500 |
+| Backend | porta 3501 (`backend/dist-indicadores`) |
+| Banco | `sig_bpm_dev` (no notebook), esquema `indicadores` |
+| Iniciar | na pasta `sig-bpm-indicadores`: `npm run indicadores:construir` (gera) e `npm run indicadores` |
+| Marca | borda e etiqueta fúcsia (Reformulação dos Indicadores) |
+| Cookie da sessão | `bpm_token_indicadores` |
+
+- Os dados: o back-up lógico da produção de 07/12/2026 13:04 (commit 0ae63b23), carregado como nas outras bases teste
+  (`backend/tmp-teste/prisma-indicadores` e `carregar-esquema.mjs`), com as migrações do código de agora e a
+  20261208090000_reformulacao_dos_indicadores. Depois, o script da reformulação (`backend/tmp-teste/reformulacao/gravar.mjs`, com o plano
+  em `plano.mjs` e a simulação em `simular.mjs`) levou os indicadores aos tipos, os itens do Painel de Bordo e os Custos Operacionais a
+  indicadores, tirou os sem numeração e converteu os cards dos relatórios e dos painéis. Os arquivos: uma cópia da
+  `backend/uploads-teste` em `backend/uploads-indicadores`. O login é o da produção.
+- Os `node_modules` da pasta são ligações (junctions) para os da `sig-bpm`; o Turbopack recusa ligações para fora da raiz, e o
+  `scripts/teste.mjs` passa a pasta de cima das duas em `RAIZ_DO_TURBOPACK` (o `next.config.mjs` a lê).
+- O backend lê o `backend/.env.indicadores` (fora do git): o do teste com `PORT=3501`, `schema=indicadores`,
+  `CORS_ORIGIN=http://localhost:3500` e `UPLOAD_DIR=./uploads-indicadores`.
+
 De 15 a 20/10/2026 a ferramenta rodou no notebook em dois ambientes separados, com bancos separados.
 
 | | Produção | Desenvolvimento |
@@ -279,7 +308,8 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | 1.7.0 | 02/12/2026 17:57 | #13 | `c436499b` | Novidades: Tarefas por coluna, Extrato da Linha (traz também o PR #12, cujo deploy falhou) |
 | 1.8.0 | 07/12/2026 10:32 | #14 | `0ae63b23` | Novidades: CS agrupado, sigla CP, rateios dos cenários, Exportar dos modais |
 | 1.9.0 | 07/12/2026 16:11 | #15 | `b9f95034` | Novidades: versão do SIG, Realizado por Obra › Premissas, Cargos, depreciação nos centros dos analíticos, Centro de Custo dos investimentos |
-| 1.10.0 | 07/12/2026 | #16 | — | Novidades: aba Linhas dos Resultados dos analíticos (Composição do Valor, comparativo), Departamento em todas as unidades dos investimentos |
+| 1.10.0 | 07/12/2026 17:47 | #16 | `51aee93d` | Novidades: aba Linhas dos Resultados dos analíticos (Composição do Valor, comparativo), Departamento em todas as unidades dos investimentos |
+| 1.11.0 | 08/12/2026 | #17 | — | Novidades: Reformulação dos Indicadores (cinco tipos), Comparativos de Resultados, Depreciação em DL, DT e DC, meses no rodapé dos extratos |
 
 ## Publicar uma alteração (desde 20/10/2026)
 
