@@ -31,6 +31,208 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 08/12/2026, versão 1.11.0, pedidos do Adão de 07 e 08/12: a Reformulação dos Indicadores (os cinco tipos), os Comparativos de
+  // Resultados, a Depreciação em DL, DT e DC, os meses no rodapé dos extratos, as receitas de Serviços no Extrato da Linha, o Excluir
+  // Selecionados dos investimentos e os totais dos colaboradores numa linha.
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Comparativos de Resultados",
+    rota: "/analises-gerenciais/comparativos-resultados",
+    itens: [
+      "Novo processo nas Análises Gerenciais, acima dos Cenários Analíticos: cada comparativo tem os Valores de Referência (o realizado de um exercício ou um cenário), até quatro Valores para Comparação e a visualização Particular ou Pública.",
+      "Cada comparativo abre as telas Resultados e Painel de Bordo, como as de Resultados Empresariais, com os valores escolhidos lado a lado (sem a Comparação, o Pesquisar e os extratos), e o Exportar em Excel ou PDF.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Resultados Empresariais",
+    tela: "Resultados",
+    rota: RESULTADOS,
+    itens: [
+      "No centro do rodapé dos extratos, os botões do mês anterior e do seguinte (“< Maio” e “Julho >”) abrem o mesmo extrato no outro mês, só entre os meses fechados com valor. Vale nos lançamentos de origem, nas listas por obra e no Extrato da Linha.",
+      "Na aba Linhas, o extrato da Receita de Serviços da Vedação e das complementares mostra os andamentos e as receitas das medições da linha; o da Montagem, o saldo: os lançamentos de serviços de montagem, menos os impostos (na receita líquida), a Vedação e as complementares.",
+      "Nas Despesas de Logística, Técnicas e Comerciais, a nova Depreciação do Patrimônio, como a das Despesas Administrativas, zerada até uma conta contábil ser ligada a ela. O Consolidado mostra também as linhas sem valor no mês.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Resultados Empresariais",
+    tela: "Painel de Bordo",
+    rota: PAINEL,
+    itens: [
+      "A aba Variações e uma aba por tipo de indicador (Resultados, Performance, Eficiência, Operação e Precificação), com os cards agrupados por departamento, no lugar das abas Indicadores e Custos Operacionais. Os Custos Operacionais são os indicadores de Precificação (R$/dia e R$/m³).",
+      "Os cards ficaram 25% mais altos, e os rótulos das colunas cabem neles. O Exportar baixa os indicadores da aba aberta.",
+      "No centro do rodapé do extrato da aba Variações, os botões do mês anterior e do seguinte.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Fechamento Mensal",
+    tela: "Painel de Bordo",
+    rota: "/competencias/0000-00/painel",
+    itens: [
+      "A tela Totais virou o Painel de Bordo, depois de Resultados: a aba Variações e uma aba por tipo de indicador, em cards.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Fechamento Mensal",
+    tela: "Resultados",
+    rota: DRE,
+    itens: [
+      "A etapa Linhas virou a aba Linhas, depois de Centros de Custo, com o Gravar das linhas no cabeçalho da tela; os Rateios da tela Totais viraram a aba Rateios, antes de Impostos.",
+      "Na aba Centros de Custo, os Sem Centro de Custo ficam no topo da lista.",
+      "Nas Despesas de Logística, Técnicas e Comerciais, a nova Depreciação do Patrimônio, zerada até uma conta contábil ser ligada a ela. O Consolidado mostra também as linhas sem valor no mês.",
+      "Na aba Linhas, o extrato da Receita de Serviços da Vedação, das complementares e da Montagem mostra as medições da linha ou o saldo, como em Resultados Empresariais.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Realizado por Obra",
+    tela: "Painel de Bordo",
+    rota: "/realizado-por-obra/painel",
+    itens: [
+      "Nova tela Painel de Bordo, depois de Resultados: os indicadores da venda escolhida, em cards, uma aba por tipo de indicador.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Realizado por Obra",
+    tela: "Resultados",
+    rota: "/realizado-por-obra/resultados",
+    itens: [
+      "No centro do rodapé dos extratos, os botões do mês anterior e do seguinte (“< Maio” e “Julho >”) abrem o mesmo extrato no outro mês, só entre os meses fechados com valor.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Realizado por Obra",
+    tela: "Premissas",
+    rota: "/realizado-por-obra/premissas",
+    itens: [
+      "Na aba Rateios por Linha, no centro do rodapé do Extrato do Rateio, os botões do mês anterior e do seguinte.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Cenários Analíticos",
+    tela: "Premissas",
+    rota: "/cenarios/analiticos/0/premissas",
+    itens: [
+      "Na aba Investimentos, a depreciação de um investimento de Despesas da Logística, do Técnico ou do Comercial vai para a Depreciação do Patrimônio do departamento dele (a coluna Conta mostra a sigla: “Depreciação do Patrimônio (DC)”); a do Administrativo e a sem Departamento continuam nas Despesas Administrativas. Os cenários com esses investimentos ficam com o Recalcular pendente.",
+      "Na aba Investimentos, o botão Excluir Selecionados fica antes do Novo Investimento.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Cenários Analíticos",
+    tela: "Resultados",
+    rota: "/cenarios/analiticos/0/resultados",
+    itens: [
+      "Nas abas Departamentos e Centros de Custo, a depreciação de um investimento de Despesas com Centro de Custo entra no grupo dele, na conta do departamento. Com um cenário comparado sintético, a tela mostra todas as linhas da visão, com zero nas que o cenário não tem.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Cenários Analíticos",
+    tela: "Painel de Bordo",
+    rota: "/cenarios/analiticos/0/painel",
+    itens: [
+      "A aba Variações e uma aba por tipo de indicador (Resultados, Performance, Eficiência, Operação e Precificação), agrupados por departamento, no lugar das abas Indicadores e Custos Operacionais.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Cenários Sintéticos",
+    tela: "Painel de Bordo",
+    rota: "/cenarios/sinteticos/0/painel",
+    itens: [
+      "A aba Variações e uma aba por tipo de indicador (Resultados, Performance, Eficiência, Operação e Precificação), agrupados por departamento, no lugar das abas Indicadores e Custos Operacionais.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Cenários Sintéticos",
+    tela: "Resultados",
+    rota: "/cenarios/sinteticos/0/resultados",
+    itens: [
+      "A tela mostra todas as linhas da visão, com zero nas que o cenário não tem (como a nova Depreciação do Patrimônio das Despesas de Logística, Técnicas e Comerciais).",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Cadastros Gerais",
+    tela: "Analítico",
+    rota: "/cadastros/indicadores-resultados",
+    itens: [
+      "Uma aba por tipo de indicador (Resultados, Performance, Eficiência, Operação e Precificação), no lugar das abas Painel de Bordo e Indicadores. Cada indicador tem o Departamento (vazio, o Consolidado) no lugar do Grupo.",
+      "A ordem vale dentro do tipo e do departamento e muda arrastando a linha pela alça. O Nome é único entre todas as abas.",
+      "O Percentual sob o Valor (a fórmula e as casas decimais) passou dos itens do Painel de Bordo para os indicadores: o card o mostra sob o valor, com o rótulo (/RL).",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Relatórios Executivos",
+    tela: "Relatório Executivo",
+    rota: RE,
+    itens: [
+      "O Adicionar Cards Padrão lista os indicadores por tipo (Resultados, Performance, Eficiência, Operação e Precificação), com o Departamento de cada um.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Painéis e Apresentações",
+    rota: "/analises-gerenciais/paineis-de-bordo",
+    itens: [
+      "Os cards do antigo cadastro do Painel de Bordo viraram cards de indicador, com o mesmo gráfico, os mesmos dados e as mesmas opções.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Central de Conectividade",
+    tela: "APIs",
+    rota: "/central-de-conectividade/biblioteca-de-apis",
+    itens: [
+      "As APIs dos indicadores dos Painéis de Bordo têm o parâmetro aba (resultados, performance, eficiencia, operacao ou precificacao) e trazem os tipos que o perfil lê; os Custos Operacionais pedem a aba Precificação.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Cadastros Auxiliares",
+    tela: "Gestão de Colaboradores",
+    rota: "/gestao-de-colaboradores/cadastros/lancamento-inicial",
+    itens: [
+      "No Lançamento Inicial, os totais ficam num card só, numa linha: o Total, os colaboradores de cada unidade e os de cada departamento, com o percentual do total.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T15:30",
+    versao: "1.11.0",
+    processo: "Gestão de Colaboradores",
+    tela: "Quadro de Lotação",
+    rota: "/gestao-de-colaboradores/quadro-de-lotacao",
+    itens: [
+      "Na aba Realizado, os colaboradores do fim do mês ficam num card só, numa linha: o Total, os de cada unidade e os de cada departamento, com o percentual do total.",
+    ],
+  },
   // 07/12/2026, versão 1.10.0, pedidos do Adão da noite: a aba Linhas dos Resultados dos analíticos (com a Composição do Valor e o comparativo
   // com um comparado analítico) e o Departamento em todas as unidades dos investimentos.
   {

@@ -99,8 +99,8 @@ export function PremissasContent() {
               direto a uma obra pela tarefa dos centros de obra — os lançamentos dos centros de custo operacionais (os do Quadro de Lotação), os sem
               centro de custo e os sem tarefa —, com os volumes da linha (a base do rateio) no alto. O % é sobre a mesma base da aba Linhas de
               Resultados Empresariais (a receita líquida da linha), e o R$/m³ aparece nas linhas Estrutura, Alveolares, Estacas e Montagem, no mês de
-              referência e no total. Uma competência fechada antes da etapa Linhas aparece sem
-              valor até alguém gravar as linhas dela (Fechamento Mensal › competência › Linhas).
+              referência e no total. Uma competência fechada sem as linhas gravadas aparece sem
+              valor até alguém gravar as linhas dela (Fechamento Mensal › competência › Resultados › Linhas, botão Gravar).
             </li>
             <li>
               No menu de níveis (a seta antes do título da tabela), escolha Totais, Atribuições ou Contas; a seta de cada grupo abre e fecha só ele. O
@@ -112,7 +112,8 @@ export function PremissasContent() {
               centro de custo e filial, com o passo da etapa Linhas de cada um. “Balancete”, na coluna Ações, abre os movimentos do balancete da conta,
               no centro de custo e na filial do grupo, com os Itens e o Contestar, pelas regras das Contestações de Gastos. O extrato segue o recorte do
               seu perfil (os departamentos, os centros de custo e as informações sensíveis, em Controle de Usuários / Perfis): os itens fora dele não
-              abrem, e os totais mostram só os movimentos que você consulta (um destaque avisa).
+              abrem, e os totais mostram só os movimentos que você consulta (um destaque avisa). No centro do rodapé do extrato, “&lt; Maio” e
+              “Julho &gt;” abrem o extrato do mesmo valor no mês anterior e no seguinte (só os meses fechados com valor na linha).
             </li>
             <li>
               Em Créditos e Estornos, uma tabela por unidade (Matriz e Filial), no padrão do Consolidado: no alto, o Total e, embaixo, cada grupo
@@ -138,7 +139,7 @@ export function PremissasContent() {
               fechadas do exercício, gravados e congelados com o fechamento.
             </p>
             <p>
-              Em Rateios por Linha, o rateio de cada linha de produto e de obra: na etapa Linhas do Fechamento Mensal, cada custo vai às linhas da
+              Em Rateios por Linha, o rateio de cada linha de produto e de obra: na etapa Linhas da apuração do Fechamento Mensal, cada custo vai às linhas da
               unidade dele (pela tarefa das requisições e das notas fiscais, pelas Regras de Rateio ou pelo volume da unidade); a parte que um centro de
               obra levou a uma linha pela tarefa é direta na obra, e o resto — os custos dos centros de custo operacionais, os sem centro de custo e os
               dos centros de obra sem tarefa — é o rateio da linha, que se divide entre as obras dela pelas bases da etapa Linhas (os custos de produção

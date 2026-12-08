@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Calculator, ChartColumn, FileBarChart, Gauge, GitCompareArrows, ListChecks, NotebookPen, Rows3, TriangleAlert, Upload } from "lucide-react";
+import { Calculator, FileBarChart, Gauge, GitCompareArrows, ListChecks, NotebookPen, Rows3, TriangleAlert, Upload } from "lucide-react";
 
 /** Uma etapa do fechamento do mês: a tela, na ordem em que o Contábil trabalha. */
 export type Etapa = {
@@ -11,8 +11,8 @@ export type Etapa = {
   icone: LucideIcon;
   permissao: string;
   /**
-   * As abas da etapa (27/10/2026: Totais, com Indicadores e Rateios; Prévias, com Receita e Estoque): cada uma com a rota
-   * dela. A etapa abre na primeira aba que o perfil alcança e fica acesa em todas.
+   * As abas da etapa (Lançamentos, com Controladoria e Contestações; Prévias, com Receita e Estoque): cada uma com a rota dela. A
+   * etapa abre na primeira aba que o perfil alcança e fica acesa em todas.
    */
   abas?: AbaDaEtapa[];
 };
@@ -33,15 +33,6 @@ const ABAS_DAS_ETAPAS: Record<string, { rotulo: string; /** O título no cabeça
       { caminho: "lancamentos-contestacoes", rotulo: "Contestações", permissao: "lancamentos_manuais.contestacoes:ler" },
     ],
   },
-  totais: {
-    rotulo: "Totais",
-    icone: Gauge,
-    abas: [
-      // Os indicadores do exercício até o mês, como a aba Indicadores do Painel de Bordo (Resultados Empresariais).
-      { caminho: "indicadores", rotulo: "Indicadores", permissao: "totais.indicadores:ler" },
-      { caminho: "rateios", rotulo: "Rateios", permissao: "totais.rateios:ler" },
-    ],
-  },
   previas: {
     rotulo: "Prévias",
     icone: Calculator,
@@ -52,7 +43,7 @@ const ABAS_DAS_ETAPAS: Record<string, { rotulo: string; /** O título no cabeça
   },
 };
 
-/** A etapa com abas de um trecho da rota ("rateios" → "totais"), ou o próprio trecho. */
+/** A etapa com abas de um trecho da rota ("estoque" → "previas"), ou o próprio trecho. */
 export function chaveDaEtapa(trecho: string | null): string | null {
   if (!trecho) return null;
   return Object.entries(ABAS_DAS_ETAPAS).find(([, e]) => e.abas.some((a) => a.caminho === trecho))?.[0] ?? trecho;
@@ -88,12 +79,13 @@ export function etapasDoMes(hasPermission: (p: string) => boolean, acesso: Acess
     ...(primeiraLista
       ? [{ caminho: `listas/${primeiraLista}`, chave: "listas", rotulo: "Listas", icone: Rows3, permissao: "listas_operacionais:ler" }]
       : []),
-    ...[etapaComAbas("totais", hasPermission), etapaComAbas("previas", hasPermission)].filter((e): e is Etapa => e !== null),
-    // A DRE apurada do mês, por unidade (a tela Resultados; a rota e a permissão continuam as da DRE).
+    ...[etapaComAbas("previas", hasPermission)].filter((e): e is Etapa => e !== null),
+    // A DRE apurada do mês, por unidade (a tela Resultados; a rota e a permissão são as da DRE), com as abas Linhas (a DRE de cada
+    // unidade dividida entre as linhas, gravada na apuração), Rateios e Impostos.
     { caminho: "dre", chave: "dre", rotulo: "Resultados", icone: FileBarChart, permissao: "dre:ler" },
-    // A DRE de cada unidade dividida entre as linhas, gravada na apuração (26/10/2026).
-    { caminho: "linhas", chave: "linhas", rotulo: "Linhas", icone: ChartColumn, permissao: "linhas_mes:ler" },
-    // Os Créditos de Impostos do mês (03/11/2026) viraram a aba Impostos de Resultados em 04/11/2026.
+    // O Painel de Bordo do mês (07/12/2026, a Reformulação dos Indicadores), depois de Resultados: Variações e uma aba por tipo de
+    // indicador, em cards (a chave da permissão é totais).
+    { caminho: "painel", chave: "painel", rotulo: "Painel de Bordo", icone: Gauge, permissao: "totais:ler" },
     { caminho: "conferencia-planilha", chave: "conferencia-planilha", rotulo: "Conferência", icone: GitCompareArrows, permissao: "conferencia:ler" },
     { caminho: "divergencias", chave: "divergencias", rotulo: "Divergências", icone: TriangleAlert, permissao: "divergencia:ler" },
   ];
@@ -101,7 +93,7 @@ export function etapasDoMes(hasPermission: (p: string) => boolean, acesso: Acess
 }
 
 /**
- * As abas da etapa aberta (Lançamentos, Totais ou Prévias) que o perfil alcança, para o cabeçalho da tela: o título da etapa (ou o nome dela) e
+ * As abas da etapa aberta (Lançamentos ou Prévias) que o perfil alcança, para o cabeçalho da tela: o título da etapa (ou o nome dela) e
  * as abas logo abaixo, como nas telas com abas do menu (AbasDaTela). Nula fora das etapas com abas.
  */
 export function abasDoMes(pathname: string, hasPermission: (p: string) => boolean): { titulo: string; abas: Array<{ title: string; href: string }>; ativa: string } | null {
@@ -113,7 +105,7 @@ export function abasDoMes(pathname: string, hasPermission: (p: string) => boolea
   return { titulo: ABAS_DAS_ETAPAS[etapa.chave].titulo ?? etapa.rotulo, abas: etapa.abas.map((a) => ({ title: a.rotulo, href: href(a) })), ativa: `/competencias/${rota.anoMes}/${rota.chave}` };
 }
 
-/** O nome da etapa de um trecho da rota, com o da aba nas etapas com abas ("rateios" → ["Totais", "Rateios"]). */
+/** O nome da etapa de um trecho da rota, com o da aba nas etapas com abas ("estoque" → ["Prévias", "Estoque"]). */
 export function rotulosDaEtapa(etapas: Etapa[], trecho: string): string[] | null {
   const e = etapas.find((x) => x.chave === chaveDaEtapa(trecho));
   if (!e) return null;

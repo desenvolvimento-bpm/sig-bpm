@@ -34,6 +34,12 @@ export const edicaoCadastrosController = {
     return responder(response, () => s.atualizar(entidade(r), id(r), b.data, r.user!.sub));
   },
   excluir: (r: Request, response: Response) => responder(response, () => s.excluir(entidade(r), id(r), r.user!.sub)),
+  // O Reordenar (07/12/2026: os Indicadores, arrastando as linhas da tabela): { ids } na ordem nova.
+  async reordenar(r: Request, response: Response) {
+    const b = z.object({ ids: z.array(z.string().min(1).max(60)).min(1).max(500) }).safeParse(r.body);
+    if (!b.success) return response.status(400).json({ error: "Dados inválidos" });
+    return responder(response, () => s.reordenar(entidade(r), b.data.ids, r.user!.sub));
+  },
 
   // Os valores da Metodologia e o Testar (11/11/2026): nos cards do Painel de Bordo e nos indicadores.
   valoresDosItens: (r: Request, response: Response) => responder(response, () => valoresDosItens(entidade(r))),

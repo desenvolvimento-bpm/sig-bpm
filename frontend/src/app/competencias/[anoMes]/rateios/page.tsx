@@ -1,15 +1,12 @@
 import { ProtectedLayout } from "@/components/layout/ProtectedLayout";
-import { PermissionGuard } from "@/components/shared/PermissionGuard";
-import { SemLeitura } from "@/components/shared/SemLeitura";
 
-import { RateiosContent } from "./RateiosContent";
+import { RedirecionarNoMes } from "../dre/components/RedirecionarNoMes";
 
+/** O endereço da antiga tela Rateios do mês: a aba Rateios da tela Resultados. */
 export default function RateiosPage() {
   return (
     <ProtectedLayout>
-      <PermissionGuard permission="totais.rateios:ler" fallback={<SemLeitura />}>
-        <RateiosContent />
-      </PermissionGuard>
+      <RedirecionarNoMes destino="dre?aba=rateios" />
     </ProtectedLayout>
   );
 }

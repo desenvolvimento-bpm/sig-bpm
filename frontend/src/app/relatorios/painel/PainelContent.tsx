@@ -15,10 +15,8 @@ import { MESES } from "../../competencias/[anoMes]/utils/formatacao";
 
 import { ConfigurarGraficos } from "../components/ConfigurarGraficos";
 import { ExportarRelatorio } from "../components/ExportarRelatorio";
-import { IndicadoresDoPainel } from "./IndicadoresDoPainel";
 import { BotaoRecolherGrupo, useGrupoRecolhido } from "./GrupoRecolhivel";
 import { ExportarVariacoes, VisaoVariacoes } from "./VisaoVariacoes";
-import { ExportarCustosDoPainel, VisaoCustosOperacionais } from "../resultados/CustosOperacionais";
 import { CopiarComoImagem } from "../components/CopiarComoImagem";
 import { SeletorComparaCom, useComparaCom } from "../components/ComparaCom";
 import type { CenarioDoProva } from "../components/cenariosDoProva";
@@ -36,15 +34,21 @@ import {
   type TipoGrafico,
 } from "../components/GraficoRealizadoOrcado";
 import { Seletor, useExercicios } from "../components/SeletorPeriodo";
+import { valor as valorDoIndicador, valorCurto as valorCurtoDoIndicador } from "../indicadores/TabelaIndicadores";
 import {
+  fatorDaEscalaDa,
   mensagemDeErro,
   relatoriosService,
+  TIPOS_DE_INDICADOR,
   type BlocoPainel,
   type FormatoPainel,
+  type Indicador,
+  type Indicadores,
   type ItemPainel,
   type MarcacaoComparavel,
   type Painel,
   type QuadroPainel,
+  type TipoDeIndicador,
 } from "../services/relatoriosService";
 
 const numero = (casas: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas, signDisplay: "negative" });
@@ -371,6 +375,7 @@ function CardIndicador({
   comparacoes,
   corDoOrcado,
   rotuloDoAcumulado,
+  alto = false,
 }: {
   i: ItemPainel;
   rotuloMes: string;
@@ -384,6 +389,11 @@ function CardIndicador({
   corDoOrcado?: string;
   /** O período do acumulado (03/11/2026: o Realizado por Obra, da obra inteira); sem ele, de janeiro ao mês. */
   rotuloDoAcumulado?: string;
+  /**
+   * Os cards das telas de Painel de Bordo (08/12/2026, pedido do Adão): 25% mais altos que os 154 px do card de uma linha, para
+   * os gráficos terem mais altura com os rótulos compridos (a Precificação, em R$/dia); fora deles (os slides), a altura do bloco.
+   */
+  alto?: boolean;
 }) {
   const fm = formatacao?.mes ?? formatacaoDo(i.formato);
   const fa = formatacao?.acumulado ?? formatacaoDo(i.formatoAcumulado);
@@ -400,7 +410,7 @@ function CardIndicador({
     // data-card-indicador e data-grafico-do-card: a imagem sem os gráficos (globals.css, 14/10/2026).
     <article
       data-card-indicador
-      className="grid gap-4 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 card-lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,3fr)] card-lg:grid-rows-[auto_1fr] card-lg:gap-x-0 card-lg:gap-y-2"
+      className={`grid gap-4 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 card-lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,3fr)] card-lg:grid-rows-[auto_1fr] card-lg:gap-x-0 card-lg:gap-y-2 ${alto ? "card-lg:min-h-[193px]" : ""}`}
     >
       {/*
         O nome e, à direita dele, o botão da Metodologia (02/12/2026, pedido do Adão; antes, a Metodologia e o comportamento
@@ -423,7 +433,7 @@ function CardIndicador({
         O gráfico dos meses e, ao lado, o do acumulado (realizado × orçado), como na planilha, na altura do card: os meses e
         o ACUM. perto do pé dele. O gráfico fica preso à célula (absolute), para a altura do card vir dos valores.
       */}
-      <div data-grafico-do-card className="relative min-h-32 min-w-0 card-lg:col-start-3 card-lg:row-span-2 card-lg:row-start-1 card-lg:border-l card-lg:border-gray-100">
+      <div data-grafico-do-card className={`relative ${alto ? "min-h-40" : "min-h-32"} min-w-0 card-lg:col-start-3 card-lg:row-span-2 card-lg:row-start-1 card-lg:border-l card-lg:border-gray-100`}>
         <div className="absolute inset-0 flex gap-3 card-lg:left-5">
           {/*
             O acumulado na largura de um mês (23/10/2026; antes, 96 px com os rótulos e 144 px com a escala): os dois gráficos
@@ -599,6 +609,7 @@ function Secao({
             comRotulos={comRotulos}
             comparacoes={comparacoesDo(i, prova)}
             rotuloDoAcumulado={rotuloDoAcumulado}
+            alto
           />
         ))}
       </div>
@@ -665,6 +676,179 @@ export function CorpoDoPainel({
   );
 }
 
+const MESES_DO_CARD = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+/** O mês de referência dos cards dos indicadores: "SET/2026" (o do mês `ate` do exercício). */
+export const rotuloDoMesDosCards = (ano: number, ate: number) => `${MESES_DO_CARD[ate - 1] ?? ""}/${ano}`;
+
+/**
+ * Um indicador como card do Painel de Bordo (22/10/2026, os Relatórios Executivos; 07/12/2026, as abas dos tipos dos Painéis de
+ * Bordo): o item com o Atual (o mês `ate`) e o Acumulado contra o comparado, a série dos meses, a formatação da unidade do
+ * indicador e, na Comparação PROVA, a linha de cada cenário.
+ */
+export function cardDoIndicador(i: Indicador, dados: Pick<Indicadores, "ate" | "meses" | "cenarioOrcado">, cenarios?: CenarioDoProva[] | null) {
+  const ate = dados.ate;
+  const serie = dados.meses.slice(0, ate).map((m, k) => ({ mes: m.rotulo.split("/")[0], realizado: i.meses[k] ?? null, orcado: i.orcado[k] ?? null }));
+  const f: FormatacaoDoCard = {
+    unidade: i.unidade,
+    formatar: (v) => valorDoIndicador(i, v),
+    formatarCurto: (v) => valorCurtoDoIndicador(i, v),
+    fatorDaEscala: fatorDaEscalaDa(i.unidade),
+  };
+  const comOrcado = !!dados.cenarioOrcado;
+  const item: ItemPainel = {
+    id: i.id ?? null,
+    titulo: i.nome,
+    sigla: "",
+    // A Metodologia e o departamento do indicador no modal do botão Metodologia.
+    metodologia: i.metodologia,
+    grupo: i.grupo,
+    sentido: i.sentido as ItemPainel["sentido"],
+    formato: "PCT",
+    formatoAcumulado: "PCT",
+    // O Percentual sob o Valor (07/12/2026), como o dos cards do antigo Painel de Bordo: "48,4% (/RL)".
+    base: i.percentual ? { rotulo: "(/RL)", casas: i.percentual.casas } : null,
+    separar: false,
+    mes: { ...blocoComparado(i.meses[ate - 1] ?? null, i.orcado[ate - 1] ?? null, i.sentido, comOrcado && i.orcado[ate - 1] !== null), base: i.percentual?.meses[ate - 1] ?? null },
+    acumulado: { ...blocoComparado(i.total, i.totalOrcado, i.sentido, comOrcado && i.totalOrcado !== null), base: i.percentual?.total ?? null },
+    serie,
+  };
+  const comparacoes = cenarios?.flatMap((c): ComparacaoDoCard[] => {
+    const p = i.prova?.[c.marcacao];
+    if (!p) return [];
+    return [
+      {
+        rotulo: c.rotulo,
+        cor: c.cor,
+        dica: `${c.rotulo} (${c.cenario})`,
+        marcacao: c.marcacao,
+        mes: blocoComparado(i.meses[ate - 1] ?? null, p.orcado[ate - 1] ?? null, i.sentido),
+        acumulado: blocoComparado(i.total, p.totalOrcado, i.sentido),
+        serie: p.orcado.slice(0, ate),
+      },
+    ];
+  });
+  return { item, formatacao: { mes: f, acumulado: f }, comparacoes };
+}
+
+/** Os departamentos dos indicadores, na ordem dos Painéis de Bordo (o Consolidado primeiro), cada um com os dele, na ordem. */
+export function departamentosDosIndicadores(indicadores: Indicador[]) {
+  const ordenados = [...indicadores].sort((a, b) => (a.ordemDoDepartamento ?? 0) - (b.ordemDoDepartamento ?? 0) || (a.ordem ?? 0) - (b.ordem ?? 0));
+  const grupos: Array<{ nome: string; indicadores: Indicador[] }> = [];
+  for (const i of ordenados) {
+    const nome = i.departamento ?? i.grupo;
+    const g = grupos.find((x) => x.nome === nome);
+    if (g) g.indicadores.push(i);
+    else grupos.push({ nome, indicadores: [i] });
+  }
+  return grupos;
+}
+
+/** Um departamento numa aba de tipo (07/12/2026): a seção com o nome e o mês, o recolher, o copiar como imagem e um card por indicador. */
+function SecaoDoDepartamento({
+  nome,
+  indicadores,
+  dados,
+  rotuloMes,
+  tipo,
+  comRotulos,
+  prova,
+  rotuloDoAcumulado,
+}: {
+  nome: string;
+  indicadores: Indicador[];
+  dados: Pick<Indicadores, "ate" | "meses" | "cenarioOrcado">;
+  rotuloMes: string;
+  tipo: TipoGrafico;
+  comRotulos: boolean;
+  prova?: CenarioDoProva[] | null;
+  rotuloDoAcumulado?: string;
+}) {
+  const secao = useRef<HTMLElement>(null);
+  const [recolhido, alternar] = useGrupoRecolhido(nome);
+  return (
+    <section ref={secao}>
+      <div className="mb-2 flex items-center gap-2">
+        <BotaoRecolherGrupo recolhido={recolhido} onAlternar={alternar} nome={nome} />
+        <h2 className="text-2xl font-bold tracking-wide text-gray-900 uppercase">
+          {nome}
+          <span className="font-semibold text-gray-500"> · {rotuloMes}</span>
+        </h2>
+        <CopiarComoImagem alvo={secao} nome={`${nome} ${rotuloMes}`} dica="Copiar o departamento como imagem" />
+        <CopiarComoImagem alvo={secao} nome={`${nome} ${rotuloMes}`} dica="Copiar o departamento como imagem (sem gráficos)" semGraficos />
+      </div>
+      <div className={recolhido ? "hidden" : "space-y-3"}>
+        {indicadores.map((i) => {
+          const c = cardDoIndicador(i, dados, prova);
+          return (
+            <CardIndicador
+              key={i.id ?? i.nome}
+              i={c.item}
+              rotuloMes={rotuloMes}
+              tipo={tipo}
+              comRotulos={comRotulos}
+              formatacao={c.formatacao}
+              comparacoes={prova ? c.comparacoes : undefined}
+              rotuloDoAcumulado={rotuloDoAcumulado}
+              alto
+            />
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Os cards de uma aba de tipo de indicador (07/12/2026, pedido do Adão: a Reformulação dos Indicadores; os Painéis de Bordo do
+ * Fechamento Mensal, dos Resultados Empresariais e do Realizado por Obra): um departamento por seção (o Consolidado primeiro, depois
+ * os departamentos na ordem do cadastro), com um card por indicador, na ordem dele — os cards da antiga aba Resultados.
+ */
+export function SecoesDosIndicadores({
+  dados,
+  rotuloMes,
+  tipo,
+  cores,
+  comRotulos = false,
+  prova,
+  rotuloDoAcumulado,
+}: {
+  dados: Indicadores;
+  rotuloMes: string;
+  tipo: TipoGrafico;
+  cores: Cores;
+  comRotulos?: boolean;
+  prova?: CenarioDoProva[] | null;
+  rotuloDoAcumulado?: string;
+}) {
+  const grupos = departamentosDosIndicadores(dados.indicadores);
+  if (!grupos.length) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhum indicador ativo nesta aba (Cadastros Gerais / Analítico).</p>;
+  return (
+    <CoresDoPainel.Provider value={cores}>
+      <div className="space-y-6">
+        {grupos.map((g) => (
+          <SecaoDoDepartamento
+            key={g.nome}
+            nome={g.nome}
+            indicadores={g.indicadores}
+            dados={dados}
+            rotuloMes={rotuloMes}
+            tipo={tipo}
+            comRotulos={comRotulos}
+            prova={prova}
+            rotuloDoAcumulado={rotuloDoAcumulado}
+          />
+        ))}
+      </div>
+    </CoresDoPainel.Provider>
+  );
+}
+
+/** As abas dos tipos de indicador que o perfil lê, pelo prefixo da permissão (relatorio_painel, totais, cenarios_painel…). */
+export function useAbasDosTipos(prefixo: string): Array<{ chave: string; rotulo: string; tipo: TipoDeIndicador }> {
+  const { hasPermission } = usePermissions();
+  return TIPOS_DE_INDICADOR.filter((t) => hasPermission(`${prefixo}.${t.aba}:ler`)).map((t) => ({ chave: t.aba, rotulo: t.nome, tipo: t.tipo }));
+}
+
 /**
  * A legenda, na linha do título, antes do Configurar Gráficos (14/10/2026): os sinais (Melhor, Até 5% Var. e Pior), as
  * cores do gráfico (Realizado e Orçado ou Comparado) e, numa etiqueta, o cenário comparado, "(vs. <nome>)", quando há
@@ -717,20 +901,45 @@ export function useCoresDoPainel(): [Cores] {
 /** O quadro dos avisos do painel (13/10/2026): o quadro comum, com o destaque vermelho à esquerda. */
 export const AVISO_DO_PAINEL = "rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700";
 
+/**
+ * Os textos comuns dos Painéis de Bordo com as abas dos tipos (07/12/2026, a Reformulação dos Indicadores): o card de um indicador e
+ * o Metodologia, para o Como Usar de cada tela.
+ */
+export function ComoUsarDosCards({ comparado = "o orçado", acumulado = "o acumulado de janeiro até o mês" }: { comparado?: string; acumulado?: string }) {
+  return (
+    <>
+      <li>
+        Cada aba de tipo mostra os indicadores dele em cards, um departamento por seção (o Consolidado primeiro, depois os departamentos na
+        ordem do cadastro Departamentos), cada indicador na ordem do departamento — o tipo, o departamento e a ordem vêm de Cadastros Gerais /
+        Analítico.
+      </li>
+      <li>
+        Cada card, da largura da tela: em cima, o nome do indicador e, à direita dele, o botão Metodologia (o ícone “i”: a Metodologia, o
+        departamento, o comportamento e os valores do card); embaixo, o Atual (o mês) e o Acumulado ({acumulado}), com a unidade do indicador
+        no rótulo, cada um com o valor em destaque, o Percentual sob o Valor do indicador embaixo dele, quando ele tem (como 48,4% (/RL)), e,
+        à direita, o destaque do desvio contra {comparado}, num quadro cinza com a faixa na cor do sinal; ao lado, o gráfico dos meses e o do
+        acumulado (ACUM.).
+      </li>
+      <li>A seta antes do nome de cada departamento recolhe e expande os cards dele; os dois botões ao lado copiam o departamento como imagem (com e sem os gráficos).</li>
+    </>
+  );
+}
+
 export function PainelContent() {
   useRegistrarAcessoTela("/relatorios/painel");
   const exercicios = useExercicios();
   const [anoEscolhido, setAno] = useState<number | null>(null);
   const [ateEscolhido, setAte] = useState<number | null>(null);
-  // A aba pedida no endereço (?aba=indicadores: o endereço antigo da tela Indicadores, 19/10/2026).
+  // A aba pedida no endereço (?aba=…).
   const pedida = useSearchParams().get("aba");
-  const [aba, setAba] = useAbaLembrada("aba", pedida ?? "resultados");
   const { hasPermission } = usePermissions();
-  const comIndicadores = hasPermission("relatorio_painel.indicadores:ler");
-  // A aba Variações (18/11/2026, pedido do Adão; antes, em Resultados), antes de Indicadores.
+  // As abas (07/12/2026, a Reformulação dos Indicadores): Variações e uma por tipo de indicador, as que o perfil lê.
   const comVariacoes = hasPermission("relatorio_painel.variacoes:ler");
-  // A aba Custos Operacionais (02/12/2026, pedido do Adão; antes, em Resultados), depois de Indicadores.
-  const comCustos = hasPermission("relatorio_painel.custos_operacionais:ler");
+  const tipos = useAbasDosTipos("relatorio_painel");
+  const abas = [...(comVariacoes ? [{ chave: "variacoes", rotulo: "Variações" }] : []), ...tipos.map(({ chave, rotulo }) => ({ chave, rotulo }))];
+  const [abaGuardada, setAba] = useAbaLembrada("aba", pedida ?? "resultados");
+  const aba = abas.some((a) => a.chave === abaGuardada) ? abaGuardada : (abas[0]?.chave ?? "");
+  const doTipo = tipos.find((t) => t.chave === aba);
   // O tipo dos gráficos (Barras ou Área), lembrado neste navegador; as cores dos sinais, as da Acessibilidade do menu do usuário.
   const [tipoGrafico, setTipoGrafico] = useTipoGrafico();
   const [comRotulos, setComRotulos] = useRotulosDosValores();
@@ -738,309 +947,150 @@ export function PainelContent() {
   const ano = anoEscolhido ?? exercicios.anos[0];
   const meses = ano ? exercicios.mesesDe(ano) : [];
   const ate = ateEscolhido && meses.includes(ateEscolhido) ? ateEscolhido : meses[meses.length - 1];
-  // O cenário comparado (21/10/2026): o Compara Com, entre os marcados (de qualquer exercício; o mesmo de Resultados).
+  // O cenário comparado: a Comparação, entre os marcados (de qualquer exercício; a mesma de Resultados).
   const comparacao = useComparaCom(ano ?? null);
-  // A Comparação PROVA (31/10/2026): os cards PROVA, com os cenários escolhidos em Resultados.
   const { prova } = comparacao;
   const marcacoes = prova?.map((c) => c.marcacao);
   const consulta = useQuery({
-    queryKey: ["relatorios", "painel", ano, ate, comparacao.comparaCom, marcacoes ?? null],
-    queryFn: () => relatoriosService.painel(ano!, ate, comparacao.comparaCom, marcacoes),
-    enabled: !!ano && !!ate && comparacao.pronta,
+    queryKey: ["relatorios", "indicadores", ano, ate, false, comparacao.comparaCom, marcacoes ?? null, doTipo?.tipo ?? null],
+    queryFn: () => relatoriosService.indicadores(ano!, ate, false, comparacao.comparaCom, marcacoes, doTipo!.tipo),
+    enabled: !!ano && !!ate && comparacao.pronta && !!doTipo,
   });
   // As séries da legenda na Comparação PROVA, com o nome do cenário na dica.
   const comparados = prova?.map((c) => ({ rotulo: c.rotulo, cor: c.cor, dica: `${c.rotulo}: ${c.cenario}` }));
   const dados = consulta.data;
-  // A aba Indicadores (19/10/2026; antes, a tela Indicadores): o Exercício, o Período, os Rótulos e o Tipo do Configurar Gráficos valem nela.
-  // A aba Variações (18/11/2026): as maiores variações de cada departamento das unidades, em cards, com o Exercício, o
-  // Período e a Comparação da tela.
   const comparacaoDasVariacoes = { comparaCom: comparacao.comparaCom, prova };
-  const extras = [
-    ...(comVariacoes && ano && ate
-      ? [
-          {
-            chave: "variacoes",
-            rotulo: "Variações",
-            conteudo: comparacao.pronta ? <VisaoVariacoes ano={ano} ate={ate} comparacao={comparacaoDasVariacoes} /> : <div className="h-64 animate-pulse rounded-sm bg-gray-100" />,
-          },
-        ]
-      : []),
-    ...(comIndicadores && ano && ate
-      ? [{ chave: "indicadores", rotulo: "Indicadores", conteudo: <IndicadoresDoPainel ano={ano} ate={ate} tipo={tipoGrafico} comRotulos={comRotulos} comparaCom={comparacao.comparaCom} prova={prova} /> }]
-      : []),
-    // A aba Custos Operacionais (02/12/2026): a tabela dos custos de produção e de serviços, com o Exercício, o Período e a
-    // Comparação da tela (na PROVA, a média de cada cenário dela).
-    ...(comCustos && ano && ate
-      ? [
-          {
-            chave: "custos_operacionais",
-            rotulo: "Custos Operacionais",
-            conteudo: <VisaoCustosOperacionais ano={ano} ate={ate} comparaCom={comparacao.comparaCom} prova={prova} ativo={comparacao.pronta} />,
-          },
-        ]
-      : []),
-  ];
-  // A aba de fora dos cards na tela: a escolhida ou, sem as abas dos cards (Resultados e Performance), a primeira delas.
-  const extraNaTela = extras.find((e) => e.chave === aba) ?? (dados && dados.abas.length === 0 ? extras[0] : undefined);
-  const naAbaIndicadores = extraNaTela?.chave === "indicadores";
-  const naAbaVariacoes = extraNaTela?.chave === "variacoes";
-  const naAbaCustos = extraNaTela?.chave === "custos_operacionais";
-  const atual = dados?.abas.find((a) => a.chave === aba) ?? dados?.abas[0];
+  const naAbaVariacoes = aba === "variacoes";
 
   return (
-    // O nome do comparado nos rótulos (21/10/2026): "Orçado" no Orçamento Empresarial; nos outros, o nome da marcação.
+    // O nome do comparado nos rótulos: "Orçado" no Orçamento Empresarial; nos outros, o nome da marcação.
     <RotulosDoGrafico.Provider value={{ realizado: "Realizado", orcado: dados?.rotuloComparado ?? "Orçado" }}>
-    <div className="space-y-6">
-      <CabecalhoDaTela
-        titulo="Painel de Bordo"
-        comoUsar={
-          <ul>
-            <li>
-              Em “Configurar Gráficos”, à direita do título, escolha o Exercício, o Período (o mês de referência, entre as competências fechadas; o
-              acumulado vai de janeiro até ele), os Rótulos (Com: os valores de cada mês escritos nos gráficos, o realizado por cima do orçado), o
-              Tipo dos gráficos; cada escolha vale na hora e também na aba Indicadores (na aba Custos Operacionais, o Exercício e o Período). O
-              Tipo e os Rótulos ficam guardados neste navegador. As legendas (as cores das séries e os sinais) ficam antes do botão.
-            </li>
-            <li>Troque entre as abas Resultados e Performance (os unitários), Variações, Indicadores e Custos Operacionais. Aparecem só as abas que o seu perfil lê (Controle de Usuários / Perfis).</li>
-            <li>Os itens (os cards), os quadros e a ordem deles vêm do cadastro Cadastros Gerais / Analítico / Painel de Bordo: nome, comportamento, grupo, quadro, Metodologia e formato.</li>
-            <li>
-              Na aba Indicadores, os indicadores do exercício mês a mês até o Período, com o acumulado e, nas colunas de
-              rótulo preto, o orçado do último mês e o acumulado do orçado. O Exercício, o Período, os Rótulos e o Tipo do Configurar Gráficos valem
-              também nela; fora do Orçamento, as colunas do orçado trazem o nome da marcação escolhida na Comparação (Forecast SET/26, Forecast
-              Acum.…), como em Resultados. Na Comparação PROVA, cada cenário dela tem as duas colunas (Forecast SET/26, Forecast Acum., Orçado
-              SET/26…), lado a lado e na cor dele, como em Resultados, e o gráfico do indicador traz uma série por cenário. Na lista antes do rótulo Indicador (a seta), escolha Todos os Grupos ou um grupo; o botão de seta ao lado dela recolhe (seta para a
-              esquerda) ou expande (seta para a direita) os meses anteriores ao Período, deixando o do Período (com o orçado dele) e os acumulados,
-              como em Resultados (a escolha é a mesma das tabelas de Resultados e fica guardada neste navegador); use os filtros nos rótulos das colunas;
-              as colunas Indicador, Sent. e Und. ficam fixas. As faixas com os nomes dos grupos (Produção, Serviços, Logística, Técnico, Comercial,
-              Administrativo, Geral e Metas Estratégicas (GME)) ficam no amarelo das linhas de resultado das DREs (ROL, CPV, MB…) e, nas colunas do
-              orçado, no tom de resultado delas. Clique num indicador para abrir o gráfico dele (o realizado e o orçado mês a mês e o
-              acumulado), que o botão ao lado do nome copia como imagem. Nesta aba, “Exportar” baixa os indicadores em Excel ou PDF, com as mesmas cores nas faixas dos grupos.
-            </li>
-            <li>
-              Na aba Variações, no alto, em destaque (e flutuante, abaixo do título, ao rolar a tela), o “Ordenar Por” escolhe a medida que define as três maiores variações: Diferença (a maior em
-              reais, para mais ou para menos), Atingimento (o mais longe de zero) ou Eficiência (a maior em pontos percentuais); a escolha fica
-              guardada neste navegador. Ao lado, a legenda dos sinais, em quadrados nas cores deles: Melhor, Até 5% Var. e Pior (nos custos e despesas, menor é melhor;
-              nas receitas financeiras, maior é melhor). Embaixo, cada unidade (Matriz, Filial, Serviços, Despesas, Extra-Operacional, RN e Leben; só as que o seu
-              perfil lê em Resultados) com os departamentos dela — os grupos de custos e despesas da DRE, como Custos de Produção
-              (CP) ou Despesas Administrativas (DA); as receitas, os impostos sobre elas e as Despesas Variáveis de Venda (DVV) ficam de fora. Cada
-              departamento tem três cards, na largura da tela, cada um com as três maiores variações lado a lado: Atual · SET/26 (Vs. Realizado de
-              JAN a AGO/26), contra a média dos meses fechados anteriores do exercício (a soma de cada conta ÷ os meses, também os meses sem valor
-              nela); Atual · SET/26 (Vs. o cenário da Comparação), no mês; e Acumulado · JAN a SET/26 (Vs. o cenário da Comparação), de janeiro ao
-              Período. Cada variação mostra, numa linha, a posição, a conta e a atribuição (∆1 · Cimento (Matérias Primas)); o Realizado em destaque, com o % sobre a receita líquida
-              (/RL); e, como nos cards PROVA, uma linha por comparado — a Média, com o quadradinho amarelo-ouro do Realizado e os meses dela entre
-              parênteses (Média (Jan. a Ago.)), o cenário da Comparação Padrão ou cada um da PROVA, com o quadradinho da cor dele — com o Comparado, a Diferença (realizado − comparado, em R$, com o ícone do sinal), o
-              Atingimento (realizado ÷ comparado − 100%, com o sinal: +6,5% é 106,5% do comparado) e a Eficiência (o % realizado − o % comparado, em pontos percentuais; o % da Média é a soma
-              dos valores sobre a soma das bases) e a faixa na cor do sinal à direita. Na PROVA, as três maiores são as de maior medida contra algum
-              dos cenários. A lupa ao lado do valor realizado abre os gastos por conta e por item, como nas abas das unidades
-              de Resultados: no Atual, o extrato dos lançamentos de origem do mês — em cada lançamento, a conta abre o balancete com os movimentos,
-              e cada movimento, os itens —; no Acumulado, os meses da conta, e cada mês, o extrato dele. A seta antes do nome de cada unidade
-              recolhe e expande os cards dela, como nos grupos das abas Resultados e Performance; a escolha fica guardada no navegador. O botão logo
-              depois do nome de cada departamento (Custos de Produção, Despesas Administrativas…), o mesmo dos grupos das abas Resultados e
-              Performance, copia o nome e os cards dele como imagem (como estão na tela, sem as lupas), para colar num e-mail ou numa
-              apresentação; se o navegador não deixar copiar, a imagem é baixada. Valem as mesmas regras: sem o Acesso a Informações
-              Sensíveis, as contas de mão de obra não abrem; no recorte por departamento, só as dos seus departamentos. Em janeiro, sem meses
-              anteriores, o card Vs. Realizado mostra um aviso. Nesta aba, o “Exportar” baixa as variações de todas as unidades em Excel ou PDF, na
-              ordem escolhida (uma linha por comparado de cada card; cada conta com o Realizado, o Comparado, a Diferença, o Atingimento e a
-              Eficiência).
-            </li>
-            <li>
-              Na aba Custos Operacionais, os custos de produção (Matriz e Filial) e de serviços, um por linha, com a unidade na coluna Unidade
-              (R$/dia ou R$/m³): em R$/dia, a soma do custo nos meses ÷ 20 dias por mês (num trimestre inteiro, ÷ 60; com menos meses fechados, ÷ 20
-              por mês fechado); em R$/m³, a soma do custo ÷ a soma da Produção do Pré-Fabricado (nos de produção) ou da Montagem do Pré-Fabricado
-              (nos de montagem) dos mesmos meses. Depois da Unidade, a média de cada trimestre (com os meses fechados até o Período; o trimestre
-              sem nenhum fica com o traço) e a Média Mensal (todos os meses fechados até o Período); passe o mouse no rótulo para ver os meses de
-              cada uma. Na Comparação Padrão, depois da Média Mensal, a Média Mensal do cenário da Comparação nos mesmos meses, no rótulo preto,
-              com o nome pela marcação dele — Média Orçada (Orçamento), Média Prevista (Forecast), Média Anterior ou Média Vendida; passe o mouse
-              no rótulo para ver o cenário —, e, contra ela, a Diferença (a Média Mensal menos a do comparado) e o Atingimento (a Média Mensal ÷
-              a do comparado − 100%, com o sinal). Na Comparação PROVA, sem a Diferença e o Atingimento: uma média por cenário da PROVA (Média
-              Prevista, Média Orçada, Média Vendida e Média Anterior), na ordem e na cor dele, como as colunas dos cenários no Consolidado de
-              Resultados. Os Outros Gastos Gerais Variáveis são os Gastos Gerais Variáveis sem as Madeiras e Madeirites, que têm linha própria na
-              Matriz e na Montagem. Em Serviços, a mão de obra e os gastos gerais diretos e indiretos somam a Montagem e a Complementar; os
-              materiais aplicados, as madeiras, os outros gastos gerais variáveis e a depreciação são só os da Montagem. Nesta aba, o “Exportar”
-              baixa a tabela em Excel ou PDF, com as mesmas colunas.
-            </li>
-            <li>
-              Cada grupo (Consolidado, Produção: Matriz…) é uma seção, uma abaixo da outra, com um card por indicador, da largura da tela: em cima, o nome e, à direita dele, o botão Metodologia (o ícone “i”; o mês de referência fica ao lado do nome
-              do grupo); embaixo, o Atual e o Acumulado, com a unidade no rótulo (Atual (R$ M), Acumulado (m³)…), cada um com o valor em destaque e, à direita, o destaque do desvio — a variação, “vs. Orçado” e o valor orçado, num quadro cinza com uma
-              faixa na cor do sinal à direita; e, ao lado, o gráfico dos meses do exercício, com
-              o realizado em amarelo-ouro e o orçado em preto, e o gráfico do acumulado (ACUM.), do mesmo tipo, na largura de um mês e num quadro cinza (o do destaque do desvio).
-            </li>
-            <li>
-              Tipo: Barras (colunas do realizado e do orçado) ou Área (o realizado numa área amarela, mais forte no máximo do
-              período e transparente no zero, com o contorno em amarelo-ouro, e o orçado numa linha preta; no gráfico do acumulado, a coluna do
-              realizado com o mesmo degradê e o orçado como uma linha preta). As cores dos sinais seguem a Acessibilidade, no menu do usuário (o
-              nome no canto de cima, à direita): Padrão (verde, amarelo e vermelho) ou Daltonismo (azul no lugar do verde, para quem não distingue
-              o verde do vermelho); a legenda acompanha.
-            </li>
-            <li>
-              O botão Metodologia de cada card (o ícone “i”, à direita do nome) abre o modal Metodologia do card: a Metodologia (a fórmula do item,
-              com os indicadores pelo nome), o percentual sob o valor (quando há, como o /RL) e o comportamento (↑ quanto maior, melhor; ↓ quanto
-              menor, melhor); embaixo, os valores usados no Atual (o mês) e no Acumulado — os do card (o realizado, o orçado ou, na Comparação
-              PROVA, cada cenário, a variação e o percentual), com os números do card, e os de cada termo da Metodologia (cada indicador da fórmula,
-              na unidade dele: o realizado e o orçado ou cada cenário). O botão não sai no Copiar como Imagem.
-            </li>
-            <li>Passe o mouse sobre o gráfico para ver os valores do mês e sobre o selo para ler o sinal.</li>
-            <li>A seta antes do nome de cada grupo recolhe e expande os cards dele; a escolha fica guardada no navegador.</li>
-            <li>
-              “Comparação”, à esquerda do Configurar Gráficos, escolhe a comparação, como na tela Resultados: a escolha vale nas duas telas (mudar
-              numa muda a outra, que recarrega sozinha) e fica guardada neste navegador. Ela é feita entre os cenários marcados, de
-              qualquer exercício (Forecast, Orçamento, Anterior e Vendido). Na Comparação Padrão, um cenário (de início, a primeira marcação que houver,
-              nessa ordem): o nome dele aparece no fim da legenda, “(vs. …)”, e, fora do Orçamento, os cards dizem “vs.” e o nome da marcação.
-            </li>
-            <li>
-              Na Comparação PROVA (dois a quatro dos cenários marcados), os cards PROVA, como os dos Relatórios Executivos: embaixo do Atual e do
-              Acumulado, uma linha por cenário — “vs.” e o nome dele, com o quadradinho da cor, o valor dele e a variação com o ícone do sinal, com a
-              faixa na cor do sinal à direita —, e, nos gráficos, uma série por cenário (na Área, só o realizado em área; os cenários em linhas). As
-              cores: o Forecast em cinza, o Orçado em preto, o Vendido em ouro forte e o Anterior em ouro fraco. A legenda troca o Orçado pelos
-              cenários, cada um na cor dele (passe o mouse para ver o nome do cenário).
-            </li>
-            <li>
-              Com os Rótulos, o valor do realizado fica à esquerda do centro de cada mês (e do acumulado) e o do orçado à direita, e os gráficos
-              ficam sem as linhas da escala (só a do zero). O botão ao lado do nome de cada grupo copia o grupo inteiro (o nome e os cards) como
-              imagem, para colar num e-mail ou numa apresentação; o botão seguinte (o mesmo ícone, com um asterisco: “Copiar o grupo como imagem (sem
-              gráficos)”) copia só os valores dos cards, com a borda de cada um. Se o navegador não deixar copiar, a imagem é baixada.
-            </li>
-            <li>O orçado vem do cenário escolhido na Comparação (de início, o marcado como Forecast ou, sem ele, como Orçamento, Anterior ou Vendido, em Análises Gerenciais / Cenários Sintéticos); sem nenhum cenário marcado, o orçado fica zero.</li>
-            <li>Sem os Rótulos, a escala à esquerda de cada gráfico usa marcas práticas, sem casas decimais: múltiplos de 1, 2, 5, 10, 25, 50, 100, 250, 500, 1.000… (ou 0,1, 0,2, 0,5 quando os valores são pequenos), na unidade do card (milhões, milhares, %, m³…).</li>
-          </ul>
-        }
-        sobre={
-          <>
-            <p>
-              O realizado contra o orçado do mês e do acumulado do exercício, nos grupos Resultados e Performance, com os gráficos mês a mês
-              (realizado em amarelo-ouro, meta em preto).
-            </p>
-            <p>
-              O realizado sai dos mesmos valores da aba Indicadores, só das competências fechadas: a DRE apurada, os volumes da apuração e os indicadores importados (ou
-              digitados nas Listas Operacionais). O orçado sai das Metas do cenário escolhido na Comparação (de início, o marcado como Forecast ou,
-              sem ele, como Orçamento, Anterior ou Vendido, em Análises Gerenciais / Cenários Sintéticos), calculadas como o realizado, e o acumulado do orçado também. Sem nenhum cenário
-              marcado, ou sem o valor no cenário, o orçado é zero.
-            </p>
-            <p>
-              O desvio (vs. Orçado) é o realizado sobre o orçado, menos 1 (com o orçado negativo, o sinal se inverte). A faixa à direita do destaque
-              e o ícone ficam verdes (azuis, com a Acessibilidade Daltonismo) quando o realizado está do lado bom do orçado; vermelhos, do lado
-              ruim; e amarelos quando o desvio é de até 5% (na legenda, um quadrado de cada cor). A forma do ícone é a do valor, qualquer que seja o
-              comportamento do card: triângulo para cima com o realizado maior que o orçado, para baixo com ele menor e quadrado quando são iguais.
-              O lado bom depende do sentido do indicador: ↑ quanto maior, melhor; ↓ quanto menor, melhor. Com o orçado zero (uma meta zero, como a de acidentes), o
-              desvio não se calcula (—), mas o destaque ainda tem a cor: amarelo se o realizado também for zero; senão, verde ou vermelho pelo sentido.
-            </p>
-            <p>
-              O resultado financeiro e as despesas fixas aparecem em milhares de reais (R$ K), no Atual e no Acumulado. O
-              percentual sob o resultado financeiro também é sobre a receita líquida (/RL), como os demais.
-            </p>
-            <p>
-              Na aba Variações, os valores são os das abas das unidades de Resultados (as competências fechadas): em cada departamento (os de
-              custos e despesas, menos as DVV), as contas que mais mudaram — no Atual, o mês contra a média realizada nos meses anteriores do
-              exercício e contra o cenário da Comparação (o da Padrão ou os da PROVA); no Acumulado, de janeiro ao mês contra o acumulado do
-              cenário —, pela Diferença, pelo Atingimento ou pela Eficiência, conforme o Ordenar Por. O sinal segue a regra dos cards: até 5% de
-              desvio, amarelo; senão, verde ou vermelho pelo lado bom do departamento.
-            </p>
-            <p>
-              Na aba Custos Operacionais, os custos de produção (Matriz e Filial) e de serviços das competências fechadas por dia de trabalho (20
-              dias por mês) ou por m³ produzido ou montado, com a unidade numa coluna própria, a média de cada trimestre e a Média Mensal,
-              comparada à Média Mensal do cenário da Comparação nos mesmos meses (a Média Orçada, Prevista, Anterior ou Vendida, pela marcação
-              dele) ou, na PROVA, à de cada cenário dela.
-            </p>
-            <p>
-              Nos quadros Consolidado, Produção: Matriz, Produção: Filial e Serviços, o card Custos de Produção (▪ CPV) traz o Custo do Produto
-              Vendido da unidade (a linha CPV da DRE), entre a receita e a margem bruta, com o percentual sobre a receita líquida do quadro; quanto
-              menor, melhor.
-            </p>
-          </>
-        }
-        acoes={
-          // As legendas e o botão Configurar Gráficos, com as listas no modal (14/10/2026; antes, as listas na linha do título).
-          ano && ate ? (
-            <div className="flex flex-wrap items-center justify-end gap-4">
-              {/* Na aba Indicadores, só as cores das séries (os sinais são dos cards). */}
-              {/* Na Comparação PROVA (31/10/2026), as séries dos cenários dela, cada uma na cor dela, sem a etiqueta do comparado. */}
-              {/* Na aba Variações, nenhuma: a legenda dos sinais fica no destaque do Ordenar Por. */}
-              {/* Na aba Custos Operacionais (02/12/2026), só a etiqueta do comparado, na Padrão: a tabela não tem gráfico nem sinais. */}
-              {naAbaVariacoes ? null : naAbaCustos ? (
-                prova ? null : (
-                  <EtiquetaDoComparado nome={dados?.cenarioOrcado} />
-                )
-              ) : naAbaIndicadores ? (
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-600">
-                  <LegendaRealizadoOrcado tipo={tipoGrafico} comparados={comparados} />
-                  {prova ? null : <EtiquetaDoComparado nome={dados?.cenarioOrcado} />}
-                </div>
-              ) : (
-                <LegendaDoPainel tipo={tipoGrafico} cores={cores} comparado={prova ? null : dados?.cenarioOrcado} comparados={comparados} />
-              )}
-              {/* A Comparação (11/11/2026, pedido do Adão: também aqui, como em Resultados; a escolha vale nas duas abas). */}
-              <SeletorComparaCom comparacao={comparacao} />
-              <ConfigurarGraficos>
-              <Seletor
-                rotulo="Exercício"
-                valor={String(ano)}
-                onMudar={(v) => {
-                  setAno(Number(v));
-                  setAte(null);
-                }}
-                largura="w-28"
-                opcoes={exercicios.anos.map((a) => ({ valor: String(a), rotulo: String(a) }))}
-              />
-              <Seletor rotulo="Período" valor={String(ate)} onMudar={(v) => setAte(Number(v))} largura="w-36" opcoes={meses.map((m) => ({ valor: String(m), rotulo: MESES[m - 1] }))} />
-              <SeletorRotulos com={comRotulos} onMudar={setComRotulos} />
-              <SeletorTipoGrafico tipo={tipoGrafico} onMudar={setTipoGrafico} />
-              </ConfigurarGraficos>
-              {naAbaIndicadores ? (
-                <ExportarRelatorio
-                  caminho="indicadores"
-                  padrao={`Indicadores ${ano}`}
-                  opcoes={[{ chave: "todos", excel: "Todos os Indicadores", pdf: "Todos os Indicadores", params: { ano, ate } }]}
-                />
-              ) : naAbaVariacoes && comparacao.pronta ? (
-                <ExportarVariacoes ano={ano} ate={ate} comparacao={comparacaoDasVariacoes} />
-              ) : naAbaCustos ? (
-                <ExportarCustosDoPainel ano={ano} ate={ate} comparaCom={comparacao.comparaCom} prova={prova} ativo={comparacao.pronta} />
-              ) : null}
-            </div>
-          ) : null
-        }
-      />
-
-      {exercicios.carregando ? (
-        <div className="h-64 animate-pulse rounded-sm bg-gray-100" />
-      ) : !ano || !ate ? (
-        <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhuma competência fechada ainda.</p>
-      ) : consulta.isError ? (
-        <div className="rounded-sm border border-red-200 bg-red-50 p-4">
-          <p className="text-sm text-red-700">{mensagemDeErro(consulta.error, "Erro ao carregar o painel.")}</p>
-        </div>
-      ) : !dados ? (
-        <div className="h-64 animate-pulse rounded-sm bg-gray-100" />
-      ) : !atual && extras.length === 0 ? (
-        <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Seu perfil não tem acesso a nenhuma aba desta tela.</p>
-      ) : (
-        <CorpoDoPainel
-          dados={dados}
-          aba={extraNaTela?.chave ?? atual?.chave ?? aba}
-          onAba={setAba}
-          extras={extras}
-          tipo={tipoGrafico}
-          cores={cores}
-          comRotulos={comRotulos}
-          prova={prova}
-          aviso={
-            // Os avisos como um quadro comum, com o destaque vermelho à esquerda (13/10/2026; antes, amarelos); os do cenário
-            // da Comparação Padrão (na PROVA, os cenários são só os marcados).
-            prova ? null : !dados.cenarioOrcado ? (
-              <div className={AVISO_DO_PAINEL}>
-                Nenhum cenário está marcado (Orçamento, Anterior, Vendido ou Forecast): o orçado aparece como zero. Marque um cenário em Criação de
-                Cenários / Cenários Sintéticos.
-              </div>
-            ) : dados.mesesSemMeta.length > 0 ? (
-              <div className={AVISO_DO_PAINEL}>
-                O cenário {dados.cenarioOrcado} ({comparacao.atual?.rotulo ?? "Orçamento"}) não tem valores de {dados.mesesSemMeta.join(", ")}: o orçado desses meses aparece
-                como zero. Importe nele um arquivo com esses meses (Cenários Sintéticos).
+      <div className="space-y-6">
+        <CabecalhoDaTela
+          titulo="Painel de Bordo"
+          comoUsar={
+            <ul>
+              <li>
+                Em “Configurar Gráficos”, à direita do título, escolha o Exercício, o Período (o mês de referência, entre as competências
+                fechadas; o acumulado vai de janeiro até ele), os Rótulos (os valores de cada mês escritos nos gráficos) e o Tipo dos gráficos
+                (Barras ou Área); o Tipo e os Rótulos ficam guardados neste navegador. As legendas (as cores das séries e os sinais) ficam antes
+                do botão.
+              </li>
+              <li>
+                As abas: Variações e uma por tipo de indicador — Resultados, Performance, Eficiência, Operação e Precificação. Aparecem só as que
+                o seu perfil lê (Controle de Usuários / Perfis).
+              </li>
+              <ComoUsarDosCards />
+              <li>
+                Na aba Variações, o “Ordenar Por” (em destaque, flutuante ao rolar a tela) escolhe a medida das três maiores variações:
+                Diferença, Atingimento ou Eficiência. Embaixo, cada unidade que o seu perfil lê em Resultados, com os departamentos de custos e
+                despesas e três cards cada: o Atual contra a média dos meses fechados anteriores, o Atual contra o cenário da Comparação e o
+                Acumulado contra ele. A lupa ao lado do valor abre os gastos (o extrato do mês ou os meses do acumulado). No centro do
+                rodapé do extrato, “&lt; Maio” e “Julho &gt;” abrem o extrato da conta no mês anterior e no seguinte (só os meses fechados com
+                valor nela).
+              </li>
+              <li>
+                “Comparação”, à esquerda do Configurar Gráficos, escolhe a comparação, como na tela Resultados (a escolha vale nas duas telas e
+                fica guardada neste navegador): na Comparação Padrão, um cenário marcado (Forecast, Orçamento, Anterior ou Vendido), com o nome no
+                fim da legenda, “(vs. …)”; na Comparação PROVA (dois a quatro cenários), os cards PROVA, com uma linha e uma série por cenário,
+                cada um na cor dele.
+              </li>
+              <li>“Exportar”, o último botão, baixa os indicadores da aba em Excel ou PDF (na aba Variações, as variações de todas as unidades).</li>
+            </ul>
+          }
+          sobre={
+            <>
+              <p>
+                O realizado contra o cenário da Comparação no mês e no acumulado do exercício, só das competências fechadas, com os indicadores do
+                cadastro de Cadastros Gerais / Analítico, uma aba por tipo. O realizado sai da Metodologia de cada indicador: a DRE apurada, as
+                Listas Operacionais, os valores registrados (importados, digitados ou apurados no Quadro de Lotação) e outros indicadores; o
+                acumulado, pelo Acumulado do indicador (a soma dos meses, a média ponderada, o último mês ou a fórmula do acumulado). O comparado sai
+                das mesmas contas sobre o cenário; sem cenário marcado, ou sem o valor nele, o comparado é zero.
+              </p>
+              <p>
+                O desvio é o realizado sobre o comparado, menos 1 (com o comparado negativo, o sinal se inverte). A faixa e o ícone ficam verdes
+                (azuis, com a Acessibilidade Daltonismo) quando o realizado está do lado bom do comparado, vermelhos do lado ruim e amarelos com
+                até 5% de desvio; o lado bom segue o comportamento do indicador (↑ quanto maior, melhor; ↓ quanto menor, melhor).
+              </p>
+              <p>
+                Na aba Variações, os valores são os das abas das unidades de Resultados: em cada departamento de custos e despesas, as contas que
+                mais mudaram, pela Diferença, pelo Atingimento ou pela Eficiência.
+              </p>
+            </>
+          }
+          acoes={
+            ano && ate ? (
+              <div className="flex flex-wrap items-center justify-end gap-4">
+                {/* Na aba Variações, nenhuma legenda: a dos sinais fica no destaque do Ordenar Por. */}
+                {naAbaVariacoes ? null : <LegendaDoPainel tipo={tipoGrafico} cores={cores} comparado={prova ? null : dados?.cenarioOrcado} comparados={comparados} />}
+                <SeletorComparaCom comparacao={comparacao} />
+                <ConfigurarGraficos>
+                  <Seletor
+                    rotulo="Exercício"
+                    valor={String(ano)}
+                    onMudar={(v) => {
+                      setAno(Number(v));
+                      setAte(null);
+                    }}
+                    largura="w-28"
+                    opcoes={exercicios.anos.map((a) => ({ valor: String(a), rotulo: String(a) }))}
+                  />
+                  <Seletor rotulo="Período" valor={String(ate)} onMudar={(v) => setAte(Number(v))} largura="w-36" opcoes={meses.map((m) => ({ valor: String(m), rotulo: MESES[m - 1] }))} />
+                  <SeletorRotulos com={comRotulos} onMudar={setComRotulos} />
+                  <SeletorTipoGrafico tipo={tipoGrafico} onMudar={setTipoGrafico} />
+                </ConfigurarGraficos>
+                {naAbaVariacoes ? (
+                  comparacao.pronta ? (
+                    <ExportarVariacoes ano={ano} ate={ate} comparacao={comparacaoDasVariacoes} />
+                  ) : null
+                ) : doTipo ? (
+                  <ExportarRelatorio
+                    caminho="indicadores"
+                    padrao={`Indicadores de ${doTipo.rotulo} ${ano}`}
+                    opcoes={[{ chave: "todos", excel: `Indicadores de ${doTipo.rotulo}`, pdf: `Indicadores de ${doTipo.rotulo}`, params: { ano, ate, tipo: doTipo.tipo } }]}
+                  />
+                ) : null}
               </div>
             ) : null
           }
         />
-      )}
-    </div>
+
+        {exercicios.carregando ? (
+          <div className="h-64 animate-pulse rounded-sm bg-gray-100" />
+        ) : !ano || !ate ? (
+          <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhuma competência fechada ainda.</p>
+        ) : abas.length === 0 ? (
+          <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Seu perfil não tem acesso a nenhuma aba desta tela.</p>
+        ) : (
+          <>
+            <Abas rotulo="Painel de Bordo" ativa={aba} onMudar={setAba} abas={abas} />
+            {naAbaVariacoes ? (
+              comparacao.pronta ? (
+                <VisaoVariacoes ano={ano} ate={ate} comparacao={comparacaoDasVariacoes} />
+              ) : (
+                <div className="h-64 animate-pulse rounded-sm bg-gray-100" />
+              )
+            ) : consulta.isError ? (
+              <div className="rounded-sm border border-red-200 bg-red-50 p-4">
+                <p className="text-sm text-red-700">{mensagemDeErro(consulta.error, "Erro ao carregar os indicadores.")}</p>
+              </div>
+            ) : !dados ? (
+              <div className="h-64 animate-pulse rounded-sm bg-gray-100" />
+            ) : (
+              <div className="space-y-4">
+                {/* O aviso do cenário da Comparação Padrão (na PROVA, os cenários são só os marcados). */}
+                {prova || dados.cenarioOrcado ? null : (
+                  <div className={AVISO_DO_PAINEL}>
+                    Nenhum cenário está marcado (Orçamento, Anterior, Vendido ou Forecast): o comparado aparece como zero. Marque um cenário em
+                    Análises Gerenciais / Cenários Sintéticos.
+                  </div>
+                )}
+                <SecoesDosIndicadores dados={dados} rotuloMes={rotuloDoMesDosCards(dados.ano, dados.ate)} tipo={tipoGrafico} cores={cores} comRotulos={comRotulos} prova={prova} />
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </RotulosDoGrafico.Provider>
   );
 }

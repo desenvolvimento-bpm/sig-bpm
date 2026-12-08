@@ -27,6 +27,27 @@ export const CONTAS_DEPRECIACAO: Array<{ unidade: 1 | 2 | 3 | 4; nomeUnidade: st
 export const contaDeDepreciacao = (unidade: number) => CONTAS_DEPRECIACAO.find((c) => c.unidade === unidade);
 
 /**
+ * A Depreciação do Patrimônio dos outros departamentos de Despesas (08/12/2026, pedido do Adão: "Inclua as contas de Depreciação em
+ * DL, DT e DC"): a de um investimento de Despesas vai para a conta do Departamento dele; o Administrativo, o Extra-Operacional e o
+ * investimento sem Departamento ficam na das Despesas Administrativas (a da unidade, que também tem a Depreciação Base).
+ */
+export const CONTAS_DO_PATRIMONIO_POR_DEPARTAMENTO: Record<string, string> = {
+  LOGISTICA: "DL.D.DEPRECIACAO_DO_PATRIMONIO",
+  TECNICO: "DT.D.DEPRECIACAO_DO_PATRIMONIO",
+  COMERCIAL: "DC.D.DEPRECIACAO_DO_PATRIMONIO",
+};
+
+/** A conta de depreciação de um investimento: a da unidade e, em Despesas, a do Departamento dele (08/12/2026). */
+export const contaDoInvestimento = (unidade: number, departamento: string | null | undefined) =>
+  (unidade === 4 && departamento ? CONTAS_DO_PATRIMONIO_POR_DEPARTAMENTO[departamento] : undefined) ?? contaDeDepreciacao(unidade)?.conta ?? null;
+
+/** Todas as contas em que a depreciação entra, com a unidade (a DRE gravada as tem nela): as das unidades e as dos departamentos de Despesas. */
+export const CONTAS_DA_DEPRECIACAO: Array<{ unidade: 1 | 2 | 3 | 4; conta: string }> = [
+  ...CONTAS_DEPRECIACAO.map((c) => ({ unidade: c.unidade, conta: c.conta })),
+  ...Object.values(CONTAS_DO_PATRIMONIO_POR_DEPARTAMENTO).map((conta) => ({ unidade: 4 as const, conta })),
+];
+
+/**
  * As unidades do extra-operacional: o Extra-Operacional (27/11/2026, o teste da separação; antes, a 4, Despesas e Extra), o RN e,
  * depois dele, a Leben (27/11/2026, pedido do Adão; uma cópia do RN).
  */

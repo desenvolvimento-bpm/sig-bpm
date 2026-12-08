@@ -687,7 +687,7 @@ function Editor({
   });
   return (
     // O nome do comparado (22/10/2026: o cenário das Configurações) no "vs." dos cards e na legenda, na tela, na apresentação e no PDF.
-    <RotulosDoGrafico.Provider value={{ realizado: "Realizado", orcado: dados.data?.painel.rotuloComparado ?? "Orçado" }}>
+    <RotulosDoGrafico.Provider value={{ realizado: "Realizado", orcado: dados.data?.indicadores.rotuloComparado ?? "Orçado" }}>
     {/* A largura da área (a da grade, menos as margens de fora), para a altura da foto nova. */}
     <div ref={area} className="space-y-6">
       {barra(relatorio, chave, (c) => setAberta({ chave: c, pagina: null }))}

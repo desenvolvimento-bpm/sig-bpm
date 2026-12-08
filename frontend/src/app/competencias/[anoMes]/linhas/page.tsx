@@ -1,16 +1,12 @@
 import { ProtectedLayout } from "@/components/layout/ProtectedLayout";
-import { PermissionGuard } from "@/components/shared/PermissionGuard";
-import { SemLeitura } from "@/components/shared/SemLeitura";
 
-import { LinhasContent } from "./LinhasContent";
+import { RedirecionarNoMes } from "../dre/components/RedirecionarNoMes";
 
-/** A etapa Linhas do mês (26/10/2026): a conferência das linhas gravadas na apuração. */
+/** O endereço da antiga etapa Linhas do mês: a aba Linhas da tela Resultados. */
 export default function LinhasPage() {
   return (
     <ProtectedLayout>
-      <PermissionGuard permission="linhas_mes:ler" fallback={<SemLeitura />}>
-        <LinhasContent />
-      </PermissionGuard>
+      <RedirecionarNoMes destino="dre?aba=linhas" />
     </ProtectedLayout>
   );
 }

@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 
-import { Abas } from "@/components/shared/Abas";
 import { CampoBusca } from "@/components/shared/Filtros";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { plural } from "@/lib/texto";
 
 import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
+import { valor } from "@/app/relatorios/indicadores/TabelaIndicadores";
+import { TIPOS_DE_INDICADOR, type Indicador } from "@/app/relatorios/services/relatoriosService";
 
 import type { Bloco, DadosDoRelatorio } from "../services/relatoriosExecutivosService";
 import { listaDosCenarios } from "./cenariosDoProva";
@@ -17,16 +18,20 @@ import { listaDosCenarios } from "./cenariosDoProva";
 /** O texto para a busca: sem diferença de maiúsculas e de acentos. */
 const normal = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-type Novo = Omit<Extract<Bloco, { tipo: "PAINEL" }>, "id" | "x" | "y" | "w" | "h"> | Omit<Extract<Bloco, { tipo: "INDICADOR" }>, "id" | "x" | "y" | "w" | "h">;
+type Novo = Omit<Extract<Bloco, { tipo: "INDICADOR" }>, "id" | "x" | "y" | "w" | "h">;
+
+/** A chave do indicador na lista: o ID do cadastro (o nome, no indicador sem ID). */
+const chaveDo = (i: Indicador) => i.id ?? `nome:${i.nome}`;
+/** A ordem da lista: o departamento (o Consolidado primeiro) e a ordem dentro dele. */
+const naOrdem = (a: Indicador, b: Indicador) => (a.ordemDoDepartamento ?? 0) - (b.ordemDoDepartamento ?? 0) || (a.ordem ?? 0) - (b.ordem ?? 0) || a.nome.localeCompare(b.nome, "pt-BR");
 
 /**
- * O modal Adicionar Cards Padrão (15/10/2026; antes, Adicionar Cards): os cards do Painel de Bordo (as abas Resultados e Performance, por grupo), com ou
- * sem o gráfico, e os dos Indicadores (por grupo), com a busca; os marcados entram no fim da aba do relatório. Com `prova`
- * (31/10/2026, pedido do Adão), o Adicionar Cards PROVA: os mesmos cards, comparados com os cenários da Comparação PROVA
- * do relatório (a aba Configurações).
+ * O modal Adicionar Cards Padrão (15/10/2026; antes, Adicionar Cards): os indicadores do cadastro (Cadastros Gerais / Analítico) numa
+ * lista só, por tipo (Resultados, Performance, Eficiência, Operação e Precificação), com o Departamento, o Nome, a Unidade de Medida e
+ * o Valor Acumulado de cada um, com a busca e o Com Gráfico; os marcados entram no fim da aba. Com `prova` (31/10/2026, pedido do Adão),
+ * o Adicionar Cards PROVA: os mesmos cards, comparados com os cenários da Comparação PROVA do documento (a aba Configurações).
  */
 export function AdicionarCardsDialog({ dados, prova = false, onAdicionar, onFechar }: { dados: DadosDoRelatorio; prova?: boolean; onAdicionar: (novos: Novo[]) => void; onFechar: () => void }) {
-  const [origem, setOrigem] = useState<"painel" | "indicadores">("painel");
   const [busca, setBusca] = useState("");
   const [comGrafico, setComGrafico] = useState(true);
   const [marcados, setMarcados] = useState<Set<string>>(() => new Set());
@@ -38,95 +43,101 @@ export function AdicionarCardsDialog({ dados, prova = false, onAdicionar, onFech
       else n.add(k);
       return n;
     });
-  // As chaves: "P|aba|quadro|título|sigla" e "I|nome"; o ID do card e o do indicador (25/11/2026) vão com o bloco.
-  const cardPorChave = new Map<string, string>();
-  const indicadorPorChave = new Map<string, string>();
-  const painel = dados.painel.abas.flatMap((a) =>
-    a.quadros.map((q) => ({
-      titulo: `${a.titulo} · ${q.titulo}`,
-      itens: q.itens
-        .filter((i) => !b || normal(`${q.titulo} ${i.titulo} ${i.sigla}`).includes(b))
-        .map((i) => {
-          const chave = ["P", a.chave, q.titulo, i.titulo, i.sigla].join("|");
-          if (i.id) cardPorChave.set(chave, i.id);
-          return { chave, rotulo: i.titulo, detalhe: i.sigla };
-        }),
-    })),
-  );
-  const grupos = [...new Set(dados.indicadores.indicadores.map((i) => i.grupo))];
-  const indicadores = grupos.map((g) => ({
-    titulo: g,
-    itens: dados.indicadores.indicadores
-      .filter((i) => i.grupo === g && (!b || normal(`${i.grupo} ${i.nome}`).includes(b)))
-      .map((i) => {
-        if (i.id) indicadorPorChave.set(`I|${i.nome}`, i.id);
-        return { chave: `I|${i.nome}`, rotulo: i.nome, detalhe: i.unidade };
-      }),
-  }));
-  const lista = (origem === "painel" ? painel : indicadores).filter((g) => g.itens.length);
+  const todos = dados.indicadores.indicadores;
+  const porChave = new Map(todos.map((i) => [chaveDo(i), i]));
+  // Uma seção por tipo, na ordem das abas; os sem tipo, no fim.
+  const secoes = [...TIPOS_DE_INDICADOR.map((t) => ({ chave: t.tipo as string, titulo: t.nome })), { chave: "", titulo: "Outros" }]
+    .map((s) => ({
+      ...s,
+      itens: todos
+        .filter((i) => (s.chave ? i.tipo === s.chave : !TIPOS_DE_INDICADOR.some((t) => t.tipo === i.tipo)))
+        .filter((i) => !b || normal(`${i.departamento ?? i.grupo} ${i.nome} ${i.unidade}`).includes(b))
+        .sort(naOrdem),
+    }))
+    .filter((s) => s.itens.length);
+  // O mês dos dados ("OUT/2026").
+  const doMes = dados.indicadores.meses.find((m) => m.mes === dados.indicadores.ate)?.rotulo.split("/")[0];
+  const rotuloMes = doMes ? `${doMes}/${dados.indicadores.ano}` : String(dados.indicadores.ano);
   const adicionar = () => {
-    const novos: Novo[] = [...marcados].map((k) => {
-      const [t, ...p] = k.split("|");
-      // Os cards do Painel entram com os rótulos e em barras (20/10/2026; os dos Indicadores também, 22/10/2026); o Configurar
-      // Gráfico do card os muda.
-      const comProva = prova ? { prova: true as const } : {};
-      return t === "P"
-        ? { tipo: "PAINEL", ...(cardPorChave.has(k) ? { cardId: cardPorChave.get(k) } : {}), aba: p[0] as "resultados" | "performance", quadro: p[1], titulo: p[2], sigla: p[3], comGrafico, comRotulos: true, tipoGrafico: "barras", ...comProva }
-        : { tipo: "INDICADOR", ...(indicadorPorChave.has(k) ? { indicadorId: indicadorPorChave.get(k) } : {}), nome: p.join("|"), ...(comGrafico ? { grafico: "MESES" as const } : {}), comRotulos: true, tipoGrafico: "barras", ...comProva };
+    const novos: Novo[] = [...marcados].flatMap((k) => {
+      const i = porChave.get(k);
+      if (!i) return [];
+      // Os cards entram com os rótulos e em barras (20/10/2026); o Configurar Gráfico do card os muda.
+      return [
+        {
+          tipo: "INDICADOR" as const,
+          ...(i.id ? { indicadorId: i.id } : {}),
+          nome: i.nome,
+          ...(comGrafico ? { grafico: "MESES" as const } : {}),
+          comRotulos: true,
+          tipoGrafico: "barras" as const,
+          ...(prova ? { prova: true as const } : {}),
+        },
+      ];
     });
     onAdicionar(novos);
   };
+  const celula = "px-2 py-1.5 text-sm text-gray-700";
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
-      <DialogContent className="flex max-h-[90vh] flex-col rounded-sm sm:max-w-3xl">
+      <DialogContent className="flex max-h-[90vh] flex-col rounded-sm sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{prova ? "Adicionar Cards PROVA" : "Adicionar Cards Padrão"}</DialogTitle>
           <DialogDescription>
             {prova
-              ? `Marque os cards do Painel de Bordo ou dos Indicadores (até ${dados.painel.rotuloMes}, só das competências fechadas): cada card compara o realizado com os cenários da Comparação PROVA (Configurações)${dados.prova.cenarios.length ? `, hoje ${listaDosCenarios(dados.prova.cenarios)}` : ""}, um por linha e uma série no gráfico. Eles entram no fim da aba; depois, mova e redimensione cada um na tela.`
-              : `Marque os cards do Painel de Bordo ou dos Indicadores (até ${dados.painel.rotuloMes}, só das competências fechadas). Eles entram no fim da aba; depois, mova e redimensione cada um na tela.`}
+              ? `Marque os indicadores (até ${rotuloMes}, só das competências fechadas): cada card compara o realizado com os cenários da Comparação PROVA (Configurações)${dados.prova.cenarios.length ? `, hoje ${listaDosCenarios(dados.prova.cenarios)}` : ""}, um por linha e uma série no gráfico. Eles entram no fim da aba; depois, mova e redimensione cada um na tela.`
+              : `Marque os indicadores (até ${rotuloMes}, só das competências fechadas). Eles entram no fim da aba; depois, mova e redimensione cada um na tela.`}
           </DialogDescription>
         </DialogHeader>
-        {/* As abas e a busca na altura delas (sem encolher): só a lista rola. */}
-        <div className="shrink-0">
-          <Abas
-            rotulo="Origem dos cards"
-            ativa={origem}
-            onMudar={(a) => setOrigem(a as "painel" | "indicadores")}
-            abas={[
-              { chave: "painel", rotulo: "Painel de Bordo" },
-              { chave: "indicadores", rotulo: "Indicadores" },
-            ]}
-          />
-        </div>
         <div className="flex shrink-0 flex-wrap items-center gap-4">
           <div className="min-w-64 flex-1">
-            <CampoBusca valor={busca} onMudar={setBusca} placeholder="Buscar pelo nome…" />
+            <CampoBusca valor={busca} onMudar={setBusca} placeholder="Buscar pelo departamento ou pelo nome…" />
           </div>
-          {/* Com Gráfico (22/10/2026: também nos indicadores). */}
           <label className="inline-flex items-center gap-2 text-sm text-gray-800">
             <input type="checkbox" className="accent-black" checked={comGrafico} onChange={(e) => setComGrafico(e.target.checked)} />
             Com Gráfico
           </label>
         </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-sm border border-gray-200 p-3">
-          {lista.length === 0 ? <p className="text-sm text-gray-500">Nenhum card com esse nome.</p> : null}
-          {lista.map((g) => (
-            <section key={g.titulo}>
-              <h3 className="mb-1 text-xs font-bold tracking-wide text-gray-500 uppercase">{g.titulo}</h3>
-              <div className="grid gap-1 sm:grid-cols-2">
-                {g.itens.map((i) => (
-                  <label key={i.chave} className="flex cursor-pointer items-start gap-2 rounded-sm px-2 py-1 text-sm hover:bg-gray-50">
-                    <input type="checkbox" className="mt-0.5 accent-black" checked={marcados.has(i.chave)} onChange={() => alternar(i.chave)} />
-                    <span>
-                      <span className="text-gray-900">{i.rotulo}</span>
-                      {i.detalhe ? <span className="ml-1.5 text-xs text-gray-500">{i.detalhe}</span> : null}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </section>
-          ))}
+        {/* A lista numa coluna só, por tipo: só ela rola, com os rótulos presos no alto. */}
+        <div className="min-h-0 flex-1 overflow-y-auto rounded-sm border border-gray-200">
+          {secoes.length === 0 ? (
+            <p className="p-3 text-sm text-gray-500">Nenhum indicador com essa busca.</p>
+          ) : (
+            <table className="w-full border-collapse">
+              <thead className="sticky top-0 z-10 bg-white">
+                <tr className="border-b border-gray-200">
+                  <th className="w-8 px-2 py-2" aria-label="Marcar" />
+                  <th className="px-2 py-2 text-left text-xs font-bold text-gray-900">Departamento</th>
+                  <th className="px-2 py-2 text-left text-xs font-bold text-gray-900">Nome</th>
+                  <th className="px-2 py-2 text-left text-xs font-bold text-gray-900">Unidade de Medida</th>
+                  <th className="px-2 py-2 text-right text-xs font-bold text-gray-900">Valor Acumulado</th>
+                </tr>
+              </thead>
+              {secoes.map((s) => (
+                <tbody key={s.chave || "outros"}>
+                  <tr className="border-b border-gray-200 bg-gray-50">
+                    <td colSpan={5} className="px-2 py-1.5 text-xs font-bold tracking-wide text-gray-600 uppercase">
+                      {s.titulo}
+                    </td>
+                  </tr>
+                  {s.itens.map((i) => {
+                    const k = chaveDo(i);
+                    return (
+                      <tr key={k} className="cursor-pointer border-b border-gray-100 hover:bg-gray-50" onClick={() => alternar(k)}>
+                        <td className="w-8 px-2 py-1.5">
+                          <input type="checkbox" className="accent-black" aria-label={`Marcar ${i.nome}`} checked={marcados.has(k)} onChange={() => alternar(k)} onClick={(e) => e.stopPropagation()} />
+                        </td>
+                        <td className={`${celula} whitespace-nowrap`}>{i.departamento ?? i.grupo}</td>
+                        <td className={`${celula} text-gray-900`}>{i.nome}</td>
+                        <td className={`${celula} whitespace-nowrap`}>{i.unidade}</td>
+                        <td className={`${celula} text-right whitespace-nowrap`}>{valor(i, i.total)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              ))}
+            </table>
+          )}
         </div>
         <DialogFooter className="items-center">
           <span className="text-xs text-gray-600 sm:mr-auto">

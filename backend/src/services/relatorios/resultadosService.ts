@@ -79,11 +79,22 @@ export async function codigosDaUnidade(unidade: number) {
 }
 
 /**
+ * As linhas de uma visão (08/12/2026): as da unidade (codigosDaUnidade) e, no Consolidado (0), todas as da Estrutura da DRE, sem as
+ * seções — a apuração grava todas nele, zeradas também. Com algum mês apurado, entram com zero as incluídas depois da apuração
+ * dos meses (as Depreciações de DL, DT e DC, depois de 10/2026).
+ */
+export async function codigosDaVisao(visao: number) {
+  if (visao !== 0) return codigosDaUnidade(visao);
+  const ls = await getPrismaClient().linhaDRE.findMany({ where: { ativo: true, tipo: { not: "SECAO" } }, select: { codigo: true } });
+  return ls.map((l) => l.codigo);
+}
+
+/**
  * O orçado de uma visão (o cenário Orçamento Empresarial do exercício, 11/10/2026): por linha, o valor do mês de
  * referência e o acumulado de janeiro até ele, da visão e do Consolidado (as bases do % e do R$/m³ em Despesas e
  * Extra e no RN). Sem cenário marcado, nenhum (as linhas mostram zero).
  */
-async function orcadoDaVisao(visao: number, ate: number, comparacao: Comparacao = "ORCAMENTO_EMPRESARIAL") {
+export async function orcadoDaVisao(visao: number, ate: number, comparacao: Comparacao = "ORCAMENTO_EMPRESARIAL") {
   const cenario = await cenarioDaComparacao(comparacao);
   const vazio = () => ({ mes: new Map<string, number>(), total: new Map<string, number>() });
   const daVisao = vazio();
@@ -108,7 +119,7 @@ async function orcadoDaVisao(visao: number, ate: number, comparacao: Comparacao 
 }
 
 /** Valores por mês e código, de uma unidade (1..5) ou do consolidado (0). */
-async function valoresDaVisao(competencias: Array<string | null>, unidade: number) {
+export async function valoresDaVisao(competencias: Array<string | null>, unidade: number) {
   const ids = competencias.filter((c): c is string => c !== null);
   const rs = await getPrismaClient().resultadoApurado.findMany({
     where: { competenciaId: { in: ids }, centroCustoId: null, ...(unidade === 0 ? { unidadeNegocioId: null } : { unidadeNegocio: { codigo: unidade } }) },
@@ -183,7 +194,8 @@ export const resultadosService = {
   async unidade(ano: number, visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7, ate?: number, acesso: Acesso = ACESSO_TOTAL, somenteFechadas = false, comparaCom: Comparacao = "ORCAMENTO_EMPRESARIAL", prova: MarcacaoCenario[] = []) {
     const { ultimo, meses } = await mesesDoExercicio(ano, ate, somenteFechadas);
     const competencias = meses.map((m) => m.competenciaId);
-    const [linhas, valores, daUnidade] = await Promise.all([estrutura(), valoresDaVisao(competencias, visao), visao === 0 ? [] : codigosDaUnidade(visao)]);
+    // As linhas da visão (08/12/2026: também no Consolidado, todas as da estrutura).
+    const [linhas, valores, daUnidade] = await Promise.all([estrutura(), valoresDaVisao(competencias, visao), codigosDaVisao(visao)]);
     const consolidado = basesDoConsolidado(visao) ? await valoresDaVisao(competencias, 0) : valores;
     // Em Despesas, no Extra-Operacional, no RN e na Leben, a ROL do Consolidado abre a tabela, como nas abas da planilha.
     if (visao === 4 || visao === 5 || visao === 6 || visao === 7) valores.forEach((m, i) => consolidado[i].has(COD.RO) && m.set(COD.RO, consolidado[i].get(COD.RO)!));

@@ -73,7 +73,7 @@ export function PreviaDaApi({ api: a, onFechar }: { api: ApiDoCatalogo; onFechar
   // Venda do Realizado por Obra, a sugerida (sem ela, a primeira com o realizado).
   const precisaObra = a.parametros.some((p) => p.nome === "obra");
   const obras = useQuery({ queryKey: ["conectividade", "obras"], queryFn: () => conectividadeService.previa("obras", {}), enabled: precisaObra });
-  const daTela = useQuery({ queryKey: ["realizado-obra", "vendas"], queryFn: realizadoObraService.vendas, enabled: precisaObra });
+  const daTela = useQuery({ queryKey: ["realizado-obra", "vendas"], queryFn: () => realizadoObraService.vendas(), enabled: precisaObra });
   const listaDeObras = vendasDaLista(obras.data?.data.formato === "dados" ? obras.data.data.linhas : []);
   const daEscolha = daTela.data?.vendas.find((v) => v.obraId === daTela.data?.escolhida?.obraId)?.codigo;
   const obraSugerida = listaDeObras.find((o) => o.codigo === daEscolha) ?? listaDeObras.find((o) => o.realizado) ?? listaDeObras[0];

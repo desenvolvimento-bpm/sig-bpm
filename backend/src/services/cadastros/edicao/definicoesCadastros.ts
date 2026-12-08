@@ -24,7 +24,7 @@ import {
   UNIDADE_DO_DESTINO,
   validarItens,
 } from "../../rateios/regrasDeRateio.js";
-import { formulasPorExtenso, INDICADORES_DAS_LISTAS, ROTULO_DO_REGISTRADO, rotuloDoMovimento, rotuloDoQuadro, TOTALIZADORES_DAS_LISTAS } from "../../relatorios/catalogoIndicadores.js";
+import { formulaEfetiva, formulasPorExtenso, INDICADORES_DAS_LISTAS, ROTULO_DO_REGISTRADO, rotuloDoMovimento, rotuloDoQuadro, TOTALIZADORES_DAS_LISTAS } from "../../relatorios/catalogoIndicadores.js";
 import { DEPARTAMENTOS_DO_QUADRO } from "../../relatorios/formulaIndicador.js";
 import { compilarFormula, FormulaInvalidaError, formulaPorExtenso } from "../../relatorios/formulaIndicador.js";
 import { calculoDoSistema } from "../../relatorios/indicadores.js";
@@ -33,11 +33,13 @@ import { carregarNomesDasUnidades, nomeDaUnidade } from "../nomesDasUnidades.js"
 import { exigirNomeLivreNosDados, propagarNomeDoIndicador, textoDoResumo, TrocaDeNomeError } from "../../relatorios/renomearIndicador.js";
 import { comNomesNasFormulas, formulaComIds, indicadoresParaReferencias, mapasDosIndicadores, movimentacoesParaReferencias } from "../../relatorios/referenciasDosIndicadores.js";
 import { auditar } from "../../auditoriaService.js";
-import { FORMATOS_DO_PAINEL, indicadoresDaFormula } from "../../relatorios/painelDeBordo.js";
+import { indicadoresDaFormula } from "../../relatorios/painelDeBordo.js";
+import { CONSOLIDADO, departamentosDosIndicadores, ehTipoDeIndicador, ENTIDADE_DO_TIPO, ROTULO_DO_TIPO, TIPOS_DE_INDICADOR, type TipoDeIndicador } from "../../relatorios/tiposDeIndicador.js";
 import { plural } from "../../../utils/plural.js";
 import { chaveDoFornecedor } from "../../classificacao/regrasClassificacao.js";
 import { nomeDoGrupo } from "../../cenarios/centrosCenario.js";
 import { renomearNasLotacoes } from "../../listas/lotacaoDosCentros.js";
+import { ehDaAbaDasListas } from "../../listas/indicadoresDasListas.js";
 import { esquecerOsGruposGuardados } from "../../relatorios/centrosNaDRE.js";
 import { DEFINICOES_COLABORADORES } from "./definicoesColaboradores.js";
 import { RegraCadastroError, type Sugestao } from "./erroCadastro.js";
@@ -178,6 +180,11 @@ export type DefinicaoCadastro = {
    */
   movimentos?: (db: Db, id: string) => Promise<string | null>;
   remover?: (db: Db, id: string) => Promise<void>;
+  /**
+   * Reordenar arrastando as linhas da tabela (07/12/2026: os Indicadores, dentro de um departamento): a ordem nova dos IDs, do
+   * primeiro ao último; devolve o resumo para a Auditoria.
+   */
+  reordenar?: (db: Db, ids: string[]) => Promise<Record<string, unknown>>;
 };
 
 // --------------------------------------------------------------- utilitários
@@ -1141,7 +1148,8 @@ const linhas: DefinicaoCadastro = {
  * indicador nas metas importadas, nos valores digitados, no Painel de Bordo e na Metodologia de outros indicadores: com
  * eles, não muda.
  */
-const GRUPOS_DE_INDICADORES = ["Produção", "Serviços", "Logística", "Técnico", "Comercial", "Administrativo", "Geral", "GME"];
+// Os grupos (Produção, Serviços, Logística, Técnico, Comercial, Administrativo, Geral e GME) deram lugar aos departamentos em
+// 07/12/2026 (a Reformulação dos Indicadores): a coluna grupo guarda o nome do departamento.
 const SENTIDOS: Array<[string, string]> = [["↑", "↑ Maior, melhor"], ["↓", "↓ Menor, melhor"], ["=", "= Acompanhamento"], ["-", "- Sem sentido"]];
 // As unidades que as telas sabem mostrar (formatação dos valores). R$ M e R$ K (22/10/2026): o valor em R$ mostrado em
 // milhões ou em milhares, com uma casa, como nos cards do Painel de Bordo.
@@ -1151,6 +1159,8 @@ const UNIDADES_DE_INDICADOR: Array<[string, string]> = [
   ["R$ M", "R$ em Milhões (M)"],
   ["R$ K", "R$ em Milhares (K)"],
   ["R$/m³", "R$/m³"],
+  // O R$/dia (07/12/2026, a Reformulação dos Indicadores): os Custos Operacionais, indicadores de Precificação.
+  ["R$/dia", "R$/dia"],
   ["R$ (K)/colab.", "R$ (K)/colab."],
   ["m³", "m³"],
   ["m³/colab.", "m³/colab."],
@@ -1160,6 +1170,11 @@ const UNIDADES_DE_INDICADOR: Array<[string, string]> = [
 ];
 // FORMULA (23/10/2026): o acumulado de janeiro até o mês por uma fórmula própria (a Fórmula do Acumulado), gravada na
 // coluna peso — que nos outros modos é o Peso da Média ou fica vazia —, para não mudar o banco.
+// As casas do Percentual sob o Valor (07/12/2026; antes, do cadastro do Painel de Bordo).
+const CASAS_DO_PERCENTUAL: Array<[string, string]> = [
+  ["1", "1 casa (48,4%)"],
+  ["2", "2 casas (4,84%)"],
+];
 const MODOS_DO_ACUMULADO: Array<[string, string]> = [
   ["SOMA", "Soma dos meses"],
   ["MEDIA_PONDERADA", "Média ponderada"],
@@ -1175,19 +1190,31 @@ const centrosDoQuadro = (db: Db) =>
 /** Os itens que a fórmula pode usar (as opções do montador): valor "TIPO|chave", grupo pelo tipo do item. */
 async function itensDaFormula(db: Db): Promise<Opcao[]> {
   const linhas = await db.linhaDRE.findMany({ where: { tipo: { not: "SECAO" }, ativo: true }, orderBy: { ordem: "asc" }, select: { codigo: true, descricao: true, grupoSigla: true, tipo: true } });
-  const indicadores = await db.indicadorEstrutura.findMany({ orderBy: { ordem: "asc" }, select: { nome: true, grupo: true, ativo: true } });
+  const indicadores = await db.indicadorEstrutura.findMany({
+    orderBy: [{ tipo: "asc" }, { grupo: "asc" }, { ordem: "asc" }],
+    select: { nome: true, grupo: true, ativo: true, tipo: true, numero: true, formula: true, modo: true },
+  });
+  // As listas das abas Comercial e Administrativo das Listas (07/12/2026): os indicadores com o valor registrado no mês desses
+  // departamentos (os mesmos que as abas mostram para digitar), como itens das Listas Operacionais.
+  const dasAbasDasListas = indicadores.filter((i) => i.ativo && ehDaAbaDasListas(i));
   const nomes = indicadores.map((i) => i.nome);
   const centros = await centrosDoQuadro(db);
   const tiposDeMovimentacao = await db.colaboradorTipoMovimentacao.findMany({ orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { nome: true } });
   return [
     ...linhas.map((l) => ({ valor: `DRE|${l.codigo}`, rotulo: `${siglaNaTela(l.grupoSigla)} › ${l.descricao}${l.tipo === "ITEM" ? "" : " (total)"}`, grupos: ["DRE"] })),
+    // As Listas Operacionais (07/12/2026; antes, Totalizador das Listas): os totalizadores das listas de rateio, as listas das abas
+    // Comercial e Administrativo (o indicador da lista) e os totais da aba Quadro de Lotação.
     ...TOTALIZADORES_DAS_LISTAS.map((t) => ({ valor: `LISTA|${t.codigo}`, rotulo: t.rotulo, grupos: ["LISTA"] })),
+    ...dasAbasDasListas.map((i) => ({ valor: `INDICADOR|${i.nome}`, rotulo: `${i.grupo} › ${i.nome}`, grupos: ["LISTA"] })),
     // O "Comercial e Administrativo" saiu do montador em 06/11/2026: as opções ficam só para mostrar os itens já gravados.
     ...[...INDICADORES_DAS_LISTAS].map((n) => ({ valor: `IND|${n}`, rotulo: n, grupos: ["IND"] })),
     // A marca ACUMULAVEL (23/10/2026): o montador oferece o Período (No Mês ou Acumulado no Ano) nas metas e nos indicadores.
     ...nomes.map((n) => ({ valor: `META|${n}`, rotulo: n, grupos: ["META", "ACUMULAVEL"] })),
-    // Os outros indicadores do cadastro (23/10/2026), com o grupo antes, como no Painel de Bordo; o próprio, o cadastro recusa.
-    ...indicadores.filter((i) => i.ativo).map((i) => ({ valor: `INDICADOR|${i.nome}`, rotulo: `${i.grupo} › ${i.nome}`, grupos: ["INDICADOR", "ACUMULAVEL"] })),
+    // Os outros indicadores do cadastro (23/10/2026; o Outro Indicador desde 07/12/2026), de todas as abas, com o tipo e o departamento
+    // antes; o próprio, o cadastro recusa.
+    ...indicadores
+      .filter((i) => i.ativo)
+      .map((i) => ({ valor: `INDICADOR|${i.nome}`, rotulo: `${ehTipoDeIndicador(i.tipo) ? ROTULO_DO_TIPO[i.tipo] : i.tipo} › ${i.grupo} › ${i.nome}`, grupos: ["INDICADOR", "ACUMULAVEL"] })),
     // O Quadro de Lotação (09/11/2026): por Departamento (com a Atribuição no montador: Geral, Direto ou Indireto) ou por
     // Centro de Custo. O valor do departamento é "QL|DEP|<código>"; o montador acrescenta a atribuição ao inserir.
     ...DEPARTAMENTOS_DO_QUADRO.map(([codigo, nome]) => ({ valor: `QL|DEP|${codigo}`, rotulo: nome, grupos: ["QL", "QL_DEP"] })),
@@ -1266,206 +1293,325 @@ async function validarFormula(db: Db, formula: string, rotulo: string, nomesDoCa
  * O indicador como a tela o mostra: a Metodologia por extenso e, no modo FORMULA (23/10/2026), a Fórmula do Acumulado
  * (gravada em peso) no campo dela, com o Peso da Média vazio.
  */
-function paraATela<T extends { modo: string; peso: string | null }>(i: T, texto: string | null) {
+function paraATela<T extends { modo: string; peso: string | null; casasPercentual?: number }>(i: T, texto: string | null) {
   const porFormula = i.modo === "FORMULA";
   return {
     ...i,
     peso: porFormula ? null : i.peso,
     formulaAcumulado: porFormula ? i.peso : null,
+    // As casas do Percentual sob o Valor (07/12/2026): a opção do formulário.
+    ...(i.casasPercentual !== undefined ? { casasPercentual: String(i.casasPercentual) } : {}),
     metodologiaTexto: i.modo === "SISTEMA" ? "Cálculo do sistema" : (texto ?? ROTULO_DO_REGISTRADO),
   };
 }
 
-const estruturaIndicadores: DefinicaoCadastro = {
-  entidade: "estrutura-indicadores",
-  titulo: "Indicador",
-  auditoria: "indicador_estrutura",
-  criar: true,
-  excluir: true,
-  campos: [
-    { nome: "ordem", rotulo: "Ordem", tipo: "inteiro" },
-    { nome: "grupo", rotulo: "Grupo", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(GRUPOS_DE_INDICADORES.map((g) => [g, g])) },
-    { nome: "numero", rotulo: "Numeração", rotuloColuna: "Nº", tipo: "texto", ajuda: "Vazia nos indicadores principais do grupo." },
-    {
-      nome: "nome",
-      rotulo: "Nome",
-      tipo: "texto",
-      obrigatorio: true,
-      ajuda: "Muda a qualquer momento: as fórmulas, os cards dos relatórios, os valores e os cenários citam o indicador pelo ID. As planilhas importadas precisam do nome novo.",
+/**
+ * Os Indicadores por tipo (07/12/2026, pedido do Adão: a Reformulação dos Indicadores; antes, a Estrutura dos Indicadores, por grupo,
+ * e o cadastro do Painel de Bordo): uma aba de Cadastros Gerais / Analítico por tipo — Resultados, Performance, Eficiência, Operação
+ * e Precificação —, cada uma uma cópia da antiga aba Indicadores, com o Departamento (do cadastro Departamentos; sem ele, o
+ * Consolidado) no lugar do Grupo e antes da Ordem. A Ordem vale dentro do departamento (1, 2, 3…): gravar com uma ordem põe o
+ * indicador nessa posição e renumera os demais do departamento; arrastar as linhas da tabela (o Reordenar) faz o mesmo.
+ */
+const VALOR_CONSOLIDADO = "CONSOLIDADO";
+
+/** O Departamento: o Consolidado e os departamentos vigentes (um inativo só no indicador que já o tem). */
+async function opcoesDeDepartamento(db: Db): Promise<Opcao[]> {
+  const ds = await departamentosDosIndicadores(db);
+  return [{ valor: VALOR_CONSOLIDADO, rotulo: CONSOLIDADO }, ...ds.map((d) => ({ valor: d.id, rotulo: d.rotulo, ...(d.ativo ? {} : { soSeEscolhida: true }) }))];
+}
+
+/**
+ * Renumera os indicadores de um tipo e de um departamento: 1, 2, 3…, na ordem gravada; com `mover`, o indicador vai para a
+ * posição dada (1 é o primeiro; além do último, o último).
+ */
+async function renumerarIndicadores(db: Db, tipo: string, departamentoId: string | null, mover?: { id: string; posicao: number | null }) {
+  const lista = await db.indicadorEstrutura.findMany({ where: { tipo, departamentoId }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { id: true, ordem: true } });
+  let ids = lista.map((i) => i.id);
+  if (mover) {
+    ids = ids.filter((x) => x !== mover.id);
+    const posicao = mover.posicao === null ? ids.length : Math.max(0, Math.min(ids.length, mover.posicao - 1));
+    ids.splice(posicao, 0, mover.id);
+  }
+  const antes = new Map(lista.map((i) => [i.id, i.ordem]));
+  for (const [k, id] of ids.entries()) if (antes.get(id) !== k + 1) await db.indicadorEstrutura.update({ where: { id }, data: { ordem: k + 1 } });
+}
+
+/** O indicador como a tela o mostra (paraATela), com o Departamento do formulário (o ID ou o Consolidado). */
+const comDepartamento = <T extends { departamentoId: string | null }>(i: T) => ({ ...i, departamento: i.departamentoId ?? VALOR_CONSOLIDADO });
+
+function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
+  const rotuloDoTipo = ROTULO_DO_TIPO[tipo];
+  return {
+    entidade: ENTIDADE_DO_TIPO[tipo],
+    titulo: "Indicador",
+    auditoria: "indicador_estrutura",
+    criar: true,
+    excluir: true,
+    campos: [
+      {
+        nome: "departamento",
+        rotulo: "Departamento",
+        tipo: "opcao",
+        obrigatorio: true,
+        opcoes: opcoesDeDepartamento,
+        padrao: VALOR_CONSOLIDADO,
+        ajuda: "O Consolidado é a empresa toda (os totais).",
+      },
+      { nome: "ordem", rotulo: "Ordem", tipo: "inteiro", estreita: true, ajuda: "A posição entre os indicadores do departamento (1, 2, 3…); vazia, depois do último." },
+      { nome: "numero", rotulo: "Numeração", rotuloColuna: "Nº", tipo: "texto", ajuda: "Opcional, como na planilha." },
+      {
+        nome: "nome",
+        rotulo: "Nome",
+        tipo: "texto",
+        obrigatorio: true,
+        ajuda: "Único entre os indicadores de todas as abas. Muda a qualquer momento: as fórmulas, os cards dos relatórios, os valores e os cenários citam o indicador pelo ID. As planilhas importadas precisam do nome novo.",
+      },
+      { nome: "sentido", rotulo: "Comportamento", rotuloColuna: "Comp.", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(SENTIDOS) },
+      { nome: "unidade", rotulo: "Unidade de Medida", rotuloColuna: "Und.", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(UNIDADES_DE_INDICADOR) },
+      { nome: "descricao", rotulo: "Descrição", tipo: "texto", larguraInteira: true, naTabela: false, ajuda: "O texto que o card mostra no botão Metodologia." },
+      {
+        nome: "formula",
+        rotulo: "Metodologia",
+        tipo: "formula",
+        larguraInteira: true,
+        naTabela: false,
+        opcoes: itensDaFormula,
+        ajuda: "O item Valor Registrado é o valor do mês com o nome do indicador: importado (Indicadores do Administrativo e do Comercial), digitado nas Listas ou apurado no Quadro de Lotação.",
+      },
+      { nome: "metodologiaTexto", rotulo: "Metodologia", tipo: "texto", derivado: true, noFormulario: false },
+      { nome: "modo", rotulo: "Acumulado", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(MODOS_DO_ACUMULADO) },
+      { nome: "peso", rotulo: "Peso da Média", tipo: "formula", larguraInteira: true, naTabela: false, visivelSe: { campo: "modo", valores: ["MEDIA_PONDERADA"] }, opcoes: itensDaFormula },
+      // A Fórmula do Acumulado (23/10/2026): gravada na coluna peso; a tela a mostra num campo próprio.
+      {
+        nome: "formulaAcumulado",
+        rotulo: "Fórmula do Acumulado",
+        tipo: "formula",
+        larguraInteira: true,
+        naTabela: false,
+        visivelSe: { campo: "modo", valores: ["FORMULA"] },
+        opcoes: itensDaFormula,
+        ajuda: "O acumulado de janeiro até o mês: use os itens com o Período “Acumulado no Ano”.",
+      },
+      // O Percentual sob o Valor e as casas dele (07/12/2026, pedido do Adão; antes, só no cadastro do Painel de Bordo).
+      {
+        nome: "percentual",
+        rotulo: "Percentual sob o Valor",
+        tipo: "formula",
+        larguraInteira: true,
+        naTabela: false,
+        opcoes: itensDaFormula,
+        ajuda: "Opcional: o percentual que o card mostra sob o valor, com o rótulo (/RL), como a margem bruta sobre a receita líquida. No Acumulado, a fórmula sobre a soma de cada item nos meses.",
+      },
+      { nome: "casasPercentual", rotulo: "Casas do Percentual", tipo: "opcao", obrigatorio: true, naTabela: false, padrao: "1", opcoes: opcoesFixas(CASAS_DO_PERCENTUAL) },
+      { nome: "ativo", rotulo: "Ativo", tipo: "booleano" },
+    ],
+    async listar(db, busca) {
+      const [gravados, deps] = await Promise.all([db.indicadorEstrutura.findMany({ orderBy: { ordem: "asc" } }), departamentosDosIndicadores(db)]);
+      // As fórmulas gravadas pelo ID (25/11/2026; o [MQL], 30/11/2026): a tela e o editor as mostram com os nomes atuais (os de todos os
+      // tipos: a Metodologia cita qualquer indicador).
+      const { nomePorId, movimentacaoPorId } = mapasDosIndicadores(gravados, await movimentacoesParaReferencias(db));
+      const porDepartamento = new Map(deps.map((d) => [d.id, d]));
+      // Na ordem: o Consolidado primeiro, depois os departamentos na ordem do cadastro; dentro de cada um, a Ordem.
+      const posicao = (id: string | null) => (id ? (porDepartamento.get(id)?.ordem ?? 9999) : -1);
+      const r = gravados
+        .filter((i) => i.tipo === tipo)
+        .sort((a, b) => posicao(a.departamentoId) - posicao(b.departamentoId) || a.ordem - b.ordem)
+        .map((i) => comNomesNasFormulas(i, nomePorId, movimentacaoPorId))
+        .filter((i) => contem(busca, i.grupo, i.nome, i.numero));
+      const textos = await formulasPorExtenso(r.map((i) => i.formula));
+      return r.map((i, k) => comDepartamento(paraATela(i, textos[k])));
     },
-    { nome: "sentido", rotulo: "Comportamento", rotuloColuna: "Comp.", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(SENTIDOS) },
-    { nome: "unidade", rotulo: "Unidade de Medida", rotuloColuna: "Und.", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(UNIDADES_DE_INDICADOR) },
-    { nome: "descricao", rotulo: "Descrição", tipo: "texto", larguraInteira: true, naTabela: false, ajuda: "O texto que a aba Indicadores do Painel de Bordo mostra sob o nome." },
-    {
-      nome: "formula",
-      rotulo: "Metodologia",
-      tipo: "formula",
-      larguraInteira: true,
-      naTabela: false,
-      opcoes: itensDaFormula,
-      ajuda: "O item Valor Registrado é o valor do mês com o nome do indicador: importado (Indicadores do Administrativo e do Comercial), digitado nas Listas ou apurado no Quadro de Lotação.",
+    async ler(db, id) {
+      const gravado = await db.indicadorEstrutura.findUnique({ where: { id } });
+      if (!gravado || gravado.tipo !== tipo) return null;
+      const { nomePorId, movimentacaoPorId } = await indicadoresParaReferencias(db);
+      const i = comNomesNasFormulas(gravado, nomePorId, movimentacaoPorId);
+      return comDepartamento(paraATela(i, (await formulasPorExtenso([i.formula]))[0]));
     },
-    { nome: "metodologiaTexto", rotulo: "Metodologia", tipo: "texto", derivado: true, noFormulario: false },
-    { nome: "modo", rotulo: "Acumulado", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(MODOS_DO_ACUMULADO) },
-    { nome: "peso", rotulo: "Peso da Média", tipo: "formula", larguraInteira: true, naTabela: false, visivelSe: { campo: "modo", valores: ["MEDIA_PONDERADA"] }, opcoes: itensDaFormula },
-    // A Fórmula do Acumulado (23/10/2026): gravada na coluna peso; a tela a mostra num campo próprio.
-    {
-      nome: "formulaAcumulado",
-      rotulo: "Fórmula do Acumulado",
-      tipo: "formula",
-      larguraInteira: true,
-      naTabela: false,
-      visivelSe: { campo: "modo", valores: ["FORMULA"] },
-      opcoes: itensDaFormula,
-      ajuda: "O acumulado de janeiro até o mês: use os itens com o Período “Acumulado no Ano”.",
-    },
-    { nome: "ativo", rotulo: "Ativo", tipo: "booleano" },
-  ],
-  async listar(db, busca) {
-    const gravados = await db.indicadorEstrutura.findMany({ orderBy: { ordem: "asc" } });
-    // As fórmulas gravadas pelo ID (25/11/2026; o [MQL], 30/11/2026): a tela e o editor as mostram com os nomes atuais.
-    const { nomePorId, movimentacaoPorId } = mapasDosIndicadores(gravados, await movimentacoesParaReferencias(db));
-    const r = gravados.map((i) => comNomesNasFormulas(i, nomePorId, movimentacaoPorId)).filter((i) => contem(busca, i.grupo, i.nome, i.numero));
-    const textos = await formulasPorExtenso(r.map((i) => i.formula));
-    return r.map((i, k) => paraATela(i, textos[k]));
-  },
-  async ler(db, id) {
-    const gravado = await db.indicadorEstrutura.findUnique({ where: { id } });
-    if (!gravado) return null;
-    const { nomePorId, movimentacaoPorId } = await indicadoresParaReferencias(db);
-    const i = comNomesNasFormulas(gravado, nomePorId, movimentacaoPorId);
-    return paraATela(i, (await formulasPorExtenso([i.formula]))[0]);
-  },
-  async preparar(db, v, id) {
-    const nome = exigir(v.nome, "O nome").replace(/\s+/g, " ");
-    // O nome (19/11/2026: editável, com a troca em todos os dados): sem os sinais das fórmulas e sem outro igual, nem
-    // com diferença só de maiúsculas, acentos ou espaços.
-    if (/[|[\]]/.test(nome)) throw new RegraCadastroError(400, "O nome não pode ter | [ ou ]: eles são da escrita das fórmulas.");
-    const cadastrados = await db.indicadorEstrutura.findMany({ select: { id: true, nome: true } });
-    const outro = cadastrados.find((i) => i.id !== id && nomeComparavel(i.nome) === nomeComparavel(nome));
-    if (outro) throw new RegraCadastroError(409, outro.nome === nome ? `Já existe o indicador ${nome}.` : `Já existe o indicador ${outro.nome}, que só difere do nome dado em maiúsculas, acentos ou espaços.`);
-    const anterior = id ? cadastrados.find((i) => i.id === id) : undefined;
-    // Numa base com outros IDs, o código conheceria este indicador pelo nome original: a troca ficaria fora do código.
-    if (id && anterior && anterior.nome !== nome && !(id in NOMES_ORIGINAIS) && idPeloOriginal(anterior.nome)) {
-      throw new RegraCadastroError(409, `O ID de ${anterior.nome} nesta base não é o que o sistema conhece: o nome não se troca aqui. Fale com o desenvolvimento.`);
-    }
-    const grupo = exigir(v.grupo, "O grupo");
-    if (!GRUPOS_DE_INDICADORES.includes(grupo)) throw new RegraCadastroError(400, "Grupo inválido.");
-    const sentido = exigir(v.sentido, "O comportamento");
-    if (!SENTIDOS.some(([s]) => s === sentido)) throw new RegraCadastroError(400, "Comportamento inválido.");
-    const unidade = exigir(v.unidade, "A unidade de medida");
-    if (!UNIDADES_DE_INDICADOR.some(([u]) => u === unidade)) throw new RegraCadastroError(400, "Unidade de medida inválida.");
-    const modo = exigir(v.modo, "O acumulado");
-    if (!MODOS_DO_ACUMULADO.some(([m]) => m === modo)) throw new RegraCadastroError(400, "Acumulado inválido.");
-    const nomes = (await db.indicadorEstrutura.findMany({ select: { nome: true } })).map((i) => i.nome).concat(nome);
-    let formula = texto(v.formula);
-    let peso = texto(v.peso);
-    if (modo === "SISTEMA") {
-      // Só os que têm a conta no código; a fórmula não vale para eles.
-      if (!calculoDoSistema({ id, nome })) throw new RegraCadastroError(400, "O cálculo do sistema só vale para os indicadores que já o têm; monte a Metodologia.");
-      formula = null;
-      peso = null;
-    } else {
-      // Para o valor registrado no mês com o nome do indicador, o item Valor Registrado (09/11/2026).
-      if (!formula) throw new RegraCadastroError(400, "Monte a Metodologia; para o valor registrado no mês com o nome do indicador, use o item Valor Registrado.");
-      await validarFormula(db, formula, "Metodologia", nomes);
-      if (modo === "MEDIA_PONDERADA") {
-        if (!peso) throw new RegraCadastroError(400, "Na média ponderada, monte o Peso da Média.");
-        await validarFormula(db, peso, "Peso da Média", nomes);
-      } else if (modo === "FORMULA") {
-        // A Fórmula do Acumulado vai na coluna do peso (23/10/2026).
-        peso = texto(v.formulaAcumulado);
-        if (!peso) throw new RegraCadastroError(400, "No acumulado pela fórmula, monte a Fórmula do Acumulado.");
-        await validarFormula(db, peso, "Fórmula do Acumulado", nomes);
-      } else {
-        peso = null;
+    async preparar(db, v, id) {
+      const nome = exigir(v.nome, "O nome").replace(/\s+/g, " ");
+      // O nome (19/11/2026: editável, com a troca em todos os dados): sem os sinais das fórmulas e sem outro igual (em qualquer aba),
+      // nem com diferença só de maiúsculas, acentos ou espaços.
+      if (/[|[\]]/.test(nome)) throw new RegraCadastroError(400, "O nome não pode ter | [ ou ]: eles são da escrita das fórmulas.");
+      const cadastrados = await db.indicadorEstrutura.findMany({ select: { id: true, nome: true, tipo: true } });
+      if (id && !cadastrados.some((i) => i.id === id && i.tipo === tipo)) throw new RegraCadastroError(404, `O indicador não é da aba ${rotuloDoTipo}.`);
+      const outro = cadastrados.find((i) => i.id !== id && nomeComparavel(i.nome) === nomeComparavel(nome));
+      if (outro) {
+        const aba = ehTipoDeIndicador(outro.tipo) && outro.tipo !== tipo ? ` (na aba ${ROTULO_DO_TIPO[outro.tipo]})` : "";
+        throw new RegraCadastroError(
+          409,
+          outro.nome === nome ? `Já existe o indicador ${nome}${aba}.` : `Já existe o indicador ${outro.nome}${aba}, que só difere do nome dado em maiúsculas, acentos ou espaços.`,
+        );
       }
-      await exigirSemCiclo(db, id, nome, formula, peso);
-      // As fórmulas gravadas pelo ID dos indicadores (25/11/2026) e das movimentações do [MQL] (30/11/2026): trocar o nome
-      // de um indicador ou de uma movimentação não as muda.
-      const idPorNome = new Map([...cadastrados.filter((i) => i.id !== id).map((i) => [i.nome, i.id] as const), ...(id ? [[nome, id] as const] : [])]);
-      const { movimentacaoPorNome } = mapasDosIndicadores([], await movimentacoesParaReferencias(db));
-      formula = formulaComIds(formula, idPorNome, movimentacaoPorNome);
-      peso = formulaComIds(peso, idPorNome, movimentacaoPorNome);
-    }
-    return {
-      ordem: inteiro(v.ordem, "A ordem") ?? undefined,
-      grupo,
-      numero: texto(v.numero) ?? "",
-      nome,
-      sentido,
-      unidade,
-      descricao: texto(v.descricao),
-      formula,
-      modo,
-      peso,
-      ativo: v.ativo === undefined ? true : booleano(v.ativo),
-    };
-  },
-  async gravar(db, d, id, quem) {
-    const dados = d as Prisma.IndicadorEstruturaUncheckedCreateInput;
-    if (!id) {
-      const criado = await db.indicadorEstrutura.create({ data: { ...dados, ordem: dados.ordem ?? (await db.indicadorEstrutura.count()) + 1 } });
-      // O próprio nome nas fórmulas (o [IND|nome] do valor registrado) também pelo ID, que só agora existe.
-      const proprio = new Map([[criado.nome, criado.id]]);
-      const [formula, peso] = [formulaComIds(criado.formula, proprio), formulaComIds(criado.peso, proprio)];
-      if (formula !== criado.formula || peso !== criado.peso) await db.indicadorEstrutura.update({ where: { id: criado.id }, data: { formula, peso } });
-      return criado.id;
-    }
-    const antes = await db.indicadorEstrutura.findUnique({ where: { id }, select: { nome: true } });
-    if (!antes || antes.nome === dados.nome) return (await db.indicadorEstrutura.update({ where: { id }, data: dados })).id;
-    // A troca do nome (19/11/2026): tudo cita o indicador pelo ID (25/11/2026) e não muda; a transação só passa ao ID o que
-    // ainda estiver com o nome antigo e confere que nada ficou com ele.
-    const resumo = await trocarNome(() =>
-      db.$transaction(
-        async (tx) => {
-          await exigirNomeLivreNosDados(tx, dados.nome);
-          await tx.indicadorEstrutura.update({ where: { id }, data: dados });
-          return propagarNomeDoIndicador(tx, id, antes.nome);
-        },
-        { timeout: 120_000 },
-      ),
-    );
-    await auditar({ usuarioId: quem ?? null, acao: ACAO_RENOMEACAO, entidade: "indicador_estrutura", entidadeId: id, antes: { nome: antes.nome }, depois: { nome: dados.nome }, metadados: { nome: dados.nome, ...resumo } });
-    await carregarNomesDoSistema();
-    const texto = textoDoResumo(resumo);
-    return { id, aviso: `Nome trocado de ${antes.nome} para ${dados.nome}${texto ? `: também em ${texto}` : ""}. Mude o nome nas planilhas antes de importar.` };
-  },
-  // O nome liga o indicador às metas dos cenários, aos valores importados e digitados e ao Painel de Bordo.
-  async movimentos(db, id) {
-    const i = await db.indicadorEstrutura.findUnique({ where: { id }, select: { nome: true } });
-    if (!i) return null;
-    const [metas, digitados, importados] = await Promise.all([
-      // Os valores guardam o ID do indicador (25/11/2026).
-      db.cenarioIndicador.count({ where: { indicador: id } }),
-      db.indicadorDigitado.count({ where: { indicador: id } }),
-      db.indicadorImportado.count({ where: { indicador: id } }),
-    ]);
-    // As fórmulas gravadas pelo ID (25/11/2026), com os nomes atuais.
-    const { nomePorId } = await indicadoresParaReferencias(db);
-    // Usado na Metodologia (ou no percentual) de algum item do Painel de Bordo (17/10/2026: o cadastro).
-    const noPainel = (await db.painelItem.findMany({ select: { formula: true, percentual: true } }))
-      .map((p) => comNomesNasFormulas(p, nomePorId))
-      .some((p) => indicadoresDaFormula(p.formula).includes(i.nome) || indicadoresDaFormula(p.percentual).includes(i.nome));
-    // Usado na Metodologia (ou no Peso da Média) de outro indicador (23/10/2026).
-    const naMetodologia = (await db.indicadorEstrutura.findMany({ where: { id: { not: id } }, select: { formula: true, peso: true } }))
-      .map((o) => comNomesNasFormulas(o, nomePorId))
-      .filter((o) => indicadoresDaFormula(o.formula).includes(i.nome) || indicadoresDaFormula(o.peso).includes(i.nome)).length;
-    if (!metas && !digitados && !importados && !noPainel && !naMetodologia) return null;
-    const partes = [
-      metas ? `${metas} ${plural(metas, "meta", "metas")} de cenários` : null,
-      importados + digitados ? `${importados + digitados} ${plural(importados + digitados, "valor importado ou digitado", "valores importados ou digitados")}` : null,
-      noPainel ? "o Painel de Bordo" : null,
-      naMetodologia ? `a Metodologia de ${naMetodologia} ${plural(naMetodologia, "outro indicador", "outros indicadores")}` : null,
-    ].filter(Boolean);
-    return `O indicador é usado por ${partes.join(", ")}.`;
-  },
-  async impedimentoExclusao(db, id) {
-    const m = await this.movimentos!(db, id);
-    return m ? `${m} Inative-o em vez de excluir.` : null;
-  },
-  remover: async (db, id) => void (await db.indicadorEstrutura.delete({ where: { id } })),
-};
+      const anterior = id ? cadastrados.find((i) => i.id === id) : undefined;
+      // Numa base com outros IDs, o código conheceria este indicador pelo nome original: a troca ficaria fora do código.
+      if (id && anterior && anterior.nome !== nome && !(id in NOMES_ORIGINAIS) && idPeloOriginal(anterior.nome)) {
+        throw new RegraCadastroError(409, `O ID de ${anterior.nome} nesta base não é o que o sistema conhece: o nome não se troca aqui. Fale com o desenvolvimento.`);
+      }
+      // O Departamento (no lugar do Grupo): um dos vigentes (o inativo, só se já era o do indicador) ou o Consolidado.
+      const valorDoDepartamento = exigir(v.departamento, "O departamento");
+      let departamentoId: string | null = null;
+      let grupo = CONSOLIDADO;
+      if (valorDoDepartamento !== VALOR_CONSOLIDADO) {
+        const d = (await departamentosDosIndicadores(db)).find((x) => x.id === valorDoDepartamento);
+        const atual = id ? (await db.indicadorEstrutura.findUnique({ where: { id }, select: { departamentoId: true } }))?.departamentoId : null;
+        if (!d || (!d.ativo && atual !== d.id)) throw new RegraCadastroError(400, "Departamento inválido: escolha um dos departamentos vigentes ou o Consolidado.");
+        departamentoId = d.id;
+        grupo = d.rotulo;
+      }
+      const sentido = exigir(v.sentido, "O comportamento");
+      if (!SENTIDOS.some(([s]) => s === sentido)) throw new RegraCadastroError(400, "Comportamento inválido.");
+      const unidade = exigir(v.unidade, "A unidade de medida");
+      if (!UNIDADES_DE_INDICADOR.some(([u]) => u === unidade)) throw new RegraCadastroError(400, "Unidade de medida inválida.");
+      const modo = exigir(v.modo, "O acumulado");
+      if (!MODOS_DO_ACUMULADO.some(([m]) => m === modo)) throw new RegraCadastroError(400, "Acumulado inválido.");
+      const nomes = cadastrados.map((i) => i.nome).concat(nome);
+      let formula = texto(v.formula);
+      let peso = texto(v.peso);
+      let percentual: string | null = null;
+      if (modo === "SISTEMA") {
+        // Só os que têm a conta no código; a fórmula não vale para eles.
+        if (!calculoDoSistema({ id, nome })) throw new RegraCadastroError(400, "O cálculo do sistema só vale para os indicadores que já o têm; monte a Metodologia.");
+        formula = null;
+        peso = null;
+      } else {
+        // Para o valor registrado no mês com o nome do indicador, o item Valor Registrado (09/11/2026).
+        if (!formula) throw new RegraCadastroError(400, "Monte a Metodologia; para o valor registrado no mês com o nome do indicador, use o item Valor Registrado.");
+        await validarFormula(db, formula, "Metodologia", nomes);
+        if (modo === "MEDIA_PONDERADA") {
+          if (!peso) throw new RegraCadastroError(400, "Na média ponderada, monte o Peso da Média.");
+          await validarFormula(db, peso, "Peso da Média", nomes);
+        } else if (modo === "FORMULA") {
+          // A Fórmula do Acumulado vai na coluna do peso (23/10/2026).
+          peso = texto(v.formulaAcumulado);
+          if (!peso) throw new RegraCadastroError(400, "No acumulado pela fórmula, monte a Fórmula do Acumulado.");
+          await validarFormula(db, peso, "Fórmula do Acumulado", nomes);
+        } else {
+          peso = null;
+        }
+        // O Percentual sob o Valor (07/12/2026): opcional, com os mesmos itens; entra na conta do ciclo, como o Peso da Média.
+        percentual = texto(v.percentual);
+        if (percentual) await validarFormula(db, percentual, "Percentual sob o Valor", nomes);
+        await exigirSemCiclo(db, id, nome, formula, [peso, percentual].filter(Boolean).join(" + ") || null);
+        // As fórmulas gravadas pelo ID dos indicadores (25/11/2026) e das movimentações do [MQL] (30/11/2026): trocar o nome
+        // de um indicador ou de uma movimentação não as muda.
+        const idPorNome = new Map([...cadastrados.filter((i) => i.id !== id).map((i) => [i.nome, i.id] as const), ...(id ? [[nome, id] as const] : [])]);
+        const { movimentacaoPorNome } = mapasDosIndicadores([], await movimentacoesParaReferencias(db));
+        formula = formulaComIds(formula, idPorNome, movimentacaoPorNome);
+        peso = formulaComIds(peso, idPorNome, movimentacaoPorNome);
+        percentual = formulaComIds(percentual, idPorNome, movimentacaoPorNome);
+      }
+      const casas = texto(v.casasPercentual) ?? "1";
+      if (!CASAS_DO_PERCENTUAL.some(([c]) => c === casas)) throw new RegraCadastroError(400, "Casas do Percentual inválidas.");
+      return {
+        // A ordem pedida (a posição no departamento); sem ela, depois do último. O gravar renumera o departamento.
+        ordem: inteiro(v.ordem, "A ordem") ?? null,
+        tipo,
+        departamentoId,
+        grupo,
+        numero: texto(v.numero) ?? "",
+        nome,
+        sentido,
+        unidade,
+        descricao: texto(v.descricao),
+        formula,
+        modo,
+        peso,
+        percentual,
+        casasPercentual: Number(casas),
+        ativo: v.ativo === undefined ? true : booleano(v.ativo),
+      };
+    },
+    async gravar(db, d, id, quem) {
+      const { ordem, ...dados } = d as Prisma.IndicadorEstruturaUncheckedCreateInput & { ordem: number | null };
+      if (!id) {
+        const criado = await db.indicadorEstrutura.create({ data: { ...dados, ordem: 0 } });
+        // O próprio nome nas fórmulas (o [IND|nome] do valor registrado) também pelo ID, que só agora existe.
+        const proprio = new Map([[criado.nome, criado.id]]);
+        const [formula, peso] = [formulaComIds(criado.formula, proprio), formulaComIds(criado.peso, proprio)];
+        if (formula !== criado.formula || peso !== criado.peso) await db.indicadorEstrutura.update({ where: { id: criado.id }, data: { formula, peso } });
+        await renumerarIndicadores(db, tipo, criado.departamentoId, { id: criado.id, posicao: ordem });
+        return criado.id;
+      }
+      const antes = await db.indicadorEstrutura.findUnique({ where: { id }, select: { nome: true, departamentoId: true, ordem: true } });
+      const departamentoId = (dados.departamentoId as string | null) ?? null;
+      // A posição: a pedida; sem ela, a mesma no departamento (no outro departamento, depois do último).
+      const posicao = ordem ?? (antes && antes.departamentoId === departamentoId ? antes.ordem : null);
+      const reordenar = async () => {
+        await renumerarIndicadores(db, tipo, departamentoId, { id, posicao });
+        if (antes && antes.departamentoId !== departamentoId) await renumerarIndicadores(db, tipo, antes.departamentoId);
+      };
+      if (!antes || antes.nome === dados.nome) {
+        await db.indicadorEstrutura.update({ where: { id }, data: dados });
+        await reordenar();
+        return id;
+      }
+      // A troca do nome (19/11/2026): tudo cita o indicador pelo ID (25/11/2026) e não muda; a transação só passa ao ID o que
+      // ainda estiver com o nome antigo e confere que nada ficou com ele.
+      const resumo = await trocarNome(() =>
+        db.$transaction(
+          async (tx) => {
+            await exigirNomeLivreNosDados(tx, dados.nome);
+            await tx.indicadorEstrutura.update({ where: { id }, data: dados });
+            return propagarNomeDoIndicador(tx, id, antes.nome);
+          },
+          { timeout: 120_000 },
+        ),
+      );
+      await reordenar();
+      await auditar({ usuarioId: quem ?? null, acao: ACAO_RENOMEACAO, entidade: "indicador_estrutura", entidadeId: id, antes: { nome: antes.nome }, depois: { nome: dados.nome }, metadados: { nome: dados.nome, ...resumo } });
+      await carregarNomesDoSistema();
+      const textoDaTroca = textoDoResumo(resumo);
+      return { id, aviso: `Nome trocado de ${antes.nome} para ${dados.nome}${textoDaTroca ? `: também em ${textoDaTroca}` : ""}. Mude o nome nas planilhas antes de importar.` };
+    },
+    // O ID liga o indicador às metas dos cenários, aos valores importados e digitados e à Metodologia de outros indicadores.
+    async movimentos(db, id) {
+      const i = await db.indicadorEstrutura.findUnique({ where: { id }, select: { nome: true } });
+      if (!i) return null;
+      const [metas, digitados, importados] = await Promise.all([
+        // Os valores guardam o ID do indicador (25/11/2026).
+        db.cenarioIndicador.count({ where: { indicador: id } }),
+        db.indicadorDigitado.count({ where: { indicador: id } }),
+        db.indicadorImportado.count({ where: { indicador: id } }),
+      ]);
+      // As fórmulas gravadas pelo ID (25/11/2026), com os nomes atuais.
+      const { nomePorId } = await indicadoresParaReferencias(db);
+      // Usado na Metodologia (ou no Peso da Média) de outro indicador (23/10/2026), de qualquer aba.
+      const naMetodologia = (await db.indicadorEstrutura.findMany({ where: { id: { not: id } }, select: { formula: true, peso: true } }))
+        .map((o) => comNomesNasFormulas(o, nomePorId))
+        .filter((o) => indicadoresDaFormula(o.formula).includes(i.nome) || indicadoresDaFormula(o.peso).includes(i.nome)).length;
+      if (!metas && !digitados && !importados && !naMetodologia) return null;
+      const partes = [
+        metas ? `${metas} ${plural(metas, "meta", "metas")} de cenários` : null,
+        importados + digitados ? `${importados + digitados} ${plural(importados + digitados, "valor importado ou digitado", "valores importados ou digitados")}` : null,
+        naMetodologia ? `a Metodologia de ${naMetodologia} ${plural(naMetodologia, "outro indicador", "outros indicadores")}` : null,
+      ].filter(Boolean);
+      return `O indicador é usado por ${partes.join(", ")}.`;
+    },
+    async impedimentoExclusao(db, id) {
+      const m = await this.movimentos!(db, id);
+      return m ? `${m} Inative-o em vez de excluir.` : null;
+    },
+    async remover(db, id) {
+      const i = await db.indicadorEstrutura.delete({ where: { id } });
+      await renumerarIndicadores(db, tipo, i.departamentoId);
+    },
+    // Arrastar as linhas da tabela (07/12/2026): a ordem nova dos indicadores de um departamento, do primeiro ao último.
+    async reordenar(db, ids) {
+      const lista = await db.indicadorEstrutura.findMany({ where: { id: { in: ids } }, select: { id: true, tipo: true, departamentoId: true, nome: true } });
+      if (lista.length !== ids.length || new Set(ids).size !== ids.length) throw new RegraCadastroError(400, "Ordem inválida: indicador repetido ou fora do cadastro.");
+      const departamentos = new Set(lista.map((i) => i.departamentoId ?? ""));
+      if (lista.some((i) => i.tipo !== tipo) || departamentos.size !== 1) throw new RegraCadastroError(400, "Só se reordenam os indicadores de um mesmo departamento, nesta aba.");
+      const departamentoId = lista[0].departamentoId;
+      const todos = await db.indicadorEstrutura.count({ where: { tipo, departamentoId } });
+      if (todos !== ids.length) throw new RegraCadastroError(409, "A lista mudou desde que a tela foi aberta: recarregue e arraste de novo.");
+      for (const [k, id] of ids.entries()) await db.indicadorEstrutura.update({ where: { id }, data: { ordem: k + 1 } });
+      return { departamento: departamentoId ?? CONSOLIDADO, ordem: ids.map((id) => lista.find((i) => i.id === id)!.nome) };
+    },
+  };
+}
+
+const indicadoresPorTipo = TIPOS_DE_INDICADOR.map(indicadoresDoTipo);
 
 // ------------------------------------------------------------ regras de rateio
 export { TOTAIS_DAS_LISTAS, UNIDADE_DO_DESTINO };
@@ -1702,163 +1848,8 @@ export async function camposDoModalDasRegras(db: Db) {
 }
 
 // --------------------------------------------------------- tipos de movimento
-// ------------------------------------------------------------ painel de bordo
-const GRUPOS_DO_PAINEL: Array<[string, string]> = [["RESULTADOS", "Resultados"], ["PERFORMANCE", "Performance"]];
-const SENTIDOS_DO_PAINEL: Array<[string, string]> = [["↑", "↑ Maior, melhor"], ["↓", "↓ Menor, melhor"]];
-const CASAS_DO_PERCENTUAL: Array<[string, string]> = [["1", "1 casa (48,4%)"], ["2", "2 casas (4,84%)"]];
-
-/** Os itens que a Metodologia do painel pode usar: os indicadores ativos da Estrutura dos Indicadores. */
-async function indicadoresDoPainel(db: Db): Promise<Opcao[]> {
-  const nomes = await db.indicadorEstrutura.findMany({ where: { ativo: true }, orderBy: { ordem: "asc" }, select: { nome: true, grupo: true } });
-  return nomes.map((i) => ({ valor: `INDICADOR|${i.nome}`, rotulo: `${i.grupo} › ${i.nome}`, grupos: ["INDICADOR"] }));
-}
-
-/** Valida uma fórmula do painel: a escrita e os itens (só indicadores que existem no cadastro). */
-async function validarFormulaDoPainel(db: Db, formula: string, rotulo: string) {
-  let compilada: ReturnType<typeof compilarFormula>;
-  try {
-    compilada = compilarFormula(formula);
-  } catch (e) {
-    throw new RegraCadastroError(400, `${rotulo}: ${e instanceof FormulaInvalidaError ? e.message : "fórmula inválida."}`);
-  }
-  const nomes = new Set((await db.indicadorEstrutura.findMany({ select: { nome: true } })).map((i) => i.nome));
-  for (const i of compilada.itens.values()) {
-    if (i.tipo !== "INDICADOR") throw new RegraCadastroError(400, `${rotulo}: use só os indicadores do cadastro Indicadores (Cadastros Gerais / Analítico).`);
-    // O Acumulado no Ano (23/10/2026) é dos indicadores; o painel já tem o Atual e o Acumulado.
-    if (i.acumulado) throw new RegraCadastroError(400, `${rotulo}: o Acumulado no Ano vale só na Metodologia dos Indicadores.`);
-    if (!nomes.has(i.nome)) throw new RegraCadastroError(400, `${rotulo}: o indicador “${i.nome}” não está no cadastro Indicadores.`);
-  }
-}
-
-/** A fórmula do painel por extenso (os indicadores pelo nome). */
-function porExtensoNoPainel(formula: string | null) {
-  if (!formula) return null;
-  try {
-    return formulaPorExtenso(formula, (i) => ("nome" in i ? i.nome : "chave" in i ? rotuloDoQuadro(i.chave) : i.tipo === "REGISTRADO" ? ROTULO_DO_REGISTRADO : i.codigo));
-  } catch {
-    return formula;
-  }
-}
-const comTextos = <T extends { formula: string; casasPercentual: number }>(i: T) => ({ ...i, casasPercentual: String(i.casasPercentual), metodologiaTexto: porExtensoNoPainel(i.formula) });
-
-/**
- * O cadastro do Painel de Bordo (17/10/2026; Analítico / Painel de Bordo): os itens das abas Resultados e Performance —
- * o nome, a abreviação, o comportamento, o grupo (a aba), o quadro, a ordem e a Metodologia (a fórmula sobre os
- * indicadores, montada como a dos Indicadores; antes, um modelo de apuração fixo), com o formato, o percentual sob o
- * valor e o espaço antes. Os Painéis de Bordo (Resultados Empresariais, cenários e os cards dos Relatórios Executivos)
- * leem os itens ativos daqui, na ordem; os quadros seguem a ordem do primeiro item de cada um. Mudar o cadastro com uma
- * competência apurada e ainda aberta pede reapurar, como todos os Cadastros Gerais (assinaturaCadastros.ts).
- */
-const painelBordo: DefinicaoCadastro = {
-  entidade: "painel-bordo",
-  titulo: "Item do Painel de Bordo",
-  auditoria: "painel_item",
-  criar: true,
-  excluir: true,
-  campos: [
-    { nome: "ordem", rotulo: "Ordem", tipo: "inteiro", estreita: true },
-    { nome: "grupo", rotulo: "Grupo", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(GRUPOS_DO_PAINEL), ajuda: "A aba do Painel de Bordo." },
-    { nome: "quadro", rotulo: "Quadro", tipo: "texto", obrigatorio: true, ajuda: "O quadro da aba (Consolidado, Produção: Matriz…): os itens com o mesmo quadro ficam juntos." },
-    { nome: "nome", rotulo: "Nome", tipo: "texto", obrigatorio: true, ajuda: "Muda a qualquer momento (também o grupo, o quadro e a abreviação): os cards dos Relatórios Executivos e dos Painéis de Bordo acham o item pelo ID." },
-    { nome: "sigla", rotulo: "Abreviação", rotuloColuna: "Abrev.", tipo: "texto", obrigatorio: true },
-    { nome: "sentido", rotulo: "Comportamento", rotuloColuna: "Comp.", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(SENTIDOS_DO_PAINEL) },
-    {
-      nome: "formula",
-      rotulo: "Metodologia",
-      tipo: "formula",
-      obrigatorio: true,
-      larguraInteira: true,
-      naTabela: false,
-      opcoes: indicadoresDoPainel,
-      ajuda: "A fórmula sobre os indicadores: com os valores realizados, dá o realizado; com as metas, o orçado.",
-    },
-    { nome: "metodologiaTexto", rotulo: "Metodologia", tipo: "texto", derivado: true, noFormulario: false },
-    {
-      nome: "formato",
-      rotulo: "Formato",
-      tipo: "opcao",
-      obrigatorio: true,
-      larguraInteira: true,
-      ajudaAoLado: true,
-      opcoes: opcoesFixas(FORMATOS_DO_PAINEL),
-      ajuda: "O mesmo no Atual e no Acumulado. A unidade vai no rótulo do card (Atual (R$ M)…), e não nos valores.",
-    },
-    {
-      nome: "percentual",
-      rotulo: "Percentual sob o Valor",
-      tipo: "formula",
-      larguraInteira: true,
-      naTabela: false,
-      opcoes: indicadoresDoPainel,
-      ajuda: "Opcional: o percentual que aparece sob o realizado, com o rótulo (/RL) — em geral, o item sobre a receita líquida do quadro.",
-    },
-    { nome: "casasPercentual", rotulo: "Casas do Percentual", tipo: "opcao", naTabela: false, padrao: "1", opcoes: opcoesFixas(CASAS_DO_PERCENTUAL) },
-    { nome: "separar", rotulo: "Espaço Antes", tipo: "booleano", naTabela: false, padrao: false, ajuda: "Começa um novo bloco no quadro." },
-    { nome: "ativo", rotulo: "Ativo", tipo: "booleano" },
-  ],
-  async listar(db, busca) {
-    // As fórmulas gravadas pelo ID dos indicadores (25/11/2026), com os nomes atuais.
-    const { nomePorId } = await indicadoresParaReferencias(db);
-    const itens = (await db.painelItem.findMany({ orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] })).map((i) => comTextos(comNomesNasFormulas(i, nomePorId)));
-    return itens.filter((i) => contem(busca, i.grupo, i.quadro, i.nome, i.sigla, i.metodologiaTexto));
-  },
-  async ler(db, id) {
-    const i = await db.painelItem.findUnique({ where: { id } });
-    return i ? comTextos(comNomesNasFormulas(i, (await indicadoresParaReferencias(db)).nomePorId)) : null;
-  },
-  async preparar(db, v, id) {
-    const grupo = exigir(v.grupo, "O grupo");
-    if (!GRUPOS_DO_PAINEL.some(([g]) => g === grupo)) throw new RegraCadastroError(400, "Grupo inválido.");
-    // A identidade do card nos blocos dos relatórios (19/11/2026): o grupo, o quadro, o nome e a abreviação, sem outro igual.
-    const identidade = { quadro: exigir(v.quadro, "O quadro").replace(/\s+/g, " "), nome: exigir(v.nome, "O nome").replace(/\s+/g, " "), sigla: exigir(v.sigla, "A abreviação") };
-    const igual = await db.painelItem.findFirst({ where: { grupo, ...identidade, ...(id ? { id: { not: id } } : {}) }, select: { id: true } });
-    if (igual) throw new RegraCadastroError(409, `Já existe o card ${identidade.nome} (${identidade.sigla}) no quadro ${identidade.quadro} desta aba.`);
-    const sentido = exigir(v.sentido, "O comportamento");
-    if (!SENTIDOS_DO_PAINEL.some(([s]) => s === sentido)) throw new RegraCadastroError(400, "Comportamento inválido.");
-    const formula = texto(v.formula);
-    if (!formula) throw new RegraCadastroError(400, "Monte a Metodologia (a fórmula do item).");
-    await validarFormulaDoPainel(db, formula, "Metodologia");
-    const formato = exigir(v.formato, "O formato");
-    if (!FORMATOS_DO_PAINEL.some(([x]) => x === formato)) throw new RegraCadastroError(400, "Formato inválido.");
-    const percentual = texto(v.percentual);
-    if (percentual) await validarFormulaDoPainel(db, percentual, "Percentual sob o Valor");
-    const casas = texto(v.casasPercentual) ?? "1";
-    if (!CASAS_DO_PERCENTUAL.some(([c]) => c === casas)) throw new RegraCadastroError(400, "Casas do percentual inválidas.");
-    // As fórmulas gravadas pelo ID dos indicadores (25/11/2026): trocar o nome de um indicador não as muda.
-    const { idPorNome } = await indicadoresParaReferencias(db);
-    return {
-      ordem: inteiro(v.ordem, "A ordem") ?? undefined,
-      grupo,
-      ...identidade,
-      sentido,
-      formula: formulaComIds(formula, idPorNome),
-      formato,
-      // Um formato só (21/10/2026): a coluna do acumulado fica vazia.
-      formatoAcumulado: null,
-      percentual: formulaComIds(percentual, idPorNome),
-      casasPercentual: Number(casas),
-      separar: v.separar === undefined ? false : booleano(v.separar),
-      ativo: v.ativo === undefined ? true : booleano(v.ativo),
-    };
-  },
-  async gravar(db, d, id, quem) {
-    const dados = d as Prisma.PainelItemUncheckedCreateInput;
-    if (id) {
-      const antes = await db.painelItem.findUnique({ where: { id }, select: { grupo: true, quadro: true, nome: true, sigla: true } });
-      const depois = { grupo: dados.grupo, quadro: dados.quadro, nome: dados.nome, sigla: dados.sigla };
-      await db.painelItem.update({ where: { id }, data: dados });
-      // A troca do nome (ou do grupo, do quadro e da abreviação): os cards dos relatórios e dos painéis acham o card pelo ID
-      // (25/11/2026) e não mudam; a troca fica na Auditoria.
-      if (antes && (["grupo", "quadro", "nome", "sigla"] as const).some((k) => antes[k] !== depois[k])) {
-        await auditar({ usuarioId: quem ?? null, acao: ACAO_RENOMEACAO, entidade: "painel_item", entidadeId: id, antes, depois, metadados: { nome: depois.nome } });
-      }
-      return id;
-    }
-    const ultima = await db.painelItem.aggregate({ _max: { ordem: true } });
-    return (await db.painelItem.create({ data: { ...dados, ordem: dados.ordem ?? (ultima._max.ordem ?? 0) + 1 } })).id;
-  },
-  remover: async (db, id) => void (await db.painelItem.delete({ where: { id } })),
-};
+// O cadastro do Painel de Bordo (17/10/2026) saiu em 07/12/2026 (a Reformulação dos Indicadores): os itens das abas Resultados e
+// Performance são os indicadores desses tipos.
 
 const tipos: DefinicaoCadastro = {
   entidade: "tipos-movimento",
@@ -2029,7 +2020,7 @@ const estacas: DefinicaoCadastro = {
 
 export const DEFINICOES: Record<string, DefinicaoCadastro> = Object.fromEntries(
   // Os cadastros da Gestão de Colaboradores (06/11/2026), no arquivo deles.
-  [centros, contas, reclassificacoes, reclassificacoesFornecedor, estrutura, unidades, linhas, estruturaIndicadores, painelBordo, regrasDeRateio, rateiosSemTarefa, departamentosDoCadastro, tipos, estacas, ...DEFINICOES_COLABORADORES].map((d) => [
+  [centros, contas, reclassificacoes, reclassificacoesFornecedor, estrutura, unidades, linhas, ...indicadoresPorTipo, regrasDeRateio, rateiosSemTarefa, departamentosDoCadastro, tipos, estacas, ...DEFINICOES_COLABORADORES].map((d) => [
     d.entidade,
     d,
   ]),

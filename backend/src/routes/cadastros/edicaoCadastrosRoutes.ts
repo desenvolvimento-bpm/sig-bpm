@@ -20,6 +20,8 @@ edicaoCadastrosRoutes.get("/:entidade", autenticacao, ler, asyncHandler(c.listar
 // Os valores dos itens da Metodologia e o Testar (11/11/2026): só leem (a competência fechada mais recente).
 edicaoCadastrosRoutes.get("/:entidade/valores-da-metodologia", autenticacao, ler, asyncHandler(c.valoresDosItens));
 edicaoCadastrosRoutes.post("/:entidade/testar", autenticacao, ler, asyncHandler(c.testar));
+// O Reordenar (07/12/2026: os Indicadores, arrastando as linhas da tabela): a ordem nova dos IDs de um departamento.
+edicaoCadastrosRoutes.post("/:entidade/reordenar", autenticacao, editar, asyncHandler(c.reordenar));
 edicaoCadastrosRoutes.get("/:entidade/:id", autenticacao, ler, asyncHandler(c.ler));
 edicaoCadastrosRoutes.post("/:entidade", autenticacao, editar, asyncHandler(c.criar));
 edicaoCadastrosRoutes.put("/:entidade/:id", autenticacao, editar, asyncHandler(c.atualizar));

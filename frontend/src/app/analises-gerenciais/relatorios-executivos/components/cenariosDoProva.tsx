@@ -42,6 +42,6 @@ export function seriesDaLegenda(blocos: Bloco[], dados: DadosDoRelatorio | undef
   const comparada = dados.prova.marcacaoComparada;
   if (comPadrao && comparada) usados.add(comparada);
   const series = CENARIOS_DO_PROVA.filter((c) => usados.has(c.marcacao)).map(({ rotulo, cor }) => ({ rotulo, cor }));
-  if (comPadrao && !comparada) series.push({ rotulo: dados.painel.rotuloComparado ?? "Orçado", cor: "var(--cor-grafico-orcado)" });
+  if (comPadrao && !comparada) series.push({ rotulo: dados.indicadores.rotuloComparado ?? "Orçado", cor: "var(--cor-grafico-orcado)" });
   return series;
 }

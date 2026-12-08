@@ -287,11 +287,11 @@ describe("Realizado por Obra: o Vendido (03/11/2026)", () => {
 });
 
 describe("Realizado por Obra: as permissões (03/11/2026)", () => {
-  it("as telas e as abas no catálogo; sem as Configurações e o Painel de Bordo; os Impostos nos Resultados do mês e nas Premissas (Créditos e Estornos, 07/12/2026)", () => {
-    for (const c of ["realizado_obra_resultados", "realizado_obra_premissas", "realizado_obra_premissas.rateios_linhas", "realizado_obra_premissas.creditos_estornos", "dre.impostos"]) {
+  it("as telas e as abas no catálogo; sem as Configurações; o Painel de Bordo (07/12/2026, os tipos de indicador); os Impostos nos Resultados do mês e nas Premissas (Créditos e Estornos, 07/12/2026)", () => {
+    for (const c of ["realizado_obra_resultados", "realizado_obra_painel", "realizado_obra_painel.precificacao", "realizado_obra_premissas", "realizado_obra_premissas.rateios_linhas", "realizado_obra_premissas.creditos_estornos", "dre.impostos"]) {
       assert.equal(chaveValida(c), true, c);
     }
-    for (const c of ["realizado_obra_configuracoes", "realizado_obra_configuracoes.geral", "realizado_obra_configuracoes.almoxarifado", "realizado_obra_painel", "relatorio_resultados.almoxarifado", "relatorio_resultados.impostos", "impostos_mes"]) {
+    for (const c of ["realizado_obra_configuracoes", "realizado_obra_configuracoes.geral", "realizado_obra_configuracoes.almoxarifado", "relatorio_resultados.almoxarifado", "relatorio_resultados.impostos", "impostos_mes"]) {
       assert.equal(chaveValida(c), false, c);
     }
   });

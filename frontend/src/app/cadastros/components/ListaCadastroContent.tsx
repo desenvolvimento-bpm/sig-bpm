@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
-import { Pencil } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { GripVertical, Pencil } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { ExportarTabela } from "@/components/shared/ExportarTabela";
 import { DataTable } from "@/components/shared/DataTable";
@@ -11,7 +12,7 @@ import { useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 import { siglaNaTela } from "@/lib/siglaNaTela";
 
-import { edicaoService, type Campo, type Registro } from "../services/edicaoService";
+import { edicaoService, mensagemDeErro, type Campo, type Registro } from "../services/edicaoService";
 import { registroAtivo, useApenasAtivas } from "./ApenasAtivas";
 import { CadastroShell } from "./CadastroShell";
 import { useEdicaoCadastro } from "./EdicaoCadastro";
@@ -66,6 +67,26 @@ export function colunaDoCampo(c: Campo): Coluna<Registro> {
 }
 
 const EDITAR: Coluna<Registro> = { chave: "editar", rotulo: "", semFiltro: true, classe: "w-12" };
+/** A alça de arrastar (07/12/2026: os Indicadores), no início da linha. */
+const ARRASTAR: Coluna<Registro> = { chave: "arrastar", rotulo: "", semFiltro: true, classe: "w-8" };
+/** O campo que agrupa a ordem no Reordenar: os indicadores se reordenam dentro do departamento. */
+const CAMPO_DO_GRUPO_DA_ORDEM = "departamento";
+
+/**
+ * A lista com a ordem nova de um grupo (o cache da tela, enquanto o servidor grava): os registros do grupo, na ordem dada, nas
+ * posições que ocupavam, com a Ordem 1, 2, 3…
+ */
+function comAOrdemNova(lista: Registro[] | undefined, ids: string[]) {
+  if (!lista) return lista;
+  const fila = ids.map((id) => lista.find((r) => r.id === id)).filter((r): r is Registro => !!r);
+  let n = 0;
+  return lista.map((r) => {
+    if (!ids.includes(r.id)) return r;
+    const proximo = fila[n];
+    n += 1;
+    return { ...proximo, ordem: n };
+  });
+}
 
 type Props = {
   entidade: string;
@@ -98,12 +119,62 @@ export function ListaCadastroContent({ entidade, rota, titulo, descricao, comoUs
   // Na tabela, só os campos de mostrar (sem as listas múltiplas, as fórmulas em texto bruto e os só do formulário).
   // A múltipla escolha só com naTabela marcado (12/11/2026: os Departamentos da DRE, pelas siglas).
   const campos = useMemo(() => (def.data?.campos ?? []).filter((c) => (c.tipo !== "multipla" || c.naTabela === true) && c.tipo !== "formula" && c.naTabela !== false), [def.data]);
+  // O Reordenar (07/12/2026: os Indicadores): quem edita arrasta as linhas pela alça, dentro do mesmo departamento.
+  const reordenavel = !!def.data?.reordenavel && edicao.pode;
   const colunas = useMemo(() => {
     const doCadastro = campos.map(colunaDoCampo);
-    return edicao.pode ? [...doCadastro, EDITAR] : doCadastro;
-  }, [campos, edicao.pode]);
+    return [...(reordenavel ? [ARRASTAR] : []), ...doCadastro, ...(edicao.pode ? [EDITAR] : [])];
+  }, [campos, edicao.pode, reordenavel]);
   const ativas = useApenasAtivas(lista.data, registroAtivo);
   const tabela = useTabelaFiltravel(ativas.itens, colunas, { porPaginaInicial: POR_PAGINA_INICIAL });
+
+  // Arrastar só com a tabela na ordem do cadastro (sem filtros nem a ordem de uma coluna): a posição na tela é a da Ordem.
+  const podeArrastar = reordenavel && !tabela.ativos;
+  const queryClient = useQueryClient();
+  const [arrastado, setArrastado] = useState<Registro | null>(null);
+  const [alvo, setAlvo] = useState<{ id: string; depois: boolean } | null>(null);
+  const grupoDa = (r: Registro) => (def.data?.campos.some((c) => c.nome === CAMPO_DO_GRUPO_DA_ORDEM) ? String(r[CAMPO_DO_GRUPO_DA_ORDEM] ?? "") : "");
+  const chaveDaLista = ["edicao", entidade, "lista"];
+  const reordenar = useMutation({
+    mutationFn: (ids: string[]) => edicaoService.reordenar(entidade, ids),
+    onMutate: (ids) => {
+      const antes = queryClient.getQueryData<Registro[]>(chaveDaLista);
+      queryClient.setQueryData<Registro[]>(chaveDaLista, (l) => comAOrdemNova(l, ids));
+      return { antes };
+    },
+    onSuccess: () => toast.success("Ordem gravada."),
+    onError: (e, _ids, ctx) => {
+      if (ctx?.antes) queryClient.setQueryData(chaveDaLista, ctx.antes);
+      toast.error(mensagemDeErro(e, "Não foi possível gravar a ordem."));
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: chaveDaLista }),
+  });
+  const terminar = () => {
+    setArrastado(null);
+    setAlvo(null);
+  };
+  /** Solta o registro arrastado antes (ou depois) do `destino`: a ordem nova de todos os do grupo, também os inativos. */
+  const soltar = (destino: Registro, depois: boolean) => {
+    const origem = arrastado;
+    terminar();
+    if (!origem || origem.id === destino.id || grupoDa(origem) !== grupoDa(destino)) return;
+    const doGrupo = (lista.data ?? []).filter((r) => grupoDa(r) === grupoDa(origem)).sort((a, b) => Number(a.ordem ?? 0) - Number(b.ordem ?? 0));
+    const ids = doGrupo.map((r) => r.id).filter((id) => id !== origem.id);
+    const k = ids.indexOf(destino.id);
+    if (k < 0) return;
+    ids.splice(depois ? k + 1 : k, 0, origem.id);
+    if (ids.join("|") === doGrupo.map((r) => r.id).join("|")) return;
+    reordenar.mutate(ids);
+  };
+  /** Sobre uma linha do mesmo grupo: aceita soltar e marca a metade (antes ou depois dela). */
+  const sobre = (e: DragEvent<HTMLTableRowElement>, r: Registro) => {
+    if (!arrastado || arrastado.id === r.id || grupoDa(arrastado) !== grupoDa(r)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const caixa = e.currentTarget.getBoundingClientRect();
+    const depois = e.clientY > caixa.top + caixa.height / 2;
+    if (alvo?.id !== r.id || alvo.depois !== depois) setAlvo({ id: r.id, depois });
+  };
 
   return (
     <CadastroShell
@@ -132,6 +203,9 @@ export function ListaCadastroContent({ entidade, rota, titulo, descricao, comoUs
       carregando={def.isPending || lista.isPending}
     >
       {aviso}
+      {reordenavel && tabela.ativos ? (
+        <p className="text-xs text-gray-500">Para reordenar arrastando as linhas, limpe os filtros e a ordem das colunas.</p>
+      ) : null}
       <DataTable<Registro>
         data={tabela.visiveis}
         cabecalho={tabela.cabecalho}
@@ -141,9 +215,43 @@ export function ListaCadastroContent({ entidade, rota, titulo, descricao, comoUs
         error={def.isError || lista.isError ? "Erro ao carregar o cadastro." : null}
         emptyMessage="Nenhum registro encontrado"
         emptyHint="Ajuste os filtros para ver outros registros."
-        columns={[...campos.map((c) => c.rotuloColuna ?? c.rotulo), ...edicao.colunaEditar]}
+        columns={[...(reordenavel ? [""] : []), ...campos.map((c) => c.rotuloColuna ?? c.rotulo), ...edicao.colunaEditar]}
         renderRow={(r) => (
-          <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50">
+          <tr
+            key={r.id}
+            onDragOver={podeArrastar ? (e) => sobre(e, r) : undefined}
+            onDrop={
+              podeArrastar
+                ? (e) => {
+                    e.preventDefault();
+                    soltar(r, alvo?.id === r.id ? alvo.depois : false);
+                  }
+                : undefined
+            }
+            className={`border-b border-gray-100 hover:bg-gray-50 ${arrastado?.id === r.id ? "opacity-50" : ""} ${
+              alvo?.id === r.id ? (alvo.depois ? "shadow-[inset_0_-2px_0_0_var(--color-gray-900)]" : "shadow-[inset_0_2px_0_0_var(--color-gray-900)]") : ""
+            }`}
+          >
+            {reordenavel ? (
+              <td className="w-8 px-1 py-3 text-gray-400">
+                <span
+                  draggable={podeArrastar && !reordenar.isPending}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", r.id);
+                    // A linha inteira na imagem do arrastar, e não só a alça.
+                    const linha = e.currentTarget.closest("tr");
+                    if (linha) e.dataTransfer.setDragImage(linha, 12, 12);
+                    setArrastado(r);
+                  }}
+                  onDragEnd={terminar}
+                  title={podeArrastar ? "Arraste para mudar a ordem no departamento" : "Limpe os filtros e a ordem das colunas para arrastar"}
+                  className={`inline-flex rounded-sm p-0.5 ${podeArrastar ? "cursor-grab hover:bg-gray-100 hover:text-gray-900 active:cursor-grabbing" : "cursor-not-allowed opacity-40"}`}
+                >
+                  <GripVertical className="size-4" />
+                </span>
+              </td>
+            ) : null}
             {campos.map((c) => (
               <td key={c.nome} className={`px-4 py-3 text-sm text-gray-900 ${ehNumero(c) ? "text-right whitespace-nowrap" : ""} ${c.estreita ? "w-28" : ""}`}>
                 {formatar(c, r[c.nome])}

@@ -1,7 +1,16 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { gruposDoCenario } from "./centrosCenario.js";
-import { calcularInvestimentosEExtra, CONTAS_DEPRECIACAO, contaDeDepreciacao, depreciacaoNosMeses, VENDA_BASE, VENDA_EXTRA, type Investimento } from "./investimentosCenario.js";
+import {
+  calcularInvestimentosEExtra,
+  CONTAS_DA_DEPRECIACAO,
+  CONTAS_DEPRECIACAO,
+  contaDeDepreciacao,
+  depreciacaoNosMeses,
+  VENDA_BASE,
+  VENDA_EXTRA,
+  type Investimento,
+} from "./investimentosCenario.js";
 
 /**
  * A Depreciação do Patrimônio nos grupos de centros de custo dos cenários analíticos (07/12/2026, pedido do Adão: "Inclua o grupo
@@ -23,6 +32,11 @@ import { calcularInvestimentosEExtra, CONTAS_DEPRECIACAO, contaDeDepreciacao, de
  * Patrimônio, só o resto (a Depreciação Base e os investimentos sem centro) se reparte pela participação; no maquinário, o resto
  * fica fora dos grupos, como antes. A parte do investimento acompanha a DRE gravada: a depreciação dele × a DRE gravada da conta na
  * unidade ÷ a depreciação calculada da conta (a base e os investimentos), mês a mês — com os reajustes, quando a DRE os aplica.
+ *
+ * Os investimentos de Despesas da Logística, do Técnico e do Comercial (08/12/2026, pedido do Adão: as contas de Depreciação em DL, DT
+ * e DC): a depreciação deles fica na Depreciação do Patrimônio do Departamento deles (a conta gravada do investimento, que o Recalcular
+ * acerta: contaDoInvestimento), e o grupo do Centro de Custo a recebe nessa conta. Só a da DA se reparte pela participação; nas
+ * outras, o investimento sem Centro de Custo fica fora dos grupos.
  */
 
 type Db = Pick<
@@ -141,7 +155,8 @@ export function repartirDepreciacao(entrada: {
  * no grupo dele e o resto da Depreciação do Patrimônio do Consolidado pela participação do grupo. Só os grupos com alguma parte.
  */
 export async function depreciacaoDosGrupos(db: Db = getPrismaClient(), cenarioId: string) {
-  const contas = CONTAS_DEPRECIACAO.map((c) => c.conta);
+  // Também as dos departamentos de Despesas (08/12/2026): a DL, a DT e a DC.
+  const contas = [...new Set(CONTAS_DA_DEPRECIACAO.map((c) => c.conta))];
   const grupos = await gruposDoCenario(cenarioId, db);
   const [participacoes, gravados, premissas, investimentos] = await Promise.all([
     participacoesNaDepreciacao(db, cenarioId, grupos),

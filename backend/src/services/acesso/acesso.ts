@@ -61,7 +61,7 @@ const FORA_DO_RECORTE_DE_DEPARTAMENTO = new Set([
   "classificacao",
   "lancamentos_manuais",
   "previas",
-  "linhas_mes",
+
   "conferencia",
   "auditoria",
   "contestacoes_validacoes",
@@ -72,7 +72,9 @@ const FORA_DO_RECORTE_DE_DEPARTAMENTO = new Set([
  * Empresariais e, desde 04/11/2026, a dos Resultados do mês.
  */
 // A aba Impostos dos Resultados Empresariais saiu daqui em 02/12/2026 (pedido do Adão): todas as abas da tela valem com ela (abasPelaTela).
-const ABAS_FORA_DO_RECORTE_DE_DEPARTAMENTO = new Set(["totais.rateios", "dre.impostos"]);
+// Desde 07/12/2026 (a Reformulação dos Indicadores), os Rateios e as Linhas (antes, a etapa Linhas, fora do recorte inteira) são abas
+// da tela Resultados.
+const ABAS_FORA_DO_RECORTE_DE_DEPARTAMENTO = new Set(["dre.rateios", "dre.linhas", "dre.impostos"]);
 /** O recorte por setor (Alimentador) é o das listas operacionais: no Fechamento Mensal, só Competências, Importações e Listas. */
 const TELAS_DO_FECHAMENTO = new Set(CATALOGO_DE_TELAS.find((g) => g.recurso === "FECHAMENTO_MENSAL")!.telas.map((t) => t.codigo));
 const DENTRO_DO_RECORTE_DE_SETOR = new Set(["competencias", "importacao", "listas_operacionais"]);

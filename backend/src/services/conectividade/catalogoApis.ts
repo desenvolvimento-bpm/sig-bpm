@@ -6,7 +6,7 @@ import { ABA_DA_VISAO } from "../acesso/telas.js";
 import { CenarioError, cenariosService, MARCACOES } from "../cenarios/cenariosService.js";
 import { indicadoresService } from "../relatorios/indicadoresService.js";
 import { nomesAntigos } from "../relatorios/indicadoresDoSistema.js";
-import { painelService } from "../relatorios/painelService.js";
+import { ABA_DO_TIPO, TIPOS_DE_INDICADOR } from "../relatorios/tiposDeIndicador.js";
 import { RelatorioError, resultadosService } from "../relatorios/resultadosService.js";
 import { custosOperacionaisService } from "../relatorios/custosOperacionais.js";
 import { RegraRealizadoObraError, realizadoObraService, rotuloDaVersao } from "../realizadoObra/realizadoObraService.js";
@@ -54,6 +54,11 @@ export type DefinicaoDaApi = {
 };
 
 const pode = (u: UsuarioAutenticado, p: string) => u.permissions.includes(p);
+/**
+ * Os tipos de indicador que o usuário lê no Painel de Bordo `tela` (relatorio_painel, cenarios_painel…; 07/12/2026, a Reformulação dos
+ * Indicadores): uma aba por tipo; com `aba`, só ela.
+ */
+const tiposQueLe = (u: UsuarioAutenticado, tela: string, aba?: string) => TIPOS_DE_INDICADOR.filter((t) => (!aba || ABA_DO_TIPO[t] === aba) && pode(u, `${tela}.${ABA_DO_TIPO[t]}:ler`));
 function exigir(u: UsuarioAutenticado, p: string) {
   if (!pode(u, p)) throw new ApiError(403, "O seu perfil não lê estes dados no SIG.", "SEM_PERMISSAO");
 }
@@ -117,7 +122,7 @@ const MENSAGENS: Record<string, string> = {
   mes: "mes: o mês, de 1 a 12",
   visao: "visao: 0 (Consolidado), 1 (Matriz), 2 (Filial), 3 (Serviços), 4 (Despesas), 5 (RN), 6 (Extra-Operacional) ou 7 (Leben)",
   comparacao: "comparacao: ORCAMENTO_EMPRESARIAL, RESULTADOS_ANTERIORES, RESULTADOS_VENDIDOS ou PREVISAO",
-  aba: "aba: resultados ou performance",
+  aba: "aba: resultados, performance, eficiencia, operacao ou precificacao",
   grafico: "grafico: sim ou nao",
   cenario: "cenario: o id do cenário (a API cenarios lista os que você lê)",
   item: "item: a sigla ou o nome do card",
@@ -138,7 +143,7 @@ const P = {
   mes: z.preprocess(vazioComoAusente, z.coerce.number().int().min(1).max(12).optional()),
   visao: z.preprocess(vazioComoAusente, z.coerce.number().int().min(0).max(7).default(0)),
   comparacao: z.preprocess(vazioComoAusente, z.enum(["ORCAMENTO_EMPRESARIAL", "RESULTADOS_ANTERIORES", "RESULTADOS_VENDIDOS", "PREVISAO"]).default("ORCAMENTO_EMPRESARIAL")),
-  aba: z.preprocess(vazioComoAusente, z.enum(["resultados", "performance"]).optional()),
+  aba: z.preprocess(vazioComoAusente, z.enum(["resultados", "performance", "eficiencia", "operacao", "precificacao"]).optional()),
   grafico: z.preprocess(vazioComoAusente, z.enum(["sim", "nao"]).default("sim")),
   cenario: z.string().uuid(),
   item: z.preprocess(vazioComoAusente, z.string().trim().min(1).max(200).optional()),
@@ -187,7 +192,12 @@ const PARAMETRO: Record<string, Parametro> = {
   mes: { nome: "mes", descricao: "O mês (1 a 12); sem ele, o último fechado. Só as competências fechadas, como nas telas.", obrigatorio: false, exemplo: "9" },
   visao: { nome: "visao", descricao: "0 Consolidado, 1 Matriz, 2 Filial, 3 Serviços, 4 Despesas, 5 RN, 6 Extra-Operacional ou 7 Leben; sem ela, 0.", obrigatorio: false, exemplo: "0" },
   comparacao: { nome: "comparacao", descricao: "O cenário comparado, pela marcação: ORCAMENTO_EMPRESARIAL (o padrão), RESULTADOS_ANTERIORES, RESULTADOS_VENDIDOS ou PREVISAO.", obrigatorio: false, exemplo: "ORCAMENTO_EMPRESARIAL" },
-  aba: { nome: "aba", descricao: "Só os cards de uma aba do Painel: resultados ou performance; sem ela, as que o seu perfil lê.", obrigatorio: false, exemplo: "resultados" },
+  aba: {
+    nome: "aba",
+    descricao: "Só os indicadores de uma aba do Painel (o tipo): resultados, performance, eficiencia, operacao ou precificacao; sem ela, as que o seu perfil lê.",
+    obrigatorio: false,
+    exemplo: "resultados",
+  },
   item: { nome: "item", descricao: "Só um card: a sigla, o nome (sem diferenciar maiúsculas) ou o id dele no cadastro, que não muda com o nome.", obrigatorio: false, exemplo: "ROL" },
   nivel: { nome: "nivel", descricao: "As linhas, como os níveis da tela: 1 Totais (o padrão), 2 Atribuições ou 3 Contas (todas).", obrigatorio: false, exemplo: "1" },
   grafico: { nome: "grafico", descricao: "No formato visual, o card com o gráfico dos meses e do acumulado (sim, o padrão) ou sem ele (nao).", obrigatorio: false, exemplo: "sim" },
@@ -692,14 +702,16 @@ export const CATALOGO: DefinicaoDaApi[] = [
     nome: "Custos Operacionais dos Resultados Empresariais",
     origem: "Resultados Empresariais",
     descricao:
-      "A aba Custos Operacionais do Painel de Bordo: os custos de produção (Matriz e Filial) e de serviços em R$/dia (÷ 20 dias por mês) e em R$/m³ (pela Produção ou pela Montagem), com a unidade, a média de cada trimestre e a Média Mensal das competências fechadas e, contra a Média Mensal do comparado (a Média Orçada, Prevista, Anterior ou Vendida, pela marcação dele), a Diferença e o Atingimento.",
-    exige: "Resultados Empresariais › Painel de Bordo › Custos Operacionais: Ler",
+      "Os Custos Operacionais (os indicadores de Precificação do Painel de Bordo), em tabela: os custos de produção (Matriz e Filial) e de serviços em R$/dia (÷ 20 dias por mês) e em R$/m³ (pela Produção ou pela Montagem), com a unidade, a média de cada trimestre e a Média Mensal das competências fechadas e, contra a Média Mensal do comparado (a Média Orçada, Prevista, Anterior ou Vendida, pela marcação dele), a Diferença e o Atingimento.",
+    // Desde 07/12/2026 (a Reformulação dos Indicadores), com a aba Precificação do Painel de Bordo (os Custos Operacionais são os
+    // indicadores de Precificação nas telas).
+    exige: "Resultados Empresariais › Painel de Bordo › Precificação: Ler",
     formatos: ["dados", "visual"],
     parametros: [PARAMETRO.ano, PARAMETRO.mes, PARAMETRO.comparacao, PARAMETRO.formato],
-    alcanca: (u) => pode(u, "relatorio_painel.custos_operacionais:ler"),
+    alcanca: (u) => pode(u, "relatorio_painel.precificacao:ler"),
     async executar(q, u, formato) {
       const p = validar(z.object({ ano: P.ano, mes: P.mes, comparacao: P.comparacao }), q);
-      exigir(u, "relatorio_painel.custos_operacionais:ler");
+      exigir(u, "relatorio_painel.precificacao:ler");
       const r = await daTela(() => custosOperacionaisService.realizado(p.ano, p.mes, p.comparacao));
       const meta = { ano: r.ano, mes: r.ate, meses: r.mesesDaMedia, comparado: r.comparado.rotulo, cenarioComparado: r.comparado.nome };
       if (formato === "dados") return custosEmDados(r, meta);
@@ -711,34 +723,39 @@ export const CATALOGO: DefinicaoDaApi[] = [
     codigo: "resultados-painel",
     nome: "Cards do Painel de Bordo",
     origem: "Resultados Empresariais",
-    descricao: "Os cards do Painel de Bordo (as abas Resultados e Performance): o valor do mês e o acumulado, com o comparado, a variação e o sinal (Melhor, Até 5% ou Pior).",
-    exige: "Resultados Empresariais › Painel de Bordo (e a aba de cada card): Ler",
+    // Desde 07/12/2026 (a Reformulação dos Indicadores): os indicadores das abas dos tipos do Painel de Bordo (os cards), como a API
+    // resultados-indicadores, com a escolha da aba.
+    descricao:
+      "Os cards do Painel de Bordo (uma aba por tipo de indicador: Resultados, Performance, Eficiência, Operação e Precificação): o valor de cada mês e o acumulado, com o comparado.",
+    exige: "Resultados Empresariais › Painel de Bordo (e a aba de cada tipo): Ler",
     formatos: ["dados", "visual"],
     parametros: [PARAMETRO.ano, PARAMETRO.mes, PARAMETRO.comparacao, PARAMETRO.aba, PARAMETRO.item, PARAMETRO.grafico, PARAMETRO.formato],
-    alcanca: (u) => pode(u, "relatorio_painel:ler"),
+    alcanca: (u) => tiposQueLe(u, "relatorio_painel").length > 0,
     async executar(q, u, formato) {
       const p = validar(z.object({ ano: P.ano, mes: P.mes, comparacao: P.comparacao, aba: P.aba, item: P.item, grafico: P.grafico }), q);
-      exigir(u, "relatorio_painel:ler");
-      const r = await daTela(() => painelService.painel(p.ano, p.mes, true, p.comparacao));
-      const cards = cardsDoPainel(r as unknown as Painel, (chave) => pode(u, `relatorio_painel.${chave}:ler`), p.aba, p.item);
-      const meta = { ano: r.ano, mes: r.ate, periodo: r.rotuloMes, comparado: r.rotuloComparado };
-      if (formato === "dados") return painelEmDados(cards, r.rotuloComparado, meta);
-      return { formato, visuais: painelEmVisual(cards, r.rotuloMes, r.rotuloComparado, p.grafico === "sim"), meta };
+      const tipos = tiposQueLe(u, "relatorio_painel", p.aba);
+      if (!tipos.length) throw new ApiError(403, "O seu perfil não lê esta aba do Painel de Bordo.", "SEM_PERMISSAO");
+      const r = (await daTela(() => indicadoresService.listar(p.ano, p.mes, true, p.comparacao, [], tipos))) as unknown as Indicadores & { rotuloComparado: string };
+      const periodo = r.meses.find((m) => m.mes === r.ate)?.rotulo ?? "";
+      const meta = { ano: r.ano, mes: r.ate, comparado: r.rotuloComparado };
+      if (formato === "dados") return indicadoresEmDados(r, r.rotuloComparado, p.item, meta);
+      return { formato, visuais: indicadoresEmVisual(r, periodo, r.rotuloComparado, p.item, p.grafico === "sim"), meta };
     },
   },
   {
     codigo: "resultados-indicadores",
     nome: "Indicadores do Painel de Bordo",
     origem: "Resultados Empresariais",
-    descricao: "Os indicadores da aba Indicadores do Painel de Bordo: o valor de cada mês e o acumulado, com o comparado.",
-    exige: "Resultados Empresariais › Painel de Bordo › Indicadores: Ler",
+    descricao: "Os indicadores das abas do Painel de Bordo que o seu perfil lê (uma por tipo): o valor de cada mês e o acumulado, com o comparado.",
+    exige: "Resultados Empresariais › Painel de Bordo (alguma aba de tipo): Ler",
     formatos: ["dados", "visual"],
     parametros: [PARAMETRO.ano, PARAMETRO.mes, PARAMETRO.comparacao, { ...PARAMETRO.item, descricao: "Só um indicador: o nome (sem diferenciar maiúsculas; um nome antigo também vale) ou o id dele no cadastro, que não muda com o nome." }, PARAMETRO.grafico, PARAMETRO.formato],
-    alcanca: (u) => pode(u, "relatorio_painel.indicadores:ler"),
+    alcanca: (u) => tiposQueLe(u, "relatorio_painel").length > 0,
     async executar(q, u, formato) {
       const p = validar(z.object({ ano: P.ano, mes: P.mes, comparacao: P.comparacao, item: P.item, grafico: P.grafico }), q);
-      exigir(u, "relatorio_painel.indicadores:ler");
-      const r = (await daTela(() => indicadoresService.listar(p.ano, p.mes, true, p.comparacao))) as unknown as Indicadores & { rotuloComparado: string };
+      const tipos = tiposQueLe(u, "relatorio_painel");
+      if (!tipos.length) throw new ApiError(403, "O seu perfil não lê nenhuma aba de indicadores do Painel de Bordo.", "SEM_PERMISSAO");
+      const r = (await daTela(() => indicadoresService.listar(p.ano, p.mes, true, p.comparacao, [], tipos))) as unknown as Indicadores & { rotuloComparado: string };
       const periodo = r.meses.find((m) => m.mes === r.ate)?.rotulo ?? "";
       const meta = { ano: r.ano, mes: r.ate, comparado: r.rotuloComparado };
       if (formato === "dados") return indicadoresEmDados(r, r.rotuloComparado, p.item, meta);
@@ -889,15 +906,15 @@ export const CATALOGO: DefinicaoDaApi[] = [
     nome: "Custos Operacionais de um Cenário",
     origem: "Cenários",
     descricao:
-      "A aba Custos Operacionais do Painel de Bordo de um cenário (sintético ou analítico): os custos de produção (Matriz e Filial) e de serviços em R$/dia (÷ 20 dias por mês) e em R$/m³ (pela Demanda do cenário), com a unidade, a média de cada trimestre e a Média Mensal de janeiro até o mês e, contra a Média Mensal do cenário comparado nos mesmos meses (a Média Orçada, Prevista, Anterior, Vendida ou Comparada, pela marcação dele), a Diferença e o Atingimento.",
-    exige: "Cenários Sintéticos ou Analíticos › Painel de Bordo › Custos Operacionais: Ler",
+      "Os Custos Operacionais de um cenário (sintético ou analítico; os indicadores de Precificação do Painel de Bordo dele), em tabela: os custos de produção (Matriz e Filial) e de serviços em R$/dia (÷ 20 dias por mês) e em R$/m³ (pela Demanda do cenário), com a unidade, a média de cada trimestre e a Média Mensal de janeiro até o mês e, contra a Média Mensal do cenário comparado nos mesmos meses (a Média Orçada, Prevista, Anterior, Vendida ou Comparada, pela marcação dele), a Diferença e o Atingimento.",
+    exige: "Cenários Sintéticos ou Analíticos › Painel de Bordo › Precificação: Ler",
     formatos: ["dados", "visual"],
     parametros: [PARAMETRO.cenario, { ...PARAMETRO.mes, descricao: "O mês (1 a 12): as médias de janeiro até ele; sem ele, 12 (o ano todo)." }, PARAMETRO.formato],
-    alcanca: (u) => BASES.some((b) => pode(u, `${b}_painel.custos_operacionais:ler`)),
+    alcanca: (u) => BASES.some((b) => pode(u, `${b}_painel.precificacao:ler`)),
     async executar(q, u, formato) {
       const p = validar(z.object({ cenario: P.cenario, mes: P.mes }), q);
       const c = await cenarioDaApi(p.cenario, u);
-      exigir(u, `${c.base}_painel.custos_operacionais:ler`);
+      exigir(u, `${c.base}_painel.precificacao:ler`);
       const r = await daTela(() => cenariosService.custosOperacionais(p.cenario, usuarioDoCenario(u), p.mes ?? 12));
       const meta = { cenario: c.nome, ano: r.ano, mes: r.ate, comparado: r.comparado?.nome ?? null };
       if (formato === "dados") return custosEmDados(r, meta);
@@ -908,37 +925,40 @@ export const CATALOGO: DefinicaoDaApi[] = [
     codigo: "cenario-painel",
     nome: "Cards do Painel de Bordo de um Cenário",
     origem: "Cenários",
-    descricao: "Os cards do Painel de Bordo de um cenário, no mês escolhido: o valor do mês e o acumulado, com o comparado do cenário.",
-    exige: "Cenários Sintéticos ou Analíticos › Painel de Bordo (e a aba de cada card): Ler",
+    // Desde 07/12/2026 (a Reformulação dos Indicadores): os indicadores das abas dos tipos do Painel de Bordo do cenário, com a escolha
+    // da aba (o mês fica só no meta: os indicadores vêm com os doze meses e o acumulado).
+    descricao: "Os indicadores do Painel de Bordo de um cenário (uma aba por tipo de indicador): os meses e o acumulado, com o comparado do cenário.",
+    exige: "Cenários Sintéticos ou Analíticos › Painel de Bordo (e a aba de cada tipo): Ler",
     formatos: ["dados", "visual"],
-    parametros: [PARAMETRO.cenario, { ...PARAMETRO.mes, descricao: "O mês (1 a 12); sem ele, 12 (o ano todo)." }, PARAMETRO.aba, PARAMETRO.item, PARAMETRO.grafico, PARAMETRO.formato],
-    alcanca: (u) => BASES.some((b) => pode(u, `${b}_painel:ler`)),
+    parametros: [PARAMETRO.cenario, PARAMETRO.aba, PARAMETRO.item, PARAMETRO.grafico, PARAMETRO.formato],
+    alcanca: (u) => BASES.some((b) => tiposQueLe(u, `${b}_painel`).length > 0),
     async executar(q, u, formato) {
-      const p = validar(z.object({ cenario: P.cenario, mes: P.mes, aba: P.aba, item: P.item, grafico: P.grafico }), q);
+      const p = validar(z.object({ cenario: P.cenario, aba: P.aba, item: P.item, grafico: P.grafico }), q);
       const c = await cenarioDaApi(p.cenario, u);
-      exigir(u, `${c.base}_painel:ler`);
-      const r = await daTela(() => cenariosService.painel(p.cenario, p.mes ?? 12, usuarioDoCenario(u)));
+      const tipos = tiposQueLe(u, `${c.base}_painel`, p.aba);
+      if (!tipos.length) throw new ApiError(403, "O seu perfil não lê esta aba do Painel de Bordo do cenário.", "SEM_PERMISSAO");
+      const r = (await daTela(() => cenariosService.indicadores(p.cenario, usuarioDoCenario(u), false, tipos))) as unknown as Indicadores & { comparado: { nome: string } | null };
       const comparado = r.comparado?.nome ?? "Comparado";
-      const cards = cardsDoPainel(r as unknown as Painel, (chave) => pode(u, `${c.base}_painel.${chave}:ler`), p.aba, p.item);
-      const meta = { cenario: c.nome, ano: r.ano, mes: r.ate, periodo: r.rotuloMes, comparado: r.comparado?.nome ?? null };
-      if (formato === "dados") return painelEmDados(cards, comparado, meta);
-      return { formato, visuais: painelEmVisual(cards, `${c.nome} · ${r.rotuloMes}`, comparado, p.grafico === "sim"), meta };
+      const meta = { cenario: c.nome, ano: r.ano, comparado: r.comparado?.nome ?? null };
+      if (formato === "dados") return indicadoresEmDados(r, comparado, p.item, meta);
+      return { formato, visuais: indicadoresEmVisual(r, `${c.nome} · ${r.ano}`, comparado, p.item, p.grafico === "sim"), meta };
     },
   },
   {
     codigo: "cenario-indicadores",
     nome: "Indicadores de um Cenário",
     origem: "Cenários",
-    descricao: "Os indicadores de um cenário (a aba Indicadores do Painel de Bordo dele): os meses e o acumulado, com o comparado do cenário.",
-    exige: "Cenários Sintéticos ou Analíticos › Painel de Bordo › Indicadores: Ler",
+    descricao: "Os indicadores de um cenário (as abas dos tipos do Painel de Bordo dele que o seu perfil lê): os meses e o acumulado, com o comparado do cenário.",
+    exige: "Cenários Sintéticos ou Analíticos › Painel de Bordo (alguma aba de tipo): Ler",
     formatos: ["dados", "visual"],
     parametros: [PARAMETRO.cenario, { ...PARAMETRO.item, descricao: "Só um indicador: o nome (sem diferenciar maiúsculas; um nome antigo também vale) ou o id dele no cadastro, que não muda com o nome." }, PARAMETRO.grafico, PARAMETRO.formato],
-    alcanca: (u) => BASES.some((b) => pode(u, `${b}_painel.metas:ler`)),
+    alcanca: (u) => BASES.some((b) => tiposQueLe(u, `${b}_painel`).length > 0),
     async executar(q, u, formato) {
       const p = validar(z.object({ cenario: P.cenario, item: P.item, grafico: P.grafico }), q);
       const c = await cenarioDaApi(p.cenario, u);
-      exigir(u, `${c.base}_painel.metas:ler`);
-      const r = (await daTela(() => cenariosService.indicadores(p.cenario, usuarioDoCenario(u)))) as unknown as Indicadores & { comparado: { nome: string } | null };
+      const tipos = tiposQueLe(u, `${c.base}_painel`);
+      if (!tipos.length) throw new ApiError(403, "O seu perfil não lê nenhuma aba de indicadores do Painel de Bordo do cenário.", "SEM_PERMISSAO");
+      const r = (await daTela(() => cenariosService.indicadores(p.cenario, usuarioDoCenario(u), false, tipos))) as unknown as Indicadores & { comparado: { nome: string } | null };
       const comparado = r.comparado?.nome ?? "Comparado";
       const meta = { cenario: c.nome, ano: r.ano, comparado: r.comparado?.nome ?? null };
       if (formato === "dados") return indicadoresEmDados(r, comparado, p.item, meta);

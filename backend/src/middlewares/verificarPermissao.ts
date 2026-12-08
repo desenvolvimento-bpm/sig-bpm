@@ -179,8 +179,12 @@ export const AREA_DO_CADASTRO: Record<string, string> = {
   "rateios-sem-tarefa": "cadastro_controladoria.rateios_sem_tarefa",
   // Os Departamentos (11/11/2026).
   departamentos: "cadastro_controladoria.departamentos",
-  "estrutura-indicadores": "cadastro_analitico.estrutura_indicadores",
-  "painel-bordo": "cadastro_analitico.painel_bordo",
+  // Os Indicadores por tipo (07/12/2026, a Reformulação dos Indicadores; antes, Indicadores e Painel de Bordo): a aba de cada tipo.
+  "indicadores-resultados": "cadastro_analitico.resultados",
+  "indicadores-performance": "cadastro_analitico.performance",
+  "indicadores-eficiencia": "cadastro_analitico.eficiencia",
+  "indicadores-operacao": "cadastro_analitico.operacao",
+  "indicadores-precificacao": "cadastro_analitico.precificacao",
   // A tela Cadastros da Gestão de Colaboradores (06/11/2026).
   "colaboradores-funcoes": "colaboradores_cadastros.funcoes",
   "colaboradores-movimentacoes": "colaboradores_cadastros.movimentacoes",

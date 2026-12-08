@@ -387,7 +387,7 @@ export function CenarioResultadosContent() {
         }
         comoUsar={
           <ul>
-            <li>Troque de cenário no nome dele, na barra do topo; ao lado, o Painel de Bordo, com as abas Indicadores e Custos Operacionais.</li>
+            <li>Troque de cenário no nome dele, na barra do topo; ao lado, o Painel de Bordo, com as Variações e uma aba por tipo de indicador.</li>
             {analitico ? <li>No cenário analítico, a DRE é calculada a partir das premissas e não se edita aqui: os valores mudam com as premissas.</li> : null}
             {analitico ? (
               <li>
@@ -398,7 +398,7 @@ export function CenarioResultadosContent() {
             ) : null}
             <li>
               Escolha a visão nas abas: Consolidado ou cada unidade e, depois delas, {analitico ? "Departamentos, Centros de Custo e Linhas" : "Indicadores Manuais"} (as que o seu perfil lê). Os
-              Custos Operacionais ficam no Painel de Bordo (aba Custos Operacionais).
+              Custos Operacionais ficam no Painel de Bordo (aba Precificação).
             </li>
             {analitico ? (
               <li>
@@ -407,9 +407,13 @@ export function CenarioResultadosContent() {
                 Logística, Técnicas, Comerciais e Administrativas) mostra só os grupos de centros (os da aba Centros de Custo), cada um com o total
                 dele no departamento, sem as atribuições e as contas (Mão de Obra Terceirizada, Matérias Primas, Gastos Gerais, Estoque,
                 Depreciação…). O total de cada departamento é o do Consolidado: a soma dos grupos fica menor que ele pelo que não vem dos centros (as
-                Premissas das unidades, a Depreciação Base do maquinário e a dos investimentos de maquinário sem Centro de Custo e, no seu recorte, os
-                grupos que você não vê). A depreciação entra nos grupos como na aba Centros de Custo: a dos investimentos com Centro de Custo no grupo
-                dele, e o resto da Depreciação do Patrimônio, nas Despesas Administrativas, pela participação. O valor de cada grupo segue o
+                Premissas das unidades, a Depreciação Base do maquinário, a dos investimentos de maquinário sem Centro de Custo, a dos investimentos de
+                Despesas da Logística, do Técnico e do Comercial sem Centro de Custo e, no seu recorte, os grupos que você não vê). Com o Recalcular
+                pendente (o destaque Pendente de Recálculo), os grupos já trazem as premissas gravadas depois do último cálculo, e o total do
+                departamento, ainda não: a soma dos grupos pode passar dele até o Recalcular. A depreciação entra nos grupos como na aba Centros de
+                Custo: a dos investimentos com Centro de Custo no grupo dele, na conta do investimento (em Despesas, a Depreciação do Patrimônio do
+                Departamento dele: Logística, Técnicas, Comerciais ou Administrativas), e o resto da Depreciação do Patrimônio das Despesas
+                Administrativas pela participação. O valor de cada grupo segue o
                 rateio do cenário (Configurações / Regras de Rateio: a parte da produção que vai para Serviços, a Montagem dos grupos complementares
                 nos Complementares…), por isso um grupo pode aparecer em mais de um departamento; com a DRE calculada com os reajustes (Aplicar
                 ao Recalcular), com eles. As Despesas Variáveis de Venda, sem centros, e do Lucro Operacional em diante, as linhas são as do Consolidado.
@@ -426,13 +430,14 @@ export function CenarioResultadosContent() {
                 totais batem com o Consolidado), o subtotal de cada atribuição e o total de cada grupo da DRE, com o % sobre
                 as bases do Consolidado do cenário (sem o R$/m³). O ícone ao lado do nome do grupo mostra os centros dele. São os valores antes da parte dos rateios
                 que vai para Serviços (na DRE, nas contas da CSM ou da CSC). A depreciação de cada investimento com Centro de Custo (Premissas, aba
-                Investimentos) entra inteira no grupo dele, na conta de depreciação da unidade do investimento (a Depreciação do Maquinário de Produção na
-                Matriz e na Filial, a do Maquinário de Serviços em Serviços e a Depreciação do Patrimônio em Despesas), como na DRE do cenário (com os
-                reajustes, quando ela os aplica). O resto da Depreciação do Patrimônio (Despesas Administrativas › Depreciação: a Depreciação Base de
-                Despesas e os investimentos de Despesas sem Centro de Custo) entra no grupo pela participação dele na mesma conta do realizado da
-                Referência do cenário (Configurações / Referência; os centros em que o balancete lança a depreciação), sobre o valor da conta na DRE do
-                cenário; assim, a soma dos grupos dá a conta da DRE. A Depreciação Base do maquinário e os investimentos de maquinário sem Centro de
-                Custo ficam fora dos grupos. A lista soma a depreciação no total de cada grupo. A lista traz só os grupos do recorte do seu perfil: todos, os dos seus
+                Investimentos) entra inteira no grupo dele, na conta de depreciação do investimento (a Depreciação do Maquinário de Produção na
+                Matriz e na Filial, a do Maquinário de Serviços em Serviços e, em Despesas, a Depreciação do Patrimônio do Departamento dele: das
+                Despesas de Logística, Técnicas, Comerciais ou Administrativas), como na DRE do cenário (com os reajustes, quando ela os aplica). O
+                resto da Depreciação do Patrimônio das Despesas Administrativas (a Depreciação Base de Despesas e os investimentos sem Centro de Custo
+                nela) entra no grupo pela participação dele na mesma conta do realizado da Referência do cenário (Configurações / Referência; os
+                centros em que o balancete lança a depreciação), sobre o valor da conta na DRE do cenário; assim, a soma dos grupos dá a conta da DRE.
+                A Depreciação Base do maquinário e os investimentos sem Centro de Custo do maquinário e da Logística, do Técnico e do Comercial ficam
+                fora dos grupos. A lista soma a depreciação no total de cada grupo. A lista traz só os grupos do recorte do seu perfil: todos, os dos seus
                 departamentos ou os que têm algum centro de custo seu, qualquer que seja o Acesso às Informações do cenário. Com um cenário comparado
                 analítico, o grupo traz também o comparativo, como nas unidades: o total do grupo com os mesmos centros de custo no comparado (pelo
                 Código RM, mesmo com outro nome; o % sobre o Consolidado dele), a Diferença, o Atingimento e a Eficiência. Um comparado sintético não tem centros de custo: no lugar dele, a
@@ -466,8 +471,8 @@ export function CenarioResultadosContent() {
                 Valor Atual, o reajuste e o Valor Recalculado, com a chave “Replicar aos meses posteriores”; em branco, o mês fica sem valor): os
                 valores digitados ficam em amarelo, e cada gravação vai para o histórico (tela Reajustes). Clique no indicador para ver o gráfico (no
                 Tipo e com os Rótulos do Configurar Gráficos do Painel de Bordo).
-                Com o cenário marcado ou com a versão congelada, os Indicadores Manuais não se editam. O Painel de Bordo, aba Indicadores, mostra
-                todos os indicadores do cenário.
+                Com o cenário marcado ou com a versão congelada, os Indicadores Manuais não se editam. O Painel de Bordo mostra
+                todos os indicadores do cenário, uma aba por tipo.
               </li>
             )}
             {analitico ? (
@@ -546,7 +551,10 @@ export function CenarioResultadosContent() {
               A DRE do cenário mês a mês no exercício, como as abas de Resultados Empresariais{analitico ? " (nos analíticos, também a dos grupos de centros de custo)" : " (sem os centros de custo)"}: o valor e a participação (%)
               de cada mês e o total do exercício, com o valor unitário (R$/m³) no total das unidades (no Consolidado, em Departamentos e nos centros de custo, sem ele). Os valores são os digitados na ferramenta ou os da
               referência do cenário (um arquivo importado, ligado às linhas da Estrutura da DRE pela descrição, ou o resultado realizado); os totais são
-              calculados pela Estrutura da DRE, e o Consolidado soma as unidades.
+              calculados pela Estrutura da DRE, e o Consolidado soma as unidades.{" "}
+              {analitico
+                ? "A tabela traz as contas com valor no cenário e as do cenário comparado (o sintético, com todas as linhas da visão)."
+                : "Cada unidade mostra as linhas que a Estrutura da DRE dá a ela, e o Consolidado, todas as linhas da estrutura, com zero nas que o cenário não tem (como a Depreciação das Despesas de Logística, Técnicas e Comerciais nos cenários de antes dela), como em Resultados Empresariais."}
             </p>
             <p>
               A participação e o valor unitário seguem as bases de Resultados Empresariais: a ROB nas receitas e nos impostos; a Receita Líquida do

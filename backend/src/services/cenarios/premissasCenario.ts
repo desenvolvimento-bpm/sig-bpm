@@ -9,7 +9,7 @@ import { baseDasMedias, ehContaDeEncargos, encargosDasMedias, encargosDoGrupo, m
 import { gruposDasMedias, marcadoresDasMedias, tirarMarcadores, vendaDaBase } from "./maoDeObraDasMedias.js";
 import { VENDA_LOTACAO_APRENDIZ, VENDA_LOTACAO_CLT, VENDA_LOTACAO_ESTAGIARIO, VENDA_LOTACAO_PJ, VENDAS_LOTACAO } from "./lotacaoCenario.js";
 import { linhasDoQuadro, quadroDosGrupos, remuneracoesDoQuadro, type QuadroDoGrupo } from "./quadroDoCenario.js";
-import { calcularInvestimentosEExtra } from "./investimentosCenario.js";
+import { calcularInvestimentosEExtra, contaDoInvestimento } from "./investimentosCenario.js";
 import { recalcular, UNIDADES } from "./edicaoCenario.js";
 import { fatorNaUnidade, fatorNaVenda, GRUPOS_POR_UNIDADE, paresDaReceita, reajustarPorVenda, receitaLiquidaReajustada, resumoVazio } from "./reajustesCenario.js";
 import { fatoresDoCenario, IMPOSTOS_OPERACIONAIS } from "./indicesCenario.js";
@@ -743,6 +743,15 @@ export async function calcularAnalitico(tx: Tx, cenarioId: string) {
     data: { rateiosAssinatura: assinaturaDasRegras(regras), recalculoConfiguracoes: 0, recalculoPremissas: 0, recalculoReajustes: 0, reajustesCalculados: cenario.reajustesAplicados },
   });
   for (const [k, lista] of alocados) juntar(somas, k, lista);
+  // A conta de cada investimento pela regra de hoje (08/12/2026: em Despesas, a Depreciação do Patrimônio do Departamento dele — DL, DT,
+  // DC ou DA), gravada antes do cálculo: a DRE e os Resultados por centro (depreciacaoDosGrupos.ts, pela conta gravada) ficam iguais.
+  for (const i of investimentos) {
+    const conta = contaDoInvestimento(i.unidade, i.departamento);
+    if (conta && conta !== i.conta) {
+      await tx.cenarioInvestimento.update({ where: { id: i.id }, data: { conta } });
+      i.conta = conta;
+    }
+  }
   // A depreciação base, a dos investimentos e o extra-operacional (etapa 4).
   const outros = calcularInvestimentosEExtra(
     gravadas,

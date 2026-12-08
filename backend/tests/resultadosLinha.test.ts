@@ -136,15 +136,15 @@ describe("Resultados por Linha (26/10/2026)", () => {
     assert.equal(numeroDaObra("3171"), "3171");
   });
 
-  it("a etapa Linhas fica fora do recorte; nos Resultados Empresariais, todas as abas valem com a tela (o recorte, nos extratos)", () => {
+  it("a aba Linhas do mês (dre.linhas, 07/12/2026) fica fora do recorte; nos Resultados Empresariais, todas as abas valem com a tela (o recorte, nos extratos)", () => {
     // Só a tela marcada: as abas dela vêm junto (02/12/2026, pedido do Adão), com ou sem recorte.
-    const matriz = ["relatorio_resultados", "linhas_mes"].map((chave) => ({ chave, acao: "EDITAR" as const }));
+    const matriz = ["relatorio_resultados", "dre", "dre.linhas"].map((chave) => ({ chave, acao: "EDITAR" as const }));
     const sem = permissoesDasRotas(matriz, { recorteSetor: false, recorteDepartamento: false });
-    for (const p of ["relatorio_resultados.linhas:ler", "relatorio_resultados.centros:ler", "relatorio_resultados.consolidado:ler", "linhas_mes:ler", "linhas_mes:editar"]) assert.ok(sem.includes(p), p);
+    for (const p of ["relatorio_resultados.linhas:ler", "relatorio_resultados.centros:ler", "relatorio_resultados.consolidado:ler", "dre.linhas:ler", "dre.linhas:editar"]) assert.ok(sem.includes(p), p);
     for (const recorte of [{ recorteDepartamento: true }, { recorteDepartamento: false, recorteCentro: true }]) {
       const com = permissoesDasRotas(matriz, { recorteSetor: false, ...recorte });
       for (const p of ["relatorio_resultados:ler", "relatorio_resultados.linhas:ler", "relatorio_resultados.departamentos:ler", "relatorio_resultados.centros:ler"]) assert.ok(com.includes(p), p);
-      assert.ok(!com.includes("linhas_mes:ler"));
+      assert.ok(!com.includes("dre.linhas:ler"));
     }
   });
 

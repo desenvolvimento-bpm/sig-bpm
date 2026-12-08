@@ -41,9 +41,10 @@ export default function LancamentoInicialPage() {
                 quadro inicial, reabra as competências fechadas no Quadro de Lotação). A importação dos Cargos que apagaria o Lançamento Inicial também é recusada.
               </li>
               <li>
-                Acima da tabela, os quadros de destaque Por Unidade e Por Departamento: em cada card, os colaboradores e o percentual do total (no título,
-                entre parênteses). A unidade é a do colaborador; o departamento, o do cadastro Departamentos (Cadastros Gerais / Controladoria) com o grupo da DRE
-                do centro de custo (Produção, Montagem, Administrativo…). Os quadros seguem os filtros dos rótulos das colunas.
+                Acima da tabela, um card de destaque com os totais numa linha: o Total de colaboradores e os de cada unidade e de cada departamento, com o
+                percentual do total ao lado (parado sobre um número, a dica traz os colaboradores e o percentual). A unidade é a do colaborador;
+                o departamento, o do cadastro Departamentos (Cadastros Gerais / Controladoria) com o grupo da DRE do centro de custo (Produção, Montagem,
+                Administrativo…). O card segue os filtros dos rótulos das colunas.
               </li>
             </ul>
           }

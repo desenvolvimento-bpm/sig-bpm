@@ -127,6 +127,7 @@ export function AppHeader() {
     queryFn: () => paineisDeBordoService.obter(idDoPainel!),
     enabled: !!idDoPainel,
   });
+  // O comparativo aberto (08/12/2026) fica na barra dele, como o cenário: o caminho traz só a tela.
   const caminho = migalhas(pathname, (trecho) => rotulosDaEtapa(etapas, trecho), (idDoPainel ? painel.data?.nome : relatorio.data?.rotuloMes) ?? null);
 
   async function handleLogout() {

@@ -60,6 +60,19 @@ const DEPARTAMENTO_DA_UNIDADE: Record<number, string> = { 1: "Produção", 2: "P
 const departamentoDoInvestimento = (i: InvestimentoDoCenario) =>
   i.unidade !== 4 ? (DEPARTAMENTO_DA_UNIDADE[i.unidade] ?? "—") : i.departamento ? NOME_DO_DEPARTAMENTO_DO_INVESTIMENTO[i.departamento] : "Todos";
 
+/**
+ * A conta de um investimento de Despesas (08/12/2026, pedido do Adão: as contas de Depreciação em DL, DT e DC): a Depreciação do
+ * Patrimônio do Departamento dele — Logística, Técnico e Comercial nas deles; Administrativo, Extra-Operacional e sem Departamento, na
+ * das Despesas Administrativas —, pela sigla do departamento da DRE.
+ */
+const SIGLA_DA_CONTA_DO_DEPARTAMENTO: Partial<Record<DepartamentoDoInvestimento, string>> = { LOGISTICA: "DL", TECNICO: "DT", COMERCIAL: "DC" };
+const siglaDaContaDeDespesas = (departamento: DepartamentoDoInvestimento | "" | null) => (departamento ? SIGLA_DA_CONTA_DO_DEPARTAMENTO[departamento] : undefined) ?? "DA";
+/** O rótulo da conta na lista e no modal: o da unidade e, em Despesas, com a sigla do departamento ("Depreciação do Patrimônio (DC)"). */
+const rotuloDaConta = (contas: Dados["contasDosInvestimentos"], unidade: number, departamento: DepartamentoDoInvestimento | "" | null) => {
+  const rotulo = contas.find((c) => c.unidade === unidade)?.rotulo ?? "";
+  return unidade === 4 && rotulo ? `${rotulo} (${siglaDaContaDeDespesas(departamento)})` : rotulo;
+};
+
 /** Os grupos da DRE dos Centros de Custo de cada departamento de Despesas (07/12/2026); o Extra-Operacional não tem centros. */
 const GRUPOS_DO_DEPARTAMENTO: Record<DepartamentoDoInvestimento, string[]> = { LOGISTICA: ["DL"], TECNICO: ["DT"], COMERCIAL: ["DC"], ADMINISTRATIVO: ["DA"], EXTRA_OPERACIONAL: [] };
 /**
@@ -140,7 +153,7 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
     { chave: "unidade", rotulo: "Unidade", valor: (i) => NOME_DA_UNIDADE[i.unidade] },
     { chave: "departamento", rotulo: "Departamento", valor: (i) => departamentoDoInvestimento(i) },
     { chave: "centro", rotulo: "Centro de Custo", valor: (i) => i.centroCusto ?? "—" },
-    { chave: "conta", rotulo: "Conta", valor: (i) => dados.contasDosInvestimentos.find((c) => c.unidade === i.unidade)?.rotulo ?? "" },
+    { chave: "conta", rotulo: "Conta", valor: (i) => rotuloDaConta(dados.contasDosInvestimentos, i.unidade, i.departamento) },
     { chave: "descricao", rotulo: "Descrição", valor: (i) => i.descricao },
     { chave: "condicao", rotulo: "Condição de Pagamento", valor: (i) => i.condicaoPagamento ?? "—" },
     { chave: "inicio", rotulo: "Início", valor: (i) => MESES[i.inicio - 1] },
@@ -165,7 +178,7 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
       return novo;
     });
   // O título e a descrição no card de destaque e, à direita dele, as funções da lista (12/11/2026, pedido do Adão), com o
-  // Exportar por último, como nas barras das telas.
+  // Exportar por último, como nas barras das telas; o Excluir Selecionados antes do Novo Investimento (07/12/2026, pedido do Adão).
   const destaqueDaLista = (
     <div className="flex flex-wrap items-center gap-3 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-2 text-sm">
       <div className="min-w-0 flex-1">
@@ -175,10 +188,6 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         {pode ? (
           <>
-            <Button type="button" className={botaoPrimario} onClick={() => setAberto("novo")}>
-              <Plus className="size-4" />
-              Novo Investimento
-            </Button>
             <Button
               type="button"
               variant="outline"
@@ -189,6 +198,10 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
             >
               <Trash2 className="size-4" />
               Excluir Selecionados
+            </Button>
+            <Button type="button" className={botaoPrimario} onClick={() => setAberto("novo")}>
+              <Plus className="size-4" />
+              Novo Investimento
             </Button>
           </>
         ) : null}
@@ -291,7 +304,7 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
                       <td className="truncate px-3 py-1.5 whitespace-nowrap" title={i.centroCusto ?? undefined}>
                         {i.centroCusto ?? "—"}
                       </td>
-                      <td className="truncate px-3 py-1.5 whitespace-nowrap">{dados.contasDosInvestimentos.find((c) => c.unidade === i.unidade)?.rotulo}</td>
+                      <td className="truncate px-3 py-1.5 whitespace-nowrap">{rotuloDaConta(dados.contasDosInvestimentos, i.unidade, i.departamento)}</td>
                       <td className="px-3 py-1.5 text-gray-900">{i.descricao}</td>
                       <td className="px-3 py-1.5 text-gray-600">{i.condicaoPagamento ?? "—"}</td>
                       <td className="px-3 py-1.5 text-right whitespace-nowrap">{MESES[i.inicio - 1]}</td>
@@ -380,9 +393,11 @@ function InvestimentoDialog({ id, dados, investimento, onFechar }: { id: string;
       queryClient.invalidateQueries({ queryKey: ["cenarios"] });
       queryClient.invalidateQueries({ queryKey: ["relatorios"] });
       // A alteração que não muda a depreciação (o Centro de Custo, o nome, a descrição…) não pede o Recalcular (07/12/2026), como no serviço.
+      // O Departamento que muda a conta de Despesas (08/12/2026) pede.
       const mesmaDepreciacao =
         !!investimento &&
         investimento.unidade === unidade &&
+        (unidade !== 4 || investimento.conta.startsWith(`${siglaDaContaDeDespesas(departamento)}.`)) &&
         investimento.inicio === inicio &&
         investimento.vidaUtil === n.vida &&
         investimento.valorTotal.toFixed(2) === (n.total as number).toFixed(2) &&
@@ -417,7 +432,10 @@ function InvestimentoDialog({ id, dados, investimento, onFechar }: { id: string;
       <DialogContent avisoAoSair className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{investimento ? "Editar Investimento" : "Novo Investimento"}</DialogTitle>
-          <DialogDescription>A depreciação do investimento entra na conta da unidade, mês a mês, a partir do Início e pela Vida Útil, somada à depreciação base.</DialogDescription>
+          <DialogDescription>
+            A depreciação do investimento entra na conta da unidade (em Despesas, na do Departamento), mês a mês, a partir do Início e pela Vida Útil, somada à
+            depreciação base.
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           {/* O Nome de Referência (15/10/2026): único no cenário; a planilha das premissas reconhece o investimento por ele. */}
@@ -434,15 +452,10 @@ function InvestimentoDialog({ id, dados, investimento, onFechar }: { id: string;
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="inv-conta">Conta</Label>
-            {/* A conta é a de depreciação da unidade: a do maquinário de produção, de serviços ou do patrimônio. */}
+            {/* A conta é a de depreciação da unidade: a do maquinário de produção, de serviços ou do patrimônio; em Despesas, a do
+                Departamento (08/12/2026). */}
             <select id="inv-conta" value={unidade} disabled className={`${classeSelect} bg-gray-50 text-gray-700`}>
-              {dados.contasDosInvestimentos
-                .filter((c) => c.unidade === unidade)
-                .map((c) => (
-                  <option key={c.unidade} value={c.unidade}>
-                    {c.rotulo}
-                  </option>
-                ))}
+              <option value={unidade}>{rotuloDaConta(dados.contasDosInvestimentos, unidade, departamento)}</option>
             </select>
           </div>
           {/* O Departamento em todas as unidades, em meio modal e, logo depois, o Centro de Custo (07/12/2026, pedido do Adão): na Matriz,

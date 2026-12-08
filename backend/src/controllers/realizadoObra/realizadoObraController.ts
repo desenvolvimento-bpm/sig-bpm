@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { semRecorte } from "../../services/acesso/acesso.js";
 import { RegraRealizadoObraError, realizadoObraService as s } from "../../services/realizadoObra/realizadoObraService.js";
+import { ehTipoDeIndicador, TIPOS_DE_INDICADOR } from "../../services/relatorios/tiposDeIndicador.js";
 
 async function responder(response: Response, fn: () => Promise<unknown>) {
   try {
@@ -30,6 +31,13 @@ export const realizadoObraController = {
   /** GET /resultados: a DRE da venda, por aba, contra o vendido; sem recorte (27/11/2026): quem lê a tela a vê inteira. */
   resultados(request: Request, response: Response) {
     return responder(response, () => s.resultados(request.user!.sub, semRecorte(request.user!.acesso)));
+  },
+
+  /** GET /painel?tipo=: os indicadores da venda (07/12/2026, o Painel de Bordo; as abas valem com a tela); sem ?tipo, todos. */
+  painel(request: Request, response: Response) {
+    const tipo = request.query.tipo;
+    if (tipo !== undefined && !ehTipoDeIndicador(tipo)) return response.status(400).json({ error: "Tipo de indicador inválido." });
+    return responder(response, () => s.painel(request.user!.sub, tipo ? [tipo] : [...TIPOS_DE_INDICADOR], semRecorte(request.user!.acesso)));
   },
 
   /** GET /memoria?mes=AAAAMM&aba=&codigo=: a memória de cálculo de um subtotal agrupado (a Mão de Obra e os Gastos Gerais). */

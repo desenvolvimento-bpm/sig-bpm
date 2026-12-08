@@ -5,6 +5,7 @@ import { fundosDaDRE, semPrimeiroTotalDaRol } from "./linhasDaDRE.js";
 import { LINHAS_COM_UNITARIO } from "../../lib/linhas.js";
 import { ACESSO_TOTAL, type Acesso } from "../acesso/acesso.js";
 import { indicadoresService } from "./indicadoresService.js";
+import { ROTULO_DO_TIPO, TIPOS_DE_INDICADOR, type TipoDeIndicador } from "./tiposDeIndicador.js";
 import { RelatorioError, resultadosService } from "./resultadosService.js";
 import { nomeDoGrupoSemCentro, type GrupoSemCentro } from "../dre/semCentroService.js";
 import { resultadosLinhaService } from "../resultadosLinha/resultadosLinhaService.js";
@@ -63,6 +64,11 @@ export type Bloco = {
   departamento?: string;
   detalhe?: AlvoDosDetalhes | null;
   comparado?: { rotulo: string } | null;
+  /**
+   * Mais de uma comparação (08/12/2026, os Comparativos de Resultados): o rótulo das colunas de cada uma e a chave dela no campo `prova`
+   * das linhas — depois do total, o acumulado de cada uma (o valor, o % e o R$/m³), lado a lado, sem as variações, como na tela.
+   */
+  comparados?: Array<{ chave: string; rotulo: string }>;
   /** Sem as colunas R$/m³ (02/12/2026, pedido do Adão, como na tela): o Consolidado, a aba Departamentos e as linhas fora de LINHAS_COM_UNITARIO. */
   semUnitario?: boolean;
   /**
@@ -84,6 +90,9 @@ type CelulaDoTotal = { valor: number | null; pct: number | null; unitario: numbe
 type LinhaDoBloco = Resultados["linhas"][number];
 /** O total do cenário comparado na linha (o campo do orçado, só o total). */
 const doComparado = (l: LinhaDoBloco): CelulaDoTotal | null => (l as { orcado?: { total?: CelulaDoTotal } | null }).orcado?.total ?? null;
+/** O total de uma das comparações na linha (08/12/2026, os Comparativos de Resultados: o campo `prova`, pela chave). */
+const daComparacao = (l: LinhaDoBloco, chave: string): CelulaDoTotal | null =>
+  (l as { prova?: Record<string, { total?: CelulaDoTotal } | undefined> }).prova?.[chave]?.total ?? null;
 /**
  * As variações do cenário contra o comparado (23/11/2026), como na tela: a Diferença (o cenário menos o comparado), o Atingimento (o
  * cenário sobre o comparado; comparado zero, sem ele) e a Eficiência (o % do cenário menos o do comparado, em pontos percentuais; só
@@ -239,6 +248,8 @@ function abaResultados(b: Bloco, id: Identificacao): AbaEscrita {
     ...(u ? [cab("R$/m³")] : []),
     // O cenário comparado (23/11/2026): o total dele e as variações, depois do total, como na tela.
     ...(b.comparado ? [cab(b.comparado.rotulo), cab("%"), ...(u ? [cab("R$/m³")] : []), cab("DIFERENÇA"), cab("ATINGIMENTO"), cab("EFICIÊNCIA")] : []),
+    // As comparações lado a lado (08/12/2026, os Comparativos de Resultados): o acumulado de cada uma.
+    ...(b.comparados ?? []).flatMap((c) => [cab(c.rotulo), cab("%"), ...(u ? [cab("R$/m³")] : [])]),
   ]);
   const cabecalho = linhas.length;
   // Sem o primeiro total da ROL e com os fundos das telas (22/10/2026; 02/12/2026: as atribuições, os totais e os resultados).
@@ -269,6 +280,10 @@ function abaResultados(b: Bloco, id: Identificacao): AbaEscrita {
             texto(v.eficiencia === undefined || v.eficiencia === null ? null : pontos(v.eficiencia)),
           ]
         : []),
+      ...(b.comparados ?? []).flatMap((c) => {
+        const x = daComparacao(l, c.chave);
+        return [num(x?.valor ?? null), per(x?.pct ?? null), ...(u ? [num(l.volume ? null : (x?.unitario ?? null))] : [])];
+      }),
     ]);
   }
   return {
@@ -280,6 +295,7 @@ function abaResultados(b: Bloco, id: Identificacao): AbaEscrita {
       8,
       ...(u ? [10] : []),
       ...(b.comparado ? [18, 8, ...(u ? [10] : []), 15, 13, 12] : []),
+      ...(b.comparados ?? []).flatMap(() => [18, 8, ...(u ? [10] : [])]),
     ],
     linhas,
     linhaCabecalho: cabecalho,
@@ -297,7 +313,33 @@ function soOMes(dados: Indicadores): Indicadores {
   return { ...dados, meses: dados.meses.slice(-1), indicadores: dados.indicadores.map((i) => ({ ...i, meses: i.meses.slice(-1) })) };
 }
 
-function abaIndicadores(dados: Indicadores, id: Identificacao, acumulado = true): AbaEscrita {
+/** Um indicador num arquivo: os meses, o acumulado e, num comparativo (08/12/2026), o mês e o acumulado de cada comparação. */
+type IndicadorDoArquivo = {
+  grupo: string;
+  nome: string;
+  numero: string;
+  sentido: string;
+  unidade: string;
+  metodologia: string;
+  meses: Array<number | null>;
+  total: number | null;
+  comparados?: Array<{ mes: number | null; acumulado: number | null }>;
+};
+/**
+ * Os dados de um arquivo de indicadores: os de Resultados Empresariais ou os de um comparativo (08/12/2026, o Painel de Bordo dos
+ * Comparativos de Resultados), que traz os rótulos da referência e das comparações (as colunas delas, depois do Acumulado).
+ */
+export type DadosDosIndicadores = {
+  ano: number;
+  meses: Array<{ rotulo: string }>;
+  indicadores: IndicadorDoArquivo[];
+  /** `rotulo` e `ano`: o nome curto e o exercício de cada um, nas colunas das páginas das comparações do PDF. */
+  referencia?: { rotulo?: string; ano?: number | null; rotuloDoMes: string; rotuloDoAcumulado: string };
+  comparados?: Array<{ rotulo?: string; ano?: number | null; rotuloDoMes: string; rotuloDoAcumulado: string }>;
+};
+
+function abaIndicadores(dados: DadosDosIndicadores, id: Identificacao, acumulado = true): AbaEscrita {
+  const cs = dados.comparados ?? [];
   const linhas: Celula[][] = [
     [{ valor: "Indicadores", estilo: ESTILO.titulo }],
     [{ valor: id.periodo, estilo: ESTILO.informacao }],
@@ -306,12 +348,22 @@ function abaIndicadores(dados: Indicadores, id: Identificacao, acumulado = true)
     [],
   ];
   const cab = (t: string, direita = false) => ({ valor: t, estilo: direita ? ESTILO.cabecalhoDireita : ESTILO.cabecalho });
-  linhas.push([cab("Indicador"), cab("Nº"), cab("Sentido"), cab("Und."), cab("Metodologia"), ...dados.meses.map((m) => cab(m.rotulo, true)), ...(acumulado ? [cab("Acumulado", true)] : [])]);
+  linhas.push([
+    cab("Indicador"),
+    cab("Nº"),
+    cab("Sentido"),
+    cab("Und."),
+    cab("Metodologia"),
+    ...dados.meses.map((m) => cab(m.rotulo, true)),
+    ...(acumulado ? [cab("Acumulado", true)] : []),
+    // As comparações de um comparativo (08/12/2026): o mês e o acumulado de cada uma.
+    ...cs.flatMap((c) => [cab(c.rotuloDoMes, true), cab(c.rotuloDoAcumulado, true)]),
+  ]);
   const cabecalho = linhas.length;
   let grupo = "";
   // A faixa do grupo (07/12/2026, pedido do Adão, como nas telas): o amarelo das linhas de resultado da DRE, na linha inteira.
   const FAIXA_DO_GRUPO = naCorDaDRE("destaque", "resultado");
-  const colunasDaAba = 5 + dados.meses.length + (acumulado ? 1 : 0);
+  const colunasDaAba = 5 + dados.meses.length + (acumulado ? 1 : 0) + 2 * cs.length;
   for (const i of dados.indicadores) {
     if (i.grupo !== grupo) {
       grupo = i.grupo;
@@ -329,11 +381,12 @@ function abaIndicadores(dados: Indicadores, id: Identificacao, acumulado = true)
       { valor: i.metodologia, estilo: ESTILO.informacao },
       ...i.meses.map(valor),
       ...(acumulado ? [valor(i.total)] : []),
+      ...cs.flatMap((_, k) => [valor(i.comparados?.[k]?.mes ?? null), valor(i.comparados?.[k]?.acumulado ?? null)]),
     ]);
   }
   return {
     nome: "Indicadores",
-    larguras: [46, 7, 8, 12, 40, ...dados.meses.map(() => 14), ...(acumulado ? [16] : [])],
+    larguras: [46, 7, 8, 12, 40, ...dados.meses.map(() => 14), ...(acumulado ? [16] : []), ...cs.flatMap(() => [18, 18])],
     linhas,
     linhaCabecalho: cabecalho,
     rodape: `Indicadores ${dados.ano}`,
@@ -446,7 +499,8 @@ function paginasDoComparado(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
   const cabecalho = () => {
     doc.retangulo(M, y - 4, DIREITA - M, 13, FUNDO);
     doc.texto(M + 3, y, "Linha", { fonte: "negrito", tamanho: CORPO });
-    colunas.forEach((c, i) => doc.texto(x(i), y, c, { fonte: "negrito", tamanho: CORPO, alinhar: "direita" }));
+    // O rótulo cortado na largura da coluna (08/12/2026: os nomes dos cenários dos Comparativos de Resultados são longos).
+    colunas.forEach((c, i) => doc.texto(x(i), y, caber(c, "negrito", CORPO, parte * pesos[i] - 4), { fonte: "negrito", tamanho: CORPO, alinhar: "direita" }));
     doc.linha(M, y - 4, DIREITA, y - 4, TRACO);
     y -= 15;
   };
@@ -487,6 +541,51 @@ function paginasDoComparado(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
   }
 }
 
+/**
+ * As comparações lado a lado no PDF (08/12/2026, os Comparativos de Resultados): depois das páginas da DRE, as do comparativo — o total
+ * da referência e o acumulado de cada comparação, cada um com o %, sem as variações (como na tela); sem o R$/m³, que não cabe no A4.
+ */
+function paginasDosComparados(doc: DocumentoPDF, b: Bloco, id: Identificacao) {
+  const { dados } = b;
+  const comparados = b.comparados ?? [];
+  const larguraDescricao = 200;
+  const colunas = [`TOTAL/${String(dados.ano).slice(2)}`, "%", ...comparados.flatMap((c) => [c.rotulo, "%"])];
+  // O valor com o dobro da largura do %.
+  const pesos = colunas.map((_, i) => (i % 2 === 0 ? 2 : 1));
+  const parte = (DIREITA - M - larguraDescricao) / pesos.reduce((s, p) => s + p, 0);
+  const x = (i: number) => M + larguraDescricao + parte * pesos.slice(0, i + 1).reduce((s, p) => s + p, 0) - 3;
+  const ALTURA = 13;
+  let y = 0;
+  const cabecalho = () => {
+    doc.retangulo(M, y - 4, DIREITA - M, 13, FUNDO);
+    doc.texto(M + 3, y, "Linha", { fonte: "negrito", tamanho: CORPO });
+    colunas.forEach((c, i) => doc.texto(x(i), y, caber(c, "negrito", CORPO, parte * pesos[i] - 4), { fonte: "negrito", tamanho: CORPO, alinhar: "direita" }));
+    doc.linha(M, y - 4, DIREITA, y - 4, TRACO);
+    y -= 15;
+  };
+  const titulo = `Resultados · ${b.titulo} · Comparativo`;
+  y = topo(doc, titulo, id, true);
+  cabecalho();
+  const fundoDaDRE = fundosDaDRE(dados.linhas);
+  for (const l of semPrimeiroTotalDaRol(dados.linhas.filter((z) => z.tipo !== "SECAO"))) {
+    if (y < 40) {
+      y = topo(doc, titulo, id, false);
+      cabecalho();
+    }
+    const fundo = fundoDaDRE(l);
+    const d = fundo !== "item";
+    const fonte: Fonte = d ? "negrito" : "normal";
+    if (fundo !== "item") doc.retangulo(M, y - 7.5, DIREITA - M, ALTURA - 1, FUNDO_DA_LINHA[fundo]);
+    const xt = d ? M + 3 : M + 11;
+    doc.texto(xt, y - 2, caber(l.descricao, fonte, CORPO, larguraDescricao - (xt - M) - 4), { fonte, tamanho: CORPO });
+    const valor = (v: number | null | undefined) => (v === null || v === undefined ? "—" : l.volume ? n2.format(v) : n0.format(v));
+    const parDe = (c: CelulaDoTotal | null) => [valor(c?.valor), l.volume || !c || c.pct === null ? "" : pct(c.pct)];
+    const celulas = [...parDe(l.total), ...comparados.flatMap((c) => parDe(daComparacao(l, c.chave)))];
+    celulas.forEach((t, i) => (t ? doc.texto(x(i), y - 2, t, { fonte: i % 2 === 0 ? fonte : "normal", tamanho: CORPO, alinhar: "direita" }) : undefined));
+    y -= ALTURA;
+  }
+}
+
 function valorIndicador(unidade: string, v: number | null) {
   if (v === null) return "—";
   if (unidade === "%") return pct(v);
@@ -501,32 +600,77 @@ function valorIndicador(unidade: string, v: number | null) {
 /** As setas não existem na fonte padrão do PDF (WinAnsi): o sentido vai por extenso. */
 const SENTIDO_PDF: Record<string, string> = { "↑": "maior", "↓": "menor", "=": "=", "-": "-" };
 
-function paginasIndicadores(doc: DocumentoPDF, dados: Indicadores, id: Identificacao, acumulado = true) {
+/**
+ * Uma coluna de valores das páginas dos indicadores: o rótulo, o valor de cada indicador e se vai em negrito (o Acumulado); `grupo`, o
+ * período em cima dos rótulos (as páginas das comparações: "Atual · SET/26" e "Acumulado · JAN a SET/26").
+ */
+type ColunaDosIndicadores = { rotulo: string; valor: (i: IndicadorDoArquivo) => number | null; negrito?: boolean; grupo?: string };
+
+function paginasIndicadores(doc: DocumentoPDF, dados: DadosDosIndicadores, id: Identificacao, acumulado = true) {
+  const colunas: ColunaDosIndicadores[] = [
+    ...dados.meses.map((m, k): ColunaDosIndicadores => ({ rotulo: m.rotulo, valor: (i) => i.meses[k] ?? null })),
+    ...(acumulado ? [{ rotulo: "Acumulado", valor: (i: IndicadorDoArquivo) => i.total, negrito: true }] : []),
+  ];
+  paginasDasColunas(doc, dados, id, "Indicadores", colunas);
+}
+
+/**
+ * As páginas das comparações de um comparativo (08/12/2026, o Painel de Bordo dos Comparativos de Resultados), depois das dos meses: o
+ * Atual (o mês) da referência e de cada comparação, e o Acumulado da referência e de cada comparação, lado a lado.
+ */
+function paginasDasComparacoesDosIndicadores(doc: DocumentoPDF, dados: DadosDosIndicadores, id: Identificacao) {
+  const cs = dados.comparados ?? [];
+  const ref = dados.referencia;
+  if (!cs.length || !ref) return;
+  // O período em cima e, embaixo, o nome curto de cada um (com o exercício, quando é outro: o mesmo mês no exercício da comparação).
+  const ultimo = dados.meses[dados.meses.length - 1]?.rotulo ?? "";
+  const atual = `Atual · ${ultimo}`;
+  const acumulado = `Acumulado · ${dados.meses.length > 1 ? `${dados.meses[0].rotulo.slice(0, 3)} a ${ultimo}` : ultimo}`;
+  const nome = (f: { rotulo?: string; ano?: number | null; rotuloDoMes: string }) => (f.rotulo ? `${f.rotulo}${f.ano && f.ano !== dados.ano ? ` (${f.ano})` : ""}` : f.rotuloDoMes);
+  const colunas: ColunaDosIndicadores[] = [
+    { rotulo: nome(ref), grupo: atual, valor: (i) => i.meses[i.meses.length - 1] ?? null },
+    ...cs.map((c, k): ColunaDosIndicadores => ({ rotulo: nome(c), grupo: atual, valor: (i) => i.comparados?.[k]?.mes ?? null })),
+    { rotulo: nome(ref), grupo: acumulado, valor: (i) => i.total, negrito: true },
+    ...cs.map((c, k): ColunaDosIndicadores => ({ rotulo: nome(c), grupo: acumulado, valor: (i) => i.comparados?.[k]?.acumulado ?? null, negrito: true })),
+  ];
+  paginasDasColunas(doc, dados, id, "Indicadores · Comparações", colunas);
+}
+
+function paginasDasColunas(doc: DocumentoPDF, dados: DadosDosIndicadores, id: Identificacao, titulo: string, colunas: ColunaDosIndicadores[]) {
   const larguraNome = 230;
   const fixas = [
     { rotulo: "Sent.", w: 26 },
     { rotulo: "Und.", w: 52 },
   ];
-  const colunas = [...dados.meses.map((m) => m.rotulo), ...(acumulado ? ["Acumulado"] : [])];
   const inicio = M + larguraNome + fixas.reduce((s, f) => s + f.w, 0);
   const w = (DIREITA - inicio) / colunas.length;
   const x = (i: number) => inicio + w * (i + 1) - 3;
   let y = 0;
   const cabecalho = () => {
+    // Os períodos (as páginas das comparações), numa linha em cima: cada um à direita da última coluna dele.
+    if (colunas.some((c) => c.grupo)) {
+      doc.retangulo(M, y - 4, DIREITA - M, 13, FUNDO);
+      colunas.forEach((c, i) => {
+        if (!c.grupo || colunas[i + 1]?.grupo === c.grupo) return;
+        const primeira = colunas.findIndex((x) => x.grupo === c.grupo);
+        doc.texto(x(i), y, caber(c.grupo, "negrito", CORPO, w * (i - primeira + 1) - 4), { fonte: "negrito", tamanho: CORPO, alinhar: "direita" });
+      });
+      y -= 11;
+    }
     doc.retangulo(M, y - 4, DIREITA - M, 13, FUNDO);
     doc.texto(M + 3, y, "Indicador", { fonte: "negrito", tamanho: CORPO });
     doc.texto(M + larguraNome, y, "Sent.", { fonte: "negrito", tamanho: CORPO });
     doc.texto(M + larguraNome + fixas[0].w, y, "Und.", { fonte: "negrito", tamanho: CORPO });
-    colunas.forEach((c, i) => doc.texto(x(i), y, c, { fonte: "negrito", tamanho: CORPO, alinhar: "direita" }));
+    colunas.forEach((c, i) => doc.texto(x(i), y, caber(c.rotulo, "negrito", CORPO, w - 4), { fonte: "negrito", tamanho: CORPO, alinhar: "direita" }));
     doc.linha(M, y - 4, DIREITA, y - 4, TRACO);
     y -= 15;
   };
-  y = topo(doc, "Indicadores", id, true);
+  y = topo(doc, titulo, id, true);
   cabecalho();
   let grupo = "";
   for (const i of dados.indicadores) {
     if (y < 48) {
-      y = topo(doc, "Indicadores", id, false);
+      y = topo(doc, titulo, id, false);
       cabecalho();
     }
     if (i.grupo !== grupo) {
@@ -543,8 +687,7 @@ function paginasIndicadores(doc: DocumentoPDF, dados: Indicadores, id: Identific
     doc.texto(xt, y - 7, caber(i.metodologia, "normal", 5.5, larguraNome - (xt - M) - 4), { tamanho: 5.5, cor: CLARO });
     doc.texto(M + larguraNome, y, SENTIDO_PDF[i.sentido] ?? i.sentido, { tamanho: CORPO, cor: CINZA });
     doc.texto(M + larguraNome + fixas[0].w, y, i.unidade, { tamanho: CORPO, cor: CINZA });
-    i.meses.forEach((v, k) => doc.texto(x(k), y, valorIndicador(i.unidade, v), { fonte, tamanho: CORPO, alinhar: "direita" }));
-    if (acumulado) doc.texto(x(i.meses.length), y, valorIndicador(i.unidade, i.total), { fonte: "negrito", tamanho: CORPO, alinhar: "direita" });
+    colunas.forEach((c, k) => doc.texto(x(k), y, valorIndicador(i.unidade, c.valor(i)), { fonte: c.negrito ? "negrito" : fonte, tamanho: CORPO, alinhar: "direita" }));
     y -= 16;
   }
 }
@@ -560,6 +703,21 @@ const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 const limpar = (nome: string) => nome.replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ");
 
 /**
+ * O arquivo dos indicadores de um comparativo (08/12/2026, o Painel de Bordo dos Comparativos de Resultados), como o dos indicadores de
+ * Resultados Empresariais: no Excel, os meses e o Acumulado da referência e, depois, o mês e o acumulado de cada comparação; no PDF, as
+ * páginas dos meses e, depois, as das comparações (o Atual e o Acumulado da referência e de cada uma, lado a lado).
+ */
+export function arquivoDeIndicadores(dados: DadosDosIndicadores, id: Identificacao, formato: Formato, titulo: string, nomeArquivo: string) {
+  const nome = limpar(nomeArquivo);
+  if (formato === "xlsx") return { nomeArquivo: nome, tipo: XLSX, conteudo: gerarXlsx([abaIndicadores(dados, id, true)], titulo), visoes: ["Indicadores"] };
+  const doc = new DocumentoPDF(A4_PAISAGEM);
+  paginasIndicadores(doc, dados, id, true);
+  paginasDasComparacoesDosIndicadores(doc, dados, id);
+  rodapes(doc, id);
+  return { nomeArquivo: nome, tipo: "application/pdf", conteudo: doc.gerar(titulo), visoes: ["Indicadores"] };
+}
+
+/**
  * O arquivo (Excel ou PDF) com os blocos: uma aba ou um conjunto de páginas por bloco. Também para os cenários. No Excel,
  * `extras` vão no fim (27/10/2026: a aba Detalhes).
  */
@@ -572,6 +730,8 @@ export function arquivoDeResultados(blocosRecebidos: Bloco[], id: Identificacao,
     paginasResultados(doc, b, id);
     // O comparativo (23/11/2026): com o cenário comparado, as páginas dele logo depois das da DRE do bloco.
     if (b.comparado) paginasDoComparado(doc, b, id);
+    // Mais de uma comparação (08/12/2026, os Comparativos de Resultados): as páginas delas, lado a lado.
+    if (b.comparados?.length) paginasDosComparados(doc, b, id);
   }
   rodapes(doc, id);
   return { nomeArquivo, tipo: "application/pdf", conteudo: doc.gerar(titulo), visoes: bs.map((b) => b.nome) };
@@ -641,8 +801,16 @@ export const exportacaoRelatoriosService = {
    * `apenasMes`: só o mês `ate` (a etapa Indicadores do Fechamento Mensal), sem os anteriores nem o acumulado.
    * `somenteFechadas`: só as competências fechadas (Resultados Empresariais).
    */
-  async indicadores(ano: number, ate: number | undefined, formato: Formato, usuarioNome: string, apenasMes = false, somenteFechadas = false) {
-    const todos = await indicadoresService.listar(ano, ate, somenteFechadas);
+  async indicadores(ano: number, ate: number | undefined, formato: Formato, usuarioNome: string, apenasMes = false, somenteFechadas = false, tipos?: TipoDeIndicador[]) {
+    const lidos = await indicadoresService.listar(ano, ate, somenteFechadas, undefined, undefined, tipos);
+    // Na ordem das abas e dos departamentos (07/12/2026, a Reformulação dos Indicadores), com a faixa "Tipo › Departamento".
+    const posicaoDoTipo = (t: string | null) => TIPOS_DE_INDICADOR.indexOf(t as TipoDeIndicador);
+    const todos = {
+      ...lidos,
+      indicadores: [...lidos.indicadores]
+        .sort((a, b) => posicaoDoTipo(a.tipo) - posicaoDoTipo(b.tipo) || a.ordemDoDepartamento - b.ordemDoDepartamento || a.ordem - b.ordem)
+        .map((i) => ({ ...i, grupo: `${ROTULO_DO_TIPO[i.tipo as TipoDeIndicador] ?? i.tipo} › ${i.departamento}` })),
+    };
     const dados = apenasMes ? soOMes(todos) : todos;
     const id = await identificar(ano, dados.ate, usuarioNome);
     const mm = String(dados.ate).padStart(2, "0");

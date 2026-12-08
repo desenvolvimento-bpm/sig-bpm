@@ -13,6 +13,7 @@ import { EtapasDoMes } from "@/components/layout/EtapasDoMes";
 import { FaixaDaPublicacao } from "@/components/layout/FaixaDaPublicacao";
 import { IntroducaoDoLayout } from "@/components/layout/IntroducaoAoSig";
 import { BarraDoCenario, lerRotaDoCenario } from "@/app/cenarios/components/BarraDoCenario";
+import { BarraDoComparativo, lerRotaDoComparativo } from "@/app/analises-gerenciais/comparativos-resultados/components/BarraDoComparativo";
 import { SituacaoDaCompetenciaDoQuadro, competenciaDoQuadroNaRota } from "@/app/gestao-de-colaboradores/quadro-de-lotacao/components/SituacaoDaCompetenciaDoQuadro";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useAuth } from "@/context/AuthContext";
@@ -60,6 +61,8 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
   const doGrupo = grupoDaTela(pathname);
   // Nas telas de um cenário sintético, a barra do cenário (Resultados e Indicadores).
   const doCenario = lerRotaDoCenario(pathname);
+  // Nas telas de um comparativo (08/12/2026: Resultados e Painel de Bordo), a barra do comparativo, como a do cenário.
+  const doComparativo = lerRotaDoComparativo(pathname);
   // Nas telas com abas (17/10/2026: os Cadastros Gerais), o nome da tela e as abas que o perfil alcança.
   // Nas etapas do mês com abas (27/10/2026: Totais e Prévias), o nome da etapa e as abas dela.
   const abas = abasDaTela(pathname, hasPermission) ?? abasDoMes(pathname, hasPermission);
@@ -102,6 +105,7 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
             />
           ) : null}
           {doCenario && user && !bloqueada ? <BarraDoCenario id={doCenario.id} tela={doCenario.tela} /> : null}
+          {doComparativo && user && !bloqueada ? <BarraDoComparativo id={doComparativo.id} tela={doComparativo.tela} /> : null}
           {isLoading && exigida ? (
             <div className="h-40 animate-pulse rounded-sm bg-gray-100" />
           ) : bloqueada ? (

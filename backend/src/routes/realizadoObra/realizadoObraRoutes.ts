@@ -17,6 +17,12 @@ realizadoObraRoutes.get("/vendas", autenticacao, resultados, asyncHandler(c.vend
 realizadoObraRoutes.put("/venda", autenticacao, resultados, asyncHandler(c.escolher));
 realizadoObraRoutes.get("/resultados", autenticacao, resultados, asyncHandler(c.resultados));
 realizadoObraRoutes.get("/memoria", autenticacao, resultados, asyncHandler(c.memoria));
+// O Painel de Bordo (07/12/2026, pedido do Adão: a Reformulação dos Indicadores), depois de Resultados: os indicadores da venda escolhida.
+// A venda é a da lista Venda dos Resultados (/vendas e /venda, com a leitura do Painel de Bordo também).
+const painel = verificarPermissao("realizado_obra_painel:ler");
+realizadoObraRoutes.get("/painel", autenticacao, painel, asyncHandler(c.painel));
+realizadoObraRoutes.get("/painel/vendas", autenticacao, painel, asyncHandler(c.vendas));
+realizadoObraRoutes.put("/painel/venda", autenticacao, painel, asyncHandler(c.escolher));
 
 // A tela Premissas (07/12/2026, pedido do Adão): as abas Rateios por Linha e Créditos e Estornos, com a leitura da tela.
 const lerPremissas = verificarPermissao("realizado_obra_premissas:ler");

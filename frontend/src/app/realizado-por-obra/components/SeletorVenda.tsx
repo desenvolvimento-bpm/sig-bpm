@@ -38,13 +38,13 @@ const detalheDa = (o: OpcaoDeVenda) =>
  * versão vendida (a venda só com o realizado, sem a versão), com o código sem a numeração das obras. A escolha é de cada
  * usuário e fica gravada.
  */
-export function SeletorVenda() {
+export function SeletorVenda({ doPainel = false }: { /** No Painel de Bordo (07/12/2026): as rotas dele, com a permissão da tela. */ doPainel?: boolean }) {
   const queryClient = useQueryClient();
-  const consulta = useQuery({ queryKey: ["realizado-obra", "vendas"], queryFn: realizadoObraService.vendas });
+  const consulta = useQuery({ queryKey: ["realizado-obra", "vendas"], queryFn: () => realizadoObraService.vendas(doPainel) });
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState("");
   const escolher = useMutation({
-    mutationFn: (o: OpcaoDeVenda) => realizadoObraService.escolher(o.obraId, o.versao ?? 0),
+    mutationFn: (o: OpcaoDeVenda) => realizadoObraService.escolher(o.obraId, o.versao ?? 0, doPainel),
     // A lista e os Resultados passam a mostrar a venda escolhida.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["realizado-obra"] }),
     onError: (e) => toast.error(mensagemDeErro(e, "Não foi possível escolher a venda.")),

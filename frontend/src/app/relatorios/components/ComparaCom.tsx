@@ -202,8 +202,8 @@ function ComparacaoDialog({ opcoes, inicial, onAplicar, onFechar }: { opcoes: Co
         <DialogHeader>
           <DialogTitle>Comparação de Resultados Empresariais</DialogTitle>
           <DialogDescription>
-            Com quais cenários marcados (Análises Gerenciais / Cenários Sintéticos) o realizado se compara, em Resultados e no Painel de Bordo (os cards e
-            as abas Variações, Indicadores e Custos Operacionais). A escolha fica guardada neste navegador.
+            Com quais cenários marcados (Análises Gerenciais / Cenários Sintéticos) o realizado se compara, em Resultados e no Painel de Bordo (as Variações e os cards
+            dos indicadores). A escolha fica guardada neste navegador.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2" role="radiogroup" aria-label="Tipo da comparação">

@@ -1,6 +1,6 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { auditar } from "../auditoriaService.js";
-import { catalogoDeIndicadores } from "../relatorios/catalogoIndicadores.js";
+import { catalogoDeIndicadores, formulaEfetiva } from "../relatorios/catalogoIndicadores.js";
 import { RegraListaError } from "./listasService.js";
 import { indicadoresParaReferencias, nomeDaReferencia, referenciaDoNome } from "../relatorios/referenciasDosIndicadores.js";
 
@@ -22,8 +22,23 @@ export const ehSetorIndicadores = (s: string): s is SetorIndicadores => s in SET
 
 const rotulo = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${ano}`;
 
-/** Os indicadores numerados do grupo, do cadastro Estrutura dos Indicadores. */
-const doSetor = async (setor: SetorIndicadores) => (await catalogoDeIndicadores()).filter((i) => i.grupo === SETORES_INDICADORES[setor].grupo && i.numero !== "");
+/**
+ * O indicador de uma das abas Comercial e Administrativo das Listas (07/12/2026, a Reformulação dos Indicadores; antes, os numerados
+ * do grupo): do departamento Comercial ou Administrativo (o grupo guarda o nome do departamento), de qualquer tipo, com o valor
+ * registrado no mês (o item Valor Registrado, ou a Metodologia vazia) — o valor que a aba importa ou digita.
+ */
+export const ehDaAbaDasListas = (i: { grupo: string; nome: string; formula: string | null; modo: string }) =>
+  Object.values(SETORES_INDICADORES).some((s) => s.grupo === i.grupo) && formulaEfetiva(i)?.trim() === "[REGISTRADO]";
+
+/** Os indicadores ativos da aba (ehDaAbaDasListas), na ordem do cadastro. */
+const doSetor = async (setor: SetorIndicadores) => {
+  const daAba = new Set(
+    (await getPrismaClient().indicadorEstrutura.findMany({ where: { ativo: true, grupo: SETORES_INDICADORES[setor].grupo }, select: { grupo: true, nome: true, formula: true, modo: true } }))
+      .filter(ehDaAbaDasListas)
+      .map((i) => i.nome),
+  );
+  return (await catalogoDeIndicadores()).filter((i) => daAba.has(i.nome));
+};
 
 async function competencia(ano: number, mes: number) {
   const c = await getPrismaClient().competencia.findUnique({ where: { ano_mes: { ano, mes } }, select: { id: true, ano: true, mes: true, status: true } });

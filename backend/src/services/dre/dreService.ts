@@ -57,11 +57,12 @@ type ValorGravado = { linhaDREId: string; valor: Prisma.Decimal; composicao: Pri
  *
  * `unidade` (26/11/2026): no mês apurado, também as linhas que a Estrutura da DRE dá à unidade e que a apuração do mês não
  * gravou (incluídas na unidade depois dela, como as Assessorias e Consultorias da DA no RN), com zero — a apuração grava
- * todas as linhas da unidade, zeradas também.
+ * todas as linhas da unidade, zeradas também. No Consolidado (sem `unidade`; 08/12/2026, as Depreciações de DL, DT e DC, incluídas
+ * depois dos meses fechados de 2026), todas as linhas da estrutura, que a apuração grava todas nele.
  */
 function montarLinhas(linhas: LinhaEstrutura[], valores: ValorGravado[], acesso: Acesso, unidade?: number) {
   const porLinha = new Map(valores.map((v) => [v.linhaDREId, v]));
-  const daUnidade = (l: LinhaEstrutura) => unidade !== undefined && valores.length > 0 && l.unidades.includes(unidade);
+  const daUnidade = (l: LinhaEstrutura) => valores.length > 0 && l.tipo !== "SECAO" && (unidade === undefined || l.unidades.includes(unidade));
   return {
     apuradoEm: valores[0]?.apuradoEm ?? null,
     congelado: valores.some((v) => v.congelado),

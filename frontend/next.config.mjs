@@ -3,6 +3,10 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const monorepoRoot = path.join(__dirname, "..");
+// A raiz do Turbopack (07/12/2026, a base teste Reformulação dos Indicadores): a pasta sig-bpm-indicadores usa os node_modules
+// da sig-bpm por ligações (junctions), e o Turbopack recusa ligações para fora da raiz; o scripts/teste.mjs passa a pasta de
+// cima das duas em RAIZ_DO_TURBOPACK. Sem ela, a raiz é a do monorepo, como sempre.
+const raizDoTurbopack = process.env.RAIZ_DO_TURBOPACK || monorepoRoot;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -25,9 +29,9 @@ const nextConfig = {
     proxyClientMaxBodySize: "210mb",
   },
   // Monorepo: dependências ficam em node_modules na raiz (npm workspaces)
-  outputFileTracingRoot: monorepoRoot,
+  outputFileTracingRoot: raizDoTurbopack,
   turbopack: {
-    root: monorepoRoot,
+    root: raizDoTurbopack,
   },
   webpack: (config) => {
     const rootModules = path.join(monorepoRoot, "node_modules");

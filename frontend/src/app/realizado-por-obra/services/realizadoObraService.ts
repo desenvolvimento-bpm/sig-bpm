@@ -1,6 +1,12 @@
 import { api } from "@/lib/api";
 
-import type { CreditosDosMeses, ExtratoDaLinha, LinhasResultados, Resultados, ResultadosDaLinha } from "@/app/relatorios/services/relatoriosService";
+import type { CreditosDosMeses, ExtratoDaLinha, Indicadores, LinhasResultados, Resultados, ResultadosDaLinha, TipoDeIndicador } from "@/app/relatorios/services/relatoriosService";
+
+/**
+ * O Painel de Bordo da venda (07/12/2026, a Reformulação dos Indicadores): os indicadores dos tipos com a DRE da venda escolhida, mês a
+ * mês, e o acumulado do período da obra contra o Vendido (sem meses).
+ */
+export type PainelDaObra = Indicadores & { obra: ObraDoRealizado | null; semVenda: boolean; rotuloDoAcumulado?: string; avisos: string[] };
 
 /** A venda dos Resultados (03/11/2026): a obra principal dela, o código (sem a numeração) e o nome. */
 export type ObraDoRealizado = {
@@ -95,10 +101,12 @@ const base = "/proxy/realizado-por-obra";
 /** O exercício e o último mês (sem ele, o último fechado). */
 const periodo = (ano: number, ate?: number) => ({ ano, ...(ate ? { ate } : {}) });
 export const realizadoObraService = {
-  vendas: async () => (await api.get<{ data: VendasDoRealizado }>(`${base}/vendas`)).data.data,
-  escolher: async (obraId: string, versao: number) => {
-    await api.put(`${base}/venda`, { obraId, versao });
+  /** `doPainel` (07/12/2026): as rotas do Painel de Bordo, com a permissão dele. */
+  vendas: async (doPainel = false) => (await api.get<{ data: VendasDoRealizado }>(`${base}${doPainel ? "/painel" : ""}/vendas`)).data.data,
+  escolher: async (obraId: string, versao: number, doPainel = false) => {
+    await api.put(`${base}${doPainel ? "/painel" : ""}/venda`, { obraId, versao });
   },
+  painel: async (tipo: TipoDeIndicador) => (await api.get<{ data: PainelDaObra }>(`${base}/painel`, { params: { tipo } })).data.data,
   resultados: async () => (await api.get<{ data: ResultadosDaObra }>(`${base}/resultados`)).data.data,
   /** `mes`: AAAAMM; `aba`: consolidado ou o id da linha; `codigo`: o subtotal da DRE. */
   memoria: async (mes: number, aba: string, codigo: string) => (await api.get<{ data: MemoriaDoRateio }>(`${base}/memoria`, { params: { mes, aba, codigo } })).data.data,

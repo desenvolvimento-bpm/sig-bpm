@@ -10,7 +10,7 @@ import { getPrismaClient } from "../../config/prisma.js";
 import type { MarcacaoCenario } from "../../generated/prisma/enums.js";
 import { diretorioUploads } from "../importacoes/arquivosImportados.js";
 import { indicadoresService } from "../relatorios/indicadoresService.js";
-import { painelService } from "../relatorios/painelService.js";
+
 import { resultadosService } from "../relatorios/resultadosService.js";
 import { ACESSO_TOTAL } from "../acesso/acesso.js";
 import { cenarioDaComparacao, cenarioMarcado, rotuloDaComparacao, type Comparacao } from "../cenarios/indicadoresDoCenario.js";
@@ -319,8 +319,9 @@ export async function comparacaoDo(r: { cenarioComparadoId: string | null; compa
 export const provaDo = (r: { comparacaoProva: MarcacaoCenario[] }) => (r.comparacaoProva.length ? MARCACOES_DO_PROVA.filter((m) => r.comparacaoProva.includes(m)) : MARCACOES_DO_PROVA);
 
 /**
- * Os dados dos cards: o Painel de Bordo e os Indicadores até o mês do documento, só das competências fechadas; com os
- * orçados dos cenários marcados (31/10/2026), para os cards PROVA.
+ * Os dados dos cards: os Indicadores até o mês do documento, só das competências fechadas; com os orçados dos cenários marcados
+ * (31/10/2026), para os cards PROVA. Desde 07/12/2026 (a Reformulação dos Indicadores), os cards do antigo Painel de Bordo são
+ * cards de indicador (os de Resultados e Performance): o painel não vem mais.
  */
 export async function dadosDosCards(r: ComparacoesDoDocumento) {
   // Comparados com o cenário das Configurações (22/10/2026).
@@ -328,14 +329,8 @@ export async function dadosDosCards(r: ComparacoesDoDocumento) {
   // Os cenários dos cards PROVA: os da Comparação PROVA (31/10/2026) que têm cenário marcado, na ordem do PROVA; buscados
   // junto com o realizado (o painel e os indicadores os esperam só no fim).
   const prova = Promise.all(provaDo(r).map(async (m) => [m, await orcamentoDoExercicio(m)] as const)).then((l) => l.filter(([, o]) => o.cenario));
-  const [painel, indicadores, comparado, cenarios] = await Promise.all([
-    painelService.painel(r.ano, r.mes, true, c, prova),
-    indicadoresService.listar(r.ano, r.mes, true, c, prova),
-    cenarioDaComparacao(c),
-    prova,
-  ]);
+  const [indicadores, comparado, cenarios] = await Promise.all([indicadoresService.listar(r.ano, r.mes, true, c, prova), cenarioDaComparacao(c), prova]);
   return {
-    painel,
     indicadores,
     prova: {
       cenarios: cenarios.map(([m, o]) => ({ marcacao: m, rotulo: rotuloDaComparacao(m), cenario: o.cenario!.nome })),

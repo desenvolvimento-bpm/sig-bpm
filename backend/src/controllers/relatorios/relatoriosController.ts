@@ -5,10 +5,10 @@ import { auditar } from "../../services/auditoriaService.js";
 import { exportacaoRelatoriosService, type EscopoResultados } from "../../services/relatorios/exportacaoRelatoriosService.js";
 import { indicadoresService } from "../../services/relatorios/indicadoresService.js";
 import { orcamentosDoProva } from "../../services/relatorios/orcamento.js";
-import { painelService } from "../../services/relatorios/painelService.js";
+
 import { pesquisaDosResultados } from "../../services/relatorios/pesquisaDosResultados.js";
 import { RelatorioError, resultadosService } from "../../services/relatorios/resultadosService.js";
-import { custosOperacionaisService } from "../../services/relatorios/custosOperacionais.js";
+import { ABA_DO_TIPO, ehTipoDeIndicador, TIPOS_DE_INDICADOR, type TipoDeIndicador } from "../../services/relatorios/tiposDeIndicador.js";
 import { cenariosMarcados } from "../../services/cenarios/indicadoresDoCenario.js";
 import { ehGrupoSemCentro, veSemCentros, type GrupoSemCentro } from "../../services/dre/semCentroService.js";
 import { RegraLinhasError, resultadosLinhaService } from "../../services/resultadosLinha/resultadosLinhaService.js";
@@ -57,10 +57,29 @@ async function enviarArquivo(request: Request, response: Response, relatorio: st
  * as mesmas rotas com ?etapa=1 e vê o mês aberto, se o usuário tem a tela dela (indicadores_mes, 14/10/2026).
  */
 const tem = (request: Request, p: string) => request.user!.permissions.includes(p);
-const somenteFechadas = (request: Request) => !(request.query.etapa === "1" && tem(request, "totais.indicadores:ler"));
-/** Os indicadores: a tela Indicadores dos Resultados Empresariais ou a etapa do Fechamento Mensal (?etapa=1). */
-// A aba Indicadores do Painel de Bordo (19/10/2026; antes, a tela Indicadores).
-const podeIndicadores = (request: Request) => tem(request, "relatorio_painel.indicadores:ler") || (request.query.etapa === "1" && tem(request, "totais.indicadores:ler"));
+/**
+ * Os tipos de indicador que o pedido alcança (07/12/2026, a Reformulação dos Indicadores): os das abas do Painel de Bordo dos
+ * Resultados Empresariais que o usuário lê ou, com ?etapa=1, os das abas do Painel de Bordo do Fechamento Mensal (a chave totais).
+ * Com ?tipo=, só esse.
+ */
+const tiposDoPedido = (request: Request): TipoDeIndicador[] => {
+  const pedido = request.query.tipo;
+  return TIPOS_DE_INDICADOR.filter(
+    (t) =>
+      (pedido === undefined || (ehTipoDeIndicador(pedido) && pedido === t)) &&
+      (tem(request, `relatorio_painel.${ABA_DO_TIPO[t]}:ler`) || (request.query.etapa === "1" && tem(request, `totais.${ABA_DO_TIPO[t]}:ler`))),
+  );
+};
+/** O Painel de Bordo do Fechamento Mensal (?etapa=1) com alguma aba lida: o mês aberto também. */
+const doFechamento = (request: Request) => request.query.etapa === "1" && TIPOS_DE_INDICADOR.some((t) => tem(request, `totais.${ABA_DO_TIPO[t]}:ler`));
+const somenteFechadas = (request: Request) => !doFechamento(request);
+/** Os indicadores: as abas dos tipos no Painel de Bordo dos Resultados Empresariais ou no do Fechamento Mensal (?etapa=1). */
+const podeIndicadores = (request: Request) => tiposDoPedido(request).length > 0;
+/**
+ * As Variações do Painel de Bordo do Fechamento Mensal (07/12/2026; ?etapa=1): os Resultados de cada unidade com o mês aberto, para
+ * quem lê a aba Variações dele (a rota confere a aba da unidade na tela Resultados do mês).
+ */
+const variacoesDoFechamento = (request: Request) => request.query.etapa === "1" && tem(request, "totais.variacoes:ler");
 
 /** As unidades das linhas que o perfil vê (26/10/2026): as das abas Matriz, Filial e Serviços que ele lê. */
 const unidadesDasLinhas = (request: Request) => [1, 2, 3].filter((u) => tem(request, `relatorio_resultados.${ABA_DA_VISAO[u]}:ler`));
@@ -132,15 +151,6 @@ export const relatoriosController = {
    * de produção e de serviços em R$/dia e R$/m³ dos meses fechados do exercício até ?ate=, com a Média Mensal do cenário da
    * Comparação Padrão (?comparaCom=) para a Diferença e o Atingimento e, na Comparação PROVA (?prova=), a de cada cenário dela.
    */
-  async custosOperacionais(request: Request, response: Response) {
-    const p = periodo(request, response);
-    if (!p) return;
-    const comparaCom = comparaComDe(request);
-    if (comparaCom === false) return response.status(400).json({ error: "Compara Com inválido" });
-    const prova = provaDe(request);
-    if (prova === false) return response.status(400).json({ error: "Comparação PROVA inválida" });
-    return responder(response, () => custosOperacionaisService.realizado(p.ano, p.ate, comparaCom, prova));
-  },
 
   /**
    * ?visao=0..6 (0 Consolidado) ou ?visao=centros: sem ?grupo, a lista dos agrupamentos; com ele, o agrupamento. Ou
@@ -181,7 +191,8 @@ export const relatoriosController = {
     if (comparaCom === false) return response.status(400).json({ error: "Compara Com inválido" });
     const prova = provaDe(request);
     if (prova === false) return response.status(400).json({ error: "Comparação PROVA inválida" });
-    return responder(response, () => resultadosService.unidade(p.ano, visao, p.ate, acesso, true, comparaCom, prova));
+    // As Variações do Painel de Bordo do Fechamento Mensal (07/12/2026): com o mês aberto.
+    return responder(response, () => resultadosService.unidade(p.ano, visao, p.ate, acesso, !variacoesDoFechamento(request), comparaCom, prova));
   },
 
   /**
@@ -254,7 +265,9 @@ export const relatoriosController = {
     if (!formato.success) return response.status(400).json({ error: "Formato inválido: use xlsx ou pdf." });
     // ?escopo=mes: só o mês ?ate= (a etapa Indicadores do Fechamento Mensal).
     const apenasMes = request.query.escopo === "mes";
-    return enviarArquivo(request, response, "indicadores", () => exportacaoRelatoriosService.indicadores(p.ano, p.ate, formato.data, request.user!.nome, apenasMes, somenteFechadas(request)));
+    return enviarArquivo(request, response, "indicadores", () =>
+      exportacaoRelatoriosService.indicadores(p.ano, p.ate, formato.data, request.user!.nome, apenasMes, somenteFechadas(request), tiposDoPedido(request)),
+    );
   },
 
   async indicadores(request: Request, response: Response) {
@@ -265,21 +278,7 @@ export const relatoriosController = {
     if (comparaCom === false) return response.status(400).json({ error: "Compara Com inválido" });
     const prova = provaDe(request);
     if (prova === false) return response.status(400).json({ error: "Comparação PROVA inválida" });
-    return responder(response, () => indicadoresService.listar(p.ano, p.ate, somenteFechadas(request), comparaCom, orcamentosDoProva(prova)));
-  },
-
-  /** O Painel de Bordo do mês ?ate= (sem ele, o último apurado). */
-  async painel(request: Request, response: Response) {
-    const p = periodo(request, response);
-    if (!p) return;
-    const comparaCom = comparaComDe(request);
-    if (comparaCom === false) return response.status(400).json({ error: "Compara Com inválido" });
-    const prova = provaDe(request);
-    if (prova === false) return response.status(400).json({ error: "Comparação PROVA inválida" });
-    // Só as abas permitidas (Resultados, Performance; 14/10/2026).
-    return responder(response, async () => {
-      const r = await painelService.painel(p.ano, p.ate, true, comparaCom, orcamentosDoProva(prova));
-      return { ...r, abas: r.abas.filter((a) => tem(request, `relatorio_painel.${a.chave}:ler`)) };
-    });
+    // Só os tipos das abas que o usuário lê (07/12/2026, a Reformulação dos Indicadores).
+    return responder(response, () => indicadoresService.listar(p.ano, p.ate, somenteFechadas(request), comparaCom, orcamentosDoProva(prova), tiposDoPedido(request)));
   },
 };

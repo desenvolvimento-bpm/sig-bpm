@@ -15,8 +15,7 @@ import { atualizarCompetencia } from "@/lib/atualizarCompetencia";
 import { iniciaisMaiusculas } from "@/lib/texto";
 import { siglaNaTela } from "@/lib/siglaNaTela";
 
-import { formatarValorDoPainel } from "@/app/relatorios/painel/PainelContent";
-import { fatorDaEscalaDa, type FormatoPainel } from "@/app/relatorios/services/relatoriosService";
+import { fatorDaEscalaDa } from "@/app/relatorios/services/relatoriosService";
 
 import {
   edicaoService,
@@ -34,8 +33,8 @@ import {
 import { EditorFormula, formatarValorDoItem } from "./EditorFormula";
 import { CHAVE_DOS_NOMES_DAS_UNIDADES } from "@/hooks/useNomesDasUnidades";
 
-/** Os cadastros com a Metodologia testável (11/11/2026): os cards do Painel de Bordo e os indicadores. */
-const COM_TESTE = ["painel-bordo", "estrutura-indicadores"];
+/** Os cadastros dos indicadores, um por tipo (Cadastros Gerais / Analítico): a Metodologia testável e o nome trocado com confirmação. */
+const ehDosIndicadores = (entidade: string) => entidade.startsWith("indicadores-");
 
 /** O valor do indicador no teste: em %, 0,00%; nos demais, #.##0,00 na escala da unidade (R$ M, R$ K), com ela. */
 function formatarDoIndicador(v: number | null, unidade?: string) {
@@ -317,14 +316,13 @@ function Formulario({ def, registro, entidade, onFechar }: { def: DefinicaoCadas
   const [confirmaExclusao, setConfirmaExclusao] = useState(false);
   // A troca do nome de um indicador ou de um card (19/11/2026): confirmada antes, com o que ela atualiza.
   const [confirmaNome, setConfirmaNome] = useState(false);
-  // O card do Painel de Bordo (25/11/2026) troca sem confirmar: os cards dos relatórios o acham pelo ID.
-  const camposDaTroca = entidade === "estrutura-indicadores" ? ["nome"] : [];
+  const camposDaTroca = ehDosIndicadores(entidade) ? ["nome"] : [];
   const trocaONome = !!registro && camposDaTroca.some((c) => String(valores[c] ?? "").trim().replace(/\s+/g, " ") !== String(registro[c] ?? ""));
   // A gravação recusada com as correções possíveis (24/10/2026: a conta que nenhuma aba de resultado lê).
   const [recusa, setRecusa] = useState<{ mensagem: string; sugestoes: Sugestao[] } | null>(null);
   const travas = registro?.__travas;
   // A Metodologia testável (11/11/2026): os valores dos itens ao lado de cada um e o Testar, com o resultado até mudar o formulário.
-  const comTeste = COM_TESTE.includes(entidade);
+  const comTeste = ehDosIndicadores(entidade);
   const valoresDaMetodologia = useQuery({
     queryKey: ["edicao", entidade, "valores-da-metodologia"],
     queryFn: () => edicaoService.valoresDaMetodologia(entidade),
@@ -503,17 +501,10 @@ function Formulario({ def, registro, entidade, onFechar }: { def: DefinicaoCadas
         // A margem de rolagem deixa o destaque acima do rodapé fixo do modal.
         <div ref={(el) => el?.scrollIntoView({ block: "nearest" })} className="scroll-mb-24 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-2.5 text-sm text-gray-700">
           <p className="font-medium text-gray-900">Teste em {teste.competencia} (a competência fechada mais recente em Resultados Empresariais)</p>
-          {entidade === "painel-bordo" ? (
-            <p>
-              Realizado (Atual): <span className="font-semibold text-gray-900">{formatarValorDoPainel(teste.realizado, (teste.formato ?? "MILHOES") as FormatoPainel)}</span>
-              {teste.percentual !== null && teste.percentual !== undefined ? <> · Percentual sob o Valor: {formatarValorDoItem(teste.percentual, true)}</> : null}
-            </p>
-          ) : (
-            <p>
-              Realizado (Atual): <span className="font-semibold text-gray-900">{formatarDoIndicador(teste.realizado, teste.unidade)}</span> · Acumulado:{" "}
-              <span className="font-semibold text-gray-900">{formatarDoIndicador(teste.acumulado ?? null, teste.unidade)}</span>
-            </p>
-          )}
+          <p>
+            Realizado (Atual): <span className="font-semibold text-gray-900">{formatarDoIndicador(teste.realizado, teste.unidade)}</span> · Acumulado:{" "}
+            <span className="font-semibold text-gray-900">{formatarDoIndicador(teste.acumulado ?? null, teste.unidade)}</span>
+          </p>
           {teste.realizado === null ? <p className="text-xs text-gray-500">Sem valor: falta o dado de algum item no mês, ou há uma divisão por zero.</p> : null}
         </div>
       ) : null}

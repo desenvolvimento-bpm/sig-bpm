@@ -8,12 +8,16 @@
 // servicos_agrupados, em que as DREs consolidadas mostram o CSM e o CSC somados no CS (só na tela). Telas na porta 3400,
 // backend na 3401, o backend/.env.servicos-agrupados e a sua compilação (backend/dist-servicos-agrupados e
 // frontend/.next-servicos-agrupados), etiqueta e cookie.
+// A base teste Reformulação dos Indicadores (07/12/2026): outro teste, com a cópia da produção de 07/12/2026 13:04 no esquema
+// indicadores e o código da reformulação dos indicadores (a pasta sig-bpm-indicadores, ao lado da sig-bpm). Telas na porta
+// 3500, backend na 3501, o backend/.env.indicadores e a sua compilação (backend/dist-indicadores e frontend/.next-indicadores).
 // Uso (na pasta sig-bpm):
 //   npm run teste:construir   confere os tipos (backend e frontend) e gera a versão de teste do código de agora (o backend
 //                             em backend/dist, as telas em frontend/.next); com erro de tipos, não gera nada
 //   npm run teste             inicia o teste a partir do que foi gerado
 //   npm run pre-contestacoes:construir e npm run pre-contestacoes   o mesmo, para a base teste Pré-Contestações
 //   npm run servicos-agrupados:construir e npm run servicos-agrupados   o mesmo, para a base teste Custos de Serviços Agrupados
+//   npm run indicadores:construir e npm run indicadores   o mesmo, para a base teste Reformulação dos Indicadores
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -41,6 +45,16 @@ const AMBIENTES = {
     env: ".env.servicos-agrupados",
     dist: "dist-servicos-agrupados",
     next: ".next-servicos-agrupados",
+  },
+  indicadores: {
+    comando: "indicadores",
+    porta: 3500,
+    portaDoBackend: 3501,
+    env: ".env.indicadores",
+    dist: "dist-indicadores",
+    next: ".next-indicadores",
+    // Os node_modules da sig-bpm, por ligações: a raiz do Turbopack é a pasta de cima das duas (next.config.mjs).
+    raizDoTurbopack: join(raiz, ".."),
   },
 };
 const nomeDoAmbiente = process.argv.find((a) => a.startsWith("--ambiente="))?.slice("--ambiente=".length) ?? "teste";
@@ -78,7 +92,7 @@ if (process.argv.includes("construir")) {
   const guardados = A.next === ".next" ? [] : ["tsconfig.json", "next-env.d.ts"].map((f) => [join(frontend, f), existsSync(join(frontend, f)) ? readFileSync(join(frontend, f)) : null]);
   try {
     // A etiqueta e o cookie próprio entram nas telas na compilação (NEXT_PUBLIC_AMBIENTE).
-    await esperar(rodar("frontend", "npx next build --turbopack", frontend, { NEXT_PUBLIC_AMBIENTE: nomeDoAmbiente, NEXT_DIST_DIR: A.next }));
+    await esperar(rodar("frontend", "npx next build --turbopack", frontend, { NEXT_PUBLIC_AMBIENTE: nomeDoAmbiente, NEXT_DIST_DIR: A.next, ...(A.raizDoTurbopack ? { RAIZ_DO_TURBOPACK: A.raizDoTurbopack } : {}) }));
   } finally {
     for (const [arquivo, conteudo] of guardados) if (conteudo !== null) writeFileSync(arquivo, conteudo);
   }
@@ -91,7 +105,7 @@ if (process.argv.includes("construir")) {
   // O backend lê o .env do teste (a porta e o banco do desenvolvimento) antes do .env do modo e do comum.
   const b = rodar("backend", `node --env-file=${A.env} ${A.dist}/server.js`, backend);
   // As telas falam com o backend do teste (o BACKEND_URL do ambiente vale mais que o dos arquivos .env).
-  const f = rodar("frontend", `npx next start -p ${A.porta}`, frontend, { BACKEND_URL: `http://localhost:${A.portaDoBackend}`, NEXT_DIST_DIR: A.next });
+  const f = rodar("frontend", `npx next start -p ${A.porta}`, frontend, { BACKEND_URL: `http://localhost:${A.portaDoBackend}`, NEXT_DIST_DIR: A.next, ...(A.raizDoTurbopack ? { RAIZ_DO_TURBOPACK: A.raizDoTurbopack } : {}) });
   const parar = () => {
     for (const p of [b, f]) if (p.exitCode === null) p.kill();
   };

@@ -12,6 +12,8 @@ import { chaveDaLinha } from "../../lib/linhas.js";
 import type { LinhaVendida } from "../importacoes/dreComercial/leiauteDreComercial.js";
 import { dreDoArquivo, fonteDoVendido, VendidoIndisponivelError, vendidoNaEstrutura, versoesDaObra, type FonteDoVendido } from "./dreVendida.js";
 import { nomeDaUnidade } from "../cadastros/nomesDasUnidades.js";
+import { painelDaObra } from "./painelDaObra.js";
+import type { TipoDeIndicador } from "../relatorios/tiposDeIndicador.js";
 
 /**
  * O Realizado por Obra (03/11/2026, pedido do Adão): a DRE de uma obra, da receita à Margem de Contribuição, mês a mês, contra
@@ -529,6 +531,14 @@ export const realizadoObraService = {
   async resultados(usuarioId: string, acesso: Acesso = ACESSO_TOTAL) {
     const escolha = await escolhaDo(usuarioId, await vendasDoCadastro());
     return escolha ? resultadosDaVenda(escolha.venda, escolha.versao, acesso) : SEM_VENDA;
+  },
+
+  /**
+   * O Painel de Bordo (07/12/2026, pedido do Adão: a Reformulação dos Indicadores): os indicadores dos tipos pedidos com a DRE da
+   * venda escolhida na lista Venda (painelDaObra.ts).
+   */
+  async painel(usuarioId: string, tipos: TipoDeIndicador[], acesso: Acesso = ACESSO_TOTAL) {
+    return painelDaObra(await this.resultados(usuarioId, acesso), tipos);
   },
 
   /**

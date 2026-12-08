@@ -30,7 +30,7 @@ export default function MovimentacoesPage() {
               <li>No menu Ações de cada linha, Editar muda a movimentação e Inativar a tira das listas de escolha; Reativar a devolve.</li>
               <li>
                 O nome muda a qualquer momento (sem | [ ou ], que são da escrita das fórmulas): a Metodologia dos indicadores que contam a movimentação
-                (Cadastros Gerais / Analítico / Indicadores) passa a mostrar o nome novo e continua com os mesmos valores.
+                (Cadastros Gerais / Analítico, na aba do tipo do indicador) passa a mostrar o nome novo e continua com os mesmos valores.
               </li>
               <li>
                 Excluir só vale para a movimentação sem classificações, sem registros no Quadro de Lotação e fora da Metodologia dos indicadores; nas demais, o

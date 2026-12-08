@@ -3,9 +3,10 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Carregando } from "@/components/shared/Estados";
 import { ExportarDoModal, tabelaDoModal } from "@/components/shared/ExportarDoModal";
+import { RodapeComMeses, type NavegacaoDosMeses } from "@/components/shared/NavegacaoDosMeses";
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 
@@ -30,6 +31,8 @@ type Props = {
   /** O valor apurado da linha, para avisar quando as listas mudaram depois da apuração. */
   valorApurado: string | null;
   onFechar: () => void;
+  /** O mês anterior e o seguinte da mesma linha (08/12/2026, pedido do Adão: as telas com vários meses), no centro do rodapé. */
+  navegacao?: NavegacaoDosMeses | null;
 };
 
 const quantidade = (v: number | null, medida: string | null) =>
@@ -42,7 +45,7 @@ const quantidade = (v: number | null, medida: string | null) =>
  * Pistas, Metalurgia, Expedição, Montagem, Acompanhamento), somadas por obra,
  * pela mesma regra da aba Totais que a apuração usa.
  */
-export function VolumesDialog({ anoMes, linha, unidade, obra, obras, nomeVisao, valorApurado, onFechar, rotuloMes }: Props) {
+export function VolumesDialog({ anoMes, linha, unidade, obra, obras, nomeVisao, valorApurado, onFechar, rotuloMes, navegacao }: Props) {
   const { data, isPending, isError, error } = useQuery({
     queryKey: ["dre", anoMes, "volumes", linha, unidade ?? "consolidado", obra ?? "", obras?.join(",") ?? ""],
     queryFn: () => dreService.volumes(anoMes, linha, unidade, obra, obras),
@@ -79,15 +82,20 @@ export function VolumesDialog({ anoMes, linha, unidade, obra, obras, nomeVisao, 
         ) : data ? (
           <p className="text-sm text-gray-600">Nenhum registro nas listas para esta linha.</p>
         ) : null}
-        {/* O Exportar (07/12/2026, pedido do Adão), no canto de baixo, à direita: a tabela inteira, com o total. */}
-        <DialogFooter className="shrink-0">
-          <ExportarDoModal
-            titulo={`${nomeVisao} · ${data?.linha ?? "Volume"} · ${rotuloMes ?? `${anoMes.slice(5)}/${anoMes.slice(0, 4)}`}`}
-            subtitulo={data ? `Os registros das listas operacionais, somados por obra, pela regra da aba Totais${data.destinos.length > 0 ? ` (${data.destinos.join("; ")})` : ""}.` : null}
-            linhas={data?.linhas.length ?? 0}
-            tabelas={() => (data ? [tabelaDoModal("Listas por Obra", colunasDosVolumes(data.linhas, medida), data.linhas, ["quantidade", "registros"])] : [])}
-          />
-        </DialogFooter>
+        {/* O Exportar (07/12/2026, pedido do Adão), no canto de baixo, à direita: a tabela inteira, com o total. No centro, o mês
+            anterior e o seguinte (08/12/2026). */}
+        <RodapeComMeses
+          navegacao={navegacao}
+          rotulo="as listas"
+          direita={
+            <ExportarDoModal
+              titulo={`${nomeVisao} · ${data?.linha ?? "Volume"} · ${rotuloMes ?? `${anoMes.slice(5)}/${anoMes.slice(0, 4)}`}`}
+              subtitulo={data ? `Os registros das listas operacionais, somados por obra, pela regra da aba Totais${data.destinos.length > 0 ? ` (${data.destinos.join("; ")})` : ""}.` : null}
+              linhas={data?.linhas.length ?? 0}
+              tabelas={() => (data ? [tabelaDoModal("Listas por Obra", colunasDosVolumes(data.linhas, medida), data.linhas, ["quantidade", "registros"])] : [])}
+            />
+          }
+        />
       </DialogContent>
     </Dialog>
   );

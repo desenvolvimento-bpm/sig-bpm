@@ -37,7 +37,21 @@ function definicao(entidade: string): DefinicaoCadastro {
  * Os Cadastros Gerais (17/10/2026): mudar qualquer um pede reapurar as competências apuradas e abertas
  * (apuracao/assinaturaCadastros.ts); a tela diz quais, depois de gravar.
  */
-const DA_CONTROLADORIA = new Set(["unidades", "centros-custo", "contas-resultado", "linhas", "estrutura-dre", "regras-rateio", "rateios-sem-tarefa", "estrutura-indicadores", "painel-bordo"]);
+const DA_CONTROLADORIA = new Set([
+  "unidades",
+  "centros-custo",
+  "contas-resultado",
+  "linhas",
+  "estrutura-dre",
+  "regras-rateio",
+  "rateios-sem-tarefa",
+  // Os Indicadores por tipo (07/12/2026; antes, estrutura-indicadores e painel-bordo).
+  "indicadores-resultados",
+  "indicadores-performance",
+  "indicadores-eficiencia",
+  "indicadores-operacao",
+  "indicadores-precificacao",
+]);
 
 /**
  * Depois de mudar um cadastro que classifica: reclassifica as não apuradas e diz quais apuradas precisam ser reapuradas.
@@ -77,6 +91,8 @@ export const edicaoCadastrosService = {
       explicacao: d.explicacao ?? null,
       revisao: !!d.revisao,
       largo: !!d.largo,
+      // O Reordenar arrastando as linhas da tabela (07/12/2026: os Indicadores, dentro de um departamento).
+      reordenavel: !!d.reordenar,
       campos,
       trava,
     };
@@ -142,6 +158,20 @@ export const edicaoCadastrosService = {
     await d.remover(db, id);
     await auditar({ usuarioId: quem, acao: "EXCLUSAO", entidade: d.auditoria, entidadeId: id, antes, metadados: { nome: rotuloDoRegistro(antes) } });
     return aplicarNaClassificacao(d);
+  },
+
+  /**
+   * O Reordenar (07/12/2026, os Indicadores: arrastar as linhas da tabela): grava a ordem nova dos registros dados (os de um
+   * departamento, do primeiro ao último) e a registra na Auditoria. A ordem não muda valores: não pede reapurar.
+   */
+  async reordenar(entidade: string, ids: string[], quem: string) {
+    const d = definicao(entidade);
+    if (!d.reordenar) throw new RegraCadastroError(409, `${d.titulo}: o cadastro não se reordena arrastando as linhas.`);
+    const db = getPrismaClient();
+    await exigirSemTrava(d, db);
+    const resumo = await db.$transaction((tx) => d.reordenar!(tx as unknown as typeof db, ids), { timeout: 60_000 });
+    await auditar({ usuarioId: quem, acao: "ALTERACAO", entidade: d.auditoria, entidadeId: ids[0], metadados: { reordenacao: true, ...resumo } });
+    return { ok: true };
   },
 };
 
