@@ -266,6 +266,8 @@ function UnidadeDialog({ id, unidade, onFechar }: { id: string; unidade: Unidade
 // ------------------------------------------------------------------------------------------------------------ Centros de Custo
 /** O grupo que fica sem centros, numa recusa de gravar ou excluir (a confirmação). */
 const grupoSemCentrosDe = (erro: unknown) => (erro as { response?: { data?: { grupoSemCentros?: string } } } | null)?.response?.data?.grupoSemCentros ?? null;
+/** O grupo que recebe o último centro do grupo que fica sem centros (08/12/2026: juntar os grupos; a Média de Referência vai junto). */
+const juntarEmDe = (erro: unknown) => (erro as { response?: { data?: { juntarEm?: string | null } } } | null)?.response?.data?.juntarEm ?? null;
 const rotuloDoCentro = (c: Pick<CentroDoCadastroDoCenario, "codigoRM" | "nomeRM">) => `${c.codigoRM ? `${c.codigoRM} - ` : ""}${c.nomeRM}`;
 
 /**
@@ -392,7 +394,7 @@ function CentroDialog({ id, dados, centro, onFechar }: { id: string; dados: Cent
   const [regraId, setRegraId] = useState(centro?.regraId ?? "");
   const [unidade, setUnidade] = useState(centro?.unidadeNegocioId ?? "");
   const [ativo, setAtivo] = useState(centro?.ativo ?? true);
-  const [confirmar, setConfirmar] = useState<{ acao: "gravar" | "excluir"; grupo: string } | null>(null);
+  const [confirmar, setConfirmar] = useState<{ acao: "gravar" | "excluir"; grupo: string; juntarEm: string | null } | null>(null);
   const [excluir, setExcluir] = useState(false);
   const coligadaValida = coligada.trim() === "" || /^\d{1,4}$/.test(coligada.trim());
   // As Regras de Rateio do select: as ativas e a que o centro já tem, mesmo inativa ou fora das opções (para não trocá-la sem querer).
@@ -420,7 +422,7 @@ function CentroDialog({ id, dados, centro, onFechar }: { id: string; dados: Cent
     onSuccess: () => concluir(centro ? "Centro de custo alterado no cenário; a DRE fica pendente de recálculo (Resultados / Recalcular)." : "Centro de custo incluído no cenário; a DRE fica pendente de recálculo (Resultados / Recalcular)."),
     onError: (e) => {
       const grupo = grupoSemCentrosDe(e);
-      if (grupo) setConfirmar({ acao: "gravar", grupo });
+      if (grupo) setConfirmar({ acao: "gravar", grupo, juntarEm: juntarEmDe(e) });
     },
   });
   const apagar = useMutation({
@@ -428,7 +430,7 @@ function CentroDialog({ id, dados, centro, onFechar }: { id: string; dados: Cent
     onSuccess: () => concluir("Centro de custo excluído do cenário; a DRE fica pendente de recálculo (Resultados / Recalcular)."),
     onError: (e) => {
       const grupo = grupoSemCentrosDe(e);
-      if (grupo) setConfirmar({ acao: "excluir", grupo });
+      if (grupo) setConfirmar({ acao: "excluir", grupo, juntarEm: null });
     },
   });
   const pendente = gravar.isPending || apagar.isPending;
@@ -548,7 +550,11 @@ function CentroDialog({ id, dados, centro, onFechar }: { id: string; dados: Cent
         {confirmar ? (
           <ConfirmacaoDialog
             titulo={`O Grupo ${confirmar.grupo} Fica Sem Centros`}
-            descricao={`Com esta mudança, o grupo ${confirmar.grupo} fica sem centros de custo no cenário: os valores dele (as premissas, os encargos, os benefícios, as justificativas e as realocações) saem do cenário. Para levar os valores a outro nome, use “Renomear Grupo”.`}
+            descricao={
+              confirmar.juntarEm
+                ? `Com esta mudança, o grupo ${confirmar.grupo} fica sem centros de custo no cenário e se junta a ${confirmar.juntarEm}: a Média de Referência dele (o realizado da referência, que o Ritmo Realizado dos Resultados e as Premissas mostram) e as realocações passam a ${confirmar.juntarEm}, somadas às dele; os outros valores (as premissas dos meses, os encargos, os benefícios e as justificativas) saem do cenário. Para levar todos os valores a outro nome, use “Renomear Grupo”.`
+                : `Com esta mudança, o grupo ${confirmar.grupo} fica sem centros de custo no cenário: os valores dele (as premissas, os encargos, os benefícios, as justificativas e as realocações) saem do cenário. Para levar os valores a outro nome, use “Renomear Grupo”.`
+            }
             acao={confirmar.acao === "excluir" ? "Excluir Assim Mesmo" : "Gravar Assim Mesmo"}
             acaoPendente={confirmar.acao === "excluir" ? "Excluindo…" : "Gravando…"}
             pendente={pendente}

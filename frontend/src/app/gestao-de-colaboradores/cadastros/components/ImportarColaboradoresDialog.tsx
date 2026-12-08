@@ -38,7 +38,7 @@ const TEXTOS: Record<TipoImportacaoColaboradores, { titulo: string; descricao: s
   "lancamento-inicial": {
     titulo: "Importar Lançamento Inicial",
     descricao:
-      "Escolha a competência e a planilha (.xlsx) com as colunas Unidade, Tipo (CLT, PJ, Aprendiz ou Estagiário), Cargo e Centro de Custo (o código ou o nome), um colaborador por linha: o quadro de lotação do início do mês. As outras colunas da planilha (como as de salário e de benefícios) não se importam. A importação apaga o Lançamento Inicial anterior inteiro e grava as linhas da planilha. Nada é importado antes de você confirmar, e uma linha inválida (um tipo, um cargo ou um centro de custo não cadastrado) cancela a importação.",
+      "Escolha a competência e a planilha (.xlsx) com as colunas Unidade, Tipo (CLT, PJ, Aprendiz ou Estagiário), Matrícula (opcional: um número inteiro, que não se repete), Cargo e Centro de Custo (o código ou o nome), um colaborador por linha: o quadro de lotação do início do mês — o Excel do Exportar da aba já vem com essas colunas. As outras colunas da planilha (como as de salário e de benefícios) não se importam. A importação apaga o Lançamento Inicial anterior inteiro e grava as linhas da planilha. Nada é importado antes de você confirmar, e uma linha inválida (um tipo, um cargo ou um centro de custo não cadastrado, uma matrícula que não é um número ou que se repete) cancela a importação.",
   },
 };
 

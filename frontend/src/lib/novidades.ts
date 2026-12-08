@@ -31,6 +31,39 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 08/12/2026, versão 1.13.0, pedidos do Adão da noite: a Matrícula e a Reposição na Gestão de Colaboradores e a Média de Referência
+  // que segue os centros de custo nos cenários analíticos.
+  {
+    publicada: "2026-12-08T19:20",
+    versao: "1.13.0",
+    processo: "Cadastros Auxiliares",
+    tela: "Gestão de Colaboradores",
+    rota: "/gestao-de-colaboradores/cadastros/lancamento-inicial",
+    itens: [
+      "No Lançamento Inicial, a Matrícula (opcional: um número inteiro que não se repete), depois do Tipo, no modal, na tabela, no Exportar e no Importar.",
+      "O Excel do Exportar do Lançamento Inicial volta pelo Importar sem ajustes.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T19:20",
+    versao: "1.13.0",
+    processo: "Gestão de Colaboradores",
+    tela: "Quadro de Lotação",
+    rota: "/gestao-de-colaboradores/quadro-de-lotacao",
+    itens: [
+      "No modal das Movimentações, saiu o Gerar Vaga em Aberto e entraram a Reposição (Sim ou Não), a Matrícula, ao lado do Tipo, e, nos desligamentos, a Data de Admissão. A tabela e o Exportar trazem as colunas novas.",
+    ],
+  },
+  {
+    publicada: "2026-12-08T19:20",
+    versao: "1.13.0",
+    processo: "Cenários Analíticos",
+    tela: "Configurações",
+    rota: "/cenarios/analiticos/0/configuracoes",
+    itens: [
+      "Em Centros de Custo, quando o último centro de um grupo vai para outro grupo, a Média de Referência do grupo que sai soma-se à do grupo que recebe. Na Referência por outro cenário, cada grupo de origem vai ao grupo do cenário com os mesmos centros de custo.",
+    ],
+  },
   // 08/12/2026, versão 1.12.0, pedidos do Adão da tarde e da noite: as Reclassificações em Cadastros Gerais › Contábil (com o Centro de
   // Custo Reclassificado), os Comparativos de Resultados (Configurar, recolher, mês compartilhado), as comparações das abas Departamentos,
   // Centros de Custo e Linhas, só os cenários congelados nas listas de escolha e o menu.

@@ -17,21 +17,23 @@ export default function LancamentoInicialPage() {
           oRegistro="o colaborador do Lançamento Inicial"
           importar="lancamento-inicial"
           lancamentoInicial
-          descricao="A carga inicial dos colaboradores: o quadro de lotação do início de uma competência, um colaborador por linha, com a unidade, o tipo (CLT, PJ, Aprendiz ou Estagiário), o cargo e o centro de custo. É o saldo inicial do indicador Quadro de Lotação; as movimentações contam a partir dele."
+          descricao="A carga inicial dos colaboradores: o quadro de lotação do início de uma competência, um colaborador por linha, com a unidade, o tipo (CLT, PJ, Aprendiz ou Estagiário), a matrícula, o cargo e o centro de custo. É o saldo inicial do indicador Quadro de Lotação; as movimentações contam a partir dele."
           comoUsar={
             <ul>
               <li>
-                Use Novo, à direita do título, para incluir um colaborador no Lançamento Inicial já importado (na mesma competência), com a unidade, o tipo, o cargo e
-                o centro de custo. A tabela traz as mesmas colunas do modal.
+                Use Novo, à direita do título, para incluir um colaborador no Lançamento Inicial já importado (na mesma competência), com a unidade, o tipo, a
+                Matrícula (opcional: um número inteiro, sem pontos, que não se repete no Lançamento Inicial), o cargo e o centro de custo. A tabela traz as mesmas
+                colunas do modal.
               </li>
               <li>
-                Use Importar, depois do Novo, para trazer o quadro de uma planilha (.xlsx) com as colunas Unidade, Tipo (CLT, PJ, Aprendiz ou Estagiário), Cargo e
-                Centro de Custo (o código ou o nome do cadastro), um colaborador por linha. Escolha no modal a competência do quadro: a planilha é o quadro do início
+                Use Importar, depois do Novo, para trazer o quadro de uma planilha (.xlsx) com as colunas Unidade, Tipo (CLT, PJ, Aprendiz ou Estagiário), Matrícula
+                (opcional), Cargo e Centro de Custo (o código ou o nome do cadastro), um colaborador por linha. O Excel do Exportar da aba já vem com essas
+                colunas e volta pelo Importar. Escolha no modal a competência do quadro: a planilha é o quadro do início
                 desse mês.
               </li>
               <li>
-                A prévia confere cada linha com os cadastros: uma unidade, cargo ou centro de custo não cadastrado (ou inativo) ou um tipo fora dos quatro torna a
-                linha inválida e cancela a importação. As outras colunas da planilha (como as de salário e de benefícios) não se importam. Os rótulos da tabela da
+                A prévia confere cada linha com os cadastros: uma unidade, cargo ou centro de custo não cadastrado (ou inativo), um tipo fora dos quatro ou uma
+                matrícula que não é um número inteiro (ou que se repete na planilha) torna a linha inválida e cancela a importação. As outras colunas da planilha (como as de salário e de benefícios) não se importam. Os rótulos da tabela da
                 prévia filtram, como nas outras tabelas. A importação apaga o Lançamento Inicial anterior inteiro e grava as linhas da planilha. A importação dos
                 Cargos que exclui um cargo usado aqui também apaga o Lançamento Inicial: importe-o de novo em seguida.
               </li>

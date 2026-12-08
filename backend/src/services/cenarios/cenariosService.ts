@@ -76,6 +76,7 @@ import {
 import { contasDoGrupo, gruposDoCenario, RATEIOS, rateiosSemBase, type GrupoDoCenario } from "./centrosCenario.js";
 import { apagarValoresDoGrupo, copiarCadastros, renomearValoresDoGrupo, trazerNovosDosCadastros } from "./cadastrosDoCenario.js";
 import { gruposQueLigam, juntarPelaLigacao, ligarGrupos } from "./ligacaoDosGrupos.js";
+import { juntarMediasDoGrupo, noGrupoDoCenario } from "./mediasDosGrupos.js";
 import {
   gruposDaDREParaDepartamentos,
   prepararDepartamento,
@@ -2579,8 +2580,16 @@ export const cenariosService = {
     if (recusa) throw new CenarioError(400, recusa);
     const prisma = getPrismaClient();
     const nomeArquivo = `Cenário ${origem.nome} ${rotuloVersao(origem.versao)}${origem.ano !== c.ano ? ` (${origem.ano})` : ""}`;
+    // Os grupos da origem que não têm grupo correspondente no cenário (o Histórico os cita).
+    let gruposFora: string[] = [];
     await prisma.$transaction(
       async (tx) => {
+        // Os grupos da origem nos grupos do cenário pelos centros (08/12/2026, pedido do Adão: no Orçamento Empresarial 2027, com
+        // SEGURANÇA (FOR) juntado a SEGURANÇA (CRI), a Média de Referência vinha pelo nome e o grupo ficava só com a do CRI): os
+        // valores, as premissas, o Centro de Custo dos investimentos e as realocações de cada grupo da origem vão para o grupo do
+        // cenário com os mesmos centros (os que caem no mesmo somam; mediasDosGrupos.ts).
+        const [daOrigem, doCenario, est] = await Promise.all([gruposDoCenario(origem.id, tx), gruposDoCenario(id, tx), estruturaDRE()]);
+        const ligar = noGrupoDoCenario(est, daOrigem, doCenario);
         // Mantendo os meses (11/11/2026), só as Médias de Referência (o mês 0) saem e vêm da origem. A mão de obra das médias do
         // cenário fica, e a da origem não vem (22/11/2026, pedido do Adão: os meses e o resultado não mudam; antes, os marcadores da
         // origem vinham com as médias e, nos grupos com o mesmo Quadro de Lotação, os Encargos passavam a sair da média): antes, o
@@ -2591,29 +2600,40 @@ export const cenariosService = {
         await tx.cenarioPremissa.deleteMany({ where: { cenarioId: id, ...soMedias, ...semAMaoDeObraDasMedias } });
         await tx.cenarioCentro.deleteMany({ where: { cenarioId: id, ...soMedias } });
         await tx.cenarioIndicador.deleteMany({ where: { cenarioId: id, ...soMedias } });
-        const premissas = await tx.cenarioPremissa.findMany({ where: { cenarioId: origem.id, ...soMedias, ...semAMaoDeObraDasMedias } });
+        const premissas = ligar.premissas(await tx.cenarioPremissa.findMany({ where: { cenarioId: origem.id, ...soMedias, ...semAMaoDeObraDasMedias } }));
         await gravarEmLotes(premissas, (lote) => tx.cenarioPremissa.createMany({ data: lote.map((p) => ({ ...p, cenarioId: id })) }));
-        const centros = await tx.cenarioCentro.findMany({ where: { cenarioId: origem.id, ...soMedias } });
+        const daOrigemNosCentros = await tx.cenarioCentro.findMany({ where: { cenarioId: origem.id, ...soMedias } });
+        gruposFora = ligar.foraDoCenario(daOrigemNosCentros.filter((x) => !x.valor.isZero()).map((x) => x.grupo));
+        const centros = ligar.valores(daOrigemNosCentros);
         await gravarEmLotes(centros, (lote) => tx.cenarioCentro.createMany({ data: lote.map((x) => ({ ...x, cenarioId: id })) }));
         if (!manterMeses) {
           await tx.cenarioInvestimento.deleteMany({ where: { cenarioId: id } });
           await tx.cenarioLotacao.deleteMany({ where: { cenarioId: id } });
           const investimentos = await tx.cenarioInvestimento.findMany({ where: { cenarioId: origem.id } });
-          await gravarEmLotes(investimentos, (lote) => tx.cenarioInvestimento.createMany({ data: lote.map(({ id: _id, criadoEm: _c, atualizadoEm: _a, ...x }) => ({ ...x, cenarioId: id })) }));
+          await gravarEmLotes(investimentos, (lote) =>
+            tx.cenarioInvestimento.createMany({
+              data: lote.map(({ id: _id, criadoEm: _c, atualizadoEm: _a, ...x }) => ({ ...x, cenarioId: id, centroCusto: x.centroCusto ? ligar.grupoNoCenario(x.centroCusto) : x.centroCusto })),
+            }),
+          );
           await copiarQuadro(tx, origem.id, id);
         }
         const indicadores = await tx.cenarioIndicador.findMany({ where: { cenarioId: origem.id, ...soMedias } });
         await gravarEmLotes(indicadores, (lote) => tx.cenarioIndicador.createMany({ data: lote.map((r) => ({ ...r, cenarioId: id })) }));
         await alteradoSemRecalcular(tx, id, "configuracoes");
-        // As realocações da origem vêm junto: os centros copiados já têm o que ela realocou (14/10/2026).
+        // As realocações da origem vêm junto: os centros copiados já têm o que ela realocou (14/10/2026); desde 08/12/2026, com os
+        // grupos do cenário.
         const referenciaDetalhe: DetalheDaReferencia = { tipo: "CENARIO", cenarioId: origem.id };
-        await tx.cenario.update({ where: { id }, data: { nomeArquivo, importadoEm: new Date(), realocacoes: origem.realocacoes ?? Prisma.DbNull, referenciaDetalhe } });
+        const realocacoes = origem.realocacoes ? (ligar.realocacoes(origem.realocacoes) as unknown as Prisma.InputJsonValue) : Prisma.DbNull;
+        await tx.cenario.update({ where: { id }, data: { nomeArquivo, importadoEm: new Date(), realocacoes, referenciaDetalhe } });
       },
       { timeout: 300_000 },
     );
-    await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "IMPORTACAO", entidade: "cenario", entidadeId: id, metadados: { cenario: c.nome, referencia: "cenario", origem: nomeArquivo, manterMeses } });
+    await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "IMPORTACAO", entidade: "cenario", entidadeId: id, metadados: { cenario: c.nome, referencia: "cenario", origem: nomeArquivo, manterMeses, gruposFora } });
+    const fora = gruposFora.length
+      ? `; ${gruposFora.length === 1 ? "o grupo" : "os grupos"} ${gruposFora.length > 1 ? `${gruposFora.slice(0, -1).join(", ")} e ${gruposFora[gruposFora.length - 1]}` : gruposFora[0]} da origem, com os centros em mais de um grupo do cenário (ou em nenhum), ${gruposFora.length === 1 ? "ficou" : "ficaram"} de fora`
+      : "";
     await prisma.cenarioReajuste.create({
-      data: { cenarioId: id, usuarioId: usuario.id || null, usuarioNome: usuario.nome, tipo: "REFERENCIA", descricao: `${nomeArquivo}${manterMeses ? " (só as Médias de Referência; os meses do cenário mantidos)" : ""}` },
+      data: { cenarioId: id, usuarioId: usuario.id || null, usuarioNome: usuario.nome, tipo: "REFERENCIA", descricao: `${nomeArquivo}${manterMeses ? " (só as Médias de Referência; os meses do cenário mantidos)" : ""}${fora}`.slice(0, 900) },
     });
     return this.obter(id, usuario);
   },
@@ -5681,21 +5701,29 @@ export const cenariosService = {
       unidadeNegocioId: dados.unidadeNegocioId,
       ativo: dados.ativo,
     };
-    const { renomear, apagar } = await this.efeitoNosGrupos(id, centroId, atual, campos);
+    const { renomear, apagar, juntarEm } = await this.efeitoNosGrupos(id, centroId, atual, campos);
     if (apagar && !confirmar) {
       throw new CenarioError(
         409,
-        `O grupo ${apagar} fica sem centros de custo: os valores dele (as premissas, os encargos, os benefícios e as justificativas) saem do cenário.`,
-        { grupoSemCentros: apagar },
+        juntarEm
+          ? `O grupo ${apagar} fica sem centros de custo e se junta a ${juntarEm}: a Média de Referência dele passa a ${juntarEm}, somada à dele; os outros valores (as premissas, os encargos, os benefícios e as justificativas) saem do cenário.`
+          : `O grupo ${apagar} fica sem centros de custo: os valores dele (as premissas, os encargos, os benefícios e as justificativas) saem do cenário.`,
+        { grupoSemCentros: apagar, juntarEm },
       );
     }
     const rotulo = `${codigoRM ? `${codigoRM} - ` : ""}${nomeRM}`;
     await prisma.$transaction(
       async (tx) => {
         if (renomear) await renomearValoresDoGrupo(tx, id, renomear.de, renomear.para);
-        if (apagar) await apagarValoresDoGrupo(tx, id, apagar);
         if (atual) await tx.cenarioCentroCusto.update({ where: { id: atual.id }, data: campos });
         else await tx.cenarioCentroCusto.create({ data: { ...campos, cenarioId: id, origemId: null, ordem: (await tx.cenarioCentroCusto.count({ where: { cenarioId: id } })) + 1 } });
+        // Juntar grupos (08/12/2026, pedido do Adão): a Média de Referência do grupo que sai vai para o que recebe o centro (o grupo
+        // dele já com o centro, para as contas irem ao grupo da DRE dele), antes de o resto sair com o grupo.
+        if (apagar && juntarEm) {
+          const destino = (await gruposDoCenario(id, tx)).find((g) => g.grupo === juntarEm);
+          if (destino) await juntarMediasDoGrupo(tx, id, apagar, destino, await estruturaDRE());
+        }
+        if (apagar) await apagarValoresDoGrupo(tx, id, apagar);
         await alteradoSemRecalcular(tx, id, "configuracoes");
       },
       { timeout: 120_000 },
@@ -5703,9 +5731,11 @@ export const cenariosService = {
     await this.registrarCadastroNoHistorico(
       id,
       usuario,
-      `Centros de Custo do cenário (Configurações): ${rotulo} ${atual ? "alterado" : "incluído"}${renomear ? `; o grupo ${renomear.de} passou a ${renomear.para}, com os valores` : ""}${apagar ? `; o grupo ${apagar} saiu do cenário, com os valores` : ""}`,
+      `Centros de Custo do cenário (Configurações): ${rotulo} ${atual ? "alterado" : "incluído"}${renomear ? `; o grupo ${renomear.de} passou a ${renomear.para}, com os valores` : ""}${
+        apagar ? (juntarEm ? `; o grupo ${apagar} se juntou a ${juntarEm}, com a Média de Referência; os outros valores saíram do cenário` : `; o grupo ${apagar} saiu do cenário, com os valores`) : ""
+      }`,
     );
-    await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: atual ? "ALTERACAO" : "CRIACAO", entidade: "cenario_centro_custo", entidadeId: centroId ?? id, antes: atual ?? undefined, depois: campos, metadados: { cenario: c.nome, renomear, apagar } });
+    await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: atual ? "ALTERACAO" : "CRIACAO", entidade: "cenario_centro_custo", entidadeId: centroId ?? id, antes: atual ?? undefined, depois: campos, metadados: { cenario: c.nome, renomear, apagar, juntarEm } });
     return this.centrosDoCadastroDoCenario(id, usuario);
   },
 
@@ -6234,16 +6264,17 @@ export const cenariosService = {
     centroId: string | null,
     atual: { ativo: boolean; departamento: string | null; codigoRM: string | null; nomeControladoria: string | null; nomeRM: string } | null,
     depois: { ativo: boolean; departamento: string | null; codigoRM: string | null; nomeControladoria: string | null; nomeRM: string } | null,
-  ): Promise<{ renomear: { de: string; para: string } | null; apagar: string | null }> {
+  ): Promise<{ renomear: { de: string; para: string } | null; apagar: string | null; juntarEm: string | null }> {
     const grupoDe = (x: typeof atual) => (x && x.ativo && !foraDoCenario(x) ? nomeDoGrupo(x) : null);
     const antes = grupoDe(atual);
     const novo = grupoDe(depois);
-    if (!antes || antes === novo) return { renomear: null, apagar: null };
+    if (!antes || antes === novo) return { renomear: null, apagar: null, juntarEm: null };
     const grupos = await gruposDoCenario(id);
     const g = grupos.find((x) => x.grupo === antes);
-    if (!g || g.centros.some((x) => x.id !== centroId)) return { renomear: null, apagar: null };
-    if (novo && !grupos.some((x) => x.grupo === novo)) return { renomear: { de: antes, para: novo }, apagar: null };
-    return { renomear: null, apagar: antes };
+    if (!g || g.centros.some((x) => x.id !== centroId)) return { renomear: null, apagar: null, juntarEm: null };
+    if (novo && !grupos.some((x) => x.grupo === novo)) return { renomear: { de: antes, para: novo }, apagar: null, juntarEm: null };
+    // O último centro vai para um grupo que já existe (08/12/2026): juntar os grupos; a Média de Referência vai junto (mediasDosGrupos.ts).
+    return { renomear: null, apagar: antes, juntarEm: novo };
   },
 
   /** A mudança nos cadastros do cenário no Histórico (aba Alterações): um recálculo do cenário inteiro, que todos veem. */

@@ -63,7 +63,10 @@ export function ConfiguracoesContent() {
                   assim ganha a verificação Mão de Obra das Médias e volta ao quadro quando ele muda), e, em Serviços, a Demanda Diária 1 nos
                   meses em branco das linhas com os valores por dia útil; somados até o último mês da referência, os totais batem com o realizado
                   (“Apagar Valores”, ao lado, deixa os doze meses de todas as abas das premissas em branco; os dois pedem editar todas as
-                  abas das premissas e confirmam antes de gravar). Outro analítico traz as premissas, os centros, os investimentos e os indicadores dele. Cada Média de Referência do realizado (as contas
+                  abas das premissas e confirmam antes de gravar). Outro analítico traz as premissas, os centros, os investimentos e os indicadores dele; os valores de cada grupo de centros dele vão
+                  para o grupo do cenário com os mesmos centros (pelo centro de origem ou pelo Código RM, mesmo com outro nome), e os grupos dele que
+                  caem no mesmo grupo do cenário somam (os percentuais dos encargos ficam os do grupo de mesmo nome); um grupo dele com os centros em
+                  mais de um grupo do cenário (ou em nenhum) fica de fora, citado no Histórico. Cada Média de Referência do realizado (as contas
                   dos centros de custo, as realocações, a depreciação base, o extra-operacional e os indicadores) é a soma do período ÷ os meses dele,
                   também quando a linha não tem valor em todos: uma conta com valor num só mês de uma referência de 9 meses fica com esse valor ÷ 9 (nas
                   premissas das unidades, o total do período ÷ o volume ou os dias úteis dele). Os avisos do que não coube aparecem embaixo. Marque
@@ -108,9 +111,13 @@ export function ConfiguracoesContent() {
                   centro sem linhas no Quadro de Lotação do cenário (inative os outros). “Renomear Grupo” muda o nome de um grupo em todos os centros
                   dele, e os valores do grupo (as premissas, os encargos, os benefícios, as justificativas e as realocações) vão junto; levar o último
                   centro de um grupo para um grupo novo faz o mesmo. Se a mudança deixar um grupo sem centros, o SIG avisa antes de gravar: os valores
-                  dele saem do cenário. Cada mudança nos centros deixa a DRE do cenário pendente de recálculo e fica no Histórico (aba Alterações); para a Média de
-                  Referência seguir os grupos novos, carregue a referência de novo. O realizado dos centros dos Cadastros Gerais chega à cópia de cada
-                  um; o resto do SIG segue os Cadastros Gerais.
+                  dele saem do cenário. Levar o último centro de um grupo para um grupo que já existe junta os dois: a Média de Referência do grupo que
+                  sai e as realocações dele somam nas do grupo que recebe o centro (o Ritmo Realizado dos Resultados e a Média de Referência das
+                  Premissas passam a trazer os dois), e os outros valores dele saem. Cada mudança nos centros deixa a DRE do cenário pendente de
+                  recálculo e fica no Histórico (aba Alterações). Quando um centro muda de grupo e o grupo de antes continua com outros centros, a Média
+                  de Referência do centro fica no grupo de antes: para ela seguir os grupos novos, carregue de novo a referência do realizado (com
+                  “Manter os Valores dos Meses”, os meses ficam). O realizado dos centros dos Cadastros Gerais chega à cópia de cada um; o resto do SIG
+                  segue os Cadastros Gerais.
                 </li>
                 <li>
                   As gravações das Configurações (a referência e as realocações, os centros de custo, os benefícios padrão, as regras de rateio) e

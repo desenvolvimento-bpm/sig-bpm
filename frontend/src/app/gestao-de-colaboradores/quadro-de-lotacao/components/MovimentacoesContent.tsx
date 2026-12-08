@@ -59,15 +59,18 @@ export function MovimentacoesContent() {
           <ul>
             <li>
               Use Novo, à direita do título, para registrar uma movimentação: o tipo de movimentação e a classificação (a lista traz só as do tipo), a data
-              (hoje, por padrão), o centro de custo, o tipo (CLT, PJ, Aprendiz ou Estagiário), o cargo e o motivo.
+              (hoje, por padrão) e a Reposição (Sim ou Não, obrigatória em qualquer tipo), o centro de custo, o tipo (CLT, PJ, Aprendiz ou Estagiário) e a
+              Matrícula (opcional, só números), o cargo e o motivo.
             </li>
             <li>
-              Num desligamento, escolha a Origem (Iniciativa da Empresa ou Pedido do Colaborador). Com Gerar Vaga em Aberto, ao lado dela e marcada por padrão,
-              o SIG cria a Abertura de Vaga com os mesmos dados, já aprovada.
+              Num desligamento, escolha também a Origem (Iniciativa da Empresa ou Pedido do Colaborador) e, ao lado dela, a Data de Admissão do colaborador
+              (até a data da movimentação). As duas são obrigatórias.
             </li>
             <li>
-              No menu Ações, Excluir apaga a movimentação, depois da confirmação; o desligamento leva junto a vaga que gerou.
+              A tabela traz os campos do modal, na mesma ordem; a Origem e a Data de Admissão do desligamento ficam abaixo da movimentação (no Exportar, em
+              colunas próprias).
             </li>
+            <li>No menu Ações, Excluir apaga a movimentação, depois da confirmação.</li>
             <li>Com a competência fechada, as movimentações ficam como estão: reabra-a na lista das competências para mudar.</li>
           </ul>
         }
