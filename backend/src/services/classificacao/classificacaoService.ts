@@ -3,6 +3,7 @@ import { Prisma } from "../../generated/prisma/client.js";
 import type { ValidacaoLancamento } from "../../generated/prisma/enums.js";
 import { lancamentosManuaisService } from "../lancamentosManuais/lancamentosManuaisService.js";
 import {
+  centrosReclassificados,
   chaveDoFornecedor,
   classificarLancamento,
   corrigirCentroEConta,
@@ -109,9 +110,10 @@ export const classificacaoService = {
           linhaDRE: { select: { descricao: true } },
         },
       }),
+      // O Centro de Custo Reclassificado (08/12/2026), além da conta.
       prisma.reclassificacaoConta.findMany({
         where: { ativo: true },
-        select: { codigoCentroCusto: true, contaOrigemId: true, contaDestinoId: true },
+        select: { codigoCentroCusto: true, codigoCentroCustoDestino: true, contaOrigemId: true, contaDestinoId: true },
       }),
       // As reclassificações por fornecedor (13/11/2026): o centro imperativo de cada fornecedor.
       prisma.reclassificacaoFornecedor.findMany({ where: { ativo: true }, select: { fornecedor: true, centroCustoId: true } }),
@@ -149,6 +151,7 @@ export const classificacaoService = {
 
     const regras = {
       contaDestino: new Map(reclassificacoes.map((r) => [`${r.codigoCentroCusto}|${r.contaOrigemId}`, r.contaDestinoId])),
+      centroDestino: centrosReclassificados(reclassificacoes, new Map(centros.filter((c) => c.codigoRM).map((c) => [c.codigoRM!, c]))),
       centroDoFornecedor: new Map(porFornecedor.flatMap((r) => (centroPorId.has(r.centroCustoId) ? [[chaveDoFornecedor(r.fornecedor), centroPorId.get(r.centroCustoId)!] as const] : []))),
     };
 
@@ -233,8 +236,9 @@ export const classificacaoService = {
         contagem.set(c.validacao, (contagem.get(c.validacao) ?? 0) + 1);
         return { id: l.id, data: { ...c, classificadoEm: agora } };
       }
-      // O centro e a conta que valem (13/11/2026): o centro imperativo do fornecedor, a troca de conta do centro e, por
-      // cima, a contestação validada no balancete (o centro novo e a conta nova dela).
+      // O centro e a conta que valem (13/11/2026): o centro imperativo do fornecedor, a troca de conta do centro (desde 08/12/2026,
+      // também o Centro de Custo Reclassificado, abaixo do imperativo) e, por cima, a contestação validada no balancete (o centro
+      // novo e a conta nova dela).
       const ct = contestacaoDo.get(l.id);
       if (ct) contestados++;
       const corrigido = corrigirCentroEConta(l, regras, ct ? { centroNovo: ct.centroNovoId ? (centroPorId.get(ct.centroNovoId) ?? null) : null, contaNovaId: ct.contaNovaId } : null);

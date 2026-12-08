@@ -51,9 +51,10 @@ export function ReferenciaAnalitica({ cenario, podeEditar = true, aviso }: { cen
   const periodo = de && ate && de <= ate ? Array.from({ length: ate - de + 1 }, (_, k) => de + k) : [];
   const abertasNoPeriodo = periodo.filter((m) => !mesesFechados.includes(m));
   const periodoInvalido = modo === "MEDIA" && (!periodo.length || abertasNoPeriodo.length > 0);
-  // Outro cenário analítico.
+  // Outro cenário analítico, com a versão congelada (08/12/2026, pedido do Adão: só os congelados nas listas de escolha; o servidor
+  // recusa a carga de um não congelado).
   const analiticos = useQuery({ queryKey: ["cenarios", "ANALITICO"], queryFn: () => cenariosService.listar("ANALITICO") });
-  const outros = (analiticos.data ?? []).filter((c) => c.id !== cenario.id);
+  const outros = (analiticos.data ?? []).filter((c) => c.id !== cenario.id && !!c.versaoSalvaEm);
   const [origemEscolhida, setOrigem] = useState<string | null>(null);
   const origem = outros.find((c) => c.id === origemEscolhida) ?? outros[0] ?? null;
   // Manter os doze meses do cenário (11/11/2026, pedido do Adão): a referência muda só as Médias de Referência.
@@ -152,7 +153,7 @@ export function ReferenciaAnalitica({ cenario, podeEditar = true, aviso }: { cen
           marcada={tipo === "cenario"}
           onMarcar={() => setTipo("cenario")}
           rotulo="Cenário Analítico"
-          detalhe="As premissas, os centros de custo, os investimentos e os indicadores de outro cenário analítico (os analíticos só importam de analíticos)."
+          detalhe="As premissas, os centros de custo, os investimentos e os indicadores de outro cenário analítico com a versão congelada (os analíticos só importam de analíticos)."
           Icone={Copy}
         />
       </fieldset>
@@ -175,7 +176,9 @@ export function ReferenciaAnalitica({ cenario, podeEditar = true, aviso }: { cen
       )}
       {!podeEditar || travado ? null : tipo === "cenario" ? (
         outros.length === 0 ? (
-          <p className="rounded-sm border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900">Nenhum outro cenário analítico.</p>
+          <p className="rounded-sm border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900">
+            Nenhum outro cenário analítico com a versão congelada (Congelar Versão, em Configurações / Cenário).
+          </p>
         ) : (
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-64 flex-1 space-y-1.5">

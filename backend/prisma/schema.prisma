@@ -2079,9 +2079,16 @@ model RealizadoObraConfiguracao {
 /// Fica no cadastro, e não no lançamento, pela regra do SPEC — a correção é
 /// sempre no cadastro. Vale para todas as competências ainda não apuradas.
 /// O centro é identificado pelo CÓDIGO do RM, como no balancete.
+///
+/// Desde 08/12/2026 (pedido do Adão; Cadastros Gerais › Contábil › Reclassificações por Conta), também o centro: o
+/// lançamento do Centro de Custo Original (`codigoCentroCusto`) na Conta Original vale no Centro de Custo Reclassificado
+/// (`codigoCentroCustoDestino`, um centro do cadastro) e na Conta Reclassificada. As reclassificações anteriores ficaram com o
+/// centro reclassificado igual ao original (migração 20261208180000).
 model ReclassificacaoConta {
   id                String   @id @default(uuid())
   codigoCentroCusto String   @map("codigo_centro_custo")
+  /// O Centro de Custo Reclassificado (o código RM de um centro do cadastro); igual ao original quando só a conta muda.
+  codigoCentroCustoDestino String @map("codigo_centro_custo_destino")
   contaOrigemId     String   @map("conta_origem_id")
   contaDestinoId    String   @map("conta_destino_id")
   motivo            String?
@@ -2098,9 +2105,10 @@ model ReclassificacaoConta {
   @@map("reclassificacoes_conta")
 }
 
-/// Reclassificação por fornecedor (13/11/2026, pedido do Adão; Cadastros da Apuração › Reclassificações › Por Fornecedor):
-/// todos os movimentos do fornecedor (o CLI_FORN do balancete detalhado) vão para o centro de custo imperativo, seja qual
-/// for o centro em que o RM os lançou. Só o centro: a reclassificação por conta continua pelo centro do RM. Vale, como a
+/// Reclassificação por fornecedor (13/11/2026, pedido do Adão; desde 08/12/2026, Cadastros Gerais › Contábil › Reclassificações por
+/// Fornecedor): todos os movimentos do fornecedor (o CLI_FORN do balancete detalhado) vão para o centro de custo imperativo, seja qual
+/// for o centro em que o RM os lançou. Só o centro: a reclassificação por conta continua pelo centro do RM, e o centro imperativo
+/// vale no lugar do Centro de Custo Reclassificado dela (08/12/2026). Vale, como a
 /// reclassificação por conta, nas competências ainda não apuradas; a contestação validada no balancete continua por cima
 /// (o centro novo dela vale no lugar do imperativo). O fornecedor é o nome, como no balancete; a classificação o compara
 /// sem espaços nas pontas e sem caixa.

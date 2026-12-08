@@ -183,7 +183,14 @@ apuração e o banco continuam com o CSM e o CSC. Roda ao lado do teste, sem mex
 - Desativar: parar, apagar o esquema (`DROP SCHEMA servicos_agrupados CASCADE`), a compilação
   (`backend/dist-servicos-agrupados`, `frontend/.next-servicos-agrupados`) e a `backend/uploads-servicos-agrupados`.
 
-### A base teste Reformulação dos Indicadores
+### A base teste Reformulação dos Indicadores (desativada)
+
+**Desativada em 08/12/2026, pedido do Adão (a reformulação foi publicada na versão 1.11.0):** o esquema `indicadores`, a cópia
+separada (a pasta `sig-bpm-indicadores`, com a compilação, o `backend/.env.indicadores` e a cópia dos arquivos) e a branch
+`feature/reformulacao-dos-indicadores` foram apagados. Ficam o back-up de 07/12/2026 13:04 (a pasta em `Backups`), os comandos
+(`npm run indicadores:construir` e `npm run indicadores`) e os scripts da carga, copiados para `backend/tmp-teste`
+(`prisma-indicadores`, `_token-indicadores.ts`, `reformulacao/`): para usá-la de novo, recrie a cópia separada e refaça a carga
+(os passos abaixo).
 
 Um quarto teste (pedido do Adão, 07/12/2026), para trabalhar na reformulação dos indicadores: os tipos Resultados, Performance,
 Eficiência, Operação e Precificação (as abas de Cadastros Gerais / Analítico e dos Painéis de Bordo, no lugar dos cadastros do Painel de
@@ -309,7 +316,8 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | 1.8.0 | 07/12/2026 10:32 | #14 | `0ae63b23` | Novidades: CS agrupado, sigla CP, rateios dos cenários, Exportar dos modais |
 | 1.9.0 | 07/12/2026 16:11 | #15 | `b9f95034` | Novidades: versão do SIG, Realizado por Obra › Premissas, Cargos, depreciação nos centros dos analíticos, Centro de Custo dos investimentos |
 | 1.10.0 | 07/12/2026 17:47 | #16 | `51aee93d` | Novidades: aba Linhas dos Resultados dos analíticos (Composição do Valor, comparativo), Departamento em todas as unidades dos investimentos |
-| 1.11.0 | 08/12/2026 | #17 | — | Novidades: Reformulação dos Indicadores (cinco tipos), Comparativos de Resultados, Depreciação em DL, DT e DC, meses no rodapé dos extratos |
+| 1.11.0 | 08/12/2026 15:20 | #17 | `6870d900` | Novidades: Reformulação dos Indicadores (cinco tipos), Comparativos de Resultados, Depreciação em DL, DT e DC, meses no rodapé dos extratos |
+| 1.12.0 | 08/12/2026 | #18 | — | Novidades: Reclassificações em Contábil (Centro de Custo Reclassificado), Configurar dos Comparativos, comparações das abas Departamentos, Centros de Custo e Linhas, só cenários congelados nas listas |
 
 ## Publicar uma alteração (desde 20/10/2026)
 

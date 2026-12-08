@@ -78,7 +78,7 @@ function CelulaResultado({ c, chave }: { c: Cenario; chave: "rol" | "cpv" | "ebi
 /** O que muda na lista dos analíticos (13/10/2026): o Como Usar e o Sobre. */
 const COMO_USAR_ANALITICOS = (
   <ul>
-    <li>Use “Novo Cenário” para um cenário analítico vazio ou a cópia de outro analítico (os sintéticos ficam na lista deles e não entram aqui).</li>
+    <li>Use “Novo Cenário” para um cenário analítico vazio ou a cópia de outro analítico com a versão congelada (o Copiar de traz só os congelados; os sintéticos ficam na lista deles e não entram aqui).</li>
     <li>
       A coluna Resultados traz o total do exercício no Consolidado: a ROL em R$ e o CPV, o EBITDA e o RL em R$ e em %, com os reais abreviados. A
       coluna ordena e filtra pelo RL.
@@ -134,7 +134,7 @@ export function CenariosContent({ tipo = "SINTETICO" }: { tipo?: TipoCenario }) 
         comoUsar={analitico ? COMO_USAR_ANALITICOS : (
           <ul>
             <li>
-              Use “Novo Cenário” para um cenário vazio ou a cópia de outro. Para partir de uma planilha, crie o cenário e importe o arquivo em
+              Use “Novo Cenário” para um cenário vazio ou a cópia de outro com a versão congelada (o Copiar de traz só os congelados). Para partir de uma planilha, crie o cenário e importe o arquivo em
               Configurações / Referência: a ferramenta lê e confere as abas e mostra, aba por aba, o que vai entrar e o que muda no cenário antes de
               gravar.
             </li>

@@ -8,6 +8,7 @@ import { orcamentosDoProva } from "../../services/relatorios/orcamento.js";
 
 import { pesquisaDosResultados } from "../../services/relatorios/pesquisaDosResultados.js";
 import { RelatorioError, resultadosService } from "../../services/relatorios/resultadosService.js";
+import { centroComparado, linhaComparada } from "../../services/relatorios/comparacaoDasAbas.js";
 import { ABA_DO_TIPO, ehTipoDeIndicador, TIPOS_DE_INDICADOR, type TipoDeIndicador } from "../../services/relatorios/tiposDeIndicador.js";
 import { cenariosMarcados } from "../../services/cenarios/indicadoresDoCenario.js";
 import { ehGrupoSemCentro, veSemCentros, type GrupoSemCentro } from "../../services/dre/semCentroService.js";
@@ -114,10 +115,25 @@ function provaDe(request: Request) {
   return r.success ? [...new Set(r.data)] : false;
 }
 
+/**
+ * As marcações guardadas no navegador (08/12/2026): ?manter= as marcações separadas por vírgula, que ficam nas opções da Comparação
+ * mesmo com o cenário não congelado; as que não forem marcação ficam de fora.
+ */
+export const marcacoesParaManter = (valor: unknown) =>
+  String(valor ?? "")
+    .split(",")
+    .flatMap((m) => {
+      const r = comparaComSchema.safeParse(m.trim());
+      return r.success ? [r.data] : [];
+    });
+
 export const relatoriosController = {
-  /** Os cenários marcados (21/10/2026; desde 22/10/2026, de qualquer exercício): as opções do Compara Com. */
-  async comparaveis(_request: Request, response: Response) {
-    return responder(response, () => cenariosMarcados());
+  /**
+   * Os cenários marcados (21/10/2026; desde 22/10/2026, de qualquer exercício): as opções da Comparação. Desde 08/12/2026, só os
+   * congelados e os das marcações de ?manter= (as escolhas guardadas no navegador).
+   */
+  async comparaveis(request: Request, response: Response) {
+    return responder(response, () => cenariosMarcados(marcacoesParaManter(request.query.manter)));
   },
 
   /**
@@ -169,28 +185,34 @@ export const relatoriosController = {
       if (g.data && !ehGrupoSemCentro(g.data)) return response.status(400).json({ error: "Grupo inválido" });
       return responder(response, () => (g.data ? resultadosService.semCentro(p.ano, g.data as GrupoSemCentro, p.ate, acesso, true) : resultadosService.listarSemCentros(p.ano, p.ate, acesso, true)));
     }
+    // A comparação da tela nas abas Centros de Custo e Linhas (08/12/2026, pedido do Adão: as regras das outras abas), com ?comparar=1: o
+    // cenário da Comparação Padrão (?comparaCom=) ou os da PROVA (?prova=), como nas visões (comparacaoDasAbas.ts).
+    const comparar = request.query.comparar === "1";
+    const comparaCom = comparaComDe(request);
+    if (comparaCom === false) return response.status(400).json({ error: "Compara Com inválido" });
+    const prova = provaDe(request);
+    if (prova === false) return response.status(400).json({ error: "Comparação PROVA inválida" });
     if (v.data === "centros") {
-      return responder(response, () => (g.data ? resultadosService.centros(p.ano, g.data, p.ate, acesso, true) : resultadosService.listarCentros(p.ano, p.ate, acesso, true)));
+      if (!g.data) return responder(response, () => resultadosService.listarCentros(p.ano, p.ate, acesso, true));
+      const grupo = g.data;
+      return responder(response, () => (comparar ? centroComparado(p.ano, grupo, p.ate, acesso, { comparaCom, prova }) : resultadosService.centros(p.ano, grupo, p.ate, acesso, true)));
     }
-    // A aba Departamentos (23/11/2026): o Consolidado com os departamentos abertos pelos centros de custo, com o orçado da Comparação Padrão.
-    if (v.data === "departamentos") {
-      const comparaCom = comparaComDe(request);
-      if (comparaCom === false) return response.status(400).json({ error: "Compara Com inválido" });
-      return responder(response, () => resultadosService.departamentos(p.ano, p.ate, acesso, true, comparaCom));
-    }
+    // A aba Departamentos (23/11/2026): o Consolidado com os departamentos abertos pelos centros de custo, com o orçado da Comparação
+    // Padrão e (08/12/2026) os cenários da PROVA.
+    if (v.data === "departamentos") return responder(response, () => resultadosService.departamentos(p.ano, p.ate, acesso, true, comparaCom, prova));
     // As linhas (26/10/2026), gravadas na etapa Linhas da apuração: as das unidades que o perfil lê.
     if (v.data === "linhas" || v.data === "rateios_linhas") {
       const l = linhaSchema.safeParse(request.query.linha || undefined);
       if (!l.success) return response.status(400).json({ error: "Linha inválida" });
       const unidades = unidadesDasLinhas(request);
       const rateios = v.data === "rateios_linhas";
-      return responder(response, () => (l.data ? resultadosLinhaService.linha(p.ano, p.ate, l.data, rateios, unidades, false, acesso) : resultadosLinhaService.listar(p.ano, p.ate, unidades)));
+      const linha = l.data;
+      if (!linha) return responder(response, () => resultadosLinhaService.listar(p.ano, p.ate, unidades));
+      return responder(response, () =>
+        comparar && !rateios ? linhaComparada(p.ano, linha, p.ate, unidades, acesso, { comparaCom, prova }) : resultadosLinhaService.linha(p.ano, p.ate, linha, rateios, unidades, false, acesso),
+      );
     }
     const visao = v.data as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
-    const comparaCom = comparaComDe(request);
-    if (comparaCom === false) return response.status(400).json({ error: "Compara Com inválido" });
-    const prova = provaDe(request);
-    if (prova === false) return response.status(400).json({ error: "Comparação PROVA inválida" });
     // As Variações do Painel de Bordo do Fechamento Mensal (07/12/2026): com o mês aberto.
     return responder(response, () => resultadosService.unidade(p.ano, visao, p.ate, acesso, !variacoesDoFechamento(request), comparaCom, prova));
   },

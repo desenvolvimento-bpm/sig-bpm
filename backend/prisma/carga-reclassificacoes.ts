@@ -93,6 +93,8 @@ for (const [i, p] of [...pares.values()].entries()) {
   await prisma.reclassificacaoConta.create({
     data: {
       codigoCentroCusto: p.codigoCentroCusto,
+      // O Centro de Custo Reclassificado (08/12/2026): a planilha só troca a conta.
+      codigoCentroCustoDestino: p.codigoCentroCusto,
       contaOrigemId,
       contaDestinoId,
       motivo: `Carga inicial: CONTA (ALOC.) da planilha, linha(s) ${p.linhas.join(", ")}`,

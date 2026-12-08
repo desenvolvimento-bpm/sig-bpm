@@ -1,4 +1,6 @@
 import { api } from "@/lib/api";
+import type { CentroDaLupa } from "@/app/contestacoes-de-gastos/components/CentrosDeCustoDialog";
+import type { ContaOpcao } from "@/app/contestacoes-de-gastos/services/contestacoesService";
 
 /**
  * Leitura dos cadastros. Passa pelo BFF do Next (`/api/proxy/...`), nunca
@@ -69,18 +71,30 @@ export type ContaResumida = {
   atribuicao: string | null;
 };
 
+/** O centro de uma reclassificação por conta, no cadastro (nulo fora dele). */
+type CentroDaReclassificacao = {
+  nomeRM: string;
+  departamento: string | null;
+  atribuicao: "DIRETA" | "INDIRETA" | null;
+} | null;
+
+/** A reclassificação por conta: o centro original e, desde 08/12/2026, o reclassificado (os códigos RM), e as duas contas. */
 export type Reclassificacao = {
   id: string;
   codigoCentroCusto: string;
+  codigoCentroCustoDestino: string;
   motivo: string | null;
   ativo: boolean;
   contaOrigem: ContaResumida;
   contaDestino: ContaResumida;
-  centro: {
-    nomeRM: string;
-    departamento: string | null;
-    atribuicao: "DIRETA" | "INDIRETA" | null;
-  } | null;
+  centro: CentroDaReclassificacao;
+  centroDestino: CentroDaReclassificacao;
+};
+
+/** As listas do modal das Reclassificações por Conta (08/12/2026): os centros e as contas, com o que as lupas mostram. */
+export type OpcoesDasReclassificacoes = {
+  centros: Array<CentroDaLupa & { ativo: boolean }>;
+  contas: Array<ContaOpcao & { ativo: boolean }>;
 };
 
 /** A reclassificação por fornecedor (13/11/2026): o fornecedor, o centro imperativo e os movimentos dele, abertos e fechados. */
@@ -210,6 +224,8 @@ export const cadastrosService = {
   },
   reclassificacoes: (p: ParametrosListagem) =>
     listar<Reclassificacao>("reclassificacoes", p),
+  opcoesDasReclassificacoes: async (): Promise<OpcoesDasReclassificacoes> =>
+    (await api.get<{ data: OpcoesDasReclassificacoes }>("/proxy/cadastros/reclassificacoes/opcoes")).data.data,
   reclassificacoesFornecedor: (p: ParametrosListagem) =>
     listar<ReclassificacaoFornecedor>("reclassificacoes-fornecedor", p),
 };

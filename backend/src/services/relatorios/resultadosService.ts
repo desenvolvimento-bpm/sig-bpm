@@ -330,9 +330,10 @@ export const resultadosService = {
 
   /**
    * Um agrupamento de centros de custo mês a mês: em cada mês, o recorte da
-   * tela da DRE (linhasDoCentro); as bases do % e do R$/m³ são as do Consolidado.
+   * tela da DRE (linhasDoCentro); as bases do % e do R$/m³ são as do Consolidado. `outras` (08/12/2026, a comparação da aba Centros de
+   * Custo): as linhas que entram mesmo sem valor no realizado (as que só a comparação tem).
    */
-  async centros(ano: number, grupo: string, ate?: number, acesso: Acesso = ACESSO_TOTAL, somenteFechadas = false) {
+  async centros(ano: number, grupo: string, ate?: number, acesso: Acesso = ACESSO_TOTAL, somenteFechadas = false, outras: Set<string> = new Set()) {
     const { ultimo, meses } = await mesesDoExercicio(ano, ate, somenteFechadas);
     const competencias = meses.map((m) => m.competenciaId);
     const [linhas, consolidado] = await Promise.all([estrutura(), valoresDaVisao(competencias, 0)]);
@@ -360,7 +361,7 @@ export const resultadosService = {
       grupo,
       centros: [...centros.values()].sort((a, b) => (a.codigoRM ?? "").localeCompare(b.codigoRM ?? "")),
       meses: meses.map(({ mes, rotulo, competenciaId }) => ({ mes, rotulo, apurado: competenciaId !== null })),
-      linhas: montar(linhas, "centros", apurado, valores, consolidado, acesso).filter((l) => l.tipo !== "SECAO"),
+      linhas: montar(linhas, "centros", apurado, valores, consolidado, acesso, outras).filter((l) => l.tipo !== "SECAO"),
       // As bases do Consolidado para o CS agrupado (03/12/2026, pedido do Adão: custosDeServicosAgrupados.ts): a tabela do grupo não
       // tem as receitas de montagem e complementar nem a montagem.
       basesDosServicos: basesDosServicos(consolidado, apurado),
@@ -375,25 +376,47 @@ export const resultadosService = {
    * cenário, centrosNaDREDoCenario, nas mesmas atribuições, cada grupo do cenário no grupo do realizado com os mesmos centros, pelo
    * Código RM: ligacaoDosGrupos.ts, 24/11/2026); um sintético não tem centros (`orcadoSemCentros`), e as linhas dos centros ficam
    * sem o orçado. Com recorte (o Gestor e o Coordenador), só os centros e as linhas dele. As linhas dos centros (`centro`) não
-   * abrem os lançamentos.
+   * abrem os lançamentos. `prova` (08/12/2026, pedido do Adão: a aba segue as regras de comparação das outras abas): os cenários da
+   * Comparação PROVA, cada um aberto pelos centros do mesmo jeito, em `prova` (como nas visões); os sintéticos ficam sem as linhas dos
+   * centros (`provaSemCentros` avisa).
    */
-  async departamentos(ano: number, ate?: number, acesso: Acesso = ACESSO_TOTAL, somenteFechadas = false, comparaCom: Comparacao = "ORCAMENTO_EMPRESARIAL") {
+  async departamentos(
+    ano: number,
+    ate?: number,
+    acesso: Acesso = ACESSO_TOTAL,
+    somenteFechadas = false,
+    comparaCom: Comparacao = "ORCAMENTO_EMPRESARIAL",
+    prova: MarcacaoCenario[] = [],
+  ) {
     const { ultimo, meses } = await mesesDoExercicio(ano, ate, somenteFechadas);
     const competencias = meses.map((m) => m.competenciaId);
-    const [linhas, consolidado, centros, orcado] = await Promise.all([estrutura(), valoresDaVisao(competencias, 0), centrosNaDRE(competencias, acesso), orcadoDaVisao(0, ultimo, comparaCom)]);
+    const [linhas, consolidado, centros, orcado, ...dosCenarios] = await Promise.all([
+      estrutura(),
+      valoresDaVisao(competencias, 0),
+      centrosNaDRE(competencias, acesso),
+      orcadoDaVisao(0, ultimo, comparaCom),
+      ...prova.map((m) => orcadoDaVisao(0, ultimo, m)),
+    ]);
     const apurado = meses.map((m) => m.competenciaId !== null);
-    // Os centros do orçado no mês de referência e no acumulado até ele; com recorte, só os grupos que o realizado mostra.
-    const doCenario = orcado.cenario ? await getPrismaClient().cenario.findUnique({ where: { id: orcado.cenario.id }, select: { tipo: true } }) : null;
-    const analitico = doCenario?.tipo === "ANALITICO";
-    let centrosDoOrcado: Map<string, Array<Map<string, number>>> | null = new Map();
-    if (orcado.cenario && !analitico) centrosDoOrcado = null;
-    else if (orcado.cenario) {
-      const permitidas = atribuicoesDoCentro(linhas);
-      const visiveis = acesso.recorteCentro || acesso.recorteDepartamento ? new Set(centros.keys()) : null;
+    // Os cenários da Comparação PROVA que existem, com a marcação (como nas visões).
+    const doProva = prova.flatMap((m, k) => (dosCenarios[k].cenario ? [{ marcacao: m, orcado: dosCenarios[k] }] : []));
+    const ids = [...new Set([orcado, ...doProva.map((c) => c.orcado)].flatMap((o) => (o.cenario ? [o.cenario.id] : [])))];
+    const tipos = new Map((ids.length ? await getPrismaClient().cenario.findMany({ where: { id: { in: ids } }, select: { id: true, tipo: true } }) : []).map((c) => [c.id, c.tipo]));
+    const permitidas = atribuicoesDoCentro(linhas);
+    const visiveis = acesso.recorteCentro || acesso.recorteDepartamento ? new Set(centros.keys()) : null;
+    // Os grupos do realizado (a ligação pelo Código RM), pedidos uma vez só e só com um cenário analítico.
+    let ligacao: ReturnType<typeof gruposDoRealizado> | null = null;
+    const doRealizadoNaLigacao = () => (ligacao ??= gruposDoRealizado());
+    // Os centros de um cenário no mês de referência e no acumulado até ele; com recorte, só os grupos que o realizado mostra. Sem o
+    // cenário, nenhum (o orçado zero); o sintético não tem centros (null).
+    const centrosDoCenario = async (o: typeof orcado): Promise<Map<string, Array<Map<string, number>>> | null> => {
+      const r = new Map<string, Array<Map<string, number>>>();
+      if (!o.cenario) return r;
+      if (tipos.get(o.cenario.id) !== "ANALITICO") return null;
       // Os grupos do cenário com o nome do grupo do realizado pelo Código RM (24/11/2026): o Nome Controladoria de um e do outro
       // pode ser diferente (ligacaoDosGrupos.ts).
-      const [doOrcado, gruposDoOrcado, doRealizado] = await Promise.all([centrosNaDREDoCenario(getPrismaClient(), orcado.cenario.id), gruposDoCenario(orcado.cenario.id), gruposDoRealizado()]);
-      for (const [g, contas] of juntarPelaLigacao(doOrcado, ligarGrupos(gruposDoOrcado, doRealizado))) {
+      const [doCenario, gruposDoOrcado, doRealizado] = await Promise.all([centrosNaDREDoCenario(getPrismaClient(), o.cenario.id), gruposDoCenario(o.cenario.id), doRealizadoNaLigacao()]);
+      for (const [g, contas] of juntarPelaLigacao(doCenario, ligarGrupos(gruposDoOrcado, doRealizado))) {
         if (visiveis && !visiveis.has(g)) continue;
         const mes = new Map<string, number>();
         const total = new Map<string, number>();
@@ -402,25 +425,30 @@ export const resultadosService = {
           mes.set(codigo, lista[ultimo - 1] ?? 0);
           total.set(codigo, lista.slice(0, ultimo).reduce((s, v) => s + v, 0));
         }
-        centrosDoOrcado.set(g, [mes, total]);
+        r.set(g, [mes, total]);
       }
-    }
+      return r;
+    };
+    const [centrosDoOrcado, ...centrosDoProva] = await Promise.all([centrosDoCenario(orcado), ...doProva.map((c) => centrosDoCenario(c.orcado))]);
     const dep = montarDepartamentos(linhas, [
       { consolidado, centros },
       { consolidado: [orcado.daVisao.mes, orcado.daVisao.total], centros: centrosDoOrcado },
+      ...doProva.map((c, k) => ({ consolidado: [c.orcado.daVisao.mes, c.orcado.daVisao.total], centros: centrosDoProva[k] })),
     ]);
-    const [doRealizado, doOrcado] = dep.series;
-    // As linhas que entram só com o orçado (diferente de zero), como nas visões.
-    const comOrcado = new Set(doOrcado.valores.flatMap((m) => [...m].filter(([, v]) => arredonda(v, 4) !== 0).map(([codigo]) => codigo)));
+    const [doRealizado, doOrcado, ...seriesDoProva] = dep.series;
+    // As linhas que entram só com o orçado (diferente de zero; na PROVA, também as de cada cenário dela), como nas visões.
+    const comOrcado = new Set([doOrcado, ...seriesDoProva].flatMap((s) => s.valores.flatMap((m) => [...m].filter(([, v]) => arredonda(v, 4) !== 0).map(([codigo]) => codigo))));
     const porCodigo = new Map(dep.linhas.map((l) => [l.codigo, l]));
-    // O % e o R$/m³ do orçado sobre as bases do Consolidado dele, como no Consolidado.
-    const celula = (l: LinhaEstrutura, k: 0 | 1) => {
-      const v = arredonda(doOrcado.valores[k].get(l.codigo) ?? 0, 4);
-      const bases = k === 0 ? orcado.doConsolidado.mes : orcado.doConsolidado.total;
+    // O % e o R$/m³ de um cenário sobre as bases do Consolidado dele, como no Consolidado.
+    const celulaDo = (serie: (typeof dep.series)[number], o: typeof orcado) => (l: LinhaEstrutura, k: 0 | 1) => {
+      const v = arredonda(serie.valores[k].get(l.codigo) ?? 0, 4);
+      const bases = k === 0 ? o.doConsolidado.mes : o.doConsolidado.total;
       const bp = baseDoPercentual(0, l);
       const bu = baseDoUnitario(l);
       return { valor: v, pct: bp ? divide(v, bases.get(bp)) : null, unitario: bu ? divide(v, bases.get(bu)) : null };
     };
+    const celula = celulaDo(doOrcado, orcado);
+    const celulasDoProva = doProva.map((c, k) => celulaDo(seriesDoProva[k], c.orcado));
     return {
       ano,
       ate: ultimo,
@@ -428,12 +456,28 @@ export const resultadosService = {
       cenarioOrcado: orcado.cenario?.nome ?? null,
       rotuloComparado: rotuloDaComparacao(comparaCom, orcado.cenario),
       // O cenário do orçado é sintético (sem centros de custo): a tela avisa.
-      orcadoSemCentros: orcado.cenario && !analitico ? orcado.cenario.nome : null,
+      orcadoSemCentros: orcado.cenario && centrosDoOrcado === null ? orcado.cenario.nome : null,
+      ...(prova.length
+        ? {
+            prova: doProva.map((c) => ({ marcacao: c.marcacao, rotulo: rotuloDaComparacao(c.marcacao), cenario: c.orcado.cenario!.nome })),
+            // Os cenários sintéticos da PROVA (sem centros de custo), pelo rótulo e o nome: a tela avisa.
+            provaSemCentros: doProva.filter((_, k) => centrosDoProva[k] === null).map((c) => `${rotuloDaComparacao(c.marcacao)} (${c.orcado.cenario!.nome})`),
+          }
+        : {}),
       linhas: montar(dep.linhas, 0, apurado, doRealizado.valores, consolidado, acesso, comOrcado).map((l) => ({
         ...l,
         ...(dep.centros.has(l.codigo) ? { centro: true } : {}),
         podeDetalhar: l.podeDetalhar && !dep.parciais.has(l.codigo),
         orcado: l.tipo === "SECAO" ? null : doOrcado.semValor.has(l.codigo) ? undefined : { mes: celula(porCodigo.get(l.codigo)!, 0), total: celula(porCodigo.get(l.codigo)!, 1) },
+        ...(prova.length && l.tipo !== "SECAO"
+          ? {
+              prova: Object.fromEntries(
+                doProva.flatMap((c, k) =>
+                  seriesDoProva[k].semValor.has(l.codigo) ? [] : [[c.marcacao, { mes: celulasDoProva[k](porCodigo.get(l.codigo)!, 0), total: celulasDoProva[k](porCodigo.get(l.codigo)!, 1) }]],
+                ),
+              ),
+            }
+          : {}),
       })),
     };
   },

@@ -90,7 +90,8 @@ export function PainelDoMes() {
                 contra a média dos meses anteriores do exercício, o Atual contra o cenário da Comparação e o Acumulado contra ele.
               </li>
               <li>
-                “Comparação” escolhe o cenário comparado (a escolha é a mesma de Resultados Empresariais e fica guardada neste navegador); na
+                “Comparação” escolhe o cenário comparado entre os marcados com a versão congelada (a escolha é a mesma de Resultados Empresariais e
+                fica guardada neste navegador; as já escolhidas continuam na lista mesmo sem estarem congeladas); na
                 Comparação PROVA, os cards PROVA, com uma linha e uma série por cenário. Em “Configurar Gráficos”, os Rótulos e o Tipo dos gráficos.
               </li>
               <li>“Exportar”, o último botão, baixa os indicadores da aba em Excel ou PDF (na aba Variações, as variações de todas as unidades).</li>

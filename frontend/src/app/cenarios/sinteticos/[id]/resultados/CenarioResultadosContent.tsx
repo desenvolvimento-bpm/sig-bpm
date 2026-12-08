@@ -149,9 +149,10 @@ function VisaoCentros({ id, escolhido, onEscolher }: { id: string; escolhido: st
           <Carregando />
         ) : (
           <div className="space-y-3">
-            {/* O comparado sintético (22/11/2026) não tem centros de custo: sem a Média de Referência no cenário, a aba fica sem o comparativo, com o aviso. */}
+            {/* O comparado sintético (22/11/2026) não tem centros de custo: sem a Média de Referência no cenário, a aba fica sem o comparativo, com o
+                aviso no destaque padrão (08/12/2026: a borda esquerda amarelo-ouro, como os avisos das abas Departamentos e Linhas). */}
             {centro.data.comparadoSemCentros ? (
-              <p className="rounded-sm border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600">
+              <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
                 O cenário comparado, {centro.data.comparadoSemCentros.nome}, é sintético e não tem centros de custo, e este cenário não tem a Média de
                 Referência (Configurações / Referência): esta aba fica sem o comparativo.
               </p>
@@ -518,7 +519,7 @@ export function CenarioResultadosContent() {
             </li>
             <li>
               Com um cenário comparado (Configurações / {analitico ? "Comparativo e Reajustes" : "Comparativo"}), depois do total do exercício vêm, em preto e cinza, o total do cenário comparado (valor, % e
-              R$/m³; no Consolidado, em Departamentos e em Centros de Custo, sem o R$/m³) e, no amarelo, a Diferença (o cenário menos o comparado), o Atingimento (o cenário sobre o comparado menos 100%, com o sinal: 106,5% aparece como +6,5%, e 92,5%,
+              R$/m³; no Consolidado, em Departamentos e em Centros de Custo, sem o R$/m³) e, no mesmo preto e cinza, a Diferença (o cenário menos o comparado), o Atingimento (o cenário sobre o comparado menos 100%, com o sinal: 106,5% aparece como +6,5%, e 92,5%,
               como -7,5%) e a Eficiência (a diferença dos %, em pontos percentuais), como o orçado em Resultados Empresariais — sem o mês vigente, porque o cenário se olha nos 12 meses. O
               rótulo da coluna do comparado é o da marcação dele, com o exercício dele (ORÇADO TOTAL/26, FORECAST TOTAL/26, ANTERIOR TOTAL/25,
               VENDIDO TOTAL/26); sem marcação, COMPARADO TOTAL/26. O “Exportar” (Excel e PDF) leva o comparado e as três variações: no Excel, nas
@@ -530,8 +531,8 @@ export function CenarioResultadosContent() {
             <li>
               As linhas da DRE seguem uma escala de amarelo até o dos rótulos: as contas em branco; as atribuições num amarelo claro; os totais (PS, ROB,
               IRB, CP, CS (CSM e CSC onde aparecem separados), DVV, DL, DT, DC, DA, DML, RFC, RFNC, DFC e DFNC) um tom acima; e as linhas de resultado (ROL, CPV, MB, MC, DFO,
-              EBITDA, EBIT, NOPAT, RF, DF e RL) num amarelo mais forte, mais claro que o dos rótulos. As colunas do comparado seguem a mesma escala em
-              cinza. O Exportar leva as mesmas cores.
+              EBITDA, EBIT, NOPAT, RF, DF e RL) num amarelo mais forte, mais claro que o dos rótulos. As colunas do comparado e as variações
+              (Diferença, Atingimento e Eficiência) seguem a mesma escala em cinza. O Exportar leva as mesmas cores nas linhas da DRE.
             </li>
             {podeEditar ? (
               <>

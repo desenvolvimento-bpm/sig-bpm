@@ -17,30 +17,61 @@ import {
   cadastrosService,
   type Reclassificacao,
 } from "../services/cadastrosService";
+import { ReclassificacaoContaDialog } from "./ReclassificacaoContaDialog";
 
 const POR_PAGINA_INICIAL = 50;
 /** O cadastro inteiro vem de uma vez: o filtro e a ordem das colunas valem para todas as reclassificações. */
 const TODOS = 5000;
 
 const conta = (c: Reclassificacao["contaOrigem"]) => `${c.reduzido} · ${c.descricao}`;
+const centro = (codigo: string, c: Reclassificacao["centro"]) => `${codigo} · ${c?.nomeRM ?? "fora do cadastro"}`;
 
 const COLUNAS: Coluna<Reclassificacao>[] = [
-  {
-    chave: "centro",
-    rotulo: "Centro de custo",
-    valor: (r) => `${r.codigoCentroCusto} · ${r.centro?.nomeRM ?? "fora do cadastro"}`,
-  },
-  { chave: "origem", rotulo: "Conta de origem", valor: (r) => conta(r.contaOrigem) },
+  { chave: "centro", rotulo: "Centro de Custo Original", valor: (r) => centro(r.codigoCentroCusto, r.centro) },
+  { chave: "origem", rotulo: "Conta Original", valor: (r) => conta(r.contaOrigem) },
   { chave: "seta", rotulo: "", semFiltro: true },
-  { chave: "destino", rotulo: "Conta adotada", valor: (r) => conta(r.contaDestino) },
-  { chave: "motivo", rotulo: "Origem do registro", valor: (r) => r.motivo },
+  { chave: "centroDestino", rotulo: "Centro de Custo Reclassificado", valor: (r) => centro(r.codigoCentroCustoDestino, r.centroDestino) },
+  { chave: "destino", rotulo: "Conta Reclassificada", valor: (r) => conta(r.contaDestino) },
+  // Sem a coluna Motivo (08/12/2026, pedido do Adão): o motivo fica no modal.
 ];
 const EDITAR: Coluna<Reclassificacao> = { chave: "editar", rotulo: "", semFiltro: true, classe: "w-12" };
 
+/** O centro na tabela: o código, o nome em cinza ao lado e, embaixo, o departamento e a atribuição. */
+function CelulaDoCentro({ codigo, c, destaque = false }: { codigo: string; c: Reclassificacao["centro"]; destaque?: boolean }) {
+  return (
+    <td className="px-4 py-3 text-sm">
+      <div className="flex max-w-64 items-baseline gap-1.5">
+        <span className={`whitespace-nowrap text-gray-900 ${destaque ? "font-semibold" : "font-medium"}`}>{codigo}</span>
+        <span className="truncate text-xs text-gray-600" title={c?.nomeRM}>
+          {c?.nomeRM ?? <span className="text-yellow-800">fora do cadastro</span>}
+        </span>
+      </div>
+      {c ? <Parametros departamento={c.departamento} atribuicao={c.atribuicao} /> : null}
+    </td>
+  );
+}
+
+/** A conta na tabela: o código e a descrição e, embaixo, o departamento e a atribuição. */
+function CelulaDaConta({ c, destaque = false }: { c: Reclassificacao["contaOrigem"]; destaque?: boolean }) {
+  return (
+    <td className="px-4 py-3 text-sm">
+      <div className={`max-w-64 truncate text-gray-900 ${destaque ? "font-medium" : ""}`} title={`${c.reduzido} ${c.descricao}`}>
+        <span>{c.reduzido}</span> {c.descricao}
+      </div>
+      <Parametros departamento={c.departamento} atribuicao={c.atribuicao} />
+    </td>
+  );
+}
+
+/**
+ * Cadastros Gerais › Contábil › Reclassificações por Conta (08/12/2026, pedido do Adão; antes, Cadastros da Apuração ›
+ * Reclassificações › Por Conta): o lançamento do Centro de Custo Original na Conta Original vale no Centro de Custo Reclassificado e
+ * na Conta Reclassificada. O modal próprio (ReclassificacaoContaDialog) tem as listas com a lupa.
+ */
 export function ReclassificacoesContent() {
   useRegistrarAcessoTela("/cadastros/reclassificacoes");
 
-  const edicao = useEdicaoCadastro("reclassificacoes");
+  const edicao = useEdicaoCadastro("reclassificacoes", { modal: (id, onFechar) => <ReclassificacaoContaDialog id={id} onFechar={onFechar} /> });
 
   const { data, isPending, isError } = useQuery({
     queryKey: ["cadastros", "reclassificacoes", TODOS],
@@ -56,20 +87,32 @@ export function ReclassificacoesContent() {
 
   return (
     <CadastroShell
-      titulo="Reclassificações"
-      exportar={<ExportarTabela titulo="Cadastros · Reclassificações · Por Conta" colunas={colunas} linhas={tabela.filtradas} />}
+      titulo="Reclassificações por Conta"
+      exportar={<ExportarTabela titulo="Cadastros · Reclassificações por Conta" colunas={colunas} linhas={tabela.filtradas} />}
       comoUsar={
         <ul>
           <li>Use os filtros nos rótulos das colunas.</li>
-          <li>Use “Novo” para indicar a conta de destino de uma conta de origem num centro de custo; o lápis edita, e a exclusão fica dentro da edição.</li>
           <li>
-            A troca vale pelo centro do balancete do RM, também nos movimentos que vão para o centro imperativo do fornecedor (aba Por
-            Fornecedor). A contestação validada continua por cima.
+            Use “Novo” para cadastrar uma reclassificação: o Centro de Custo Original e a Conta Original (onde o RM lançou) e o Centro de Custo
+            Reclassificado e a Conta Reclassificada (o que vale na DRE). O lápis edita, e a exclusão fica dentro da edição.
+          </li>
+          <li>
+            No modal, cada campo tem a busca (digite parte do código ou do nome) e a lupa, que abre a lista inteira dos centros de custo ou das
+            contas de resultado; clicar num item o escolhe.
+          </li>
+          <li>
+            O Centro de Custo Reclassificado começa igual ao original: para trocar só a conta, deixe-o assim. A Conta Reclassificada é do
+            departamento do Centro de Custo Reclassificado ou do Extra-Operacional; a Conta Original pode ser qualquer conta analítica.
+          </li>
+          <li>
+            A reclassificação vale pelo centro do balancete do RM, também nos movimentos que vão para o centro imperativo do fornecedor (aba
+            Reclassificações por Fornecedor): neles, a conta muda, e o centro imperativo vale no lugar do reclassificado. A contestação validada
+            continua por cima.
           </li>
           <li>Ao gravar, as competências ainda não apuradas são reclassificadas; as apuradas só mudam se forem reapuradas.</li>
         </ul>
       }
-      descricao="Para o centro de custo, a conta de origem vale como a de destino. Corrige lançamentos feitos em conta de outro departamento ou atribuição."
+      descricao="O lançamento do centro de custo original na conta original vale no centro de custo reclassificado e na conta reclassificada. Corrige lançamentos feitos em conta de outro departamento ou atribuição, ou no centro de custo errado."
       acoes={edicao.botaoNovo}
       total={tabela.total}
       pagina={tabela.pagina}
@@ -87,44 +130,16 @@ export function ReclassificacoesContent() {
         error={isError ? "Erro ao carregar as reclassificações." : null}
         emptyMessage="Nenhuma reclassificação encontrada"
         emptyHint="Ajuste os filtros para ver outros registros."
-        columns={["Centro de custo", "Conta de origem", "", "Conta adotada", "Origem do registro", ...edicao.colunaEditar]}
+        columns={["Centro de Custo Original", "Conta Original", "", "Centro de Custo Reclassificado", "Conta Reclassificada", ...edicao.colunaEditar]}
         renderRow={(r) => (
           <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50">
-            <td className="px-4 py-3 text-sm">
-              <div className="flex max-w-64 items-baseline gap-1.5">
-                <span className="font-medium whitespace-nowrap text-gray-900">{r.codigoCentroCusto}</span>
-                <span className="truncate text-xs text-gray-600" title={r.centro?.nomeRM}>
-                  {r.centro?.nomeRM ?? <span className="text-yellow-800">fora do cadastro</span>}
-                </span>
-              </div>
-              {r.centro ? <Parametros departamento={r.centro.departamento} atribuicao={r.centro.atribuicao} /> : null}
-            </td>
-            <td className="px-4 py-3 text-sm">
-              <div className="max-w-64 truncate text-gray-900" title={`${r.contaOrigem.reduzido} ${r.contaOrigem.descricao}`}>
-                <span>{r.contaOrigem.reduzido}</span> {r.contaOrigem.descricao}
-              </div>
-              <Parametros
-                departamento={r.contaOrigem.departamento}
-                atribuicao={r.contaOrigem.atribuicao}
-              />
-            </td>
+            <CelulaDoCentro codigo={r.codigoCentroCusto} c={r.centro} />
+            <CelulaDaConta c={r.contaOrigem} />
             <td className="px-2 py-3 text-gray-400">
               <ArrowRight className="size-4" />
             </td>
-            <td className="px-4 py-3 text-sm">
-              <div className="max-w-64 truncate font-medium text-gray-900" title={`${r.contaDestino.reduzido} ${r.contaDestino.descricao}`}>
-                <span>{r.contaDestino.reduzido}</span> {r.contaDestino.descricao}
-              </div>
-              <Parametros
-                departamento={r.contaDestino.departamento}
-                atribuicao={r.contaDestino.atribuicao}
-              />
-            </td>
-            <td className="px-4 py-3 text-xs text-gray-500">
-              <div className="max-w-44" title={r.motivo ?? undefined}>
-                {r.motivo ?? "—"}
-              </div>
-            </td>
+            <CelulaDoCentro codigo={r.codigoCentroCustoDestino} c={r.centroDestino} destaque={r.codigoCentroCustoDestino !== r.codigoCentroCusto} />
+            <CelulaDaConta c={r.contaDestino} destaque />
             {edicao.pode ? <td className="w-12 px-2 py-3">{edicao.botaoEditar(r.id)}</td> : null}
           </tr>
         )}

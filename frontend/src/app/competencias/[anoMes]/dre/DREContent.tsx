@@ -636,8 +636,8 @@ export function DREContent() {
               Balancete, o “Exportar” baixa só a conta: o lançamento numa aba e os movimentos que o modal mostra (no recorte da caixa) na outra.
             </li>
             <li>
-              No extrato e no balancete, o centro de custo e a conta são os que valem na DRE. Os corrigidos — pela reclassificação por conta ou por fornecedor (Cadastros da
-              Apuração / Reclassificações) ou por uma contestação validada (Contestações de Gastos) — têm um ícone ao lado, que abre o original (o do balancete do
+              No extrato e no balancete, o centro de custo e a conta são os que valem na DRE. Os corrigidos — pela reclassificação por conta ou por fornecedor (Cadastros
+              Gerais / Contábil) ou por uma contestação validada (Contestações de Gastos) — têm um ícone ao lado, que abre o original (o do balancete do
               RM) e o corrigido.
             </li>
             <li>
@@ -702,7 +702,7 @@ export function DREContent() {
               Os resultados do mês: a DRE consolidada, a de cada unidade e a de cada centro de custo, a partir da classificação, dos rateios, da
               receita prévia e dos lançamentos manuais, e a de cada obra, com os lançamentos do balancete nos centros de custo de obra (1.98 e 1.99),
               a receita prévia de frete e complementar da obra e, em Produção e Serviços (PS), os volumes da obra nas Listas Operacionais. O lançamento é
-              da obra pelo centro de custo que vale para ele: o que uma contestação ou uma reclassificação por fornecedor levou a outro centro, e o
+              da obra pelo centro de custo que vale para ele: o que uma contestação ou uma reclassificação (por conta ou por fornecedor) levou a outro centro, e o
               redistribuído, não entram na obra.
             </p>
             <p>

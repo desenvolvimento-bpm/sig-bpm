@@ -288,7 +288,7 @@ export function PremissasContent() {
             </li>
             <li>
               A base das premissas pode vir da referência (Configurações / Referência): o resultado realizado (as Médias de Referência, os centros de
-              custo, a depreciação, o extra-operacional e os indicadores) ou outro cenário analítico.
+              custo, a depreciação, o extra-operacional e os indicadores) ou outro cenário analítico com a versão congelada.
             </li>
             <li>
               Todas as abas (menos Rateios) têm a coluna Média de Ref.: a média do realizado da referência — a soma do período ÷ os meses dele, também

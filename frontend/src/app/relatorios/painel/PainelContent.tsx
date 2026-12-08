@@ -856,27 +856,52 @@ export function useAbasDosTipos(prefixo: string): Array<{ chave: string; rotulo:
  */
 /**
  * `comparados` (31/10/2026: os slides com cards PROVA dos Relatórios Executivos e a Comparação PROVA de Resultados
- * Empresariais): as séries no lugar do orçado (com o nome do cenário na dica, quando há).
+ * Empresariais): as séries no lugar do orçado (com o nome do cenário na dica, quando há). `semSinais` (08/12/2026, pedido do Adão: a tela
+ * Resultados dos Comparativos de Resultados, que não pinta os sinais): só as séries.
  */
-export function LegendaDoPainel({ tipo, cores, comparado, comparados }: { tipo: TipoGrafico; cores: Cores; comparado?: string | null; comparados?: Array<{ rotulo: string; cor: string; dica?: string }> }) {
+export function LegendaDoPainel({
+  tipo,
+  cores,
+  comparado,
+  comparados,
+  semSinais = false,
+}: {
+  tipo: TipoGrafico;
+  cores: Cores;
+  comparado?: string | null;
+  comparados?: Array<{ rotulo: string; cor: string; dica?: string }>;
+  semSinais?: boolean;
+}) {
   return (
     <CoresDoPainel.Provider value={cores}>
-      <ItensDaLegenda tipo={tipo} comparado={comparado} comparados={comparados} />
+      <ItensDaLegenda tipo={tipo} comparado={comparado} comparados={comparados} semSinais={semSinais} />
     </CoresDoPainel.Provider>
   );
 }
-function ItensDaLegenda({ tipo, comparado, comparados }: { tipo: TipoGrafico; comparado?: string | null; comparados?: Array<{ rotulo: string; cor: string; dica?: string }> }) {
+function ItensDaLegenda({
+  tipo,
+  comparado,
+  comparados,
+  semSinais,
+}: {
+  tipo: TipoGrafico;
+  comparado?: string | null;
+  comparados?: Array<{ rotulo: string; cor: string; dica?: string }>;
+  semSinais: boolean;
+}) {
   const SINAL = useSinais();
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-600 lg:justify-end">
-      <span className="inline-flex flex-wrap items-center gap-x-5 gap-y-1">
-        {([1, 0, -1] as const).map((s) => (
-          <span key={s} className="inline-flex items-center gap-1.5">
-            <Sinal s={s} />
-            {SINAL[s].rotulo}
-          </span>
-        ))}
-      </span>
+      {semSinais ? null : (
+        <span className="inline-flex flex-wrap items-center gap-x-5 gap-y-1">
+          {([1, 0, -1] as const).map((s) => (
+            <span key={s} className="inline-flex items-center gap-1.5">
+              <Sinal s={s} />
+              {SINAL[s].rotulo}
+            </span>
+          ))}
+        </span>
+      )}
       <LegendaRealizadoOrcado tipo={tipo} comparados={comparados} />
       <EtiquetaDoComparado nome={comparado} />
     </div>
@@ -991,7 +1016,8 @@ export function PainelContent() {
               </li>
               <li>
                 “Comparação”, à esquerda do Configurar Gráficos, escolhe a comparação, como na tela Resultados (a escolha vale nas duas telas e
-                fica guardada neste navegador): na Comparação Padrão, um cenário marcado (Forecast, Orçamento, Anterior ou Vendido), com o nome no
+                fica guardada neste navegador; a lista traz os cenários marcados com a versão congelada e os já escolhidos neste navegador): na
+                Comparação Padrão, um cenário marcado (Forecast, Orçamento, Anterior ou Vendido), com o nome no
                 fim da legenda, “(vs. …)”; na Comparação PROVA (dois a quatro cenários), os cards PROVA, com uma linha e uma série por cenário,
                 cada um na cor dele.
               </li>

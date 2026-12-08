@@ -165,7 +165,7 @@ export function ResultadosDaObraContent() {
               Linha. Os valores são os gravados pela etapa Linhas de cada mês e ficam congelados com o fechamento.
             </p>
             <p>
-              Os lançamentos da obra são os do centro de custo que vale para cada um: o que uma contestação ou uma reclassificação por fornecedor levou a
+              Os lançamentos da obra são os do centro de custo que vale para cada um: o que uma contestação ou uma reclassificação (por conta ou por fornecedor) levou a
               outro centro, e o redistribuído, saem da obra — nos custos diretos, na receita, nos impostos e no extrato.
             </p>
             <p>

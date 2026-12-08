@@ -7,7 +7,7 @@ import { lerAba } from "../../../lib/xlsx.js";
 import { retratoEntradas } from "../../apuracao/apuracaoService.js";
 import { auditar } from "../../auditoriaService.js";
 import { contestacoesService } from "../../contestacoes/contestacoesService.js";
-import { classificarLancamento, type ContaParaClassificar } from "../../classificacao/regrasClassificacao.js";
+import { centrosReclassificados, classificarLancamento, type ContaParaClassificar } from "../../classificacao/regrasClassificacao.js";
 import { caminhoDoArquivo, diretorioUploads } from "../arquivosImportados.js";
 import { ABA_BALANCETE, conferirTotal, interpretarBalancete } from "./leiauteBalancete.js";
 
@@ -72,12 +72,14 @@ export async function substituirBalanceteDetalhado(opcoes: {
       select: { id: true, reduzido: true, tipoConta: true, departamento: true, atribuicao: true, balde: true, linhaDREId: true, semResultado: true, linhaDRE: { select: { descricao: true } } },
     }),
     prisma.centroCusto.findMany({ where: { codigoRM: { not: null } }, select: { id: true, codigoRM: true, departamento: true, atribuicao: true, balde: true } }),
-    prisma.reclassificacaoConta.findMany({ where: { ativo: true }, select: { codigoCentroCusto: true, contaOrigemId: true, contaDestinoId: true } }),
+    prisma.reclassificacaoConta.findMany({ where: { ativo: true }, select: { codigoCentroCusto: true, codigoCentroCustoDestino: true, contaOrigemId: true, contaDestinoId: true } }),
   ]);
   const contaPorReduzido = new Map(contas.map((c) => [c.reduzido, c]));
   const contaPorId = new Map<string, ContaParaClassificar>(contas.map(({ linhaDRE, reduzido: _r, ...c }) => [c.id, { ...c, linhaDREDescricao: linhaDRE?.descricao ?? null }]));
   const centroPorCodigo = new Map(centros.map((c) => [c.codigoRM!, c]));
   const destinoDe = new Map(reclassificacoes.map((r) => [`${r.codigoCentroCusto}|${r.contaOrigemId}`, r.contaDestinoId]));
+  // O Centro de Custo Reclassificado (08/12/2026), só quando é outro centro do cadastro.
+  const centroReclassificadoDe = centrosReclassificados(reclassificacoes, centroPorCodigo);
 
   const resultados: ResultadoDoMes[] = [];
   for (const mes of opcoes.meses) {
@@ -174,8 +176,9 @@ export async function substituirBalanceteDetalhado(opcoes: {
       if (!c) {
         pelaRegra.add(k);
         const destino = l.codigoCentroCusto ? destinoDe.get(`${l.codigoCentroCusto}|${conta.id}`) : undefined;
-        const centro = l.codigoCentroCusto ? (centroPorCodigo.get(l.codigoCentroCusto) ?? null) : null;
-        c = { ...classificarLancamento(l.codigoCentroCusto, centro, contaPorId.get(destino ?? conta.id)!), classificadoEm: agora };
+        const reclassificado = l.codigoCentroCusto ? centroReclassificadoDe.get(`${l.codigoCentroCusto}|${conta.id}`) : undefined;
+        const centro = reclassificado ?? (l.codigoCentroCusto ? (centroPorCodigo.get(l.codigoCentroCusto) ?? null) : null);
+        c = { ...classificarLancamento(reclassificado ? reclassificado.codigoRM : l.codigoCentroCusto, centro, contaPorId.get(destino ?? conta.id)!), classificadoEm: agora };
         classificacaoDe.set(k, c);
       }
       return {

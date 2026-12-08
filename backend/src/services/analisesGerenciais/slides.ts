@@ -14,6 +14,7 @@ import { indicadoresService } from "../relatorios/indicadoresService.js";
 import { resultadosService } from "../relatorios/resultadosService.js";
 import { ACESSO_TOTAL } from "../acesso/acesso.js";
 import { cenarioDaComparacao, cenarioMarcado, rotuloDaComparacao, type Comparacao } from "../cenarios/indicadoresDoCenario.js";
+import { cenariosParaEscolha, marcadosParaEscolha, recusaDoNaoCongelado } from "../cenarios/cenariosCongelados.js";
 import { orcamentoDoExercicio } from "../relatorios/orcamento.js";
 
 /**
@@ -354,43 +355,65 @@ export async function resultadosDaTabela(r: ComparacoesDoDocumento, visao: 0 | 1
  * Orçamento Empresarial, que vem em `marcado`) — e, desde 31/10/2026, a Comparação PROVA (as marcações; vazia, todas). As
  * opções são os cenários públicos com marcação (31/10/2026; antes, todos os públicos), de qualquer exercício, com o ano, o
  * tipo (sintético ou analítico) e a marcação; os particulares ficam de fora (os dados do comparado aparecem a todos os que
- * leem o documento).
+ * leem o documento). Desde 08/12/2026 (pedido do Adão), as listas trazem só os cenários congelados e as escolhas em uso
+ * (cenariosCongelados.ts): na Comparação Padrão (`cenarios`), o cenário escolhido (no painel automático, o da marcação guardada); na
+ * Comparação PROVA (`cenariosDaProva`), os das marcações que os objetos PROVA usam hoje (as escolhidas ou, sem escolha, todas).
  */
 export async function comparacoesDas(r: ComparacoesDoDocumento) {
-  const [cenarios, marcado] = await Promise.all([
+  const [todos, marcado] = await Promise.all([
     getPrismaClient().cenario.findMany({
       where: { visualizacao: "PUBLICA", marcacao: { not: null } },
       orderBy: [{ ano: "desc" }, { nome: "asc" }],
-      select: { id: true, nome: true, ano: true, tipo: true, marcacao: true },
+      select: { id: true, nome: true, ano: true, tipo: true, marcacao: true, versaoSalvaEm: true },
     }),
     cenarioMarcado("ORCAMENTO_EMPRESARIAL"),
   ]);
   // O escolhido que deixou de existir (ou ficou particular ou sem marcação) volta à marcação. Pela marcação (03/11/2026, o
   // painel automático), o cenário que a tem hoje.
   const escolhido = r.comparacaoPadrao
-    ? (cenarios.find((c) => c.marcacao === r.comparacaoPadrao)?.id ?? null)
-    : r.cenarioComparadoId && cenarios.some((c) => c.id === r.cenarioComparadoId)
+    ? (todos.find((c) => c.marcacao === r.comparacaoPadrao)?.id ?? null)
+    : r.cenarioComparadoId && todos.some((c) => c.id === r.cenarioComparadoId)
       ? r.cenarioComparadoId
       : null;
-  return { ano: r.ano, cenarioComparadoId: escolhido, marcado, cenarios, comparacaoProva: r.comparacaoProva };
+  const semCongelamento = ({ versaoSalvaEm: _congelado, ...c }: (typeof todos)[number]) => c;
+  return {
+    ano: r.ano,
+    cenarioComparadoId: escolhido,
+    marcado,
+    cenarios: cenariosParaEscolha(todos, [escolhido]).map(semCongelamento),
+    cenariosDaProva: marcadosParaEscolha(todos, provaDo(r)).map(semCongelamento),
+    comparacaoProva: r.comparacaoProva,
+  };
 }
 
 /**
  * A mudança das comparações: a Comparação Padrão (nulo: volta ao Orçamento Empresarial; um cenário público com marcação,
- * de qualquer exercício) e a Comparação PROVA (dois ou mais cenários marcados); o que não vier fica como está.
+ * de qualquer exercício) e a Comparação PROVA (dois ou mais cenários marcados); o que não vier fica como está. Desde 08/12/2026
+ * (pedido do Adão), a escolha nova é de um cenário congelado; as em uso no documento (`atual`) se regravam mesmo sem estar.
  */
-export async function mudancaDasComparacoes(dados: { cenarioComparadoId?: string | null; comparacaoProva?: MarcacaoCenario[] }) {
+export async function mudancaDasComparacoes(
+  dados: { cenarioComparadoId?: string | null; comparacaoProva?: MarcacaoCenario[] },
+  atual: Pick<ComparacoesDoDocumento, "cenarioComparadoId" | "comparacaoPadrao" | "comparacaoProva">,
+) {
   const prisma = getPrismaClient();
   if (dados.cenarioComparadoId) {
-    const c = await prisma.cenario.findUnique({ where: { id: dados.cenarioComparadoId }, select: { visualizacao: true, marcacao: true } });
+    const c = await prisma.cenario.findUnique({ where: { id: dados.cenarioComparadoId }, select: { nome: true, versao: true, visualizacao: true, marcacao: true, versaoSalvaEm: true } });
     // Um cenário público com marcação (31/10/2026; antes, qualquer público), de qualquer exercício.
     if (c?.visualizacao !== "PUBLICA" || !c.marcacao) throw new SlidesError(400, "Escolha um dos cenários marcados da lista.");
+    // Congelado (08/12/2026), a não ser o já escolhido (no painel automático, o da marcação guardada).
+    const emUso = dados.cenarioComparadoId === atual.cenarioComparadoId || (!!atual.comparacaoPadrao && c.marcacao === atual.comparacaoPadrao);
+    const recusa = emUso ? null : recusaDoNaoCongelado(c);
+    if (recusa) throw new SlidesError(400, recusa);
   }
   let comparacaoProva: MarcacaoCenario[] | undefined;
   if (dados.comparacaoProva) {
     comparacaoProva = MARCACOES_DO_PROVA.filter((m) => dados.comparacaoProva!.includes(m));
-    const comCenario = await prisma.cenario.count({ where: { marcacao: { in: comparacaoProva } } });
-    if (comparacaoProva.length < 2 || comCenario < comparacaoProva.length) throw new SlidesError(400, "Na Comparação PROVA, marque dois ou mais dos cenários marcados da lista.");
+    const comCenario = await prisma.cenario.findMany({ where: { marcacao: { in: comparacaoProva } }, select: { nome: true, versao: true, marcacao: true, versaoSalvaEm: true } });
+    if (comparacaoProva.length < 2 || comCenario.length < comparacaoProva.length) throw new SlidesError(400, "Na Comparação PROVA, marque dois ou mais dos cenários marcados da lista.");
+    // Congelados (08/12/2026), a não ser os das marcações que os objetos PROVA já usam (as escolhidas ou, sem escolha, todas).
+    const emUso = provaDo(atual);
+    const recusa = comCenario.map((c) => (c.marcacao && emUso.includes(c.marcacao) ? null : recusaDoNaoCongelado(c))).find((x) => x !== null);
+    if (recusa) throw new SlidesError(400, recusa);
   }
   return {
     ...(dados.cenarioComparadoId !== undefined ? { cenarioComparadoId: dados.cenarioComparadoId } : {}),

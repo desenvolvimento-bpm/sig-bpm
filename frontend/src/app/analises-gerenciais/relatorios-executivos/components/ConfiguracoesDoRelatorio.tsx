@@ -29,7 +29,8 @@ type Cenario = Configuracoes["cenarios"][number];
  * marcados; de início, todos. Quem edita a tela escolhe, e a escolha se salva na hora; os demais só veem. Nos Painéis de
  * Bordo (31/10/2026), as mesmas comparações, na aba Comparativos das Configurações deles (01/11/2026), com os grupos nos
  * destaques das Configurações dos cenários (`destaque`: a faixa amarelo-ouro à esquerda). No painel com a competência
- * automática (03/11/2026), a Comparação Padrão vale pela marcação do cenário escolhido, como a PROVA.
+ * automática (03/11/2026), a Comparação Padrão vale pela marcação do cenário escolhido, como a PROVA. As duas listas (08/12/2026,
+ * pedido do Adão) trazem só os cenários congelados e os já em uso (o escolhido da Padrão; os que os objetos PROVA usam).
  */
 export function ConfiguracoesDoRelatorio({ relatorioId, destaque = false }: { relatorioId: string; destaque?: boolean }) {
   const secao = `space-y-4 rounded-sm border border-gray-200 bg-white p-5${destaque ? " border-l-4 border-l-bpm-primary" : ""}`;
@@ -75,9 +76,10 @@ export function ConfiguracoesDoRelatorio({ relatorioId, destaque = false }: { re
     setEscolhido(id);
     gravar.mutate({ cenarioComparadoId: id });
   };
-  // Os cenários da Comparação PROVA, na ordem do PROVA (um por marcação); os marcados: os gravados ou, sem eles, todos.
+  // Os cenários da Comparação PROVA, na ordem do PROVA (um por marcação); os marcados: os gravados ou, sem eles, todos. A lista é a
+  // dos congelados e dos que os objetos PROVA usam (08/12/2026), separada da lista da Comparação Padrão.
   const daProva = CENARIOS_DO_PROVA.flatMap((p) => {
-    const cenario = c.cenarios.find((x) => x.marcacao === p.marcacao);
+    const cenario = c.cenariosDaProva.find((x) => x.marcacao === p.marcacao);
     return cenario ? [{ ...p, cenario }] : [];
   });
   const marcadosProva = prova ?? (c.comparacaoProva.length ? c.comparacaoProva : daProva.map((p) => p.marcacao));
@@ -100,13 +102,14 @@ export function ConfiguracoesDoRelatorio({ relatorioId, destaque = false }: { re
             <p className="mt-1 text-sm text-gray-600">
               O orçado dos Cards Padrão (Painel de Bordo e Indicadores: o destaque do desvio e os gráficos) e das Tabelas Padrão. Com a competência
               automática, vale a marcação do cenário escolhido: se ela passar para outro cenário (por exemplo, o do exercício novo), os objetos padrão
-              comparam com ele. De início, a marcação Orçamento. A lista traz os cenários com marcação.
+              comparam com ele. De início, a marcação Orçamento. A lista traz os cenários públicos com marcação e com a versão congelada (Congelar
+              Versão); o escolhido continua nela mesmo sem estar congelado.
             </p>
           ) : (
             <p className="mt-1 text-sm text-gray-600">
               O orçado dos Cards Padrão (Painel de Bordo e Indicadores: o destaque do desvio e os gráficos) e das Tabelas Padrão. De início, o cenário marcado
               como Orçamento (o {documento} acompanha a marcação até que se escolha um cenário); num cenário de outro exercício, valem os mesmos meses dele. A
-              lista traz os cenários com marcação.
+              lista traz os cenários públicos com marcação e com a versão congelada (Congelar Versão); o escolhido continua nela mesmo sem estar congelado.
             </p>
           )}
           {/* Sem cenário escolhido e sem o marcado na lista: o que vale hoje. */}
@@ -135,12 +138,12 @@ export function ConfiguracoesDoRelatorio({ relatorioId, destaque = false }: { re
           <p className="mt-1 text-sm text-gray-600">
             Os cenários dos Cards PROVA e das Tabelas PROVA, lado a lado, cada um com a cor dele: dois ou mais dos cenários marcados (Forecast, Orçado,
             Vendido e Anterior). De início, todos. A comparação acompanha as marcações: se uma marcação passar para outro cenário, os objetos PROVA
-            comparam com ele.
+            comparam com ele. A lista traz os cenários com a versão congelada (Congelar Versão) e os que os objetos PROVA já usam.
           </p>
           {daProva.length < 2 ? (
             <p className="mt-1 text-sm text-gray-600">
-              {daProva.length ? "Só um cenário está marcado: os objetos PROVA comparam com ele." : "Nenhum cenário está marcado: os objetos PROVA ficam sem comparação."} Marque os
-              cenários em Análises Gerenciais / Cenários Sintéticos.
+              {daProva.length ? "Só um cenário marcado está na lista: os objetos PROVA comparam com ele." : "Nenhum cenário marcado está na lista: os objetos PROVA ficam sem comparação."}{" "}
+              Marque e congele os cenários em Configurações / Cenário (Marcar Cenário e Congelar Versão), nos Cenários Sintéticos ou nos Cenários Analíticos.
             </p>
           ) : null}
         </div>
@@ -255,7 +258,7 @@ function TabelaDeCenarios({
           ) : (
             <tr>
               <td colSpan={5} className="px-3 py-3 text-sm text-gray-500">
-                Nenhum cenário marcado.
+                Nenhum cenário marcado e congelado.
               </td>
             </tr>
           )}

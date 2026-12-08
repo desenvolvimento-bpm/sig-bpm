@@ -84,11 +84,13 @@ export const colaboradoresController = {
     return responder(response, () => quadroService.decidir(String(request.params.id), corpo.data.aprovar, corpo.data.justificativa ?? null, quem(request), request.user!.acesso));
   },
   realizado: (request: Request, response: Response) => responder(response, () => quadroService.realizado(anoMes(request), marcacao(request))),
-  // A Comparação (09/11/2026, etapa 4): os cenários marcados e, com ?comparacao=, os indicadores do cenário mês a mês.
+  // A Comparação (09/11/2026, etapa 4): os cenários marcados e, com ?comparacao=, os indicadores do cenário mês a mês. Nas opções
+  // (08/12/2026), os congelados e as marcações guardadas no navegador (?manter=, separadas por vírgula, e a de ?comparacao=).
   comparacao: (request: Request, response: Response) =>
     responder(response, async () => {
       const m = marcacao(request);
-      return { opcoes: await comparacaoDoQuadroService.opcoes(), comparado: m ? await comparacaoDoQuadroService.doCenario(m) : null };
+      const manter = [...String(request.query.manter ?? "").split(",").map((x) => x.trim() as MarcacaoCenario).filter((x) => MARCACOES_COMPARAVEIS.includes(x)), ...(m ? [m] : [])];
+      return { opcoes: await comparacaoDoQuadroService.opcoes(manter), comparado: m ? await comparacaoDoQuadroService.doCenario(m) : null };
     }),
   // O Apurar das Importações (06/11/2026, etapa 3): a prévia, a gravação e a lupa de um indicador apurado.
   previaApuracao: (request: Request, response: Response) => {

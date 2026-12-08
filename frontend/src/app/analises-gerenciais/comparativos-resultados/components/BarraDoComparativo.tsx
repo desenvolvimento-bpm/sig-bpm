@@ -14,7 +14,10 @@ import { comparativosService, ROTULO_DA_VISUALIZACAO } from "../services/compara
 const BASE = "/analises-gerenciais/comparativos-resultados";
 const ETIQUETA = "rounded-sm border border-gray-300 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-gray-700";
 
-/** As telas de um comparativo (08/12/2026, pedido do Adão), como as de Resultados Empresariais: Resultados e Painel de Bordo. */
+/**
+ * As telas de um comparativo (08/12/2026, pedidos do Adão), as de Resultados Empresariais: Resultados e Painel de Bordo (as duas com o
+ * Configurar, antes do Exportar).
+ */
 export const TELAS_DO_COMPARATIVO = [
   { caminho: "resultados", rotulo: "Resultados" },
   { caminho: "painel", rotulo: "Painel de Bordo" },

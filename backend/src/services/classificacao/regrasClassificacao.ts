@@ -203,21 +203,29 @@ export const chaveDoFornecedor = (nome: string) => nome.trim().toUpperCase();
  *     do centro do RM e mudava de linha na DRE consolidada);
  *  3. por cima das duas, a contestação validada no balancete: o centro novo dela (sem ele, fica o da 1 ou o do RM) e a
  *     conta nova (sem ela, fica a da 2 ou a do RM).
+ * Desde 08/12/2026 (pedido do Adão), a reclassificação por conta tem também o Centro de Custo Reclassificado (`centroDestino`, só
+ * quando é outro centro): ele vale no lugar do centro do RM, abaixo do imperativo do fornecedor e da contestação — o centro é o da
+ * contestação, senão o imperativo, senão o reclassificado, senão o do RM. As reclassificações de antes têm o centro reclassificado
+ * igual ao original e não entram em `centroDestino`: para elas, nada muda.
  * `centro` é nulo quando vale o do RM (`codigoCentroCusto`, o do balancete); senão, é o corrigido, com o código dele.
  */
 export function corrigirCentroEConta<C extends { codigoRM: string | null }>(
   l: { codigoCentroCusto: string | null; contaResultadoId: string; cliForn: string | null },
   regras: {
-    /** "código do centro|conta de origem" → a conta de destino (a reclassificação por conta). */
+    /** "código do centro|conta de origem" → a conta de destino (a reclassificação por conta; a própria, quando só o centro muda). */
     contaDestino: Map<string, string>;
+    /** "código do centro|conta de origem" → o Centro de Custo Reclassificado, só quando é outro centro (08/12/2026). */
+    centroDestino?: Map<string, C>;
     /** A chave do fornecedor → o centro imperativo (a reclassificação por fornecedor). */
     centroDoFornecedor: Map<string, C>;
   },
   contestacao: { centroNovo: C | null; contaNovaId: string | null } | null,
 ): { centro: C | null; codigoCentroCusto: string | null; contaId: string; porFornecedor: boolean; porConta: boolean } {
   const imperativo = l.cliForn ? (regras.centroDoFornecedor.get(chaveDoFornecedor(l.cliForn)) ?? null) : null;
-  const destino = l.codigoCentroCusto ? regras.contaDestino.get(`${l.codigoCentroCusto}|${l.contaResultadoId}`) : undefined;
-  const centro = contestacao?.centroNovo ?? imperativo;
+  const chave = l.codigoCentroCusto ? `${l.codigoCentroCusto}|${l.contaResultadoId}` : null;
+  const destino = chave ? regras.contaDestino.get(chave) : undefined;
+  const reclassificado = chave ? (regras.centroDestino?.get(chave) ?? null) : null;
+  const centro = contestacao?.centroNovo ?? imperativo ?? reclassificado;
   return {
     centro,
     codigoCentroCusto: centro ? centro.codigoRM : l.codigoCentroCusto,
@@ -225,6 +233,22 @@ export function corrigirCentroEConta<C extends { codigoRM: string | null }>(
     porFornecedor: !!imperativo && imperativo.codigoRM !== l.codigoCentroCusto,
     porConta: !!destino,
   };
+}
+
+/**
+ * O Centro de Custo Reclassificado de cada reclassificação por conta (08/12/2026), pela chave "código do centro|conta de origem"
+ * (o `centroDestino` de corrigirCentroEConta): só o que é outro centro e está no cadastro, pelo código RM, como o do balancete.
+ */
+export function centrosReclassificados<C>(
+  reclassificacoes: Array<{ codigoCentroCusto: string; codigoCentroCustoDestino: string; contaOrigemId: string }>,
+  centroPorCodigo: Map<string, C>,
+): Map<string, C> {
+  const m = new Map<string, C>();
+  for (const r of reclassificacoes) {
+    const c = r.codigoCentroCustoDestino !== r.codigoCentroCusto ? centroPorCodigo.get(r.codigoCentroCustoDestino) : undefined;
+    if (c) m.set(`${r.codigoCentroCusto}|${r.contaOrigemId}`, c);
+  }
+  return m;
 }
 
 /** O departamento de uma redistribuição de gastos (13/11/2026): os grupos da DRE dele e, na Produção (Matriz e Filial), a filial. */

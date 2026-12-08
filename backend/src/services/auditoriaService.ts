@@ -94,7 +94,7 @@ export const ROTULO_ENTIDADE: Record<string, string> = {
   cenario_lotacao: "Quadro de Lotação do cenário",
   centro_custo: "Centro de custo",
   conta_resultado: "Conta de resultado",
-  reclassificacao: "Reclassificação de conta",
+  reclassificacao: "Reclassificação por conta",
   reclassificacao_fornecedor: "Reclassificação por fornecedor",
   redistribuicao_gasto: "Redistribuição de gastos",
   linha_dre: "Linha da DRE",

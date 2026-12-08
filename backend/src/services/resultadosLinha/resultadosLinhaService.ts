@@ -1042,9 +1042,10 @@ export const resultadosLinhaService = {
 
   /**
    * A DRE de uma linha mês a mês, da receita à Margem de Contribuição (a aba Linhas), ou só os custos dela que não vieram
-   * dos centros de obra, sobre os volumes (`rateios`: a aba Rateios das Linhas, o que os Resultados por Obra levam às obras).
+   * dos centros de obra, sobre os volumes (`rateios`: a aba Rateios das Linhas, o que os Resultados por Obra levam às obras). `outras`
+   * (08/12/2026, a comparação da aba Linhas): as linhas da DRE que entram mesmo sem valor (as que só a comparação tem).
    */
-  async linha(ano: number, ate: number | undefined, linhaId: string, rateios: boolean, unidades: number[], soOMes = false, acesso: Acesso = ACESSO_TOTAL) {
+  async linha(ano: number, ate: number | undefined, linhaId: string, rateios: boolean, unidades: number[], soOMes = false, acesso: Acesso = ACESSO_TOTAL, outras: Set<string> = new Set()) {
     const doCadastro = (await linhasDoNegocio()).find((x) => x.id === linhaId && unidades.includes(x.unidade));
     if (!doCadastro) throw new RegraLinhasError(404, "A linha não existe ou não é de uma unidade que o seu perfil lê.");
     const l = descricaoDaLinha(doCadastro);
@@ -1071,7 +1072,7 @@ export const resultadosLinhaService = {
       // O extrato de cada valor no recorte do usuário (02/12/2026, pedido do Adão: a aba visível a todos, os extratos recortados): o item que ele
       // consulta, como no Consolidado (o departamento dele; o Coordenador, nos centros dele; as informações sensíveis); os totais abrem com só os
       // movimentos do recorte. Os volumes não abrem.
-      linhas: montar(est.filter((x) => s.has(x.codigo)), l.unidade as 1 | 2 | 3, p.meses.map((m) => m.apurado), valores, bases, ACESSO_TOTAL).map((x) => {
+      linhas: montar(est.filter((x) => s.has(x.codigo)), l.unidade as 1 | 2 | 3, p.meses.map((m) => m.apurado), valores, bases, ACESSO_TOTAL, outras).map((x) => {
         const e = est.find((y) => y.codigo === x.codigo);
         // Também nos rateios (07/12/2026: a aba Rateios por Linha das Premissas do Realizado por Obra, com o extrato só do rateado).
         return { ...x, podeDetalhar: !x.volume && (x.tipo !== "ITEM" || (!!e && itemNoRecorte(acesso, e))) };

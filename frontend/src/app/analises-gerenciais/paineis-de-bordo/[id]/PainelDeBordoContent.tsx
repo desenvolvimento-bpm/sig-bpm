@@ -69,12 +69,14 @@ function ComoUsarDoPainel() {
         mesmo Privado ou em elaboração. Com o painel finalizado, o Geral fica com quem o criou e com o Administrador; a exclusão, sempre. No canto de baixo, à direita, do grupo Painel, “Excluir Painel” (de quem o criou ou do Administrador, com o painel em elaboração) exclui o
         painel, com as páginas, as imagens e os vídeos, depois da confirmação. Na aba Comparativos, que quem edita o painel muda: a Comparação Padrão é o orçado dos
         Cards Padrão (Painel de Bordo e Indicadores) e das Tabelas Padrão: de início, o cenário marcado como Orçamento (a etiqueta amarela; o painel
-        acompanha a marcação até que se escolha um cenário); ou escolha um dos cenários da lista — os cenários com marcação, de qualquer exercício, com o
-        ano, o tipo (Sintético ou Analítico) e a marcação em etiquetas — para o painel ficar com ele enquanto ele tiver a marcação (se a marcação passar
+        acompanha a marcação até que se escolha um cenário); ou escolha um dos cenários da lista — os cenários públicos com marcação e com a versão
+        congelada (Congelar Versão), de qualquer exercício, com o ano, o tipo (Sintético ou Analítico) e a marcação em etiquetas; o escolhido continua na
+        lista mesmo sem estar congelado — para o painel ficar com ele enquanto ele tiver a marcação (se a marcação passar
         para outro cenário, o painel volta ao marcado como Orçamento; num cenário de outro exercício, valem os mesmos meses dele). No painel com a
         competência automática, vale a marcação do cenário escolhido: se ela passar para outro cenário (por exemplo, o do exercício novo), os objetos
         padrão comparam com ele. A Comparação PROVA são os cenários dos Cards PROVA e das Tabelas PROVA: marque dois ou mais dos
-        cenários marcados (Forecast, Orçado, Vendido e Anterior, cada um com o quadradinho da cor dele; de início, todos); com dois marcados, eles não se
+        cenários marcados (Forecast, Orçado, Vendido e Anterior, cada um com o quadradinho da cor dele; de início, todos); a lista traz os cenários com a
+        versão congelada e os que os objetos PROVA já usam; com dois marcados, eles não se
         desmarcam antes de se marcar outro. Ela acompanha as marcações: se uma marcação passar para outro cenário, os objetos PROVA comparam com ele. As
         mudanças das duas abas se salvam na hora (“Salvo às…”), também no painel finalizado.
       </li>

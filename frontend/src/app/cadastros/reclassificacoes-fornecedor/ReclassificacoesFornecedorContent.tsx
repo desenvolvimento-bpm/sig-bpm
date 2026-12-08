@@ -29,14 +29,15 @@ const COLUNAS: Coluna<ReclassificacaoFornecedor>[] = [
   { chave: "centro", rotulo: "Centro de Custo Imperativo", valor: centro },
   { chave: "abertas", rotulo: "Competências Abertas", valor: (r) => r.movimentos.abertas },
   { chave: "fechadas", rotulo: "Competências Fechadas", valor: (r) => r.movimentos.fechadas },
-  { chave: "motivo", rotulo: "Motivo", valor: (r) => r.motivo },
+  // Sem a coluna Motivo (08/12/2026, pedido do Adão): o motivo fica no modal.
   { chave: "situacao", rotulo: "Situação", valor: (r) => (r.ativo ? "Ativa" : "Inativa") },
 ];
 const EDITAR: Coluna<ReclassificacaoFornecedor> = { chave: "editar", rotulo: "", semFiltro: true, classe: "w-12" };
 
 /**
- * Reclassificações › Por Fornecedor (13/11/2026, pedido do Adão): o fornecedor dos movimentos importados e o centro de
- * custo imperativo, para onde a classificação leva todos os movimentos dele. A contestação validada continua por cima.
+ * Cadastros Gerais › Contábil › Reclassificações por Fornecedor (13/11/2026, pedido do Adão; até 08/12/2026, Cadastros da Apuração ›
+ * Reclassificações › Por Fornecedor): o fornecedor dos movimentos importados e o centro de custo imperativo, para onde a classificação
+ * leva todos os movimentos dele. A contestação validada continua por cima.
  */
 export function ReclassificacoesFornecedorContent() {
   useRegistrarAcessoTela("/cadastros/reclassificacoes-fornecedor");
@@ -53,8 +54,8 @@ export function ReclassificacoesFornecedorContent() {
 
   return (
     <CadastroShell
-      titulo="Reclassificações"
-      exportar={<ExportarTabela titulo="Cadastros · Reclassificações · Por Fornecedor" colunas={colunas} linhas={tabela.filtradas} />}
+      titulo="Reclassificações por Fornecedor"
+      exportar={<ExportarTabela titulo="Cadastros · Reclassificações por Fornecedor" colunas={colunas} linhas={tabela.filtradas} />}
       comoUsar={
         <ul>
           <li>Use os filtros nos rótulos das colunas.</li>
@@ -64,8 +65,8 @@ export function ReclassificacoesFornecedorContent() {
           </li>
           <li>
             Na classificação do mês, todos os movimentos do fornecedor vão para o centro imperativo, seja qual for o centro em que o RM os lançou.
-            Muda só o centro: as reclassificações da aba Por Conta continuam valendo pelo centro do balancete do RM. A contestação validada
-            continua por cima das duas.
+            Muda só o centro: as reclassificações da aba Reclassificações por Conta continuam valendo pelo centro do balancete do RM (a conta
+            reclassificada vale, e o centro imperativo fica no lugar do centro reclassificado). A contestação validada continua por cima das duas.
           </li>
           <li>
             Ao gravar, as competências ainda não apuradas são reclassificadas; as apuradas só mudam se forem reapuradas, e as fechadas ficam como
@@ -92,7 +93,7 @@ export function ReclassificacoesFornecedorContent() {
         error={isError ? "Erro ao carregar as reclassificações por fornecedor." : null}
         emptyMessage="Nenhuma reclassificação por fornecedor encontrada"
         emptyHint="Use “Novo” para cadastrar uma, ou ajuste os filtros para ver outros registros."
-        columns={["Fornecedor", "", "Centro de Custo Imperativo", "Competências Abertas", "Competências Fechadas", "Motivo", "Situação", ...edicao.colunaEditar]}
+        columns={["Fornecedor", "", "Centro de Custo Imperativo", "Competências Abertas", "Competências Fechadas", "Situação", ...edicao.colunaEditar]}
         renderRow={(r) => (
           <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50">
             <td className="px-4 py-3 text-sm">
@@ -117,11 +118,6 @@ export function ReclassificacoesFornecedorContent() {
             </td>
             <td className="px-4 py-3 text-sm text-gray-700" title={movimentos(r.movimentos.fechadas, "nas competências fechadas")}>
               {r.movimentos.fechadas.toLocaleString("pt-BR")}
-            </td>
-            <td className="px-4 py-3 text-xs text-gray-500">
-              <div className="max-w-44" title={r.motivo ?? undefined}>
-                {r.motivo ?? "—"}
-              </div>
             </td>
             <td className="px-4 py-3 text-sm text-gray-700">{r.ativo ? "Ativa" : "Inativa"}</td>
             {edicao.pode ? <td className="w-12 px-2 py-3">{edicao.botaoEditar(r.id)}</td> : null}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pencil, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,13 @@ import { EditarRegistroDialog } from "./EditarRegistroDialog";
 
 /**
  * A edição de um cadastro numa tela de consulta (Passo 25): o botão Novo, o
- * lápis de cada linha e o diálogo. Sem Editar no grupo do menu do cadastro (Cadastros da Apuração ou da
- * Controladoria), nada aparece.
+ * lápis de cada linha e o diálogo. Sem Editar na tela (ou na aba) do cadastro, nada aparece. Com `modal` (08/12/2026: as
+ * Reclassificações por Conta), o modal próprio do cadastro no lugar do comum.
  */
-export function useEdicaoCadastro(entidade: string, { criar = true }: { criar?: boolean } = {}) {
+export function useEdicaoCadastro(
+  entidade: string,
+  { criar = true, modal }: { criar?: boolean; modal?: (id: string | null, onFechar: () => void) => ReactNode } = {},
+) {
   const { hasPermission } = usePermissions();
   const pode = hasPermission(permissaoDoCadastro(entidade, "editar"));
   // undefined: fechado; null: novo registro; string: o registro em edição.
@@ -35,7 +38,8 @@ export function useEdicaoCadastro(entidade: string, { criar = true }: { criar?: 
       </button>
     ) : null;
 
-  const dialogo = aberto !== undefined ? <EditarRegistroDialog entidade={entidade} id={aberto} onFechar={() => setAberto(undefined)} /> : null;
+  const fechar = () => setAberto(undefined);
+  const dialogo = aberto === undefined ? null : modal ? modal(aberto, fechar) : <EditarRegistroDialog entidade={entidade} id={aberto} onFechar={fechar} />;
 
   return { pode, botaoNovo, botaoEditar, dialogo, colunaEditar: pode ? [""] : [] };
 }

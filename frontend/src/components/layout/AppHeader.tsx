@@ -235,8 +235,11 @@ export function AppHeader() {
                   </DropdownMenuRadioItem>
                   {processos.map((g) => (
                     <DropdownMenuGroup key={g.grupo}>
-                      {/* O grupo com o destaque amarelo à esquerda, em negrito e caixa alta, como no menu lateral (22/11/2026). */}
-                      <DropdownMenuLabel className="flex items-center gap-2 text-xs font-bold text-gray-700 uppercase">
+                      {/*
+                        O grupo com o destaque amarelo à esquerda, em negrito e caixa alta, como no menu lateral (22/11/2026), com meia linha
+                        de espaço antes (mt-2; 08/12/2026, pedido do Adão).
+                      */}
+                      <DropdownMenuLabel className="mt-2 flex items-center gap-2 text-xs font-bold text-gray-700 uppercase">
                         <span aria-hidden className="h-3 w-1 shrink-0 bg-bpm-primary" />
                         {g.grupo}
                       </DropdownMenuLabel>

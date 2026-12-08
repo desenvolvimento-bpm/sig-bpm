@@ -32,22 +32,25 @@ const COLUNAS: Coluna<ContaOpcao>[] = [
  * de Resultado que a contestação pode escolher — as analíticas ativas com destino na DRE —, com a linha e o grupo da DRE, o
  * departamento, a atribuição e o balde (o da conta vale para os lançamentos sem centro de custo). Clicar numa conta a escolhe;
  * de início, só as que cabem no centro (as do departamento dele e as do Extra-Operacional); as demais, com a caixa
- * desmarcada, aparecem em cinza, sem o clique. A busca acha por qualquer termo; os rótulos ordenam e filtram.
+ * desmarcada, aparecem em cinza, sem o clique. A busca acha por qualquer termo; os rótulos ordenam e filtram. Serve também as
+ * Reclassificações por Conta (08/12/2026, pedido do Adão: a Conta Original e a Conta Reclassificada), com a descrição delas.
  */
-export function ContasDeResultadoDialog({
+export function ContasDeResultadoDialog<C extends ContaOpcao>({
   contas,
   departamentoDoCentro,
   onEscolher,
   onFechar,
+  descricao = "Clique numa conta para escolhê-la como a nova conta de resultado. O rateio da conta (a chave de rateio ou o destino direto) vale para os lançamentos sem centro de custo; com centro, vale o rateio do centro.",
 }: {
-  contas: ContaOpcao[];
+  contas: C[];
   departamentoDoCentro: DepartamentoDoRecorte | null;
-  onEscolher: (c: ContaOpcao) => void;
+  onEscolher: (c: C) => void;
   onFechar: () => void;
+  descricao?: string;
 }) {
   const [busca, setBusca] = useState("");
   const [soDoCentro, setSoDoCentro] = useState(true);
-  const cabe = (c: ContaOpcao) => contaCabeNoCentro(departamentoDoCentro, c.departamentoDoRecorte);
+  const cabe = (c: C) => contaCabeNoCentro(departamentoDoCentro, c.departamentoDoRecorte);
   const termos = normal(busca).split(/\s+/).filter(Boolean);
   // Na ordem do código da conta, como número (o cadastro a manda pelo texto: 10991 antes de 1123).
   const achadas = useMemo(
@@ -59,17 +62,14 @@ export function ContasDeResultadoDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- os termos saem da busca.
     [contas, busca, soDoCentro, departamentoDoCentro],
   );
-  const tabela = useTabelaFiltravel(achadas, COLUNAS);
+  const tabela = useTabelaFiltravel<C>(achadas, COLUNAS as Coluna<C>[]);
   const doCentro = departamentoDoCentro ? `${ROTULO_DEPARTAMENTO[departamentoDoCentro]} e Extra-Operacional` : null;
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent className="flex max-h-[90vh] w-[min(80rem,calc(100%_-_2rem))] max-w-none flex-col overflow-hidden rounded-sm sm:max-w-none">
         <DialogHeader>
           <DialogTitle>Contas de Resultado</DialogTitle>
-          <DialogDescription>
-            Clique numa conta para escolhê-la como a nova conta de resultado. O rateio da conta (a chave de rateio ou o destino direto) vale para os
-            lançamentos sem centro de custo; com centro, vale o rateio do centro.
-          </DialogDescription>
+          <DialogDescription>{descricao}</DialogDescription>
         </DialogHeader>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-4">

@@ -37,6 +37,8 @@ import { indicadoresDaFormula } from "../../relatorios/painelDeBordo.js";
 import { CONSOLIDADO, departamentosDosIndicadores, ehTipoDeIndicador, ENTIDADE_DO_TIPO, ROTULO_DO_TIPO, TIPOS_DE_INDICADOR, type TipoDeIndicador } from "../../relatorios/tiposDeIndicador.js";
 import { plural } from "../../../utils/plural.js";
 import { chaveDoFornecedor } from "../../classificacao/regrasClassificacao.js";
+import { departamentoDaLinha, gestaoDoCentro, ROTULO_DEPARTAMENTO } from "../../acesso/recorteDepartamento.js";
+import { contaCabeNoCentro } from "../../contestacoes/contestacoesService.js";
 import { nomeDoGrupo } from "../../cenarios/centrosCenario.js";
 import { renomearNasLotacoes } from "../../listas/lotacaoDosCentros.js";
 import { ehDaAbaDasListas } from "../../listas/indicadoresDasListas.js";
@@ -128,7 +130,7 @@ export type Campo = {
   ajuda?: string;
   /** A ajuda ao lado do campo, e não embaixo (21/10/2026; o Formato do Painel de Bordo). */
   ajudaAoLado?: boolean;
-  /** A lista com busca (13/11/2026: o fornecedor e o centro imperativo das Reclassificações › Por Fornecedor), para as listas longas. */
+  /** A lista com busca (13/11/2026: o fornecedor e o centro imperativo das Reclassificações por Fornecedor), para as listas longas. */
   busca?: boolean;
   /**
    * Os valores são siglas dos grupos da DRE (03/12/2026, pedido do Adão: CP no lugar de CPP nas telas): a tabela e o campo calculado
@@ -483,13 +485,17 @@ const centros: DefinicaoCadastro = {
     if (m) return `${m} Inative-o em vez de excluir.`;
     // A Gestão de Colaboradores (09/11/2026): o Lançamento Inicial e as movimentações. As linhas do Quadro de Lotação dos cenários
     // são dos centros das cópias deles (20/11/2026, Cadastros por cenário): o centro excluído aqui fica nas cópias, sem a origem.
-    const [c, q, f] = await Promise.all([
+    const codigoRM = (await db.centroCusto.findUnique({ where: { id }, select: { codigoRM: true } }))?.codigoRM ?? null;
+    const [c, q, f, r] = await Promise.all([
       db.colaboradorCargaInicial.count({ where: { centroCustoId: id } }),
       db.colaboradorMovimentacao.count({ where: { centroCustoId: id } }),
       db.reclassificacaoFornecedor.count({ where: { centroCustoId: id } }),
+      codigoRM ? db.reclassificacaoConta.count({ where: { OR: [{ codigoCentroCusto: codigoRM }, { codigoCentroCustoDestino: codigoRM }] } }) : 0,
     ]);
     // O centro imperativo de reclassificações por fornecedor (13/11/2026).
-    if (f) return `O centro é o imperativo de ${f} ${plural(f, "reclassificação", "reclassificações")} por fornecedor (Reclassificações › Por Fornecedor). Inative-o em vez de excluir.`;
+    if (f) return `O centro é o imperativo de ${f} ${plural(f, "reclassificação", "reclassificações")} por fornecedor (Cadastros Gerais › Contábil › Reclassificações por Fornecedor). Inative-o em vez de excluir.`;
+    // O centro original ou reclassificado de reclassificações por conta (08/12/2026).
+    if (r) return `O centro está em ${r} ${plural(r, "reclassificação", "reclassificações")} por conta (Cadastros Gerais › Contábil › Reclassificações por Conta). Inative-o em vez de excluir.`;
     const usos = [
       c ? `${c} ${plural(c, "colaborador", "colaboradores")} do Lançamento Inicial` : "",
       q ? `${q} ${plural(q, "movimentação", "movimentações")} do Quadro de Lotação` : "",
@@ -628,18 +634,36 @@ const contas: DefinicaoCadastro = {
 };
 
 // --------------------------------------------------------- reclassificações
+/**
+ * As Reclassificações por Conta (Cadastros Gerais › Contábil, desde 08/12/2026; antes, Cadastros da Apuração › Reclassificações ›
+ * Por Conta): o lançamento do Centro de Custo Original na Conta Original vale no Centro de Custo Reclassificado e na Conta
+ * Reclassificada. O modal da tela (ReclassificacaoContaDialog) tem as listas com a lupa, como o Contestar das Contestações de Gastos.
+ *
+ * Decisões (08/12/2026): os dois centros são do cadastro (pelo código RM); o original fora do cadastro (um centro de obra, 1.98 ou
+ * 1.99, da carga antiga) continua aceito só enquanto não muda. A Conta Original é qualquer conta analítica: é a conta em que o RM
+ * lançou, que pode ser de outro departamento — por isso a reclassificação existe. A Conta Reclassificada é analítica, com linha na
+ * DRE e do departamento do Centro de Custo Reclassificado ou do Extra-Operacional (a regra do Contestar, `contaCabeNoCentro`); o
+ * centro sem departamento da DRE (Almoxarifado, Investimento, Requisição) não restringe. O centro ou a conta precisa mudar.
+ */
 const reclassificacoes: DefinicaoCadastro = {
   entidade: "reclassificacoes",
-  titulo: "Reclassificação de conta",
+  titulo: "Reclassificação por Conta",
   auditoria: "reclassificacao",
   criar: true,
   excluir: true,
   reclassifica: true,
   campos: [
-    { nome: "codigoCentroCusto", rotulo: "Centro de custo (código RM)", tipo: "texto", obrigatorio: true, ajuda: "Centro do cadastro ou de obra (1.98, 1.99)." },
-    { nome: "contaOrigemId", rotulo: "Conta em que o RM lançou", tipo: "opcao", obrigatorio: true, opcoes: async (db) => opcoesContas(db) },
-    { nome: "contaDestinoId", rotulo: "Conta que vale na DRE", tipo: "opcao", obrigatorio: true, opcoes: async (db) => opcoesContas(db) },
-    { nome: "motivo", rotulo: "Motivo", tipo: "texto" },
+    { nome: "codigoCentroCusto", rotulo: "Centro de Custo Original", tipo: "texto", obrigatorio: true, ajuda: "O centro de custo em que o RM lançou (o código RM)." },
+    {
+      nome: "codigoCentroCustoDestino",
+      rotulo: "Centro de Custo Reclassificado",
+      tipo: "texto",
+      obrigatorio: true,
+      ajuda: "O centro de custo que vale na DRE (o código RM); igual ao original quando só a conta muda.",
+    },
+    { nome: "contaOrigemId", rotulo: "Conta Original", tipo: "opcao", obrigatorio: true, opcoes: async (db) => opcoesContas(db) },
+    { nome: "contaDestinoId", rotulo: "Conta Reclassificada", tipo: "opcao", obrigatorio: true, opcoes: async (db) => opcoesContas(db) },
+    { nome: "motivo", rotulo: "Motivo", tipo: "texto", larguraInteira: true },
     { nome: "ativo", rotulo: "Ativa", tipo: "booleano" },
   ],
   async listar(db, busca) {
@@ -647,20 +671,44 @@ const reclassificacoes: DefinicaoCadastro = {
       orderBy: [{ codigoCentroCusto: "asc" }, { ordem: "asc" }],
       include: { contaOrigem: { select: { reduzido: true, descricao: true } }, contaDestino: { select: { reduzido: true, descricao: true } } },
     });
-    return rs.filter((r) => contem(busca, r.codigoCentroCusto, r.contaOrigem.reduzido, r.contaDestino.reduzido, r.motivo));
+    return rs.filter((r) => contem(busca, r.codigoCentroCusto, r.codigoCentroCustoDestino, r.contaOrigem.reduzido, r.contaDestino.reduzido, r.motivo));
   },
   ler: (db, id) => db.reclassificacaoConta.findUnique({ where: { id } }),
   async preparar(db, v, id) {
-    const codigoCentroCusto = exigir(v.codigoCentroCusto, "O centro de custo");
-    const contaOrigemId = exigir(v.contaOrigemId, "A conta de origem");
-    const contaDestinoId = exigir(v.contaDestinoId, "A conta de destino");
-    if (contaOrigemId === contaDestinoId) throw new RegraCadastroError(400, "A conta de destino precisa ser diferente da de origem.");
-    const destino = await db.contaResultado.findUnique({ where: { id: contaDestinoId }, select: { tipoConta: true, linhaDREId: true } });
+    const codigoCentroCusto = exigir(v.codigoCentroCusto, "O Centro de Custo Original");
+    // Sem o reclassificado (um pedido de antes do campo), o original: só a conta muda.
+    const codigoCentroCustoDestino = texto(v.codigoCentroCustoDestino) ?? codigoCentroCusto;
+    const contaOrigemId = exigir(v.contaOrigemId, "A Conta Original");
+    const contaDestinoId = exigir(v.contaDestinoId, "A Conta Reclassificada");
+    const gravada = id ? await db.reclassificacaoConta.findUnique({ where: { id }, select: { codigoCentroCusto: true } }) : null;
+    const [original, reclassificado] = await Promise.all(
+      [codigoCentroCusto, codigoCentroCustoDestino].map((codigoRM) => db.centroCusto.findUnique({ where: { codigoRM }, select: { codigoRM: true, nomeRM: true, departamento: true } })),
+    );
+    // O original fora do cadastro (um centro de obra da carga antiga) vale só enquanto não muda.
+    if (!original && gravada?.codigoCentroCusto !== codigoCentroCusto) throw new RegraCadastroError(400, `O Centro de Custo Original ${codigoCentroCusto} não está no cadastro de centros de custo.`);
+    if (!reclassificado && codigoCentroCustoDestino !== codigoCentroCusto) {
+      throw new RegraCadastroError(400, `O Centro de Custo Reclassificado ${codigoCentroCustoDestino} não está no cadastro de centros de custo.`);
+    }
+    if (contaOrigemId === contaDestinoId && codigoCentroCustoDestino === codigoCentroCusto) {
+      throw new RegraCadastroError(400, "Mude o centro de custo e/ou a conta: o Centro de Custo Reclassificado e a Conta Reclassificada são iguais aos originais.");
+    }
+    const destino = await db.contaResultado.findUnique({
+      where: { id: contaDestinoId },
+      select: { reduzido: true, descricao: true, tipoConta: true, linhaDREId: true, linhaDRE: { select: { codigo: true, grupoSigla: true } } },
+    });
     if (!destino || !(await db.contaResultado.findUnique({ where: { id: contaOrigemId } }))) throw new RegraCadastroError(400, "Conta inexistente.");
-    if (destino.tipoConta !== "ANALITICA" || !destino.linhaDREId) throw new RegraCadastroError(400, "A conta de destino precisa ser analítica e ter linha na DRE.");
+    if (destino.tipoConta !== "ANALITICA" || !destino.linhaDREId) throw new RegraCadastroError(400, "A Conta Reclassificada precisa ser analítica e ter linha na DRE.");
+    // A Conta Reclassificada do departamento do Centro de Custo Reclassificado ou do Extra-Operacional, como no Contestar.
+    const departamento = gestaoDoCentro(reclassificado?.departamento ?? null);
+    if (!contaCabeNoCentro(departamento, destino.linhaDRE ? departamentoDaLinha(destino.linhaDRE) : null)) {
+      throw new RegraCadastroError(
+        400,
+        `A Conta Reclassificada (${destino.reduzido} ${destino.descricao}) não é do departamento do Centro de Custo Reclassificado (${ROTULO_DEPARTAMENTO[departamento!]}) nem do Extra-Operacional.`,
+      );
+    }
     const outra = await db.reclassificacaoConta.findUnique({ where: { codigoCentroCusto_contaOrigemId: { codigoCentroCusto, contaOrigemId } }, select: { id: true } });
-    if (outra && outra.id !== id) throw new RegraCadastroError(409, "Já existe uma reclassificação para este centro e esta conta.");
-    return { codigoCentroCusto, contaOrigemId, contaDestinoId, motivo: texto(v.motivo), ativo: v.ativo === undefined ? true : booleano(v.ativo) };
+    if (outra && outra.id !== id) throw new RegraCadastroError(409, "Já existe uma reclassificação para este Centro de Custo Original e esta Conta Original.");
+    return { codigoCentroCusto, codigoCentroCustoDestino, contaOrigemId, contaDestinoId, motivo: texto(v.motivo), ativo: v.ativo === undefined ? true : booleano(v.ativo) };
   },
   async gravar(db, d, id) {
     const dados = d as Prisma.ReclassificacaoContaUncheckedCreateInput;

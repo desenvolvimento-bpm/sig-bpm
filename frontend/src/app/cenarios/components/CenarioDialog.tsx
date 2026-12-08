@@ -189,7 +189,8 @@ export function CenarioDialog({ cenario, cenarios, onFechar }: { cenario: Cenari
                 <Label htmlFor="cenario-copia">Copiar de (opcional)</Label>
                 <select id="cenario-copia" value={copiarDe} onChange={(e) => setCopiarDe(e.target.value)} className={classeSelect}>
                   <option value="">Nenhum (cenário vazio)</option>
-                  {cenarios.map((c) => (
+                  {/* Só os cenários congelados (08/12/2026, decisão do Adão), como as listas de escolha. */}
+                  {cenarios.filter((c) => c.versaoSalvaEm).map((c) => (
                     <option key={c.id} value={c.id}>
                       {rotuloDoCenario(c)}
                     </option>

@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { BotaoMeses, useMesesRecolhidos } from "../components/MesesRecolhidos";
 import { SeletorComparaCom, useComparaCom } from "../components/ComparaCom";
 import { comCor, ESTILOS_NA_TABELA, type CenarioDoProva } from "../components/cenariosDoProva";
+import { plural } from "@/lib/texto";
 
 import { useAbaLembrada } from "@/hooks/useAbaLembrada";
 import { Abas } from "@/components/shared/Abas";
@@ -137,6 +138,21 @@ function Caixa({ marcada, alguns, rotulo, onMudar }: { marcada: boolean; alguns?
 export type EstiloDoComparado = { rotulo: string; fundo: (l: { codigo: string; tipo: string }, nivel?: number) => string };
 
 /**
+ * Um dos `comparados` da tabela (os cenários da Comparação PROVA, as comparações dos Comparativos de Resultados): a chave, o rótulo, a
+ * dica, o estilo (a classe do rótulo e o fundo de cada linha), as células de cada linha e os rótulos inteiros das colunas do mês e do
+ * acumulado (sem eles, o rótulo com o mês e o exercício da tabela).
+ */
+export type ComparadoDaTabela = {
+  chave: string;
+  rotulo: string;
+  dica?: string;
+  estilo: EstiloDoComparado;
+  celulas: (l: LinhaResultado) => { mes?: Celula; total: Celula } | null | undefined;
+  rotuloDoMes?: string;
+  rotuloDoTotal?: string;
+};
+
+/**
  * As linhas de produto e de obra com a coluna R$/m³ (02/12/2026, pedido do Adão), pelo Código (que não muda com o Nome): a aba Linhas
  * dos Resultados Empresariais, a etapa Linhas do Fechamento Mensal e as abas das linhas do Realizado por Obra. As demais, sem ela.
  * O mesmo conjunto do servidor (backend/src/lib/linhas.ts, nos Exportar).
@@ -157,6 +173,7 @@ export function TabelaResultados({
   soOMes = false,
   comparados,
   variacoesComUmComparado = false,
+  variacoesNaProva = false,
   estiloDoOrcado,
   rotulosDoTotal,
   consultaDaVenda,
@@ -197,20 +214,18 @@ export function TabelaResultados({
    * `rotuloDoMes` e `rotuloDoTotal` (08/12/2026, os Comparativos de Resultados): os rótulos inteiros das colunas do mês e do acumulado (o
    * exercício de cada comparação é o dela); sem eles, o rótulo com o mês e o exercício da tabela.
    */
-  comparados?: Array<{
-    chave: string;
-    rotulo: string;
-    dica?: string;
-    estilo: EstiloDoComparado;
-    celulas: (l: LinhaResultado) => { mes?: Celula; total: Celula } | null | undefined;
-    rotuloDoMes?: string;
-    rotuloDoTotal?: string;
-  }>;
+  comparados?: ComparadoDaTabela[];
   /**
    * Com um só dos `comparados`, a Diferença, o Atingimento e a Eficiência depois dele, como na Comparação Padrão (08/12/2026: os
    * Comparativos de Resultados com uma comparação).
    */
   variacoesComUmComparado?: boolean;
+  /**
+   * Os `comparados` lado a lado com as variações (08/12/2026, pedido do Adão: "Ao definir a comparação como PROVA, inclua DIFERENÇA e
+   * ATINGIMENTO como comparações após os totais de cada cenário de comparação"): a Diferença e o Atingimento depois do total de cada
+   * um, na cor dele (a Comparação PROVA dos Resultados Empresariais e os Comparativos de Resultados com duas a quatro comparações).
+   */
+  variacoesNaProva?: boolean;
   /** O estilo do orçado (31/10/2026: o do cenário, numa Tabela Padrão de um slide com blocos PROVA); sem ele, o preto e o cinza. */
   estiloDoOrcado?: EstiloDoComparado;
   /**
@@ -331,12 +346,16 @@ export function TabelaResultados({
   // total e as variações cabem juntos; os rótulos do orçado quebram em duas linhas (ORÇADO / MAR/26).
   const LARGURAS_DO_ORCADO = comUnitario ? [100, 52, 64] : [100, 52];
   // As colunas da variação, depois do orçado total; a tabela fixa escolhe quais entram (30/10/2026). Com os cenários lado a
-  // lado (31/10/2026, a Tabela PROVA), nenhuma: seriam três por cenário.
+  // lado (31/10/2026, a Tabela PROVA), nenhuma, a não ser com `variacoesNaProva` (08/12/2026): a Diferença e o Atingimento depois do
+  // total de cada um (sem a Eficiência).
+  const comoNaPadrao = !comparados || (variacoesComUmComparado && comparados.length === 1);
   const variacoes = [
     { chave: "diferenca", rotulo: "DIFERENÇA", largura: 96, celula: diferenca },
     { chave: "atingimento", rotulo: "ATINGIMENTO", largura: 96, celula: atingimento },
     { chave: "eficiencia", rotulo: "EFICIÊNCIA", largura: 84, celula: eficiencia },
-  ].filter((v) => (!comparados || (variacoesComUmComparado && comparados.length === 1)) && (estatico?.colunas?.[v.chave as "diferenca" | "atingimento" | "eficiencia"] ?? true));
+  ].filter(
+    (v) => (comoNaPadrao || (variacoesNaProva && v.chave !== "eficiencia")) && (estatico?.colunas?.[v.chave as "diferenca" | "atingimento" | "eficiencia"] ?? true),
+  );
   const LARGURAS_DA_VARIACAO = variacoes.map((v) => v.largura);
   const th = "px-1.5 py-2 text-right text-xs font-bold whitespace-nowrap text-gray-900";
   // Os índices dos cenários analíticos (21/11/2026, pedido do Adão): o Índice de Reajuste de cada linha antes de Janeiro e, com um
@@ -372,7 +391,8 @@ export function TabelaResultados({
     ),
     ...(soOMes ? [] : [104, 52, ...(comUnitario ? [64] : [])]),
     ...(comIndiceDeComparacao ? [LARGURA_DO_INDICE] : []),
-    ...(comOrcado ? [...Array.from({ length: grupos }).flatMap(() => [104, ...LARGURAS_DO_ORCADO.slice(1)]), ...LARGURAS_DA_VARIACAO] : []),
+    // Cada grupo do orçado com as variações dele (na Padrão, um só; na PROVA, com `variacoesNaProva`, um por cenário).
+    ...(comOrcado ? Array.from({ length: grupos }).flatMap(() => [104, ...LARGURAS_DO_ORCADO.slice(1), ...LARGURAS_DA_VARIACAO]) : []),
   ];
   /** A célula de um índice (o texto, com a dica do índice ou de cada conta, em "Vários"). */
   const celulaDoIndice = (i: { texto: string; dica: string } | undefined, fundo: string) => (
@@ -381,7 +401,8 @@ export function TabelaResultados({
     </td>
   );
   /**
-   * Os rótulos do orçado (pretos, ou na cor do cenário) e, nos totais, da variação (amarelo-ouro, como os demais). Na
+   * Os rótulos do orçado (pretos, ou na cor do cenário) e, nos totais, da variação, na mesma cor (08/12/2026, pedido do Adão: "Nas
+   * colunas de comparação (DIFERENÇA, ATINGIMENTO e EFICIÊNCIA), deixe as cores do cenário comparado"; antes, no amarelo-ouro). Na
    * Tabela PROVA, os grupos dos cenários se separam por uma linha.
    */
   const rotulosDoOrcado = (rotulo: string, variacao: boolean, classe = doOrcado.rotulo, dica?: string, separar = false) => (
@@ -396,7 +417,7 @@ export function TabelaResultados({
       {comUnitario ? <th className={`${th} ${classe}`}>R$/m³</th> : null}
       {variacao
         ? variacoes.map((v, k) => (
-            <th key={v.chave} className={`${th} ${k === 0 ? "border-l border-gray-300" : ""}`}>
+            <th key={v.chave} className={`${th} ${classe} ${k === 0 ? "border-l border-gray-300" : ""}`}>
               {v.rotulo}
             </th>
           ))
@@ -494,7 +515,7 @@ export function TabelaResultados({
             const marcadas = contas.filter((c) => edicao?.linhasMarcadas.has(c)).length;
             const pctOrcado = `${td} text-xs ${destaque ? "text-gray-700" : "text-gray-500"}`;
             // O orçado (valor, % e R$/m³, no cinza, ou na escala da cor do cenário) e, nos totais, a variação contra o
-            // realizado (no amarelo da linha).
+            // realizado, no mesmo fundo do orçado (08/12/2026, pedido do Adão: as cores do cenário comparado).
             const celulasDoOrcado = (l: LinhaResultado, r: Celula, o: Celula | undefined, variacao: boolean, fundoDo = doOrcado.fundo(l, nivelDaLinha), separar = false) => (
               <>
                 <td className={`${td} ${fundoDo} ${separar ? "border-l border-gray-200" : ""}`}>{orcadoDa(l, o?.valor ?? undefined)}</td>
@@ -502,7 +523,7 @@ export function TabelaResultados({
                 {comUnitario ? <td className={`${pctOrcado} ${fundoDo}`}>{o ? unitario(l, o.unitario) : ""}</td> : null}
                 {variacao
                   ? variacoes.map((v, k) => (
-                      <td key={v.chave} className={`${td} ${k === 0 ? "border-l border-gray-100" : ""} ${fundo}`}>
+                      <td key={v.chave} className={`${td} ${k === 0 ? "border-l border-gray-200" : ""} ${fundoDo}`}>
                         {v.celula(l, r, o)}
                       </td>
                     ))
@@ -667,14 +688,30 @@ function useCentroEscolhido(ano: number, ate: number, ativo: boolean, escolhido:
   return { grupos, semCentros, itens, atual, carregando, erro: grupos.error ?? (comSemCentros ? semCentros.error : null) };
 }
 
-function VisaoCentros({ ano, ate, escolhido, onEscolher }: { ano: number; ate: number; escolhido: string | null; onEscolher: (g: string) => void }) {
+function VisaoCentros({
+  ano,
+  ate,
+  escolhido,
+  onEscolher,
+  comparaCom,
+  prova,
+}: {
+  ano: number;
+  ate: number;
+  escolhido: string | null;
+  onEscolher: (g: string) => void;
+  comparaCom: MarcacaoComparavel;
+  prova: CenarioDoProva[] | null;
+}) {
   const [busca, setBusca] = useState("");
   const { itens, atual, carregando, erro } = useCentroEscolhido(ano, ate, true, escolhido);
   const grupo = atual?.grupo ?? null;
   const semCentro = atual?.semCentro ?? null;
+  // A comparação da tela no grupo (08/12/2026, pedido do Adão: as regras das outras abas): o cenário da Padrão ou os da PROVA.
+  const marcacoes = prova?.map((c) => c.marcacao);
   const centro = useQuery({
-    queryKey: ["relatorios", "resultados", ano, ate, "centros", grupo],
-    queryFn: () => relatoriosService.centro(ano, ate, grupo!),
+    queryKey: ["relatorios", "resultados", ano, ate, "centros", grupo, comparaCom, marcacoes ?? null],
+    queryFn: () => relatoriosService.centro(ano, ate, grupo!, { comparaCom, prova: marcacoes }),
     enabled: grupo !== null,
   });
   const doSemCentro = useQuery({
@@ -718,16 +755,26 @@ function VisaoCentros({ ano, ate, escolhido, onEscolher }: { ano: number; ate: n
         ) : consulta.isPending || !consulta.data || !atual ? (
           <Carregando />
         ) : semCentro !== null ? (
-          <TabelaResultados key={atual.chave} dados={doSemCentro.data!} titulo={atual.nome} visao={{ semCentro }} nomeVisao={atual.nome} />
+          <div className="space-y-3">
+            {/* Os agrupadores S/ Centro de Custo são só do realizado (08/12/2026): sem a comparação, com o aviso. */}
+            <AvisoDaComparacao>
+              Os agrupadores S/ Centro de Custo são só do realizado: os cenários não têm lançamentos sem centro de custo, e a tabela fica sem a comparação.
+            </AvisoDaComparacao>
+            <TabelaResultados key={atual.chave} dados={doSemCentro.data!} titulo={atual.nome} visao={{ semCentro }} nomeVisao={atual.nome} />
+          </div>
         ) : (
-          <TabelaResultados
-            key={atual.chave}
-            dados={centro.data!}
-            titulo={grupo ?? ""}
-            visao={{ grupo: grupo! }}
-            nomeVisao={grupo ?? ""}
-            aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data!.centros ?? []} periodo="no período" />}
-          />
+          <div className="space-y-3">
+            <AvisoSemADimensao dados={centro.data!} dimensao="centros" />
+            <TabelaResultados
+              key={atual.chave}
+              dados={centro.data!}
+              titulo={grupo ?? ""}
+              visao={{ grupo: grupo! }}
+              nomeVisao={grupo ?? ""}
+              aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data!.centros ?? []} periodo="no período" />}
+              {...comparacaoDaTela(centro.data!, prova)}
+            />
+          </div>
         )}
       </div>
     </div>
@@ -756,17 +803,38 @@ export function AvisoSemLinhas({ semLinhas }: { semLinhas: string[] }) {
  * As linhas de produto e de obra (26/10/2026): a lista à esquerda, por unidade, e a DRE da escolhida, da receita à Margem de Contribuição
  * (a aba Linhas). Os valores são os gravados na etapa Linhas da apuração de cada competência fechada.
  */
-function VisaoLinhas({ ano, ate, escolhida, onEscolher }: { ano: number; ate: number; escolhida: string | null; onEscolher: (l: string) => void }) {
+function VisaoLinhas({
+  ano,
+  ate,
+  escolhida,
+  onEscolher,
+  comparaCom,
+  prova,
+}: {
+  ano: number;
+  ate: number;
+  escolhida: string | null;
+  onEscolher: (l: string) => void;
+  comparaCom: MarcacaoComparavel;
+  prova: CenarioDoProva[] | null;
+}) {
   const { lista, id } = useLinhaEscolhida(ano, ate, true, escolhida);
   const linhas = lista.data?.linhas ?? [];
-  const linha = useQuery({ queryKey: ["relatorios", "resultados", ano, ate, "linhas", id, false], queryFn: () => relatoriosService.linha(ano, ate, id!, false), enabled: id !== null });
+  // A comparação da tela na linha (08/12/2026, pedido do Adão: as regras das outras abas): o cenário da Padrão ou os da PROVA.
+  const marcacoes = prova?.map((c) => c.marcacao);
+  const linha = useQuery({
+    queryKey: ["relatorios", "resultados", ano, ate, "linhas", id, false, comparaCom, marcacoes ?? null],
+    queryFn: () => relatoriosService.linha(ano, ate, id!, false, { comparaCom, prova: marcacoes }),
+    enabled: id !== null,
+  });
   if (lista.isError) return <Erro erro={lista.error} padrao="Erro ao carregar as linhas." />;
   if (lista.isPending) return <Carregando />;
   if (linhas.length === 0) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhuma linha das unidades que o seu perfil lê.</p>;
   return (
     <div className="space-y-4">
       <AvisoSemLinhas semLinhas={lista.data?.semLinhas ?? []} />
-      <PainelDeLinhas linhas={linhas} id={id} onEscolher={onEscolher} linha={linha} />
+      {linha.data ? <AvisoSemADimensao dados={linha.data} dimensao="linhas" /> : null}
+      <PainelDeLinhas linhas={linhas} id={id} onEscolher={onEscolher} linha={linha} comparacao={(d) => comparacaoDaTela(d, prova)} />
     </div>
   );
 }
@@ -789,6 +857,8 @@ export function PainelDeLinhas({
   aoAbrirValor,
   doCenario = false,
   comExtrato = true,
+  comparacao,
+  recolheTodosOsMeses = false,
 }: {
   linhas: LinhaDoNegocio[];
   id: string | null;
@@ -809,6 +879,14 @@ export function PainelDeLinhas({
   aoAbrirValor?: (l: LinhaResultado, m: MesRelatorio) => void;
   /** A tabela dos cenários (os meses recolhidos todos, o R$/m³ só no total), como as outras abas da tela Resultados deles. */
   doCenario?: boolean;
+  /**
+   * A comparação da linha (08/12/2026, pedido do Adão: a aba Linhas com as regras de comparação das outras abas): os `comparados` (a PROVA
+   * dos Resultados Empresariais, as comparações dos Comparativos de Resultados) e as variações deles, pelos dados da linha escolhida; sem
+   * ela, o orçado das linhas, quando vem.
+   */
+  comparacao?: (dados: ResultadosDaLinha) => { comparados?: ComparadoDaTabela[]; variacoesComUmComparado?: boolean; variacoesNaProva?: boolean };
+  /** Recolhidos, sem nenhum mês (08/12/2026: os Comparativos de Resultados), como `recolheTodosOsMeses` da tabela. */
+  recolheTodosOsMeses?: boolean;
 }) {
   const unidades = [...new Set(linhas.map((l) => l.unidade))];
   const escolhidaAgora = linhas.find((l) => l.id === id);
@@ -879,6 +957,8 @@ export function PainelDeLinhas({
                 aoAbrirMes={aoAbrirValor ?? (abreExtrato ? (l, m) => setExtrato({ linha: l, mes: m }) : undefined)}
                 rotuloDoValor={aoAbrirValor ? "Composição" : undefined}
                 doCenario={doCenario}
+                recolheTodosOsMeses={recolheTodosOsMeses}
+                {...comparacao?.(linha.data)}
               />
             </div>
           )}
@@ -910,8 +990,54 @@ export function PainelDeLinhas({
 }
 
 /**
+ * A comparação da tela numa tabela: na Comparação PROVA, os cenários dela que o servidor achou (na aba Centros de Custo e na Linhas, só os
+ * analíticos), na ordem do PROVA, cada um com as cores dele, com a Diferença e o Atingimento depois do total de cada um (08/12/2026,
+ * pedido do Adão); na Padrão, o orçado dos dados (nenhuma prop).
+ */
+function comparacaoDaTela(d: Resultados, prova: CenarioDoProva[] | null): { comparados?: ComparadoDaTabela[]; variacoesNaProva?: boolean } {
+  if (!prova) return {};
+  return {
+    comparados: comCor(d.prova ?? []).map((c) => ({
+      chave: c.marcacao,
+      rotulo: c.rotulo,
+      dica: `${c.rotulo}: ${c.cenario}`,
+      estilo: ESTILOS_NA_TABELA[c.marcacao],
+      celulas: (l: LinhaResultado) => l.prova?.[c.marcacao],
+    })),
+    variacoesNaProva: true,
+  };
+}
+
+/** O destaque padrão (a borda esquerda amarelo-ouro) dos avisos da comparação. */
+function AvisoDaComparacao({ children }: { children: ReactNode }) {
+  return <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">{children}</p>;
+}
+
+/** Os nomes em lista: "A", "A e B", "A, B e C". */
+const emLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}` : (xs[0] ?? ""));
+
+/**
+ * O aviso dos cenários sintéticos na comparação das abas Centros de Custo e Linhas (08/12/2026): o sintético não tem centros de custo nem
+ * linhas e fica fora da tabela (sem colunas vazias), como o comparado sintético das mesmas abas nos cenários.
+ */
+function AvisoSemADimensao({ dados, dimensao }: { dados: Resultados; dimensao: "centros" | "linhas" }) {
+  const oQue = dimensao === "centros" ? "centros de custo" : "linhas";
+  const doOrcado = dimensao === "centros" ? dados.orcadoSemCentros : dados.orcadoSemLinhas;
+  const daProva = (dimensao === "centros" ? dados.provaSemCentros : dados.provaSemLinhas) ?? [];
+  if (doOrcado) return <AvisoDaComparacao>O cenário do orçado, {doOrcado}, é sintético e não tem {oQue}: a tabela fica sem o orçado.</AvisoDaComparacao>;
+  if (!daProva.length) return null;
+  const um = daProva.length === 1;
+  return (
+    <AvisoDaComparacao>
+      {um ? "O cenário" : "Os cenários"} {emLista(daProva)} da Comparação PROVA {plural(daProva.length, "é sintético", "são sintéticos")} e não {um ? "tem" : "têm"} {oQue}: a
+      tabela fica sem {um ? "ele" : "eles"}.
+    </AvisoDaComparacao>
+  );
+}
+
+/**
  * Uma visão com o orçado (o Consolidado e as unidades). Com a Comparação PROVA (31/10/2026), os cenários dela lado a lado,
- * cada um com as cores dele, no lugar do orçado, sem as variações (a Tabela PROVA dos Relatórios Executivos).
+ * cada um com as cores dele, no lugar do orçado, com a Diferença e o Atingimento depois do total de cada um (08/12/2026).
  */
 function VisaoUnidade({ ano, ate, visao, nome, comparaCom, prova }: { ano: number; ate: number; visao: number; nome: string; comparaCom: MarcacaoComparavel; prova: CenarioDoProva[] | null }) {
   const marcacoes = prova?.map((c) => c.marcacao);
@@ -921,40 +1047,48 @@ function VisaoUnidade({ ano, ate, visao, nome, comparaCom, prova }: { ano: numbe
   });
   if (consulta.isError) return <Erro erro={consulta.error} padrao="Erro ao carregar os resultados." />;
   if (consulta.isPending) return <Carregando />;
-  // Os cenários que o servidor achou (os marcados), na ordem do PROVA.
-  const comparados = prova
-    ? comCor(consulta.data.prova ?? []).map((c) => ({
-        chave: c.marcacao,
-        rotulo: c.rotulo,
-        dica: `${c.rotulo}: ${c.cenario}`,
-        estilo: ESTILOS_NA_TABELA[c.marcacao],
-        celulas: (l: LinhaResultado) => l.prova?.[c.marcacao],
-      }))
-    : undefined;
-  return <TabelaResultados key={visao} dados={consulta.data} titulo={`Resultados · ${nome}`} visao={visao === 0 ? { consolidado: true } : { unidade: visao }} nomeVisao={nome} comparados={comparados} />;
+  return (
+    <TabelaResultados
+      key={visao}
+      dados={consulta.data}
+      titulo={`Resultados · ${nome}`}
+      visao={visao === 0 ? { consolidado: true } : { unidade: visao }}
+      nomeVisao={nome}
+      {...comparacaoDaTela(consulta.data, prova)}
+    />
+  );
 }
 
 /**
  * A aba Departamentos (23/11/2026, pedido do Adão): a DRE do Consolidado, com os mesmos totais, mas cada departamento de CPP a DA
- * só com os grupos de centros de custo (o valor de cada um no departamento, pela regra da apuração), sem as atribuições. O orçado é
- * o da Comparação Padrão (na PROVA também): o de um cenário sintético não tem centros, e as linhas dos centros ficam sem ele.
+ * só com os grupos de centros de custo (o valor de cada um no departamento, pela regra da apuração), sem as atribuições. A comparação é
+ * a da tela, como nas visões (08/12/2026, pedido do Adão; antes, sempre a Comparação Padrão): o orçado da Padrão ou os cenários da PROVA.
+ * Um cenário sintético não tem centros: as linhas dos centros ficam sem ele, com o aviso.
  */
-function VisaoDepartamentos({ ano, ate, comparaCom }: { ano: number; ate: number; comparaCom: MarcacaoComparavel }) {
+function VisaoDepartamentos({ ano, ate, comparaCom, prova }: { ano: number; ate: number; comparaCom: MarcacaoComparavel; prova: CenarioDoProva[] | null }) {
+  const marcacoes = prova?.map((c) => c.marcacao);
   const consulta = useQuery({
-    queryKey: ["relatorios", "resultados", ano, ate, "departamentos", comparaCom],
-    queryFn: () => relatoriosService.departamentos(ano, ate, comparaCom),
+    queryKey: ["relatorios", "resultados", ano, ate, "departamentos", comparaCom, marcacoes ?? null],
+    queryFn: () => relatoriosService.departamentos(ano, ate, comparaCom, marcacoes),
   });
   if (consulta.isError) return <Erro erro={consulta.error} padrao="Erro ao carregar os departamentos." />;
   if (consulta.isPending) return <Carregando />;
+  const semCentros = prova ? (consulta.data.provaSemCentros ?? []) : [];
   return (
     <div className="space-y-3">
-      {consulta.data.orcadoSemCentros ? (
-        // No destaque padrão (02/12/2026, pedido do Adão), com a borda esquerda amarelo-ouro.
-        <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
+      {/* No destaque padrão (02/12/2026, pedido do Adão), com a borda esquerda amarelo-ouro. */}
+      {!prova && consulta.data.orcadoSemCentros ? (
+        <AvisoDaComparacao>
           O cenário do orçado, {consulta.data.orcadoSemCentros}, é sintético e não tem centros de custo: as linhas dos centros ficam sem o orçado.
-        </p>
+        </AvisoDaComparacao>
       ) : null}
-      <TabelaResultados dados={consulta.data} titulo="Resultados · Departamentos" visao={{ consolidado: true }} nomeVisao="Departamentos" />
+      {semCentros.length ? (
+        <AvisoDaComparacao>
+          {semCentros.length === 1 ? "O cenário" : "Os cenários"} {emLista(semCentros)} da Comparação PROVA {plural(semCentros.length, "é sintético", "são sintéticos")} e não{" "}
+          {semCentros.length === 1 ? "tem" : "têm"} centros de custo: as linhas dos centros ficam sem {semCentros.length === 1 ? "ele" : "eles"}.
+        </AvisoDaComparacao>
+      ) : null}
+      <TabelaResultados dados={consulta.data} titulo="Resultados · Departamentos" visao={{ consolidado: true }} nomeVisao="Departamentos" {...comparacaoDaTela(consulta.data, prova)} />
     </div>
   );
 }
@@ -1043,14 +1177,15 @@ export function ResultadosContent() {
               lançamentos sem centro de custo e, no seu recorte, os centros que você não vê). O valor de cada centro segue a regra da apuração: o
               rateio e os rateios do mês (a parte da produção que vai para Serviços, a Montagem dos centros complementares nos Complementares…), por
               isso um centro pode aparecer em mais de um departamento, e só com as atribuições da aba Centros de Custo (mão de obra, gastos gerais e
-              depreciação). As Despesas Variáveis de Venda, sem centros, e do Lucro Operacional em diante, as linhas são as do Consolidado. O orçado
-              é o da Comparação Padrão (também com a PROVA escolhida): cada grupo do cenário entra no centro com os mesmos centros de custo, pelo
-              Código RM, mesmo com outro nome no cenário; um grupo do cenário com centros de mais de um centro daqui fica numa linha própria, com o
-              nome dele. No orçado, a depreciação de cada investimento com Centro de Custo (Premissas do cenário, aba Investimentos) entra no grupo
-              dele, na conta do investimento (em Despesas, a Depreciação do Patrimônio do Departamento dele: Logística, Técnicas, Comerciais ou
-              Administrativas), e o resto da Depreciação do Patrimônio das Despesas Administrativas (a da unidade Despesas, sem centro) entra nos
-              grupos pela participação de cada um na mesma conta do realizado da Referência do cenário. O de um cenário sintético não tem centros, e as linhas dos centros ficam sem ele. As linhas dos centros não abrem os
-              lançamentos; as demais, como no Consolidado.
+              depreciação). As Despesas Variáveis de Venda, sem centros, e do Lucro Operacional em diante, as linhas são as do Consolidado. A
+              comparação é a da tela, como no Consolidado: na Comparação Padrão, o orçado e as variações; na PROVA, os cenários dela, cada um com a
+              Diferença e o Atingimento. Cada grupo do cenário entra no centro com os mesmos centros de custo, pelo Código RM, mesmo com outro nome
+              no cenário; um grupo do cenário com centros de mais de um centro daqui fica numa linha própria, com o nome dele. No cenário, a
+              depreciação de cada investimento com Centro de Custo (Premissas do cenário, aba Investimentos) entra no grupo dele, na conta do
+              investimento (em Despesas, a Depreciação do Patrimônio do Departamento dele: Logística, Técnicas, Comerciais ou Administrativas), e o
+              resto da Depreciação do Patrimônio das Despesas Administrativas (a da unidade Despesas, sem centro) entra nos grupos pela participação
+              de cada um na mesma conta do realizado da Referência do cenário. Um cenário sintético não tem centros: as linhas dos centros ficam sem
+              ele, e um destaque avisa. As linhas dos centros não abrem os lançamentos; as demais, como no Consolidado.
             </li>
             <li>
               Em Linhas, a DRE de cada linha de produto e de obra, da receita à Margem de Contribuição, com o % e, só nas linhas Estrutura, Alveolares,
@@ -1063,7 +1198,10 @@ export function ResultadosContent() {
               consulta (um destaque avisa). Nas linhas de Serviços, a Receita Bruta e a Líquida de Serviços (e os totais delas) abrem, na Vedação e nas
               complementares, a tabela das medições da linha na Receita Prévia (a obra, o tipo de faturamento, o andamento e as receitas bruta e líquida
               de cada uma) e, na Montagem, o saldo: os lançamentos de serviços de montagem, menos os impostos (na receita líquida), a Vedação e as
-              complementares (cada uma com o valor dela), conferido com o valor da linha, e os lançamentos, cuja conta abre o Balancete.
+              complementares (cada uma com o valor dela), conferido com o valor da linha, e os lançamentos, cuja conta abre o Balancete. A
+              comparação é a da tela, como no Consolidado: a mesma linha no cenário da Comparação Padrão (o orçado e as variações) ou em cada
+              cenário da PROVA (com a Diferença e o Atingimento), a DRE da linha nele, como a aba Linhas dos Resultados dos cenários analíticos (o %
+              sobre a receita da linha no cenário). Um cenário sintético não tem linhas: ele fica fora da tabela, e um destaque avisa.
             </li>
             <li>
               Em Centros de Custo, a lista começa pelos agrupadores sem centro de custo, em maiúsculas e negrito — S/ CENTRO DE CUSTO (MATRIZ), (FILIAL),
@@ -1073,6 +1211,11 @@ export function ResultadosContent() {
               entram), pelo departamento da conta na DRE e, na produção (Matriz e Filial) e na DVV, pela filial do lançamento. Clique no valor de um mês para ver os lançamentos; no Balancete de um lançamento sem centro de custo, só os movimentos da
               conta sem centro (os dos outros centros ficam de fora; desmarque a caixa para ver todos). Os Gastos Gerais
               Variáveis ficam de fora (nos cenários, vêm das premissas). “Exportar” baixa o agrupador na tela (Centro de Custo Atual) ou todos (Todos os S/ Centro de Custo: um por aba no Excel, um por página no PDF); o Coordenador não vê esses agrupadores.
+              Os agrupadores S/ Centro de Custo são só do realizado: ficam sem a comparação, com um destaque que avisa. Nos grupos de centros, a
+              comparação é a da tela, como no Consolidado: o mesmo grupo no cenário da Comparação Padrão (o orçado e as variações) ou em cada cenário
+              da PROVA (com a Diferença e o Atingimento) — os grupos do cenário com os mesmos centros de custo, pelo Código RM, com a DRE do grupo
+              nele (a aba Centros de Custo dos Resultados dos cenários analíticos, sobre o Consolidado do cenário). Um cenário sintético não tem
+              centros de custo: ele fica fora da tabela, e um destaque avisa.
             </li>
             <li>O botão de seta ao lado do menu de níveis recolhe (seta para a esquerda) ou expande (seta para a direita) os meses anteriores ao escolhido. Recolhidos, a tabela mostra só as contas, o mês (realizado e orçado), os totais (realizado e orçado) e as variações; a escolha fica guardada neste navegador.</li>
             <li>A barra de rolagem lateral (a do navegador, como na tabela de Indicadores) fica presa no pé da janela enquanto a tabela está na tela; também dá para rolar com Shift + roda do mouse.</li>
@@ -1087,30 +1230,33 @@ export function ResultadosContent() {
               As linhas da DRE seguem uma escala de amarelo até o dos rótulos: as contas em branco; as atribuições (Mão de Obra Direta, Gastos Gerais
               Indiretos, Impostos Operacionais…) num amarelo claro; os totais (PS, ROB, IRB, CP, CS (CSM e CSC onde aparecem separados), DVV, DL, DT, DC, DA, DML, RFC, RFNC, DFC e
               DFNC) um tom acima; e as linhas de resultado (ROL, CPV, MB, MC, DFO, EBITDA, EBIT, NOPAT, RF, DF e RL) num amarelo mais forte, mais claro
-              que o dos rótulos. As colunas do orçado seguem a mesma escala em cinza, e as dos cenários da PROVA, na cor de cada um. O Exportar leva as
-              mesmas cores.
+              que o dos rótulos. As colunas do orçado seguem a mesma escala em cinza, e as dos cenários da PROVA, na cor de cada um; as variações
+              (Diferença, Atingimento e Eficiência) ficam na cor do cenário comparado com elas. O Exportar leva as mesmas cores nas linhas da DRE.
             </li>
             <li>
               “Comparação”, ao lado do período, abre o modal Comparação de Resultados Empresariais, com os cenários marcados (Forecast, Orçamento,
-              Anterior e Vendido, nos Cenários Sintéticos e Analíticos), de qualquer exercício (num cenário de outro exercício, valem os mesmos meses dele): escolha o
+              Anterior e Vendido, nos Cenários Sintéticos e Analíticos) com a versão congelada (Congelar Versão; os já escolhidos neste navegador
+              continuam na lista mesmo sem estarem congelados), de qualquer exercício (num cenário de outro exercício, valem os mesmos meses dele): escolha o
               tipo, Padrão ou PROVA, e os cenários, e clique em Aplicar. O botão mostra a escolha: o nome da marcação, na Padrão, ou PROVA, com as cores
               dos cenários. A escolha fica guardada neste navegador e vale também no Painel de Bordo (as Variações e os cards dos indicadores), que tem o mesmo
               botão: mudar numa tela muda a outra, que recarrega sozinha.
             </li>
             <li>
-              Na Comparação Padrão (um cenário; de início, a primeira marcação que houver, nessa ordem), nas unidades e no Consolidado, as colunas de
+              Na Comparação Padrão (um cenário; de início, a primeira marcação que houver, nessa ordem), em todas as abas, as colunas de
               rótulo preto trazem o orçado (valor, % e R$/m³; no Consolidado, sem o R$/m³): depois do mês de referência, o do mês; depois do total, o acumulado de janeiro até ele.
-              Depois do orçado acumulado, a variação: Diferença (realizado − orçado), Atingimento (realizado ÷ orçado − 100%, com o sinal: 106,5%
+              Depois do orçado acumulado, a variação, no mesmo preto e cinza: Diferença (realizado − orçado), Atingimento (realizado ÷ orçado − 100%, com o sinal: 106,5%
               aparece como +6,5%, e 92,5%, como -7,5%) e Eficiência (% realizado − % orçado, em pontos percentuais). Fora do Orçamento, as colunas trazem o nome da marcação (PREVISÃO AGO/26…). Sem cenário, zero.
               Aparecem as linhas com o realizado em algum mês e as que têm o orçado diferente de zero no cenário comparado (na PROVA, em algum
               deles); as zeradas nos dois ficam de fora.
             </li>
             <li>
               Na Comparação PROVA (dois a quatro dos cenários marcados), os cenários ficam lado a lado no lugar do orçado: depois do mês de referência,
-              o do mês de cada um (PREVISÃO AGO/26, ORÇADO AGO/26…); depois do total, o acumulado de cada um (PREVISÃO TOTAL/2026…), sem a Diferença, o
-              Atingimento e a Eficiência. Cada cenário tem a cor dos objetos PROVA dos Relatórios Executivos — o Forecast em cinza, o Orçado em preto, o
-              Vendido em ouro forte e o Anterior em ouro fraco —, com as linhas nos tons mais fracos dela. Passe o mouse no rótulo para ver o nome do
-              cenário. Os centros de custo e as linhas não têm orçado.
+              o do mês de cada um (PREVISÃO AGO/26, ORÇADO AGO/26…); depois do total, o acumulado de cada um (PREVISÃO TOTAL/2026…), seguido da
+              Diferença (realizado − cenário) e do Atingimento (realizado ÷ cenário − 100%, com o sinal) dele, sem a Eficiência. Cada cenário tem a cor
+              dos objetos PROVA dos Relatórios Executivos — o Forecast em cinza, o Orçado em preto, o Vendido em ouro forte e o Anterior em ouro fraco
+              —, com as linhas nos tons mais fracos dela, também nas variações dele. Passe o mouse no rótulo para ver o nome do cenário. As abas
+              Departamentos, Centros de Custo e Linhas seguem a mesma comparação; um cenário sintético não tem centros de custo nem linhas (veja
+              cada aba acima).
             </li>
             <li>Clique no valor de um mês, numa linha com lupa, para ver os lançamentos de origem daquele mês (ou, nas linhas de volume, as listas somadas por obra, com o “Exportar” no canto de baixo, à direita: a tabela em Excel, com o total); clicar na descrição abre o mês de referência. Nas linhas de Receita Bruta e Líquida de Frete, de Montagem e Complementar, a parte da receita prévia traz no extrato a tabela dos itens importados na Receita Prévia (os valores e, nos serviços, o andamento de cada medição), com uma aba por origem quando há mais de uma; nas demais receitas (Pré-Fabricado e Devoluções e Inventários), o botão abre a memória de cálculo.</li>
             <li>
@@ -1145,8 +1291,8 @@ export function ResultadosContent() {
               Balancete, o “Exportar” baixa só a conta: o lançamento numa aba e os movimentos que o modal mostra (no recorte da caixa) na outra.
             </li>
             <li>
-              No extrato e no balancete, o centro de custo e a conta são os que valem na DRE. Os corrigidos — pela reclassificação por conta ou por fornecedor (Cadastros da
-              Apuração / Reclassificações) ou por uma contestação validada (Contestações de Gastos) — têm um ícone ao lado, que abre o original (o do balancete do
+              No extrato e no balancete, o centro de custo e a conta são os que valem na DRE. Os corrigidos — pela reclassificação por conta ou por fornecedor (Cadastros
+              Gerais / Contábil) ou por uma contestação validada (Contestações de Gastos) — têm um ícone ao lado, que abre o original (o do balancete do
               RM) e o corrigido.
             </li>
             <li>
@@ -1178,8 +1324,8 @@ export function ResultadosContent() {
               “Exportar”, ao lado do período, baixa em Excel (todas as colunas) ou PDF (A4 deitada: cada mês com a participação embaixo, e o total com o %
               e o R$/m³; as colunas R$/m³ só onde a tela as tem) o que está na tela (a Visão — também Departamentos —, o Centro de Custo — também um agrupador S/ Centro de Custo — ou a Linha Atual) e, de qualquer aba, todas as unidades,
               todos os centros de custo, todos os S/ Centro de Custo e todas as linhas (uma por aba ou por
-              página). Nas unidades e no Consolidado, o arquivo traz as mesmas linhas da tela, pela comparação escolhida (o orçado não vai
-              ao arquivo). Em Excel, também um arquivo por centro de
+              página). Nas unidades, no Consolidado e em Departamentos, o arquivo traz as mesmas linhas da tela, pela comparação escolhida (o orçado
+              e os cenários da PROVA não vão ao arquivo). Em Excel, também um arquivo por centro de
               custo, num ZIP, com o departamento e o centro no nome de cada arquivo. Ainda em Excel, marque “Incluir a Aba Detalhes” antes de
               escolher a opção: no fim do arquivo (em cada arquivo, no ZIP) vem a aba Detalhes, como no Exportar dos extratos — os movimentos do
               balancete de cada aba exportada, item a item, em cada competência fechada (a emissão, o cliente ou fornecedor e o histórico), com a
@@ -1279,11 +1425,11 @@ export function ResultadosContent() {
             </div>
           </div>
           {!visao ? null : visao === "departamentos" ? (
-            <VisaoDepartamentos ano={ano} ate={ate} comparaCom={comparacao.comparaCom} />
+            <VisaoDepartamentos ano={ano} ate={ate} comparaCom={comparacao.comparaCom} prova={comparacao.prova} />
           ) : visao === "centros" ? (
-            <VisaoCentros ano={ano} ate={ate} escolhido={escolhido} onEscolher={setEscolhido} />
+            <VisaoCentros ano={ano} ate={ate} escolhido={escolhido} onEscolher={setEscolhido} comparaCom={comparacao.comparaCom} prova={comparacao.prova} />
           ) : nasLinhas ? (
-            <VisaoLinhas ano={ano} ate={ate} escolhida={linha} onEscolher={setLinha} />
+            <VisaoLinhas ano={ano} ate={ate} escolhida={linha} onEscolher={setLinha} comparaCom={comparacao.comparaCom} prova={comparacao.prova} />
           ) : (
             <VisaoUnidade ano={ano} ate={ate} visao={Number(visao)} nome={VISOES.find((v) => v.chave === visao)!.nome} comparaCom={comparacao.comparaCom} prova={comparacao.prova} />
           )}

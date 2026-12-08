@@ -12,7 +12,6 @@ import {
   GitCompareArrows,
   GitFork,
   SlidersHorizontal,
-  Factory,
   FolderOpen,
   GraduationCap,
   Network,
@@ -20,7 +19,6 @@ import {
   FileSpreadsheet,
   HandCoins,
   HardHat,
-  PackageCheck,
   ShieldCheck,
   TrendingUp,
   Columns3,
@@ -198,21 +196,12 @@ export const navGrupos: NavGrupo[] = [
       // Os Registros dos Indicadores (em desenvolvimento desde 27/10/2026) saíram do menu em 06/11/2026 (pedido do Adão).
       {
         title: "Cadastros da Apuração",
-        href: "/cadastros/reclassificacoes",
+        href: "/cadastros/precos-contrato",
         icon: SlidersHorizontal,
         recurso: "CADASTROS_APURACAO",
         telas: [
-          // As abas Por Conta e Por Fornecedor (13/11/2026, pedido do Adão; antes, a tela Reclassificações de Conta).
-          {
-            title: "Reclassificações",
-            href: "/cadastros/reclassificacoes",
-            icon: Shuffle,
-            permission: "cadastro_reclassificacoes:ler",
-            abas: [
-              { title: "Por Conta", href: "/cadastros/reclassificacoes", icon: Shuffle, permission: "cadastro_reclassificacoes.por_conta:ler" },
-              { title: "Por Fornecedor", href: "/cadastros/reclassificacoes-fornecedor", icon: Shuffle, permission: "cadastro_reclassificacoes.por_fornecedor:ler" },
-            ],
-          },
+          // As Reclassificações (as abas Por Conta e Por Fornecedor, de 13/11/2026) foram para Cadastros Gerais › Contábil em 08/12/2026
+          // (pedido do Adão), com os mesmos endereços.
           { title: "Preços do Contrato", href: "/cadastros/precos-contrato", icon: BadgeDollarSign, permission: "cadastro_precos_contrato:ler" },
           { title: "Tipos de Movimento", href: "/cadastros/tipos-movimento", icon: ArrowLeftRight, permission: "cadastro_tipos_movimento:ler" },
           { title: "Tabela de Estacas", href: "/cadastros/tabela-estacas", icon: Columns3, permission: "cadastro_tabela_estacas:ler" },
@@ -222,9 +211,10 @@ export const navGrupos: NavGrupo[] = [
   },
   {
     // Os Processos Auxiliares (11/11/2026, pedido do Adão; antes, Processos Administrativos, de 06/11/2026), entre a Apuração e
-    // a Controladoria: a Gestão de Colaboradores (a tela Cadastros, com uma aba por cadastro) e, em desenvolvimento, o Fluxo de
-    // Caixa, a Gestão de Credores, a Gestão da Segurança e os três da Gestão do Patrimônio (o grupo saiu em 11/11/2026):
-    // Auditoria de Investimentos, Inventários e Cíclicas e Ociosidade do Maquinário.
+    // a Controladoria: a Gestão de Colaboradores e os Cadastros Auxiliares e, em desenvolvimento, o Fluxo de Caixa, a Gestão de
+    // Credores, a Gestão da Segurança e a Auditoria de Investimentos. Desde 08/12/2026 (pedido do Adão), a ordem: Fluxo de Caixa,
+    // Gestão de Credores, Gestão de Colaboradores, Gestão da Segurança, Auditoria de Investimentos e Cadastros Auxiliares (os
+    // Inventários e Cíclicas e a Ociosidade do Maquinário saíram do menu).
     titulo: "Processos Auxiliares",
     itens: [
       { title: "Fluxo de Caixa", href: "/processos-administrativos/fluxo-de-caixa", icon: Wallet, emDesenvolvimento: true },
@@ -252,6 +242,8 @@ export const navGrupos: NavGrupo[] = [
           },
         ],
       },
+      { title: "Gestão da Segurança", href: "/processos-administrativos/gestao-da-seguranca", icon: ShieldPlus, emDesenvolvimento: true },
+      { title: "Auditoria de Investimentos", href: "/gestao-do-patrimonio/auditoria-de-investimentos", icon: ShieldCheck, emDesenvolvimento: true },
       // Os Cadastros Auxiliares (12/11/2026, pedido do Adão): os cadastros dos Processos Auxiliares, uma tela por processo —
       // a Gestão de Colaboradores ("Colaboradores" na barra; antes, a tela Cadastros da Gestão de Colaboradores), com uma aba
       // por cadastro. Os endereços continuam os mesmos.
@@ -281,12 +273,6 @@ export const navGrupos: NavGrupo[] = [
           },
         ],
       },
-      { title: "Gestão da Segurança", href: "/processos-administrativos/gestao-da-seguranca", icon: ShieldPlus, emDesenvolvimento: true },
-      // Os três da Gestão do Patrimônio (11/11/2026, pedido do Adão; o grupo saiu do menu).
-      { title: "Auditoria de Investimentos", href: "/gestao-do-patrimonio/auditoria-de-investimentos", icon: ShieldCheck, emDesenvolvimento: true },
-      // Inventários e Cíclicas (15/10/2026; antes, Inventário de Prod. Acabados).
-      { title: "Inventários e Cíclicas", href: "/gestao-do-patrimonio/inventarios-e-ciclicas", icon: PackageCheck, emDesenvolvimento: true },
-      { title: "Ociosidade do Maquinário", href: "/gestao-do-patrimonio/ociosidade-do-maquinario", icon: Factory, emDesenvolvimento: true },
     ],
   },
   {
@@ -336,6 +322,10 @@ export const navGrupos: NavGrupo[] = [
               { title: "Unidades", href: "/cadastros/unidades", icon: Landmark, permission: "cadastro_contabil.unidades:ler" },
               { title: "Centros de Custo", href: "/cadastros/centros-custo", icon: Building2, permission: "cadastro_contabil.centros_custo:ler" },
               { title: "Contas de Resultado", href: "/cadastros/contas-resultado", icon: Table2, permission: "cadastro_contabil.contas_resultado:ler" },
+              // As Reclassificações por Conta e por Fornecedor (08/12/2026, pedido do Adão; antes, as abas da tela Reclassificações dos
+              // Cadastros da Apuração), depois das Contas de Resultado; os endereços continuam.
+              { title: "Reclassificações por Conta", href: "/cadastros/reclassificacoes", icon: Shuffle, permission: "cadastro_contabil.reclassificacoes_conta:ler" },
+              { title: "Reclassificações por Fornecedor", href: "/cadastros/reclassificacoes-fornecedor", icon: Shuffle, permission: "cadastro_contabil.reclassificacoes_fornecedor:ler" },
             ],
           },
           {
@@ -446,8 +436,9 @@ export function itemAtivo(pathname: string, item: NavItem): boolean {
  * A primeira regra que casar vale.
  */
 const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
-  [/^\/cadastros\/reclassificacoes(\/|$)/, "cadastro_reclassificacoes.por_conta:ler"],
-  [/^\/cadastros\/reclassificacoes-fornecedor(\/|$)/, "cadastro_reclassificacoes.por_fornecedor:ler"],
+  // As Reclassificações por Conta e por Fornecedor (08/12/2026): abas da tela Contábil dos Cadastros Gerais.
+  [/^\/cadastros\/reclassificacoes(\/|$)/, "cadastro_contabil.reclassificacoes_conta:ler"],
+  [/^\/cadastros\/reclassificacoes-fornecedor(\/|$)/, "cadastro_contabil.reclassificacoes_fornecedor:ler"],
   [/^\/cadastros\/precos-contrato(\/|$)/, "cadastro_precos_contrato:ler"],
   [/^\/cadastros\/tipos-movimento(\/|$)/, "cadastro_tipos_movimento:ler"],
   [/^\/cadastros\/tabela-estacas(\/|$)/, "cadastro_tabela_estacas:ler"],
@@ -567,8 +558,8 @@ export const pageTitles: Record<string, string> = {
   "/cadastros/centros-custo": "Centros de Custo",
   "/cadastros/contas-resultado": "Contas de Resultado",
   "/cadastros/estrutura-dre": "Estrutura da DRE",
-  "/cadastros/reclassificacoes": "Reclassificações",
-  "/cadastros/reclassificacoes-fornecedor": "Reclassificações",
+  "/cadastros/reclassificacoes": "Reclassificações por Conta",
+  "/cadastros/reclassificacoes-fornecedor": "Reclassificações por Fornecedor",
   "/cadastros/precos-contrato": "Preços do Contrato",
   "/cadastros/unidades": "Unidades de Negócio",
   "/cadastros/linhas": "Linhas",
@@ -628,7 +619,8 @@ export function migalhas(pathname: string, rotuloDaEtapa: (chave: string) => str
   // As telas de um comparativo (08/12/2026), como as de um cenário: "Comparativos de Resultados › Painel de Bordo" (o nome fica na barra).
   const comparativo = pathname.match(/^\/analises-gerenciais\/comparativos-resultados\/[^/]+(?:\/([^/]+))?/);
   if (comparativo) {
-    return [{ rotulo: "Comparativos de Resultados", href: "/analises-gerenciais/comparativos-resultados" }, { rotulo: comparativo[1] === "painel" ? "Painel de Bordo" : "Resultados" }];
+    const tela = comparativo[1] === "painel" ? "Painel de Bordo" : "Resultados";
+    return [{ rotulo: "Comparativos de Resultados", href: "/analises-gerenciais/comparativos-resultados" }, { rotulo: tela }];
   }
   // Uma competência do Quadro de Lotação (06/11/2026; 12/11/2026, como no Fechamento Mensal: o processo leva à lista das
   // competências): "Gestão de Colaboradores › 11/2026 › Quadro de Lotação › Movimentações".

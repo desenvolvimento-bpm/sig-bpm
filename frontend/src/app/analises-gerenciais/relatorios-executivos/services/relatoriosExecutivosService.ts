@@ -246,13 +246,15 @@ export type DadosDoRelatorio = { indicadores: Indicadores; prova: ProvaDoRelator
 /**
  * As Configurações do relatório (22/10/2026): a Comparação Padrão — o cenário de comparação (nulo: o marcado como Orçamento
  * Empresarial, `marcado`) —, desde 31/10/2026 a Comparação PROVA (as marcações; vazia, todas), os cenários públicos com
- * marcação e se o usuário pode mudar.
+ * marcação e se o usuário pode mudar. Desde 08/12/2026 (pedido do Adão), as listas trazem só os cenários congelados e os em uso:
+ * `cenarios`, os da Comparação Padrão (com o escolhido); `cenariosDaProva`, os da Comparação PROVA (com os que os objetos PROVA usam).
  */
 export type ConfiguracoesDoRelatorio = {
   ano: number;
   cenarioComparadoId: string | null;
   marcado: { id: string; nome: string; ano: number } | null;
   cenarios: Array<{ id: string; nome: string; ano: number; tipo: string; marcacao: MarcacaoCenario | null }>;
+  cenariosDaProva: Array<{ id: string; nome: string; ano: number; tipo: string; marcacao: MarcacaoCenario | null }>;
   comparacaoProva: MarcacaoComparavel[];
   podeEditar: boolean;
   /**

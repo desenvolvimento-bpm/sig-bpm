@@ -169,7 +169,8 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
   { recurso: "RELATORIOS_EXECUTIVOS", nome: "Relatórios Executivos", area: "analises_gerenciais", telas: [{ codigo: "relatorios_executivos", nome: "Relatórios Executivos" }] },
   { recurso: "PAINEIS_DE_BORDO", nome: "Painéis e Apresentações", area: "analises_gerenciais", telas: [{ codigo: "paineis_de_bordo", nome: "Painéis e Apresentações" }] },
   // Os Comparativos de Resultados (08/12/2026, pedido do Adão), acima dos Cenários Analíticos: a lista dos comparativos e as telas de cada
-  // um, Resultados e Painel de Bordo (as de Resultados Empresariais com os Valores de Referência e os de Comparação). Ler vê os comparativos (os seus e os públicos);
+  // um, Resultados (com o Editar) e Painel de Bordo (as de Resultados Empresariais com os Valores de Referência e os de
+  // Comparação), todas com esta permissão. Ler vê os comparativos (os seus e os públicos);
   // Editar também cria e altera ou exclui os seus. Os perfis receberam a ação dos Painéis e Apresentações (migração 20261208120000).
   {
     recurso: "COMPARATIVOS_RESULTADOS",
@@ -324,15 +325,8 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
     nome: "Cadastros da Apuração",
     area: "cadastros_apuracao",
     telas: [
-      // As abas Por Conta (o cadastro de antes) e Por Fornecedor (o centro de custo imperativo do fornecedor), de 13/11/2026.
-      {
-        codigo: "cadastro_reclassificacoes",
-        nome: "Reclassificações",
-        abas: [
-          { codigo: "por_conta", nome: "Por Conta" },
-          { codigo: "por_fornecedor", nome: "Por Fornecedor" },
-        ],
-      },
+      // As Reclassificações (as abas Por Conta e Por Fornecedor, de 13/11/2026) foram para Cadastros Gerais › Contábil em 08/12/2026
+      // (pedido do Adão; migração 20261208180000).
       { codigo: "cadastro_precos_contrato", nome: "Preços do Contrato" },
       { codigo: "cadastro_tipos_movimento", nome: "Tipos de Movimento" },
       { codigo: "cadastro_tabela_estacas", nome: "Tabela de Estacas" },
@@ -422,6 +416,11 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
           { codigo: "unidades", nome: "Unidades" },
           { codigo: "centros_custo", nome: "Centros de Custo" },
           { codigo: "contas_resultado", nome: "Contas de Resultado" },
+          // As Reclassificações por Conta e por Fornecedor (08/12/2026, pedido do Adão; antes, as abas Por Conta e Por Fornecedor da tela
+          // Reclassificações dos Cadastros da Apuração), depois das Contas de Resultado: cada aba herdou a ação da de antes, e os perfis
+          // com ela passaram a ler a tela Contábil (migração 20261208180000).
+          { codigo: "reclassificacoes_conta", nome: "Reclassificações por Conta" },
+          { codigo: "reclassificacoes_fornecedor", nome: "Reclassificações por Fornecedor" },
         ],
       },
       {

@@ -47,7 +47,9 @@ export function ReferenciaSintetica({ cenario, podeEditar, aviso }: { cenario: C
   const fechadasDoAno = (ano: number | null) => fechadas.filter((c) => c.ano === ano).map((c) => c.mes).sort((a, b) => a - b);
   const sinteticos = useQuery({ queryKey: ["cenarios", "SINTETICO"], queryFn: () => cenariosService.listar("SINTETICO") });
   const analiticos = useQuery({ queryKey: ["cenarios", "ANALITICO"], queryFn: () => cenariosService.listar("ANALITICO"), retry: false });
-  const outros = (lista?: Cenario[]) => (lista ?? []).filter((c) => c.id !== cenario.id);
+  // Os outros cenários com a versão congelada (08/12/2026, pedido do Adão: só os congelados nas listas de escolha; o servidor recusa a
+  // referência de um não congelado).
+  const outros = (lista?: Cenario[]) => (lista ?? []).filter((c) => c.id !== cenario.id && !!c.versaoSalvaEm);
   const cenarios = [...outros(sinteticos.data), ...outros(analiticos.data)];
   const nomeDoCenario = (c: Cenario) => `${c.nome} ${rotuloVersao(c.versao)}${c.ano !== cenario.ano ? ` (${c.ano})` : ""}`;
 
@@ -151,7 +153,12 @@ export function ReferenciaSintetica({ cenario, podeEditar, aviso }: { cenario: C
         <legend className="sr-only">Tipo da referência</legend>
         {(
           [
-            ["composta", "Cenários e Realizados", "Até duas referências, em meses distintos: o resultado realizado de um exercício (mês a mês ou a média de um período) ou outro cenário.", History],
+            [
+              "composta",
+              "Cenários e Realizados",
+              "Até duas referências, em meses distintos: o resultado realizado de um exercício (mês a mês ou a média de um período) ou outro cenário com a versão congelada.",
+              History,
+            ],
             ["arquivo", "Arquivo", "Um arquivo (.xlsx) com a DRE de cada unidade e as metas.", FileSpreadsheet],
           ] as const
         ).map(([v, rotulo, detalhe, Icone]) => (
