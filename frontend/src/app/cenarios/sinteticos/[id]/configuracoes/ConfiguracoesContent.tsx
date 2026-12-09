@@ -113,7 +113,9 @@ export function ConfiguracoesContent() {
                   centro de um grupo para um grupo novo faz o mesmo. Se a mudança deixar um grupo sem centros, o SIG avisa antes de gravar: os valores
                   dele saem do cenário. Levar o último centro de um grupo para um grupo que já existe junta os dois: a Média de Referência do grupo que
                   sai e as realocações dele somam nas do grupo que recebe o centro (o Ritmo Realizado dos Resultados e a Média de Referência das
-                  Premissas passam a trazer os dois), e os outros valores dele saem. Cada mudança nos centros deixa a DRE do cenário pendente de
+                  Premissas passam a trazer os dois), e os outros valores dele saem. Se o grupo que sai tem a mão de obra das médias (as Remunerações e
+                  os Encargos e Benefícios do Replicar Médias), o grupo que recebe fica com elas pela Média de Referência somada, como num Replicar
+                  Médias só da mão de obra dele. Cada mudança nos centros deixa a DRE do cenário pendente de
                   recálculo e fica no Histórico (aba Alterações). Quando um centro muda de grupo e o grupo de antes continua com outros centros, a Média
                   de Referência do centro fica no grupo de antes: para ela seguir os grupos novos, carregue de novo a referência do realizado (com
                   “Manter os Valores dos Meses”, os meses ficam). O realizado dos centros dos Cadastros Gerais chega à cópia de cada um; o resto do SIG
