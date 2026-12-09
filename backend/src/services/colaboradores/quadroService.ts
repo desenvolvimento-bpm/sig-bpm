@@ -24,8 +24,8 @@ const doRecorte = (acesso: Acesso | undefined, centro: { id: string; departament
  *   aprovações); fechar exige nenhuma pendente.
  * - **Movimentações:** uma por colaborador ou vaga, com a data dentro do mês da competência. A aprovação vem do tipo
  *   (Cadastros › Movimentações): Automática nasce Aprovada; Manual nasce Pendente, até a aba Aprovações aprovar ou reprovar. Toda
- *   movimentação diz se é uma Reposição (Sim ou Não) e pode trazer a Matrícula; um desligamento (contagem Negativa) pede também a
- *   Origem e a Data de Admissão (08/12/2026, pedido do Adão; sem a caixa "Gerar Vaga em Aberto", que criava a Abertura de Vaga).
+ *   movimentação pode trazer a Matrícula (08/12/2026); a do Tipo de Movimentação Demissão (o cadastro, 09/12/2026; antes, a contagem
+ *   Negativa) pede também a Origem e a Data de Admissão. Sem a caixa "Gerar Vaga em Aberto" (08/12/2026) e sem a Reposição (09/12/2026).
  * - **O quadro:** o saldo inicial é o Lançamento Inicial, no mês dele, ou o saldo final da competência anterior; o final
  *   soma as movimentações aprovadas de contagem Positiva e subtrai as de Negativa (as Nulas, as vagas, não mudam o quadro).
  *   Por centro de custo e tipo (CLT, PJ, Aprendiz ou Estagiário).
@@ -318,7 +318,6 @@ function apresentar(m: MovimentacaoLida) {
     funcao: m.funcao.nome,
     motivo: m.motivo,
     origem: m.origem,
-    reposicao: m.reposicao,
     matricula: m.matricula,
     dataAdmissao: m.dataAdmissao?.toISOString().slice(0, 10) ?? null,
     status: m.status,
@@ -341,11 +340,9 @@ export type NovaMovimentacao = {
   funcaoId: string;
   motivo?: string | null;
   origem?: OrigemDesligamento | null;
-  /** A Reposição (08/12/2026): Sim ou Não, em qualquer tipo. */
-  reposicao: boolean;
   /** A Matrícula (08/12/2026): um número inteiro, opcional (conferida por matriculaDoTexto). */
   matricula?: number | string | null;
-  /** A Data de Admissão (08/12/2026, aaaa-mm-dd): só no desligamento, obrigatória nele. */
+  /** A Data de Admissão (08/12/2026, aaaa-mm-dd): só no Tipo Demissão, obrigatória nele. */
   dataAdmissao?: string | null;
 };
 
@@ -429,7 +426,11 @@ export const quadroService = {
   async opcoes() {
     const db = getPrismaClient();
     const [tipos, classificacoes, centros, funcoes] = await Promise.all([
-      db.colaboradorTipoMovimentacao.findMany({ where: { ativo: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { id: true, nome: true, contagem: true, aprovacao: true } }),
+      db.colaboradorTipoMovimentacao.findMany({
+        where: { ativo: true },
+        orderBy: [{ ordem: "asc" }, { nome: "asc" }],
+        select: { id: true, nome: true, contagem: true, natureza: true, aprovacao: true },
+      }),
       db.colaboradorClassificacao.findMany({ where: { ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, tipoMovimentacaoId: true } }),
       db.centroCusto.findMany({ where: { ativo: true }, orderBy: [{ codigoRM: "asc" }, { nomeRM: "asc" }], select: { id: true, codigoRM: true, nomeRM: true } }),
       db.colaboradorFuncao.findMany({ where: { ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
@@ -467,9 +468,9 @@ export const quadroService = {
     if (!centro?.ativo) throw new QuadroError(400, "Escolha um centro de custo ativo.");
     if (!funcao?.ativo) throw new QuadroError(400, "Escolha um cargo ativo.");
     if (!TIPOS_DO_COLABORADOR.includes(v.vinculo)) throw new QuadroError(400, "O tipo é CLT, PJ, Aprendiz ou Estagiário.");
-    const desligamento = tipo.contagem === "NEGATIVA";
+    // A Origem e a Data de Admissão: só no Tipo de Movimentação Demissão (09/12/2026), obrigatórias nele.
+    const desligamento = tipo.natureza === "DEMISSAO";
     if (desligamento && !v.origem) throw new QuadroError(400, "Escolha a origem do desligamento.");
-    if (typeof v.reposicao !== "boolean") throw new QuadroError(400, "Escolha se a movimentação é uma reposição (Sim ou Não).");
     const matricula = matriculaDoTexto(v.matricula);
     if (matricula === undefined) throw new QuadroError(400, "A matrícula é um número inteiro, sem pontos nem letras.");
     // A Data de Admissão do desligamento: obrigatória, até a data da movimentação.
@@ -490,7 +491,6 @@ export const quadroService = {
         tipoMovimentacaoId: tipo.id,
         classificacaoId: classificacao?.id ?? null,
         origem: desligamento ? v.origem : null,
-        reposicao: v.reposicao,
         matricula,
         dataAdmissao,
         status: tipo.aprovacao === "AUTOMATICA" ? "APROVADA" : "PENDENTE",
@@ -507,7 +507,6 @@ export const quadroService = {
         data: v.data,
         centroCustoId: centro.id,
         vinculo: v.vinculo,
-        reposicao: v.reposicao,
         matricula,
         dataAdmissao: dataAdmissao ? v.dataAdmissao : null,
         status: criada.status,

@@ -319,7 +319,8 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | 1.11.0 | 08/12/2026 15:20 | #17 | `6870d900` | Novidades: Reformulação dos Indicadores (cinco tipos), Comparativos de Resultados, Depreciação em DL, DT e DC, meses no rodapé dos extratos |
 | 1.12.0 | 08/12/2026 18:11 | #18 | `39dbb84d` | Novidades: Reclassificações em Contábil (Centro de Custo Reclassificado), Configurar dos Comparativos, comparações das abas Departamentos, Centros de Custo e Linhas, só cenários congelados nas listas |
 | 1.13.0 | 08/12/2026 19:17 | #19 | `fa07e8c5` | Novidades: Matrícula e Reposição na Gestão de Colaboradores, Média de Referência que segue os centros de custo nos analíticos |
-| 1.13.1 | 09/12/2026 | #20 | — | Correção: a mão de obra das médias vai junto quando os grupos de centros se juntam (cenários analíticos) |
+| 1.13.1 | 09/12/2026 09:17 | #20 | `7f50c4a9` | Correção: a mão de obra das médias vai junto quando os grupos de centros se juntam (cenários analíticos) |
+| 1.14.0 | 09/12/2026 | #21 | — | Novidades: o Tipo de Movimentação (Admissão ou Demissão) no cadastro das Movimentações; sem a Reposição no modal das Movimentações do Quadro de Lotação, com a Origem e a Data de Admissão só na Demissão |
 
 ## Publicar uma alteração (desde 20/10/2026)
 

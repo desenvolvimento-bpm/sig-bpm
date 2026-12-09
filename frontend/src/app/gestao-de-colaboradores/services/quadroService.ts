@@ -35,8 +35,6 @@ export type Movimentacao = {
   funcao: string;
   motivo: string | null;
   origem: "INICIATIVA_EMPRESA" | "PEDIDO_COLABORADOR" | null;
-  /** A Reposição (08/12/2026): Sim ou Não; null nas registradas antes dela. */
-  reposicao: boolean | null;
   matricula: number | null;
   /** A Data de Admissão do desligamento (aaaa-mm-dd). */
   dataAdmissao: string | null;
@@ -51,7 +49,8 @@ export type Movimentacao = {
 };
 
 export type OpcoesDoQuadro = {
-  tipos: Array<{ id: string; nome: string; contagem: Contagem; aprovacao: "AUTOMATICA" | "MANUAL" }>;
+  /** `natureza`: o Tipo de Movimentação do cadastro (09/12/2026); a Demissão libera a Origem e a Data de Admissão. */
+  tipos: Array<{ id: string; nome: string; contagem: Contagem; natureza: "ADMISSAO" | "DEMISSAO" | null; aprovacao: "AUTOMATICA" | "MANUAL" }>;
   classificacoes: Array<{ id: string; nome: string; tipoMovimentacaoId: string }>;
   centros: Array<{ id: string; nome: string }>;
   funcoes: Array<{ id: string; nome: string }>;
@@ -66,11 +65,9 @@ export type NovaMovimentacao = {
   funcaoId: string;
   motivo: string | null;
   origem: "INICIATIVA_EMPRESA" | "PEDIDO_COLABORADOR" | null;
-  /** A Reposição (08/12/2026): Sim ou Não, obrigatória; null enquanto não escolhida. */
-  reposicao: boolean | null;
   /** A Matrícula como se digita (só algarismos); vazia: sem ela. */
   matricula: string;
-  /** A Data de Admissão (aaaa-mm-dd): só no desligamento. */
+  /** A Data de Admissão (aaaa-mm-dd): só na Demissão. */
   dataAdmissao: string | null;
 };
 

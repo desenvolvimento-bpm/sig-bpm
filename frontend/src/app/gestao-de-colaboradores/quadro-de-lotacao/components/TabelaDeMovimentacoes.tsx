@@ -23,9 +23,6 @@ export function SeloDaSituacao({ status }: { status: StatusMovimentacao }) {
 
 const decididaPor = (m: Movimentacao) => (m.decididaEm && m.decididaPorNome !== "Automática" ? m.decididaPorNome : null);
 
-/** A Reposição como a tela a mostra (null nas registradas antes dela). */
-const textoDaReposicao = (m: Movimentacao) => (m.reposicao === null ? null : m.reposicao ? "Sim" : "Não");
-
 /**
  * As colunas da exportação: as da tabela e, em colunas próprias, a Origem, a Data de Admissão, quem registrou e (em Aprovações)
  * quem decidiu, que a tabela mostra em linhas menores abaixo da movimentação, da data e da situação.
@@ -46,17 +43,16 @@ export function colunasParaExportar(controle: boolean): Coluna<Movimentacao>[] {
   ];
 }
 
-/** As colunas da tabela de movimentações, na ordem do modal Nova Movimentação (08/12/2026: com a Reposição e a Matrícula). */
+/** As colunas da tabela de movimentações, na ordem do modal Nova Movimentação (com a Matrícula ao lado da data, 09/12/2026). */
 export function colunasDasMovimentacoes(): Coluna<Movimentacao>[] {
   return [
     { chave: "data", rotulo: "Data", tipo: "data", valor: (m) => new Date(m.data).getTime(), texto: (m) => dia(m.data) },
     // A origem e a data de admissão do desligamento ficam abaixo da movimentação (na exportação, uma coluna cada).
     { chave: "tipo", rotulo: "Movimentação", valor: (m) => m.tipo },
     { chave: "classificacao", rotulo: "Classificação", valor: (m) => m.classificacao },
-    { chave: "reposicao", rotulo: "Reposição", valor: textoDaReposicao },
+    { chave: "matricula", rotulo: "Matrícula", tipo: "numero", alinhamento: "direita", valor: (m) => m.matricula, texto: (m) => (m.matricula === null ? null : String(m.matricula)) },
     { chave: "centro", rotulo: "Centro de Custo", valor: (m) => m.centroCusto },
     { chave: "vinculo", rotulo: "Tipo", valor: (m) => rotuloDoTipo(m.vinculo) },
-    { chave: "matricula", rotulo: "Matrícula", tipo: "numero", alinhamento: "direita", valor: (m) => m.matricula, texto: (m) => (m.matricula === null ? null : String(m.matricula)) },
     { chave: "funcao", rotulo: "Cargo", valor: (m) => m.funcao },
     { chave: "motivo", rotulo: "Motivo", valor: (m) => m.motivo },
     { chave: "situacao", rotulo: "Situação", valor: (m) => ROTULO_STATUS[m.status] },
@@ -105,10 +101,9 @@ export function TabelaDeMovimentacoes({
             {m.geradaPorDesligamento ? <span className="block text-xs text-gray-500">Gerada pelo desligamento</span> : null}
           </td>
           <td className="px-4 py-2 text-sm">{m.classificacao ?? <span className="text-gray-400">—</span>}</td>
-          <td className="px-4 py-2 text-sm">{textoDaReposicao(m) ?? <span className="text-gray-400">—</span>}</td>
+          <td className="px-4 py-2 text-right text-sm whitespace-nowrap">{m.matricula ?? <span className="text-gray-400">—</span>}</td>
           <td className="px-4 py-2 text-sm">{m.centroCusto}</td>
           <td className="px-4 py-2 text-sm">{rotuloDoTipo(m.vinculo)}</td>
-          <td className="px-4 py-2 text-right text-sm whitespace-nowrap">{m.matricula ?? <span className="text-gray-400">—</span>}</td>
           <td className="px-4 py-2 text-sm">{m.funcao}</td>
           <td className="min-w-36 px-4 py-2 text-sm" title={m.motivo ?? undefined}>
             {m.motivo ? <span className="line-clamp-2">{m.motivo}</span> : <span className="text-gray-400">—</span>}
