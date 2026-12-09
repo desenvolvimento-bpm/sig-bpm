@@ -4247,12 +4247,22 @@ export const cenariosService = {
     exigirQuemCriou(c, usuario);
     exigirAnalitico(c);
     exigirEditavel(c);
+    return this.replicarAsMedias(c, acao, usuario);
+  },
+
+  /**
+   * O corpo do Replicar Médias / Apagar Valores. `soMaoDeObraDe` (09/12/2026, pedido do Adão: ao juntar grupos, a mão de obra das
+   * médias do grupo que sai vai junto): só a mão de obra das médias desses grupos — as Remunerações pela Média de Referência, o
+   * marcador e a base dos Encargos (recalculada) —, sem as outras linhas, sem o Histórico e sem a Auditoria (quem chama os registra).
+   */
+  async replicarAsMedias(c: Awaited<ReturnType<typeof obterOuFalhar>>, acao: "replicar" | "apagar", usuario: Usuario, soMaoDeObraDe?: string[]) {
+    const id = c.id;
     // As linhas calculadas (o Total de Colaboradores e a conta Encargos e Benefícios, 19/10/2026) não se replicam nem apagam.
     // Com o Acesso às Informações Por Recorte (12/11/2026), só as linhas do recorte de quem o usa (a Edição Pública).
     const recorte = recorteDoCenario(c, usuario);
     const gruposDoMedias = new Map((await gruposDoCenario(id)).map((g) => [g.grupo, g]));
     const todas = (await linhasDaPlanilha(c)).filter((l) => veLinha(recorte, l, gruposDoMedias));
-    const linhas = todas.filter((l) => !l.calculada);
+    const linhas = soMaoDeObraDe ? [] : todas.filter((l) => !l.calculada);
     const prisma = getPrismaClient();
     // A média como ela fica gravada (22/11/2026): os meses já iguais a ela não mudam — sem isso, a média com mais casas que as
     // gravadas (os padrões de Férias, 1/9, e do 13º, 1/12) contava como alteração a cada Replicar Médias.
@@ -4268,7 +4278,8 @@ export const cenariosService = {
     const jaDasMedias = gruposDasMedias(await marcadoresDasMedias(prisma, id), quadro).validos;
     const daMaoDeObra = todas.filter((l) => l.aba === "centros" && l.grupo && l.conta && (/\.REMUNERACOES_(CLT|PJ)$/.test(l.conta) || ehContaDeEncargos(l.conta)));
     const comMedia = (l: LinhaDaPlanilha) => l.media !== null && Math.abs(l.media) >= 0.005;
-    const gruposDaMaoDeObra = acao === "replicar" ? [...new Set(daMaoDeObra.filter(comMedia).map((l) => l.grupo!))] : [];
+    const gruposDaMaoDeObra =
+      acao === "replicar" ? [...new Set(daMaoDeObra.filter(comMedia).map((l) => l.grupo!))].filter((g) => !soMaoDeObraDe || soMaoDeObraDe.includes(g)) : [];
     const novosDasMedias = gruposDaMaoDeObra.filter((g) => !jaDasMedias.has(g));
     const desmarcados = acao === "apagar" ? [...jaDasMedias].filter((g) => daMaoDeObra.some((l) => l.grupo === g)) : [];
     const remuneracoes = daMaoDeObra.filter((l) => !ehContaDeEncargos(l.conta!) && gruposDaMaoDeObra.includes(l.grupo!));
@@ -4278,7 +4289,7 @@ export const cenariosService = {
     const comValorMedio = (venda: string, codigo: string) =>
       linhas.some((x) => (x.chave.startsWith(`P|3|${venda}|RB:${codigo}:`) || x.chave.startsWith(`P|3|${venda}|CUSTO:${codigo}:`)) && comMedia(x));
     const demandasPorDia =
-      acao === "replicar"
+      acao === "replicar" && !soMaoDeObraDe
         ? linhas.filter((l) => {
             const m = /^P\|3\|([^|]+)\|DEMANDA:(.+)$/.exec(l.chave);
             return !!m && l.media === null && comValorMedio(m[1], m[2]);
@@ -4332,6 +4343,7 @@ export const cenariosService = {
     const mudadas = new Set([...mudancas.map((m) => m.chave), ...doCalculo.map((l) => l.chave)]);
     const nLinhas = mudadas.size;
     const nValores = mudancas.length + 12 * doCalculo.filter((l) => !mudancas.some((m) => m.chave === l.chave)).length;
+    if (soMaoDeObraDe) return { linhas: nLinhas, valores: nValores, grupos: gruposDaMaoDeObra.length };
     const maoDeObra = gruposDaMaoDeObra.length
       ? `; a mão de obra das médias em ${gruposDaMaoDeObra.length} ${gruposDaMaoDeObra.length === 1 ? "grupo" : "grupos"} de centros`
       : desmarcados.length
@@ -5702,13 +5714,24 @@ export const cenariosService = {
       ativo: dados.ativo,
     };
     const { renomear, apagar, juntarEm } = await this.efeitoNosGrupos(id, centroId, atual, campos);
+    // A mão de obra das médias do grupo que sai (09/12/2026, pedido do Adão: as Remunerações e os Encargos dele, replicados das
+    // médias, saíam com o grupo, e o Replicar Referências não os alcança): o grupo que recebe fica com a mão de obra das médias,
+    // replicada da Média de Referência somada (replicarAsMedias, só a mão de obra dele).
+    const maoDeObraDasMedias =
+      !!apagar &&
+      !!juntarEm &&
+      gruposDasMedias(await marcadoresDasMedias(prisma, id), quadroDosGrupos(await linhasDoQuadro(prisma, id), await gruposDoCenario(id))).validos.has(apagar);
     if (apagar && !confirmar) {
       throw new CenarioError(
         409,
         juntarEm
-          ? `O grupo ${apagar} fica sem centros de custo e se junta a ${juntarEm}: a Média de Referência dele passa a ${juntarEm}, somada à dele; os outros valores (as premissas, os encargos, os benefícios e as justificativas) saem do cenário.`
+          ? `O grupo ${apagar} fica sem centros de custo e se junta a ${juntarEm}: a Média de Referência dele passa a ${juntarEm}, somada à dele${
+              maoDeObraDasMedias
+                ? `, e, como ${apagar} tem a mão de obra das médias, as Remunerações e os Encargos e Benefícios de ${juntarEm} passam a ser os da Média de Referência somada`
+                : ""
+            }; os outros valores (as premissas, os encargos, os benefícios e as justificativas) saem do cenário.`
           : `O grupo ${apagar} fica sem centros de custo: os valores dele (as premissas, os encargos, os benefícios e as justificativas) saem do cenário.`,
-        { grupoSemCentros: apagar, juntarEm },
+        { grupoSemCentros: apagar, juntarEm, maoDeObraDasMedias },
       );
     }
     const rotulo = `${codigoRM ? `${codigoRM} - ` : ""}${nomeRM}`;
@@ -5728,12 +5751,14 @@ export const cenariosService = {
       },
       { timeout: 120_000 },
     );
+    // Depois da junção (com o centro já no grupo que recebe e a média somada): a mão de obra das médias do grupo que recebe.
+    const maoDeObra = maoDeObraDasMedias && juntarEm ? await this.replicarAsMedias(c, "replicar", usuario, [juntarEm]) : null;
     await this.registrarCadastroNoHistorico(
       id,
       usuario,
       `Centros de Custo do cenário (Configurações): ${rotulo} ${atual ? "alterado" : "incluído"}${renomear ? `; o grupo ${renomear.de} passou a ${renomear.para}, com os valores` : ""}${
         apagar ? (juntarEm ? `; o grupo ${apagar} se juntou a ${juntarEm}, com a Média de Referência; os outros valores saíram do cenário` : `; o grupo ${apagar} saiu do cenário, com os valores`) : ""
-      }`,
+      }${maoDeObra?.grupos ? `; a mão de obra das médias de ${apagar} veio junto: as Remunerações e os Encargos e Benefícios de ${juntarEm} pela Média de Referência somada` : ""}`,
     );
     await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: atual ? "ALTERACAO" : "CRIACAO", entidade: "cenario_centro_custo", entidadeId: centroId ?? id, antes: atual ?? undefined, depois: campos, metadados: { cenario: c.nome, renomear, apagar, juntarEm } });
     return this.centrosDoCadastroDoCenario(id, usuario);

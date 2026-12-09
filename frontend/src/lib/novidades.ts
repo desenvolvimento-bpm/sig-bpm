@@ -31,6 +31,17 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 09/12/2026, versão 1.13.1 (correção), pedido do Adão: a mão de obra das médias vai junto quando os grupos de centros se juntam.
+  {
+    publicada: "2026-12-09T09:05",
+    versao: "1.13.1",
+    processo: "Cenários Analíticos",
+    tela: "Configurações",
+    rota: "/cenarios/analiticos/0/configuracoes",
+    itens: [
+      "Em Centros de Custo, ao levar o último centro de um grupo para outro grupo, a mão de obra das médias do grupo que sai (as Remunerações e os Encargos e Benefícios do Replicar Médias) vai junto: o grupo que recebe fica com elas pela Média de Referência somada. O aviso antes de gravar e o Histórico dizem isso.",
+    ],
+  },
   // 08/12/2026, versão 1.13.0, pedidos do Adão da noite: a Matrícula e a Reposição na Gestão de Colaboradores e a Média de Referência
   // que segue os centros de custo nos cenários analíticos.
   {
