@@ -3977,6 +3977,9 @@ model ColaboradorMovimentacao {
   matricula          Int?
   /// A data de admissão do colaborador desligado (08/12/2026): só nas movimentações do Tipo Demissão (09/12/2026).
   dataAdmissao       DateTime?                @map("data_admissao") @db.Date
+  /// O tempo de empresa do desligado, em meses completos da Data de Admissão à data da movimentação (09/12/2026, pedido do Adão):
+  /// calculado e gravado ao registrar; os filtros do Painel de Bordo o usam.
+  tempoEmpresaMeses  Int?                     @map("tempo_empresa_meses")
   status             StatusMovimentacaoQuadro
   /// A Abertura de Vaga que um desligamento gerava (a caixa "Gerar Vaga em Aberto", fora do modal desde 08/12/2026): o desligamento.
   geradaPorId        String?                  @map("gerada_por_id")

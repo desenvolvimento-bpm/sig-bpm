@@ -353,7 +353,7 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
           { codigo: "jornada", nome: "Jornada" },
         ],
       },
-      { codigo: "colaboradores_painel", nome: "Painel de Bordo", abas: [{ codigo: "resultados", nome: "Resultados" }, { codigo: "indicadores", nome: "Indicadores" }] },
+      { codigo: "colaboradores_painel", nome: "Painel de Bordo", abas: [{ codigo: "resultados", nome: "Resultados" }, { codigo: "operacao", nome: "Operação" }] },
     ],
   },
   // Os Cadastros Auxiliares (12/11/2026, pedido do Adão; abaixo da Gestão de Colaboradores, como no menu): os cadastros dos

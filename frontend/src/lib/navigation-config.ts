@@ -237,7 +237,7 @@ export const navGrupos: NavGrupo[] = [
             permission: "colaboradores_painel:ler",
             abas: [
               { title: "Resultados", href: "/gestao-de-colaboradores/painel/resultados", icon: LayoutDashboard, permission: "colaboradores_painel.resultados:ler" },
-              { title: "Indicadores", href: "/gestao-de-colaboradores/painel/indicadores", icon: LayoutDashboard, permission: "colaboradores_painel.indicadores:ler" },
+              { title: "Operação", href: "/gestao-de-colaboradores/painel/operacao", icon: LayoutDashboard, permission: "colaboradores_painel.operacao:ler" },
             ],
           },
         ],
@@ -483,7 +483,7 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   [/^\/gestao-de-colaboradores\/quadro-de-lotacao\/[^/]+\/jornada/, "colaboradores_quadro.jornada:ler"],
   [/^\/gestao-de-colaboradores\/quadro-de-lotacao(\/|$)/, "colaboradores_quadro:ler"],
   [/^\/gestao-de-colaboradores\/painel\/resultados(\/|$)/, "colaboradores_painel.resultados:ler"],
-  [/^\/gestao-de-colaboradores\/painel\/indicadores(\/|$)/, "colaboradores_painel.indicadores:ler"],
+  [/^\/gestao-de-colaboradores\/painel\/operacao(\/|$)/, "colaboradores_painel.operacao:ler"],
   // Os Arquivos Gerais (05/11/2026).
   [/^\/arquivos-gerais\/treinamentos(\/|$)/, "arquivos_treinamentos:ler"],
   [/^\/arquivos-gerais\/informativos(\/|$)/, "arquivos_informativos:ler"],

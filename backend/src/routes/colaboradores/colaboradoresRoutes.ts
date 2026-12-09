@@ -47,6 +47,9 @@ colaboradoresRoutes.get("/quadro/competencias/:anoMes/realizado", autenticacao, 
 colaboradoresRoutes.get("/quadro/competencias/:anoMes/jornada", autenticacao, pode("colaboradores_quadro.jornada:ler"), asyncHandler(c.jornada));
 colaboradoresRoutes.put("/quadro/competencias/:anoMes/jornada", autenticacao, pode("colaboradores_quadro.jornada:editar"), asyncHandler(c.gravarJornada));
 colaboradoresRoutes.get("/painel", autenticacao, pode("colaboradores_painel:ler"), asyncHandler(c.painel));
+// O Filtrar Resultados (09/12/2026): o painel com os filtros no corpo e as listas dos filtros.
+colaboradoresRoutes.post("/painel", autenticacao, pode("colaboradores_painel:ler"), asyncHandler(c.painelFiltrado));
+colaboradoresRoutes.get("/painel/filtros", autenticacao, pode("colaboradores_painel:ler"), asyncHandler(c.filtrosDoPainel));
 // A Comparação com um cenário marcado (09/11/2026, etapa 4): no Quadro de Lotação e no Painel de Bordo.
 colaboradoresRoutes.get("/comparacao", autenticacao, verificarAlgumaPermissao("colaboradores_quadro:ler", "colaboradores_painel:ler"), asyncHandler(c.comparacao));
 

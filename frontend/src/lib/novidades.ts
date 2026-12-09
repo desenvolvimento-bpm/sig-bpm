@@ -31,6 +31,40 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 09/12/2026, versão 1.15.0, pedidos do Adão da tarde: o tempo de empresa dos desligados, o Painel de Bordo da Gestão de Colaboradores
+  // (a aba Operação no lugar da Indicadores, só os ativos nos Resultados, o Filtrar Resultados) e os modais sem os textos explicativos.
+  {
+    publicada: "2026-12-09T14:20",
+    versao: "1.15.0",
+    processo: "Gestão de Colaboradores",
+    tela: "Painel de Bordo",
+    rota: "/gestao-de-colaboradores/painel/resultados",
+    itens: [
+      "A aba Indicadores saiu, e entrou a aba Operação: os indicadores ativos do cadastro com os Movimentos do Quadro de Lotação na Metodologia, como Admissões e Desligamentos, num card padrão cada.",
+      "Na aba Resultados, só os indicadores ativos no cadastro dos indicadores.",
+      "O botão Filtrar Resultados filtra as duas abas por Unidade, Centro de Custo e Classificação (cada campo abre a tabela, com os filtros nos rótulos e as caixas de marcar) e por Tempo de Empresa (Mínimo e Máximo, em meses). Com filtros, o aviso acima dos cards diz o que está filtrado, e a Comparação com o cenário some.",
+    ],
+  },
+  {
+    publicada: "2026-12-09T14:20",
+    versao: "1.15.0",
+    processo: "Gestão de Colaboradores",
+    tela: "Quadro de Lotação",
+    rota: "/gestao-de-colaboradores/quadro-de-lotacao",
+    itens: [
+      "Ao registrar um desligamento, o SIG calcula e grava o tempo de empresa do colaborador, em meses completos da Data de Admissão à data da movimentação. A tabela das Movimentações o mostra abaixo da admissão, e o Exportar, numa coluna própria.",
+    ],
+  },
+  {
+    publicada: "2026-12-09T14:20",
+    versao: "1.15.0",
+    processo: "Cadastros Gerais",
+    tela: "Analítico",
+    rota: "/cadastros/estrutura-indicadores",
+    itens: [
+      "No modal dos indicadores, os textos explicativos sob os campos saíram (as explicações estão no Como Usar da tela), a Numeração saiu, e o Nome ocupa as duas colunas.",
+    ],
+  },
   // 09/12/2026, versão 1.14.0, pedido do Adão: o Tipo de Movimentação (Admissão ou Demissão) no cadastro das Movimentações e, no
   // modal das Movimentações do Quadro de Lotação, sem a Reposição, com a Origem e a Data de Admissão só na Demissão.
   {

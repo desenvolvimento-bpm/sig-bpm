@@ -38,6 +38,8 @@ export type Movimentacao = {
   matricula: number | null;
   /** A Data de Admissão do desligamento (aaaa-mm-dd). */
   dataAdmissao: string | null;
+  /** O tempo de empresa do desligado, em meses completos (09/12/2026), gravado no registro. */
+  tempoEmpresaMeses: number | null;
   status: StatusMovimentacao;
   geradaPorDesligamento: boolean;
   vagaGerada: boolean;
@@ -119,6 +121,44 @@ export type OpcaoDaComparacao = { marcacao: MarcacaoComparavel; rotulo: string; 
 export type CenarioComparado = {
   cenario: { id: string; nome: string; ano: number; analitico: boolean; porCentro: boolean };
   indicadores: { quadroDeLotacao: Array<number | null>; turnover: Array<number | null>; contratacoes: Array<number | null> };
+  /** Os indicadores da aba Operação do Painel de Bordo (09/12/2026), pelo ID: o de mesmo nome no cenário, mês a mês. */
+  operacao?: Record<string, Array<number | null>>;
+};
+
+/** Os filtros do Filtrar Resultados do Painel de Bordo (09/12/2026): os IDs escolhidos (vazio: todos) e o tempo de empresa, em meses. */
+export type FiltrosDoPainel = { unidades: string[]; centros: string[]; classificacoes: string[]; tempoMinimo: number | null; tempoMaximo: number | null };
+export const SEM_FILTROS: FiltrosDoPainel = { unidades: [], centros: [], classificacoes: [], tempoMinimo: null, tempoMaximo: null };
+export const temFiltro = (f: FiltrosDoPainel) => !!(f.unidades.length || f.centros.length || f.classificacoes.length || f.tempoMinimo !== null || f.tempoMaximo !== null);
+/** As listas dos filtros. */
+export type OpcoesDosFiltros = {
+  unidades: Array<{ id: string; nome: string; codigo: number }>;
+  centros: Array<{ id: string; codigo: string | null; nome: string; unidade: string | null; ativo: boolean }>;
+  classificacoes: Array<{ id: string; nome: string; movimentacao: string; ativo: boolean }>;
+};
+/** Um indicador da aba Operação (09/12/2026): o do cadastro, com o valor e o acumulado de cada mês com competência. */
+export type IndicadorDaOperacao = {
+  id: string;
+  nome: string;
+  unidade: string;
+  sentido: string;
+  metodologia: string;
+  /** ATUAL: o acumulado é o do último mês; ACUM: o dos meses. */
+  acumuladoPor: "ATUAL" | "ACUM";
+  meses: Array<{ mes: number; valor: number | null; acumulado: number | null }>;
+};
+type Chave = "quadroDeLotacao" | "turnover" | "contratacoes";
+export type PainelDoQuadro = {
+  ano: number;
+  anos: number[];
+  /** Com algum filtro (a Comparação com o cenário some). */
+  filtrado: boolean;
+  meses: Array<IndicadoresDoMes & { mes: number; porTipo: Record<string, number> }>;
+  sentidos: Record<Chave, string>;
+  /** Os nomes atuais dos indicadores no cadastro (19/11/2026). */
+  nomes?: Record<Chave, string>;
+  /** Os ativos no cadastro (09/12/2026): só eles na aba Resultados. */
+  ativos: Record<Chave, boolean>;
+  operacao: IndicadorDaOperacao[];
 };
 
 export const ROTULO_ORIGEM: Record<string, string> = { INICIATIVA_EMPRESA: "Iniciativa da Empresa", PEDIDO_COLABORADOR: "Pedido do Colaborador" };
@@ -163,18 +203,16 @@ export const quadroService = {
         params: { ...(comparacao ? { comparacao } : {}), ...(manter.length ? { manter: manter.join(",") } : {}) },
       }),
     ),
-  /** Sem o ano (12/11/2026), o da competência mais recente; `sentidos`: o comportamento de cada indicador no cadastro. */
-  painel: (ano?: number) =>
+  /**
+   * Sem o ano (12/11/2026), o da competência mais recente; `sentidos`: o comportamento de cada indicador no cadastro. Com filtros
+   * (09/12/2026), pelo POST: as listas de IDs vão no corpo.
+   */
+  painel: (filtros: FiltrosDoPainel = SEM_FILTROS, ano?: number) =>
     dados(
-      api.get<{
-        data: {
-          ano: number;
-          anos: number[];
-          meses: Array<IndicadoresDoMes & { mes: number; porTipo: Record<string, number> }>;
-          sentidos: Record<"quadroDeLotacao" | "turnover" | "contratacoes", string>;
-          /** Os nomes atuais dos indicadores no cadastro (19/11/2026). */
-          nomes?: Record<"quadroDeLotacao" | "turnover" | "contratacoes", string>;
-        };
-      }>(`${base}/painel`, { params: ano ? { ano } : {} }),
+      temFiltro(filtros)
+        ? api.post<{ data: PainelDoQuadro }>(`${base}/painel`, { ...filtros, ...(ano ? { ano } : {}) })
+        : api.get<{ data: PainelDoQuadro }>(`${base}/painel`, { params: ano ? { ano } : {} }),
     ),
+  /** As listas do Filtrar Resultados (09/12/2026). */
+  opcoesDosFiltros: () => dados(api.get<{ data: OpcoesDosFiltros }>(`${base}/painel/filtros`)),
 };

@@ -10,6 +10,7 @@ import {
 import { QuadroError, quadroService } from "../../services/colaboradores/quadroService.js";
 import { apuracaoDoQuadroService, type TipoApurado } from "../../services/colaboradores/apuracaoDoQuadro.js";
 import { comparacaoDoQuadroService, MARCACOES_COMPARAVEIS } from "../../services/colaboradores/comparacaoDoQuadro.js";
+import { painelDoQuadroService } from "../../services/colaboradores/painelDoQuadro.js";
 import type { MarcacaoCenario } from "../../generated/prisma/enums.js";
 import { auditar } from "../../services/auditoriaService.js";
 import { exportarCargos } from "../../services/colaboradores/exportacaoCargos.js";
@@ -109,8 +110,25 @@ export const colaboradoresController = {
   painel: (request: Request, response: Response) => {
     // Sem o ano (12/11/2026), o da competência mais recente do Quadro de Lotação.
     const ano = Number(request.query.ano) || undefined;
-    return responder(response, () => quadroService.painel(ano));
+    return responder(response, () => painelDoQuadroService.painel(ano));
   },
+  /**
+   * O Painel de Bordo com os filtros do Filtrar Resultados (09/12/2026), no corpo (as listas de IDs não cabem no endereço): as
+   * unidades, os centros de custo, as classificações e o tempo de empresa mínimo e máximo, em meses.
+   */
+  painelFiltrado: (request: Request, response: Response) => {
+    const ids = z.array(z.string().min(1).max(100)).max(5000).default([]);
+    const meses = z.number().int().min(0).max(1200).nullish();
+    const corpo = z
+      .object({ ano: z.number().int().min(2000).max(2100).nullish(), unidades: ids, centros: ids, classificacoes: ids, tempoMinimo: meses, tempoMaximo: meses })
+      .safeParse(request.body ?? {});
+    if (!corpo.success) return response.status(400).json({ error: "Filtros inválidos: o tempo de empresa vai em meses inteiros, a partir de zero." });
+    const { ano, tempoMinimo, tempoMaximo, ...listas } = corpo.data;
+    if (tempoMinimo != null && tempoMaximo != null && tempoMinimo > tempoMaximo) return response.status(400).json({ error: "O tempo de empresa mínimo passa do máximo." });
+    return responder(response, () => painelDoQuadroService.painel(ano ?? undefined, { ...listas, tempoMinimo: tempoMinimo ?? null, tempoMaximo: tempoMaximo ?? null }));
+  },
+  /** As listas do Filtrar Resultados (09/12/2026): as unidades, os centros de custo do Quadro de Lotação e as classificações. */
+  filtrosDoPainel: (_request: Request, response: Response) => responder(response, () => painelDoQuadroService.opcoesDosFiltros()),
 
   /** A importação da planilha de Cargos ou do Lançamento Inicial: a prévia, ou (gravar=1) a importação. */
   async importar(request: Request, response: Response) {

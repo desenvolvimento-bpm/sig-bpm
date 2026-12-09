@@ -9,7 +9,8 @@ import { abaDosCargos, type CargoExportado, pdfDosCargos, quebrar } from "../src
 import { largura } from "../src/lib/pdfEscrita.js";
 import { ROTULO_DO_TIPO, tipoDoTexto } from "../src/services/colaboradores/tiposDoColaborador.js";
 import { matriculaDoTexto } from "../src/services/colaboradores/matricula.js";
-import { calcularQuadros, departamentosDoGrupo, indicadoresDoMes } from "../src/services/colaboradores/quadroService.js";
+import { calcularQuadros, departamentosDoGrupo, indicadoresDoMes, mesesDeEmpresa } from "../src/services/colaboradores/quadroService.js";
+import { quadrosDoPainel, SEM_FILTROS, temFiltro, unidadesDoQuadro, type MovimentoDoPainel } from "../src/services/colaboradores/painelDoQuadro.js";
 import { formulaEfetiva, montarIndicador } from "../src/services/relatorios/catalogoIndicadores.js";
 import { lerItem } from "../src/services/relatorios/formulaIndicador.js";
 
@@ -38,7 +39,7 @@ describe("Gestão de Colaboradores (06/11/2026)", () => {
       "colaboradores_quadro.jornada",
       "colaboradores_painel",
       "colaboradores_painel.resultados",
-      "colaboradores_painel.indicadores",
+      "colaboradores_painel.operacao",
     ]);
   });
 
@@ -137,6 +138,65 @@ describe("Gestão de Colaboradores (06/11/2026)", () => {
     // O cargo e o centro inativos, como o Exportar os escreve: achados, e recusados por estarem inativos.
     assert.deepEqual(linha("Pintor (inativo)", "1.11.00000002 · ARMAÇÃO (inativo)").motivos, ["O cargo Pintor está inativo.", "O centro de custo 1.11.00000002 está inativo."]);
     assert.deepEqual(linha("Soldador (inativo)", "1.11.00000001 · FORMAS").motivos, []);
+  });
+
+  it("o tempo de empresa (09/12/2026): os meses completos da admissão à saída", () => {
+    const d = (x: string) => new Date(`${x}T00:00:00Z`);
+    assert.equal(mesesDeEmpresa(d("2020-03-02"), d("2021-03-01")), 11);
+    assert.equal(mesesDeEmpresa(d("2020-03-02"), d("2021-03-02")), 12);
+    assert.equal(mesesDeEmpresa(d("2026-01-31"), d("2026-03-30")), 1);
+    assert.equal(mesesDeEmpresa(d("2026-11-10"), d("2026-11-20")), 0);
+    assert.equal(mesesDeEmpresa(d("2026-11-20"), d("2026-11-10")), 0);
+  });
+
+  it("os filtros do Painel de Bordo (09/12/2026): Unidade e Centro recortam o quadro; Classificação e Tempo de Empresa, só o que se conta", () => {
+    const competencias = [
+      { ano: 2026, mes: 11 },
+      { ano: 2026, mes: 12 },
+    ];
+    const item = (centroCustoId: string, unidadeId: string) => ({ centroCustoId, vinculo: "CLT" as const, unidadeId });
+    const carga = { ano: 2026, mes: 11, itens: [item("A", "U1"), item("A", "U1"), item("A", "U1"), item("B", "U2"), item("B", "U2")] };
+    const mov = (centroCustoId: string, unidadeId: string, contagem: "POSITIVA" | "NEGATIVA", extra: Partial<MovimentoDoPainel> = {}): MovimentoDoPainel => ({
+      centroCustoId,
+      unidadeId,
+      vinculo: "CLT",
+      contagem,
+      status: "APROVADA",
+      tipo: contagem === "POSITIVA" ? "Admissão" : "Desligamento",
+      classificacaoId: null,
+      demissao: contagem === "NEGATIVA",
+      tempoEmpresaMeses: null,
+      ...extra,
+    });
+    const novembro = [
+      mov("A", "U1", "POSITIVA", { classificacaoId: "C1" }),
+      mov("B", "U2", "NEGATIVA", { tempoEmpresaMeses: 5 }),
+      mov("A", "U1", "NEGATIVA", { tempoEmpresaMeses: 30, classificacaoId: "C2" }),
+      mov("A", "U1", "POSITIVA", { status: "PENDENTE" }),
+    ];
+    const movimentos = (c: { mes: number }) => (c.mes === 11 ? novembro : []);
+    const total = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+    const resumo = (f: Partial<typeof SEM_FILTROS>) =>
+      quadrosDoPainel(competencias, carga, movimentos, { ...SEM_FILTROS, ...f }).map((q) => [total(q.inicial), total(q.final), q.positivas, q.negativas]);
+    assert.deepEqual(resumo({}), [[5, 4, 1, 2], [4, 4, 0, 0]]);
+    assert.deepEqual(resumo({ unidades: ["U1"] }), [[3, 3, 1, 1], [3, 3, 0, 0]]);
+    assert.deepEqual(resumo({ centros: ["B"] }), [[2, 1, 0, 1], [1, 1, 0, 0]]);
+    // A classificação e o tempo não mudam o quadro, só o que se conta (o tempo, só nos desligamentos).
+    assert.deepEqual(resumo({ classificacoes: ["C1"] }), [[5, 4, 1, 0], [4, 4, 0, 0]]);
+    assert.deepEqual(resumo({ tempoMaximo: 12 }), [[5, 4, 1, 1], [4, 4, 0, 0]]);
+    assert.deepEqual(resumo({ tempoMinimo: 12 }), [[5, 4, 1, 1], [4, 4, 0, 0]]);
+    assert.deepEqual(resumo({ tempoMinimo: 6, tempoMaximo: 24 }), [[5, 4, 1, 0], [4, 4, 0, 0]]);
+    assert.deepEqual(quadrosDoPainel(competencias, carga, movimentos, { ...SEM_FILTROS, tempoMaximo: 12 })[0].porTipo, { Admissão: 1, Desligamento: 1 });
+    assert.equal(temFiltro(SEM_FILTROS), false);
+    // A unidade de uma movimentação: a mais comum do Lançamento Inicial no centro e no cargo, depois só no centro, depois a do cadastro.
+    const carga2 = [
+      { centroCustoId: "A", funcaoId: "F1", unidadeNegocioId: "U1" },
+      { centroCustoId: "A", funcaoId: "F2", unidadeNegocioId: "U2" },
+      { centroCustoId: "A", funcaoId: "F2", unidadeNegocioId: "U2" },
+    ];
+    const unidade = unidadesDoQuadro(carga2, new Map([["A", "U9"], ["B", "U3"], ["C", null]]));
+    assert.deepEqual([unidade("A", "F1"), unidade("A", "F3"), unidade("A"), unidade("B", "F1"), unidade("C"), unidade("D")], ["U1", "U2", "U2", "U3", null, null]);
+    assert.equal(temFiltro({ ...SEM_FILTROS, tempoMinimo: 0 }), true);
   });
 
   it("a Matrícula do Lançamento Inicial (08/12/2026): a coluna opcional, um número inteiro", () => {

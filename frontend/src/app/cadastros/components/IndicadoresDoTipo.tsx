@@ -65,12 +65,12 @@ export function IndicadoresDoTipo({ aba }: { aba: AbaDoIndicador }) {
               <li>
                 Na Metodologia, monte a fórmula do indicador: escolha o tipo do item — uma Linha da DRE (com a unidade); as Listas Operacionais (os
                 totalizadores das listas de rateio, as listas das abas Comercial e Administrativo e os totais da aba Quadro de Lotação); uma Meta do
-                Orçamento (o cenário marcado); Outro Indicador (de qualquer aba deste cadastro, com o tipo e o departamento antes do nome); o Quadro
-                de Lotação e os Movimentos do QL (a Gestão de Colaboradores); ou o Valor Registrado (o valor do mês com o nome do indicador:
-                importado, digitado nas Listas ou apurado no Quadro de Lotação). Busque, escolha e clique em “Inserir Item”. Nas metas e em Outro
-                Indicador, o Período escolhe o valor do mês (No Mês) ou o de janeiro até o mês (Acumulado no Ano). Entre os itens, use os
-                operadores (+ − × ÷), os parênteses e o número digitado com “Inserir” (÷ 20, por exemplo, para o valor por dia). “Apagar” desfaz o
-                último pedaço, e “Limpar” apaga a fórmula inteira.
+                Orçamento (o cenário marcado); Outro Indicador (de qualquer aba de Cadastros Gerais / Analítico, com o tipo e o departamento antes
+                do nome); o Quadro de Lotação e os Movimentos do QL (a Gestão de Colaboradores); ou o Valor Registrado (o valor do mês com o nome do
+                indicador: importado pelas abas Indicadores (Admin.) e Indicadores (Comercial), digitado nas Listas ou apurado no Quadro de
+                Lotação). Busque, escolha e clique em “Inserir Item”. Nas metas e em Outro Indicador, o Período escolhe o valor do mês (No Mês) ou
+                o de janeiro até o mês (Acumulado no Ano). Entre os itens, use os operadores (+ − × ÷), os parênteses e o número digitado com
+                “Inserir” (÷ 20, por exemplo, para o valor por dia). “Apagar” desfaz o último pedaço, e “Limpar” apaga a fórmula inteira.
               </li>
               <li>
                 Unidade de Medida: R$ em Milhões (M) e R$ em Milhares (K) mostram o valor em reais em milhões ou em milhares, com uma casa, nos
@@ -80,8 +80,8 @@ export function IndicadoresDoTipo({ aba }: { aba: AbaDoIndicador }) {
                 Acumulado: Soma dos Meses (a fórmula sobre a soma de cada item nos meses com os itens, também aqueles em que a conta do mês não se faz,
                 como a receita zerada num mês com custo; nas razões, a soma dos numeradores sobre a dos denominadores),
                 Média Ponderada (pelo Peso da Média, montado como a Metodologia; com o peso 1, a média simples dos meses), Último Mês (os de
-                posição, como o quadro de lotação) ou Fórmula do Acumulado (uma segunda fórmula, montada com os itens no Acumulado no Ano). O
-                Cálculo do Sistema (a conta no código) vale só para os indicadores que já o têm.
+                posição, como o quadro de lotação) ou Fórmula do Acumulado (uma segunda fórmula, o acumulado de janeiro até o mês, montada com
+                os itens com o Período “Acumulado no Ano”). O Cálculo do Sistema (a conta no código) vale só para os indicadores que já o têm.
               </li>
               <li>
                 Percentual sob o Valor (opcional): uma fórmula montada como a Metodologia, que o card mostra sob o valor do Atual e do Acumulado,

@@ -7,7 +7,7 @@ import { TIPOS_DO_COLABORADOR } from "./tiposDoColaborador.js";
 import { gruposDoCadastro, type GrupoDoCenario } from "../cenarios/centrosCenario.js";
 import type { Acesso } from "../acesso/acesso.js";
 import { podeVerCentro } from "../acesso/recorteDepartamento.js";
-import { colaboradoresPorCentro, comparacaoDoQuadroService, NOMES_DOS_INDICADORES } from "./comparacaoDoQuadro.js";
+import { colaboradoresPorCentro, comparacaoDoQuadroService } from "./comparacaoDoQuadro.js";
 import { departamentoEUnidade } from "./departamentoEUnidade.js";
 
 /**
@@ -54,6 +54,16 @@ export function minutosDeHHMM(t: string): number | null {
 }
 /** 750 minutos → "12:30". */
 export const hhmm = (minutos: number) => `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
+
+/**
+ * O tempo de empresa em meses completos (09/12/2026, pedido do Adão: o dos desligados, gravado no registro): os meses entre a
+ * admissão e a saída, menos um quando o dia da saída é anterior ao da admissão (02/03/2020 → 01/03/2021: 11 meses). As datas em
+ * UTC (as das movimentações). A mesma conta da migração 20261209120000.
+ */
+export function mesesDeEmpresa(admissao: Date, saida: Date): number {
+  const meses = (saida.getUTCFullYear() - admissao.getUTCFullYear()) * 12 + (saida.getUTCMonth() - admissao.getUTCMonth());
+  return Math.max(0, meses - (saida.getUTCDate() < admissao.getUTCDate() ? 1 : 0));
+}
 
 export function lerAnoMes(anoMes: string) {
   const m = /^(\d{4})-(\d{2})$/.exec(anoMes);
@@ -262,6 +272,14 @@ export async function valoresDoQuadro(ano: number, mes: number) {
   const db = getPrismaClient();
   const q = (await quadrosGuardados(db)).find((x) => x.ano === ano && x.mes === mes);
   if (!q) return null;
+  return valoresDeUmQuadro(db, q);
+}
+
+/**
+ * Os itens [QL] e [MQL] de um quadro do mês (09/12/2026: também o do Painel de Bordo com os filtros): o quadro do fim do mês de cada
+ * departamento e de cada centro, e as movimentações de cada tipo ou de uma contagem.
+ */
+export async function valoresDeUmQuadro(db: Db, q: QuadroDoMes) {
   const ids = [...new Set([...q.final.keys()].map((k) => k.split("|")[0]))];
   const [centros, grupos] = await Promise.all([db.centroCusto.findMany({ where: { id: { in: ids } }, select: { id: true, codigoRM: true } }), gruposGuardados()]);
   const codigoDe = new Map(centros.map((c) => [c.id, c.codigoRM]));
@@ -320,6 +338,7 @@ function apresentar(m: MovimentacaoLida) {
     origem: m.origem,
     matricula: m.matricula,
     dataAdmissao: m.dataAdmissao?.toISOString().slice(0, 10) ?? null,
+    tempoEmpresaMeses: m.tempoEmpresaMeses,
     status: m.status,
     geradaPorDesligamento: !!m.geradaPor,
     vagaGerada: m.vagasGeradas.length > 0,
@@ -493,6 +512,8 @@ export const quadroService = {
         origem: desligamento ? v.origem : null,
         matricula,
         dataAdmissao,
+        // O tempo de empresa do desligado (09/12/2026), gravado para os filtros do Painel de Bordo.
+        tempoEmpresaMeses: dataAdmissao ? mesesDeEmpresa(dataAdmissao, data) : null,
         status: tipo.aprovacao === "AUTOMATICA" ? "APROVADA" : "PENDENTE",
         ...(tipo.aprovacao === "AUTOMATICA" ? { decididaEm: new Date(), decididaPorNome: "Automática" } : {}),
       },
@@ -509,6 +530,7 @@ export const quadroService = {
         vinculo: v.vinculo,
         matricula,
         dataAdmissao: dataAdmissao ? v.dataAdmissao : null,
+        tempoEmpresaMeses: criada.tempoEmpresaMeses,
         status: criada.status,
       },
       metadados: { competencia: mesAno(c.ano, c.mes) },
@@ -762,27 +784,5 @@ export const quadroService = {
     return { ...linha, horasExtrasMinutos: minutos, faltasDias: faltas };
   },
 
-  // ------------------------------------------------------------------------------------------------- o painel de bordo
-  /** Os indicadores de cada competência do ano (Painel de Bordo), com os anos que têm competência. */
-  /**
-   * O Painel de Bordo de um ano (sem ele, desde 12/11/2026, o da competência mais recente do Quadro de Lotação: a em edição ou
-   * a última lida), com o comportamento de cada indicador no cadastro dos indicadores (↑, ↓ ou acompanhamento), para os cards.
-   */
-  async painel(pedido?: number) {
-    const db = getPrismaClient();
-    const quadros = await quadrosDoBanco(db);
-    const anos = [...new Set(quadros.map((q) => q.ano))].sort((a, b) => b - a);
-    const ano = pedido ?? anos[0] ?? new Date().getFullYear();
-    const doAno = quadros.filter((q) => q.ano === ano);
-    const cadastro = await db.indicadorEstrutura.findMany({ where: { nome: { in: Object.values(NOMES_DOS_INDICADORES) } }, select: { nome: true, sentido: true } });
-    const sentidoDe = new Map(cadastro.map((i) => [i.nome, i.sentido]));
-    return {
-      ano,
-      anos,
-      meses: doAno.map((q) => ({ mes: q.mes, ...indicadoresDoMes(q), porTipo: q.porTipo })),
-      sentidos: Object.fromEntries(Object.entries(NOMES_DOS_INDICADORES).map(([chave, nome]) => [chave, sentidoDe.get(nome) ?? "="])) as Record<keyof typeof NOMES_DOS_INDICADORES, string>,
-      // Os nomes atuais no cadastro (19/11/2026: os nomes se editam), os títulos dos cards e das linhas.
-      nomes: { ...NOMES_DOS_INDICADORES } as Record<keyof typeof NOMES_DOS_INDICADORES, string>,
-    };
-  },
+  // O Painel de Bordo (09/12/2026, com os filtros e a aba Operação): painelDoQuadro.ts.
 };

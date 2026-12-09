@@ -64,11 +64,12 @@ export function MovimentacoesContent() {
             <li>
               A Origem (Iniciativa da Empresa ou Pedido do Colaborador) e, ao lado dela, a Data de Admissão do colaborador (até a data da movimentação) ficam
               sempre no modal, mas só se preenchem, e são obrigatórias, nas movimentações com o Tipo de Movimentação Demissão no cadastro (Cadastros
-              Auxiliares / Colaboradores / Movimentações); nas demais, ficam desabilitadas.
+              Auxiliares / Colaboradores / Movimentações); nas demais, ficam desabilitadas. Ao gravar, o SIG calcula e grava o tempo de empresa do
+              desligado, em meses completos da Data de Admissão à data da movimentação, que os filtros do Painel de Bordo usam.
             </li>
             <li>
-              A tabela traz os campos do modal, na mesma ordem; a Origem e a Data de Admissão do desligamento ficam abaixo da movimentação (no Exportar, em
-              colunas próprias).
+              A tabela traz os campos do modal, na mesma ordem; a Origem, a Data de Admissão e o tempo de empresa do desligamento ficam abaixo da
+              movimentação (no Exportar, em colunas próprias).
             </li>
             <li>No menu Ações, Excluir apaga a movimentação, depois da confirmação.</li>
             <li>Com a competência fechada, as movimentações ficam como estão: reabra-a na lista das competências para mudar.</li>
