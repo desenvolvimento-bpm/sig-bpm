@@ -270,12 +270,6 @@ export function EditorFormula({
               Inserir Item
             </Button>
           </div>
-          {valores?.competencia ? (
-            <p className="text-xs text-gray-500">
-              Ao lado de cada item, o valor acumulado de janeiro até {valores.competencia} (a competência fechada mais recente em Resultados Empresariais)
-              {tipo === "QL" ? "; no Quadro de Lotação, a posição do mês" : ""}.
-            </p>
-          ) : null}
           {/* Os operadores, os números e a correção; Apagar e Limpar na linha do Inserir (20/10/2026: nomes curtos para caberem). */}
           <div className="flex flex-wrap items-center gap-1.5">
             {OPERADORES.map((o) => (

@@ -320,7 +320,8 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | 1.12.0 | 08/12/2026 18:11 | #18 | `39dbb84d` | Novidades: Reclassificações em Contábil (Centro de Custo Reclassificado), Configurar dos Comparativos, comparações das abas Departamentos, Centros de Custo e Linhas, só cenários congelados nas listas |
 | 1.13.0 | 08/12/2026 19:17 | #19 | `fa07e8c5` | Novidades: Matrícula e Reposição na Gestão de Colaboradores, Média de Referência que segue os centros de custo nos analíticos |
 | 1.13.1 | 09/12/2026 09:17 | #20 | `7f50c4a9` | Correção: a mão de obra das médias vai junto quando os grupos de centros se juntam (cenários analíticos) |
-| 1.14.0 | 09/12/2026 | #21 | — | Novidades: o Tipo de Movimentação (Admissão ou Demissão) no cadastro das Movimentações; sem a Reposição no modal das Movimentações do Quadro de Lotação, com a Origem e a Data de Admissão só na Demissão |
+| 1.14.0 | 09/12/2026 11:56 | #21 | `3c460c43` | Novidades: o Tipo de Movimentação (Admissão ou Demissão) no cadastro das Movimentações; sem a Reposição no modal das Movimentações do Quadro de Lotação, com a Origem e a Data de Admissão só na Demissão |
+| 1.15.0 | 09/12/2026 | #22 | — | Novidades: o tempo de empresa dos desligados; o Painel de Bordo da Gestão de Colaboradores com a aba Operação, só os indicadores ativos nos Resultados e o Filtrar Resultados; os modais dos indicadores e dos filtros sem os textos explicativos |
 
 ## Publicar uma alteração (desde 20/10/2026)
 

@@ -9,6 +9,7 @@ import { dataHora } from "@/app/competencias/[anoMes]/utils/formatacao";
 
 import { ROTULO_ORIGEM, ROTULO_STATUS, type Movimentacao, type StatusMovimentacao } from "../../services/quadroService";
 import { rotuloDoTipo } from "../../services/tiposDoColaborador";
+import { plural } from "@/lib/texto";
 
 const dia = (iso: string) => iso.split("-").reverse().join("/");
 const ESTILO_STATUS: Record<StatusMovimentacao, string> = {
@@ -24,8 +25,8 @@ export function SeloDaSituacao({ status }: { status: StatusMovimentacao }) {
 const decididaPor = (m: Movimentacao) => (m.decididaEm && m.decididaPorNome !== "Automática" ? m.decididaPorNome : null);
 
 /**
- * As colunas da exportação: as da tabela e, em colunas próprias, a Origem, a Data de Admissão, quem registrou e (em Aprovações)
- * quem decidiu, que a tabela mostra em linhas menores abaixo da movimentação, da data e da situação.
+ * As colunas da exportação: as da tabela e, em colunas próprias, a Origem, a Data de Admissão, o Tempo de Empresa, quem registrou e
+ * (em Aprovações) quem decidiu, que a tabela mostra em linhas menores abaixo da movimentação, da data e da situação.
  */
 export function colunasParaExportar(controle: boolean): Coluna<Movimentacao>[] {
   return [
@@ -38,6 +39,8 @@ export function colunasParaExportar(controle: boolean): Coluna<Movimentacao>[] {
       valor: (m) => (m.dataAdmissao ? new Date(m.dataAdmissao).getTime() : null),
       texto: (m) => (m.dataAdmissao ? dia(m.dataAdmissao) : null),
     },
+    // O tempo de empresa do desligado (09/12/2026), em meses completos.
+    { chave: "tempo", rotulo: "Tempo de Empresa (Meses)", tipo: "numero", valor: (m) => m.tempoEmpresaMeses, texto: (m) => (m.tempoEmpresaMeses === null ? null : String(m.tempoEmpresaMeses)) },
     { chave: "registrada", rotulo: "Registrada Por", valor: (m) => m.registradaPorNome },
     ...(controle ? [{ chave: "decidida", rotulo: "Decidida Por", valor: decididaPor }] : []),
   ];
@@ -97,7 +100,12 @@ export function TabelaDeMovimentacoes({
           <td className="px-4 py-2 text-sm whitespace-nowrap">
             {m.tipo}
             {m.origem ? <span className="block text-xs text-gray-500">{ROTULO_ORIGEM[m.origem]}</span> : null}
-            {m.dataAdmissao ? <span className="block text-xs text-gray-500">Admissão em {dia(m.dataAdmissao)}</span> : null}
+            {m.dataAdmissao ? (
+              <span className="block text-xs text-gray-500">
+                Admissão em {dia(m.dataAdmissao)}
+                {m.tempoEmpresaMeses !== null ? ` · ${m.tempoEmpresaMeses.toLocaleString("pt-BR")} ${plural(m.tempoEmpresaMeses, "mês", "meses")} de empresa` : ""}
+              </span>
+            ) : null}
             {m.geradaPorDesligamento ? <span className="block text-xs text-gray-500">Gerada pelo desligamento</span> : null}
           </td>
           <td className="px-4 py-2 text-sm">{m.classificacao ?? <span className="text-gray-400">—</span>}</td>

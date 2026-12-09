@@ -1395,6 +1395,7 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
     auditoria: "indicador_estrutura",
     criar: true,
     excluir: true,
+    // Sem os textos explicativos sob os campos (09/12/2026, pedido do Adão): as explicações ficam no Como Usar da tela.
     campos: [
       {
         nome: "departamento",
@@ -1403,20 +1404,19 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
         obrigatorio: true,
         opcoes: opcoesDeDepartamento,
         padrao: VALOR_CONSOLIDADO,
-        ajuda: "O Consolidado é a empresa toda (os totais).",
       },
-      { nome: "ordem", rotulo: "Ordem", tipo: "inteiro", estreita: true, ajuda: "A posição entre os indicadores do departamento (1, 2, 3…); vazia, depois do último." },
-      { nome: "numero", rotulo: "Numeração", rotuloColuna: "Nº", tipo: "texto", ajuda: "Opcional, como na planilha." },
+      { nome: "ordem", rotulo: "Ordem", tipo: "inteiro", estreita: true },
       {
         nome: "nome",
         rotulo: "Nome",
         tipo: "texto",
         obrigatorio: true,
-        ajuda: "Único entre os indicadores de todas as abas. Muda a qualquer momento: as fórmulas, os cards dos relatórios, os valores e os cenários citam o indicador pelo ID. As planilhas importadas precisam do nome novo.",
+        // Nas duas colunas do modal (09/12/2026, pedido do Adão).
+        larguraInteira: true,
       },
       { nome: "sentido", rotulo: "Comportamento", rotuloColuna: "Comp.", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(SENTIDOS) },
       { nome: "unidade", rotulo: "Unidade de Medida", rotuloColuna: "Und.", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(UNIDADES_DE_INDICADOR) },
-      { nome: "descricao", rotulo: "Descrição", tipo: "texto", larguraInteira: true, naTabela: false, ajuda: "O texto que o card mostra no botão Metodologia." },
+      { nome: "descricao", rotulo: "Descrição", tipo: "texto", larguraInteira: true, naTabela: false },
       {
         nome: "formula",
         rotulo: "Metodologia",
@@ -1424,7 +1424,6 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
         larguraInteira: true,
         naTabela: false,
         opcoes: itensDaFormula,
-        ajuda: "O item Valor Registrado é o valor do mês com o nome do indicador: importado (Indicadores do Administrativo e do Comercial), digitado nas Listas ou apurado no Quadro de Lotação.",
       },
       { nome: "metodologiaTexto", rotulo: "Metodologia", tipo: "texto", derivado: true, noFormulario: false },
       { nome: "modo", rotulo: "Acumulado", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(MODOS_DO_ACUMULADO) },
@@ -1438,7 +1437,6 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
         naTabela: false,
         visivelSe: { campo: "modo", valores: ["FORMULA"] },
         opcoes: itensDaFormula,
-        ajuda: "O acumulado de janeiro até o mês: use os itens com o Período “Acumulado no Ano”.",
       },
       // O Percentual sob o Valor e as casas dele (07/12/2026, pedido do Adão; antes, só no cadastro do Painel de Bordo).
       {
@@ -1448,7 +1446,6 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
         larguraInteira: true,
         naTabela: false,
         opcoes: itensDaFormula,
-        ajuda: "Opcional: o percentual que o card mostra sob o valor, com o rótulo (/RL), como a margem bruta sobre a receita líquida. No Acumulado, a fórmula sobre a soma de cada item nos meses.",
       },
       { nome: "casasPercentual", rotulo: "Casas do Percentual", tipo: "opcao", obrigatorio: true, naTabela: false, padrao: "1", opcoes: opcoesFixas(CASAS_DO_PERCENTUAL) },
       { nome: "ativo", rotulo: "Ativo", tipo: "booleano" },
@@ -1465,7 +1462,7 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
         .filter((i) => i.tipo === tipo)
         .sort((a, b) => posicao(a.departamentoId) - posicao(b.departamentoId) || a.ordem - b.ordem)
         .map((i) => comNomesNasFormulas(i, nomePorId, movimentacaoPorId))
-        .filter((i) => contem(busca, i.grupo, i.nome, i.numero));
+        .filter((i) => contem(busca, i.grupo, i.nome));
       const textos = await formulasPorExtenso(r.map((i) => i.formula));
       return r.map((i, k) => comDepartamento(paraATela(i, textos[k])));
     },
@@ -1557,7 +1554,6 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
         tipo,
         departamentoId,
         grupo,
-        numero: texto(v.numero) ?? "",
         nome,
         sentido,
         unidade,

@@ -3,6 +3,7 @@ import type { MarcacaoCenario } from "../../generated/prisma/enums.js";
 import { calcularCenario, cenariosMarcados } from "../cenarios/indicadoresDoCenario.js";
 import { mesesDaLinha } from "../cenarios/quadroDoCenario.js";
 import { IND, nomeDo } from "../relatorios/indicadoresDoSistema.js";
+import { indicadoresDaOperacao } from "./indicadoresDaOperacao.js";
 
 /**
  * A Comparação do Quadro de Lotação com um cenário (09/11/2026, etapa 4 da Gestão de Colaboradores): os cenários marcados
@@ -60,7 +61,7 @@ export const comparacaoDoQuadroService = {
   async doCenario(marcacao: MarcacaoCenario) {
     const c = await cenarioDaMarcacao(marcacao);
     if (!c) return null;
-    const [calc, porCentro] = await Promise.all([calcularCenario(c.id), colaboradoresPorCentro(c)]);
+    const [calc, porCentro, operacao] = await Promise.all([calcularCenario(c.id), colaboradoresPorCentro(c), indicadoresDaOperacao()]);
     const serie = (nome: string) => {
       const i = calc.indicadores.find((x) => x.indicador.nome === nome);
       return Array.from({ length: 12 }, (_, k) => {
@@ -75,6 +76,8 @@ export const comparacaoDoQuadroService = {
         turnover: serie(NOMES_DOS_INDICADORES.turnover),
         contratacoes: serie(NOMES_DOS_INDICADORES.contratacoes),
       },
+      // Os da aba Operação do Painel de Bordo (09/12/2026), pelo ID do indicador: o de mesmo nome no cenário.
+      operacao: Object.fromEntries(operacao.map((o) => [o.id, serie(o.nome)])),
     };
   },
 

@@ -4,12 +4,12 @@ import { SemLeitura } from "@/components/shared/SemLeitura";
 
 import { PainelDoQuadro } from "../components/PainelDoQuadro";
 
-/** Gestão de Colaboradores › Painel de Bordo › Indicadores (06/11/2026). */
-export default function PainelIndicadoresPage() {
+/** Gestão de Colaboradores › Painel de Bordo › Operação (09/12/2026): os indicadores dos Movimentos do Quadro de Lotação. */
+export default function PainelOperacaoPage() {
   return (
     <ProtectedLayout>
-      <PermissionGuard permission="colaboradores_painel.indicadores:ler" fallback={<SemLeitura />}>
-        <PainelDoQuadro aba="indicadores" />
+      <PermissionGuard permission="colaboradores_painel.operacao:ler" fallback={<SemLeitura />}>
+        <PainelDoQuadro aba="operacao" />
       </PermissionGuard>
     </ProtectedLayout>
   );
