@@ -15,10 +15,17 @@ export default function MovimentacoesPage() {
           rota="/gestao-de-colaboradores/cadastros/movimentacoes"
           titulo="Movimentações"
           oRegistro="a movimentação"
-          descricao="Os tipos de movimentação do Quadro de Lotação (Admissão, Reposição, Desligamento, Abertura de Vaga, Encerramento de Vaga…), com a contagem e o modelo de aprovação de cada um."
+          descricao="Os tipos de movimentação do Quadro de Lotação (Admissão, Reposição, Desligamento, Abertura de Vaga, Encerramento de Vaga…), com o Tipo de Movimentação (Admissão ou Demissão), a contagem e o modelo de aprovação de cada um."
           comoUsar={
             <ul>
-              <li>Use Novo, à direita do título, para criar uma movimentação: o nome, a descrição, o Tipo de Contagem e o Modelo de Aprovação.</li>
+              <li>
+                Use Novo, à direita do título, para criar uma movimentação: o nome (Movimentação) e, ao lado, o Tipo de Movimentação, a descrição, o Tipo de
+                Contagem e o Modelo de Aprovação.
+              </li>
+              <li>
+                Tipo de Movimentação: Admissão ou Demissão; vazio nas demais (como a Abertura e o Encerramento de Vaga). Na Demissão, o registro da movimentação no
+                Quadro de Lotação pede a Origem e a Data de Admissão do colaborador; nas outras, os dois campos ficam desabilitados.
+              </li>
               <li>
                 Tipo de Contagem: Positiva soma um colaborador ao Quadro de Lotação (Admissão, Reposição), Negativa subtrai um (Desligamento) e Nula não muda o
                 quadro (Abertura e Encerramento de Vaga).

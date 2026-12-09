@@ -59,12 +59,12 @@ export function MovimentacoesContent() {
           <ul>
             <li>
               Use Novo, à direita do título, para registrar uma movimentação: o tipo de movimentação e a classificação (a lista traz só as do tipo), a data
-              (hoje, por padrão) e a Reposição (Sim ou Não, obrigatória em qualquer tipo), o centro de custo, o tipo (CLT, PJ, Aprendiz ou Estagiário) e a
-              Matrícula (opcional, só números), o cargo e o motivo.
+              (hoje, por padrão) e a Matrícula (opcional, só números), o centro de custo, o tipo (CLT, PJ, Aprendiz ou Estagiário), o cargo e o motivo.
             </li>
             <li>
-              Num desligamento, escolha também a Origem (Iniciativa da Empresa ou Pedido do Colaborador) e, ao lado dela, a Data de Admissão do colaborador
-              (até a data da movimentação). As duas são obrigatórias.
+              A Origem (Iniciativa da Empresa ou Pedido do Colaborador) e, ao lado dela, a Data de Admissão do colaborador (até a data da movimentação) ficam
+              sempre no modal, mas só se preenchem, e são obrigatórias, nas movimentações com o Tipo de Movimentação Demissão no cadastro (Cadastros
+              Auxiliares / Colaboradores / Movimentações); nas demais, ficam desabilitadas.
             </li>
             <li>
               A tabela traz os campos do modal, na mesma ordem; a Origem e a Data de Admissão do desligamento ficam abaixo da movimentação (no Exportar, em

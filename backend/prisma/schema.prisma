@@ -3814,6 +3814,13 @@ enum ContagemMovimentacao {
   NULA
 }
 
+/// O Tipo de Movimentação do cadastro (09/12/2026, pedido do Adão): Admissão ou Demissão (nulo nos demais, como as vagas). A
+/// Demissão libera a Origem e a Data de Admissão no registro da movimentação do Quadro de Lotação.
+enum NaturezaMovimentacao {
+  ADMISSAO
+  DEMISSAO
+}
+
 /// A aprovação da movimentação: automática ao registrar, ou manual, pelo gestor do centro de custo (Controle das Movimentações).
 enum AprovacaoMovimentacao {
   AUTOMATICA
@@ -3826,6 +3833,8 @@ model ColaboradorTipoMovimentacao {
   nome         String                @unique
   descricao    String?
   contagem     ContagemMovimentacao
+  /// O Tipo de Movimentação (09/12/2026): Admissão, Demissão ou nenhum.
+  natureza     NaturezaMovimentacao?
   aprovacao    AprovacaoMovimentacao
   ordem        Int                   @default(0)
   ativo        Boolean               @default(true)
@@ -3962,13 +3971,11 @@ model ColaboradorMovimentacao {
   vinculo            VinculoColaborador
   funcaoId           String                   @map("funcao_id")
   motivo             String?
-  /// Só nos desligamentos (as movimentações de contagem negativa).
+  /// A origem do desligamento: só nas movimentações do Tipo Demissão (09/12/2026; antes, as de contagem negativa).
   origem             OrigemDesligamento?
-  /// Se a movimentação é uma reposição (08/12/2026, pedido do Adão): Sim ou Não, em qualquer tipo; nulo nas registradas antes.
-  reposicao          Boolean?
   /// A matrícula do colaborador (08/12/2026): um número inteiro, opcional (a vaga não tem).
   matricula          Int?
-  /// A data de admissão do colaborador desligado (08/12/2026): só nos desligamentos.
+  /// A data de admissão do colaborador desligado (08/12/2026): só nas movimentações do Tipo Demissão (09/12/2026).
   dataAdmissao       DateTime?                @map("data_admissao") @db.Date
   status             StatusMovimentacaoQuadro
   /// A Abertura de Vaga que um desligamento gerava (a caixa "Gerar Vaga em Aberto", fora do modal desde 08/12/2026): o desligamento.

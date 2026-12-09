@@ -38,10 +38,10 @@ function Campo({ id, rotulo, obrigatorio, children, largo }: { id: string; rotul
 
 /**
  * O modal Nova Movimentação (06/11/2026): o Tipo de Movimentação e a Classificação (13/11/2026, pedido do Adão: o tipo
- * primeiro, e a lista da Classificação só com as do tipo); a data (hoje, por padrão) e, ao lado, a Reposição (Sim ou Não, em
- * qualquer tipo); o centro de custo; o tipo (CLT, PJ, Aprendiz ou Estagiário) e, ao lado, a Matrícula; o cargo; o motivo e, num
- * desligamento (contagem Negativa), a Origem e, ao lado dela, a Data de Admissão (08/12/2026, pedido do Adão; sem a caixa Gerar
- * Vaga em Aberto).
+ * primeiro, e a lista da Classificação só com as do tipo); a data (hoje, por padrão) e, ao lado, a Matrícula (09/12/2026, no lugar
+ * da Reposição, que saiu); o centro de custo; o tipo (CLT, PJ, Aprendiz ou Estagiário); o cargo; o motivo; e a Origem e, ao lado
+ * dela, a Data de Admissão, sempre à mostra e editáveis só na movimentação do Tipo de Movimentação Demissão (o cadastro, 09/12/2026,
+ * pedido do Adão). Sem a caixa Gerar Vaga em Aberto (08/12/2026).
  */
 export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; onFechar: () => void }) {
   const queryClient = useQueryClient();
@@ -55,14 +55,14 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
     funcaoId: "",
     motivo: null,
     origem: null,
-    reposicao: null,
     matricula: "",
     dataAdmissao: null,
   });
   const muda = (parte: Partial<NovaMovimentacao>) => setV((x) => ({ ...x, ...parte }));
   const o = opcoes.data;
   const tipo = o?.tipos.find((t) => t.id === v.tipoMovimentacaoId);
-  const desligamento = tipo?.contagem === "NEGATIVA";
+  // A Origem e a Data de Admissão só se editam na Demissão (o Tipo de Movimentação do cadastro, 09/12/2026).
+  const desligamento = tipo?.natureza === "DEMISSAO";
   // As classificações do tipo escolhido (sem o tipo, nenhuma).
   const classificacoes = (o?.classificacoes ?? []).filter((c) => !!v.tipoMovimentacaoId && c.tipoMovimentacaoId === v.tipoMovimentacaoId);
 
@@ -74,7 +74,9 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
       onFechar();
     },
   });
-  const completo = v.tipoMovimentacaoId && v.data && v.reposicao !== null && v.centroCustoId && v.funcaoId && (!desligamento || (v.origem && v.dataAdmissao));
+  const completo = v.tipoMovimentacaoId && v.data && v.centroCustoId && v.funcaoId && (!desligamento || (v.origem && v.dataAdmissao));
+  // Sem a Demissão, os dois campos ficam à mostra, desabilitados e vazios.
+  const semTipo = !v.tipoMovimentacaoId;
 
   return (
     <Dialog open onOpenChange={(aberto) => (!aberto ? onFechar() : undefined)}>
@@ -95,9 +97,14 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
                 id="mov-tipo"
                 value={v.tipoMovimentacaoId}
                 onChange={(e) => {
-                  // A classificação fica só se for do tipo novo.
+                  // A classificação fica só se for do tipo novo; a Origem e a Data de Admissão, só na Demissão.
                   const classificacao = o?.classificacoes.find((c) => c.id === v.classificacaoId);
-                  muda({ tipoMovimentacaoId: e.target.value, classificacaoId: classificacao?.tipoMovimentacaoId === e.target.value ? v.classificacaoId : null });
+                  const demissao = o?.tipos.find((t) => t.id === e.target.value)?.natureza === "DEMISSAO";
+                  muda({
+                    tipoMovimentacaoId: e.target.value,
+                    classificacaoId: classificacao?.tipoMovimentacaoId === e.target.value ? v.classificacaoId : null,
+                    ...(demissao ? {} : { origem: null, dataAdmissao: null }),
+                  });
                 }}
                 className={classeSelect}
               >
@@ -128,18 +135,17 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
             <Campo id="mov-data" rotulo="Data da Movimentação" obrigatorio>
               <Input id="mov-data" type="date" value={v.data} min={`${anoMes}-01`} max={`${anoMes}-31`} onChange={(e) => muda({ data: e.target.value })} className="rounded-sm" />
             </Campo>
-            {/* A Reposição no lugar em que ficava o Tipo (08/12/2026, pedido do Adão). */}
-            <Campo id="mov-reposicao" rotulo="Reposição" obrigatorio>
-              <select
-                id="mov-reposicao"
-                value={v.reposicao === null ? "" : v.reposicao ? "SIM" : "NAO"}
-                onChange={(e) => muda({ reposicao: e.target.value === "" ? null : e.target.value === "SIM" })}
-                className={classeSelect}
-              >
-                <option value="">Escolha…</option>
-                <option value="SIM">Sim</option>
-                <option value="NAO">Não</option>
-              </select>
+            {/* A Matrícula ao lado da data, no lugar da Reposição (09/12/2026, pedido do Adão). */}
+            <Campo id="mov-matricula" rotulo="Matrícula">
+              <Input
+                id="mov-matricula"
+                inputMode="numeric"
+                maxLength={10}
+                value={v.matricula}
+                // Só os algarismos: a matrícula é um número inteiro.
+                onChange={(e) => muda({ matricula: e.target.value.replace(/\D/g, "") })}
+                className="rounded-sm"
+              />
             </Campo>
             <Campo id="mov-centro" rotulo="Centro de Custo" obrigatorio largo>
               <select id="mov-centro" value={v.centroCustoId} onChange={(e) => muda({ centroCustoId: e.target.value })} className={classeSelect}>
@@ -151,7 +157,7 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
                 ))}
               </select>
             </Campo>
-            {/* O Tipo antes do Cargo e, ao lado, a Matrícula, com meia largura (08/12/2026, pedido do Adão). */}
+            {/* O Tipo antes do Cargo, com meia largura (08/12/2026, pedido do Adão). */}
             <Campo id="mov-vinculo" rotulo="Tipo" obrigatorio>
               <select id="mov-vinculo" value={v.vinculo} onChange={(e) => muda({ vinculo: e.target.value as TipoDoColaborador })} className={classeSelect}>
                 {TIPOS_DO_COLABORADOR.map((t) => (
@@ -160,17 +166,6 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
                   </option>
                 ))}
               </select>
-            </Campo>
-            <Campo id="mov-matricula" rotulo="Matrícula">
-              <Input
-                id="mov-matricula"
-                inputMode="numeric"
-                maxLength={10}
-                value={v.matricula}
-                // Só os algarismos: a matrícula é um número inteiro.
-                onChange={(e) => muda({ matricula: e.target.value.replace(/\D/g, "") })}
-                className="rounded-sm"
-              />
             </Campo>
             <Campo id="mov-funcao" rotulo="Cargo" obrigatorio largo>
               <select id="mov-funcao" value={v.funcaoId} onChange={(e) => muda({ funcaoId: e.target.value })} className={classeSelect}>
@@ -191,36 +186,35 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
                 className="w-full rounded-sm border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"
               />
             </Campo>
-            {desligamento ? (
-              <>
-                <Campo id="mov-origem" rotulo="Origem" obrigatorio>
-                  <select
-                    id="mov-origem"
-                    value={v.origem ?? ""}
-                    onChange={(e) => muda({ origem: (e.target.value || null) as NovaMovimentacao["origem"] })}
-                    className={classeSelect}
-                  >
-                    <option value="">Escolha…</option>
-                    {Object.entries(ROTULO_ORIGEM).map(([valor, rotulo]) => (
-                      <option key={valor} value={valor}>
-                        {rotulo}
-                      </option>
-                    ))}
-                  </select>
-                </Campo>
-                {/* Depois da Origem, a Data de Admissão do colaborador desligado (até a data da movimentação). */}
-                <Campo id="mov-admissao" rotulo="Data de Admissão" obrigatorio>
-                  <Input
-                    id="mov-admissao"
-                    type="date"
-                    value={v.dataAdmissao ?? ""}
-                    max={v.data || undefined}
-                    onChange={(e) => muda({ dataAdmissao: e.target.value || null })}
-                    className="rounded-sm"
-                  />
-                </Campo>
-              </>
-            ) : null}
+            {/* Sempre à mostra; editáveis (e obrigatórias) só na Demissão (09/12/2026, pedido do Adão). */}
+            <Campo id="mov-origem" rotulo="Origem" obrigatorio={desligamento}>
+              <select
+                id="mov-origem"
+                value={v.origem ?? ""}
+                disabled={!desligamento}
+                onChange={(e) => muda({ origem: (e.target.value || null) as NovaMovimentacao["origem"] })}
+                className={`${classeSelect} disabled:bg-gray-50 disabled:text-gray-500`}
+              >
+                <option value="">{desligamento ? "Escolha…" : semTipo ? "Escolha o tipo antes" : "Só na Demissão"}</option>
+                {Object.entries(ROTULO_ORIGEM).map(([valor, rotulo]) => (
+                  <option key={valor} value={valor}>
+                    {rotulo}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+            {/* Depois da Origem, a Data de Admissão do colaborador desligado (até a data da movimentação). */}
+            <Campo id="mov-admissao" rotulo="Data de Admissão" obrigatorio={desligamento}>
+              <Input
+                id="mov-admissao"
+                type="date"
+                value={v.dataAdmissao ?? ""}
+                max={v.data || undefined}
+                disabled={!desligamento}
+                onChange={(e) => muda({ dataAdmissao: e.target.value || null })}
+                className="rounded-sm disabled:bg-gray-50"
+              />
+            </Campo>
           </div>
         )}
         {registrar.isError ? <p className="text-sm text-red-700">{mensagemDeErro(registrar.error, "Não foi possível registrar a movimentação.")}</p> : null}

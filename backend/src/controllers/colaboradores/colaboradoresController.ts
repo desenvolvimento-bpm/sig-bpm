@@ -46,8 +46,7 @@ const novaMovimentacao = z.object({
   funcaoId: z.string().min(1),
   motivo: z.string().max(1000).nullish(),
   origem: z.enum(["INICIATIVA_EMPRESA", "PEDIDO_COLABORADOR"]).nullish(),
-  // A Reposição, a Matrícula e a Data de Admissão do desligamento (08/12/2026, pedido do Adão); a Matrícula se confere no serviço.
-  reposicao: z.boolean(),
+  // A Matrícula e a Data de Admissão do Tipo Demissão (08/12/2026, pedido do Adão); a Matrícula se confere no serviço.
   matricula: z.union([z.number(), z.string().max(20)]).nullish(),
   dataAdmissao: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
 });
@@ -67,7 +66,7 @@ export const colaboradoresController = {
   movimentacoes: (request: Request, response: Response) => responder(response, () => quadroService.movimentacoes(anoMes(request))),
   registrar: (request: Request, response: Response) => {
     const corpo = novaMovimentacao.safeParse(request.body);
-    if (!corpo.success) return response.status(400).json({ error: "Preencha a movimentação: tipo, data, reposição, centro de custo, tipo (CLT, PJ, Aprendiz ou Estagiário) e cargo." });
+    if (!corpo.success) return response.status(400).json({ error: "Preencha a movimentação: tipo, data, centro de custo, tipo (CLT, PJ, Aprendiz ou Estagiário) e cargo." });
     return responder(response, () => quadroService.registrar(anoMes(request), corpo.data, quem(request)), 201);
   },
   excluirMovimentacao: (request: Request, response: Response) => responder(response, () => quadroService.excluirMovimentacao(String(request.params.id), quem(request))),

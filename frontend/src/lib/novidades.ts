@@ -31,6 +31,29 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 09/12/2026, versão 1.14.0, pedido do Adão: o Tipo de Movimentação (Admissão ou Demissão) no cadastro das Movimentações e, no
+  // modal das Movimentações do Quadro de Lotação, sem a Reposição, com a Origem e a Data de Admissão só na Demissão.
+  {
+    publicada: "2026-12-09T12:00",
+    versao: "1.14.0",
+    processo: "Cadastros Auxiliares",
+    tela: "Gestão de Colaboradores",
+    rota: "/gestao-de-colaboradores/cadastros/movimentacoes",
+    itens: [
+      "Em Movimentações, o campo Tipo de Movimentação (Admissão ou Demissão), ao lado do nome da movimentação, no modal, na tabela e no Exportar. As movimentações já cadastradas vieram preenchidas: as de Desligamento como Demissão e as de Admissão como Admissão. Na Demissão, o registro da movimentação no Quadro de Lotação pede a Origem e a Data de Admissão.",
+    ],
+  },
+  {
+    publicada: "2026-12-09T12:00",
+    versao: "1.14.0",
+    processo: "Gestão de Colaboradores",
+    tela: "Quadro de Lotação",
+    rota: "/gestao-de-colaboradores/quadro-de-lotacao",
+    itens: [
+      "No modal das Movimentações, saiu a Reposição, e a Matrícula ficou no lugar dela, ao lado da Data da Movimentação. A tabela e o Exportar não têm mais a coluna Reposição.",
+      "A Origem e a Data de Admissão aparecem sempre no modal, mas só se preenchem (e são obrigatórias) nas movimentações com o Tipo de Movimentação Demissão no cadastro; nas demais, ficam desabilitadas.",
+    ],
+  },
   // 09/12/2026, versão 1.13.1 (correção), pedido do Adão: a mão de obra das médias vai junto quando os grupos de centros se juntam.
   {
     publicada: "2026-12-09T09:05",

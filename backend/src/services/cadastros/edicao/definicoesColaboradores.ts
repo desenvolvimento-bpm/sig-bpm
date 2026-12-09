@@ -52,6 +52,8 @@ const usosNoQuadro = (carga: number, movimentacoes: number, cenarios = 0) =>
 
 export const ROTULO_CONTAGEM: Record<string, string> = { POSITIVA: "Positiva", NEGATIVA: "Negativa", NULA: "Nula" };
 export const ROTULO_APROVACAO: Record<string, string> = { AUTOMATICA: "Automática", MANUAL: "Manual" };
+/** O Tipo de Movimentação do cadastro (09/12/2026): Admissão ou Demissão. */
+export const ROTULO_NATUREZA: Record<string, string> = { ADMISSAO: "Admissão", DEMISSAO: "Demissão" };
 const opcoesDe = (rotulos: Record<string, string>): Opcao[] => Object.entries(rotulos).map(([valor, rotulo]) => ({ valor, rotulo }));
 
 const opcoesFuncoes = async (db: Db) =>
@@ -196,9 +198,18 @@ const movimentacoes: DefinicaoCadastro = {
   excluir: true,
   explicacao:
     "A Contagem diz como a movimentação mexe no Quadro de Lotação: Positiva soma um colaborador, Negativa subtrai um, Nula não muda o quadro (as vagas). " +
-    "Na aprovação Automática, a movimentação vale ao ser registrada; na Manual, fica Pendente até o gestor do centro de custo aprová-la ou recusá-la.",
+    "Na aprovação Automática, a movimentação vale ao ser registrada; na Manual, fica Pendente até o gestor do centro de custo aprová-la ou recusá-la. " +
+    "O Tipo de Movimentação Demissão libera a Origem e a Data de Admissão no registro da movimentação, no Quadro de Lotação.",
   campos: [
     { nome: "nome", rotulo: "Movimentação", tipo: "texto", obrigatorio: true, ajuda: "Ex.: Admissão, Reposição, Desligamento, Abertura de Vaga." },
+    // Ao lado da Movimentação (09/12/2026, pedido do Adão): Admissão ou Demissão; vazio nas demais (as vagas).
+    {
+      nome: "natureza",
+      rotulo: "Tipo de Movimentação",
+      tipo: "opcao",
+      opcoes: async () => opcoesDe(ROTULO_NATUREZA),
+      ajuda: "Na Demissão, o registro pede a Origem e a Data de Admissão.",
+    },
     { nome: "descricao", rotulo: "Descrição", tipo: "texto", larguraInteira: true },
     { nome: "contagem", rotulo: "Tipo de Contagem", rotuloColuna: "Contagem", tipo: "opcao", obrigatorio: true, opcoes: async () => opcoesDe(ROTULO_CONTAGEM) },
     { nome: "aprovacao", rotulo: "Modelo de Aprovação", rotuloColuna: "Aprovação", tipo: "opcao", obrigatorio: true, opcoes: async () => opcoesDe(ROTULO_APROVACAO) },
@@ -206,7 +217,9 @@ const movimentacoes: DefinicaoCadastro = {
   ],
   listar: async (db, busca) =>
     comUso(
-      (await db.colaboradorTipoMovimentacao.findMany({ orderBy: [{ ordem: "asc" }, { nome: "asc" }] })).filter((t) => contem(busca, t.nome, t.descricao)),
+      (await db.colaboradorTipoMovimentacao.findMany({ orderBy: [{ ordem: "asc" }, { nome: "asc" }] })).filter((t) =>
+        contem(busca, t.nome, t.descricao, t.natureza ? ROTULO_NATUREZA[t.natureza] : null),
+      ),
       (id) => movimentacoes.impedimentoExclusao!(db, id),
     ),
   ler: (db, id) => db.colaboradorTipoMovimentacao.findUnique({ where: { id } }),
@@ -219,7 +232,9 @@ const movimentacoes: DefinicaoCadastro = {
     const aprovacao = exigir(v.aprovacao, "O modelo de aprovação");
     if (!(contagem in ROTULO_CONTAGEM)) throw new RegraCadastroError(400, "Tipo de contagem inválido.");
     if (!(aprovacao in ROTULO_APROVACAO)) throw new RegraCadastroError(400, "Modelo de aprovação inválido.");
-    return { nome, descricao: texto(v.descricao), contagem, aprovacao, ativo: ativoDe(v) };
+    const natureza = texto(v.natureza);
+    if (natureza && !(natureza in ROTULO_NATUREZA)) throw new RegraCadastroError(400, "Tipo de movimentação inválido: Admissão ou Demissão.");
+    return { nome, descricao: texto(v.descricao), contagem, natureza, aprovacao, ativo: ativoDe(v) };
   },
   async gravar(db, d, id) {
     const dados = d as Prisma.ColaboradorTipoMovimentacaoCreateInput;
