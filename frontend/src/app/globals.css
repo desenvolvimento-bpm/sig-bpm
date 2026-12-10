@@ -159,6 +159,21 @@ html[data-zoom="125"] {
   width: 3px;
   opacity: 0.55;
 }
+/*
+ * As divisas internas das tabelas da DRE nas células coloridas (09/12/2026, pedido do Adão): só nas colunas de rótulo preto (o
+ * orçado e o comparado, em cinza), cinza (o Forecast da PROVA) e amarelo escuro (o Vendido da PROVA), as linhas entre as linhas e entre as colunas um
+ * pouco mais escuras que o fundo, para as linhas não se confundirem. A marca divisas-escuras vem dos fundos dessas colunas
+ * (NiveisDRE: DIVISAS_ESCURAS), nas células. São células celula-orcado, claras também no Escuro: o preto translúcido vale nos três temas.
+ */
+:root {
+  --cor-divisa-interna: rgb(0 0 0 / 0.15);
+}
+.tabela-sig td.divisas-escuras {
+  border-top: 1px solid var(--cor-divisa-interna);
+  border-bottom: 1px solid var(--cor-divisa-interna);
+  border-left-color: var(--cor-divisa-interna);
+}
+
 /* Padrão (09/10/2026): os números das tabelas na mesma fonte dos textos — os
    algarismos comuns do Inter, sem os de largura fixa (tabular-nums), que
    mudam o desenho de alguns dígitos. Vale também para o que vier dentro das

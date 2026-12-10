@@ -11,6 +11,11 @@
 // A base teste Reformulação dos Indicadores (07/12/2026): outro teste, com a cópia da produção de 07/12/2026 13:04 no esquema
 // indicadores e o código da reformulação dos indicadores (a pasta sig-bpm-indicadores, ao lado da sig-bpm). Telas na porta
 // 3500, backend na 3501, o backend/.env.indicadores e a sua compilação (backend/dist-indicadores e frontend/.next-indicadores).
+// A base teste Manutenção e Locação em GGI (09/12/2026): outro teste, com a cópia da produção de 09/12/2026 17:55 no esquema
+// ggi, em que a Manutenção do Maquinário e os Equipamentos Locados do CP passam dos Gastos Gerais Variáveis aos Indiretos.
+// Telas na porta 3600, backend na 3601, o backend/.env.ggi e a sua compilação (backend/dist-ggi e frontend/.next-ggi). Desde
+// 10/12/2026, o código dela é o da pasta sig-bpm-ggi, ao lado da sig-bpm: o da sig-bpm com a automação das mudanças de
+// atribuição, que fica fora das publicações (pedido do Adão); o construir só roda nela.
 // Uso (na pasta sig-bpm):
 //   npm run teste:construir   confere os tipos (backend e frontend) e gera a versão de teste do código de agora (o backend
 //                             em backend/dist, as telas em frontend/.next); com erro de tipos, não gera nada
@@ -18,9 +23,10 @@
 //   npm run pre-contestacoes:construir e npm run pre-contestacoes   o mesmo, para a base teste Pré-Contestações
 //   npm run servicos-agrupados:construir e npm run servicos-agrupados   o mesmo, para a base teste Custos de Serviços Agrupados
 //   npm run indicadores:construir e npm run indicadores   o mesmo, para a base teste Reformulação dos Indicadores
+//   npm run ggi:construir e npm run ggi   o mesmo, para a base teste Manutenção e Locação em GGI
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -56,11 +62,28 @@ const AMBIENTES = {
     // Os node_modules da sig-bpm, por ligações: a raiz do Turbopack é a pasta de cima das duas (next.config.mjs).
     raizDoTurbopack: join(raiz, ".."),
   },
+  ggi: {
+    comando: "ggi",
+    porta: 3600,
+    portaDoBackend: 3601,
+    env: ".env.ggi",
+    dist: "dist-ggi",
+    next: ".next-ggi",
+    // O código da 3600 é o da pasta sig-bpm-ggi (10/12/2026), com os node_modules da sig-bpm por ligações.
+    pastaDoCodigo: "sig-bpm-ggi",
+    raizDoTurbopack: basename(raiz) === "sig-bpm-ggi" ? join(raiz, "..") : undefined,
+  },
 };
 const nomeDoAmbiente = process.argv.find((a) => a.startsWith("--ambiente="))?.slice("--ambiente=".length) ?? "teste";
 const A = AMBIENTES[nomeDoAmbiente];
 if (!A) {
   console.error(`Ambiente desconhecido: ${nomeDoAmbiente} (os que existem: ${Object.keys(AMBIENTES).join(", ")}).`);
+  process.exit(1);
+}
+// Uma base teste com código próprio (10/12/2026, a 3600) só é compilada na pasta dela: compilada na sig-bpm, perderia o que só
+// ela tem.
+if (A.pastaDoCodigo && process.argv.includes("construir") && basename(raiz) !== A.pastaDoCodigo) {
+  console.error(`A base ${nomeDoAmbiente} é compilada na pasta ${A.pastaDoCodigo}, ao lado da sig-bpm (veja Docs/PRODUCAO-E-DESENVOLVIMENTO.md).`);
   process.exit(1);
 }
 

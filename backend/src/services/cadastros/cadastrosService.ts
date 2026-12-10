@@ -94,6 +94,8 @@ export const cadastrosService = {
           ativo: true,
           // Sem Resultado (13/11/2026): a lista mostra o traço, e não "sem destino".
           semResultado: true,
+          // O Tipo de Verificação (09/12/2026): a coluna da lista.
+          tipoVerificacao: true,
           linhaDRE: { select: { codigo: true, descricao: true } },
           // A Regra de Rateio da conta (02/12/2026), pelo Rótulo.
           rateio: { select: { nome: true } },

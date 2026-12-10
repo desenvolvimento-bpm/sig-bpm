@@ -42,9 +42,10 @@ const novaMovimentacao = z.object({
   tipoMovimentacaoId: z.string().min(1),
   classificacaoId: z.string().nullish(),
   data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  centroCustoId: z.string().min(1),
+  // Vazios quando a matrícula os traz (10/12/2026): o serviço confere (fora da Atualização, valem os do Quadro de Lotação vigente).
+  centroCustoId: z.string().max(100),
   vinculo: z.enum(["CLT", "PJ", "APRENDIZ", "ESTAGIARIO"]),
-  funcaoId: z.string().min(1),
+  funcaoId: z.string().max(100),
   motivo: z.string().max(1000).nullish(),
   origem: z.enum(["INICIATIVA_EMPRESA", "PEDIDO_COLABORADOR"]).nullish(),
   // A Matrícula e a Data de Admissão do Tipo Demissão (08/12/2026, pedido do Adão); a Matrícula se confere no serviço.
@@ -65,6 +66,8 @@ export const colaboradoresController = {
   excluirCompetencia: (request: Request, response: Response) => responder(response, () => quadroService.excluir(anoMes(request), quem(request))),
   opcoes: (_request: Request, response: Response) => responder(response, () => quadroService.opcoes()),
   movimentacoes: (request: Request, response: Response) => responder(response, () => quadroService.movimentacoes(anoMes(request))),
+  // O Quadro de Lotação vigente por colaborador (10/12/2026): a lupa da Matrícula do modal Nova Movimentação.
+  vigentes: (request: Request, response: Response) => responder(response, () => quadroService.vigentes(anoMes(request))),
   registrar: (request: Request, response: Response) => {
     const corpo = novaMovimentacao.safeParse(request.body);
     if (!corpo.success) return response.status(400).json({ error: "Preencha a movimentação: tipo, data, centro de custo, tipo (CLT, PJ, Aprendiz ou Estagiário) e cargo." });

@@ -9,6 +9,7 @@ import type { Acesso } from "../acesso/acesso.js";
 import { podeVerCentro } from "../acesso/recorteDepartamento.js";
 import { colaboradoresPorCentro, comparacaoDoQuadroService } from "./comparacaoDoQuadro.js";
 import { departamentoEUnidade } from "./departamentoEUnidade.js";
+import { vigentesAte } from "./colaboradoresVigentes.js";
 
 /**
  * O recorte (13/11/2026, pedido do Adão): quem tem recorte por departamento ou por centro de custo só vê e decide, na aba
@@ -26,8 +27,13 @@ const doRecorte = (acesso: Acesso | undefined, centro: { id: string; departament
  *   (Cadastros › Movimentações): Automática nasce Aprovada; Manual nasce Pendente, até a aba Aprovações aprovar ou reprovar. Toda
  *   movimentação pode trazer a Matrícula (08/12/2026); a do Tipo de Movimentação Demissão (o cadastro, 09/12/2026; antes, a contagem
  *   Negativa) pede também a Origem e a Data de Admissão. Sem a caixa "Gerar Vaga em Aberto" (08/12/2026) e sem a Reposição (09/12/2026).
- * - **O quadro:** o saldo inicial é o Lançamento Inicial, no mês dele, ou o saldo final da competência anterior; o final
- *   soma as movimentações aprovadas de contagem Positiva e subtrai as de Negativa (as Nulas, as vagas, não mudam o quadro).
+ * - **Pela matrícula (10/12/2026, pedido do Adão):** o centro de custo, o tipo e o cargo vêm do colaborador da matrícula no Quadro de
+ *   Lotação vigente (colaboradoresVigentes) e não se editam, salvo na Atualização (o Tipo de Movimentação do cadastro), que os muda.
+ *   A Demissão e a Atualização pedem uma matrícula do quadro; a Admissão, uma que não esteja nele (nada a puxar: os três se escolhem).
+ * - **O quadro:** o saldo inicial é o Lançamento Inicial, no mês dele (ou na primeira competência, quando ela vem depois dele), ou o
+ *   saldo final da competência anterior; o final
+ *   soma as movimentações aprovadas de contagem Positiva e subtrai as de Negativa (as Nulas, as vagas, não mudam o quadro); a
+ *   Atualização tira um da linha anterior e soma um na nova, sem ser entrada nem saída nos indicadores.
  *   Por centro de custo e tipo (CLT, PJ, Aprendiz ou Estagiário).
  * - **Indicadores (Painel de Bordo):** Quadro de Lotação = o saldo final; Turnover = (Positivas + Negativas) ÷ 2 ÷ Quadro de
  *   Lotação; Abertura de Vagas x Contratações = as contratações (as Positivas aprovadas).
@@ -45,6 +51,7 @@ export class QuadroError extends Error {
 type Db = ReturnType<typeof getPrismaClient>;
 type Quem = { id: string; nome: string | null };
 const mesAno = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${ano}`;
+const dataBR = (d: Date) => d.toISOString().slice(0, 10).split("-").reverse().join("/");
 const ordem = (c: { ano: number; mes: number }) => c.ano * 12 + c.mes;
 
 /** As horas extras da Jornada (13/11/2026): "12:30" → 750 minutos; null fora do formato HH:MM (até 9999 horas). */
@@ -90,7 +97,21 @@ const total = (q: Contagem) => [...q.values()].reduce((a, b) => a + b, 0);
 
 /** Quem entra na contagem: o centro e o tipo (e, para o QL Realizado por linha, a função). */
 type ItemDoQuadro = { centroCustoId: string; vinculo: VinculoColaborador; funcaoId?: string };
-export type MovimentoDoQuadro = ItemDoQuadro & { contagem: "POSITIVA" | "NEGATIVA" | "NULA"; status: string; tipo: string };
+/**
+ * A troca de linha da Atualização (10/12/2026): `de`, de onde o colaborador sai (o centro, o tipo e o cargo anteriores); `entra`, se
+ * ele entra na linha nova (a da movimentação). O recorte do Painel de Bordo deixa só a metade que cai nele (`de` nulo ou `entra` falso).
+ */
+export type TrocaDeLinha = { de: ItemDoQuadro | null; entra: boolean };
+export type MovimentoDoQuadro = ItemDoQuadro & { contagem: "POSITIVA" | "NEGATIVA" | "NULA"; status: string; tipo: string; atualizacao?: TrocaDeLinha };
+
+/** Os campos de uma movimentação gravada que dizem se ela é uma Atualização (com os anteriores) e de onde ela tira o colaborador. */
+type ComAnteriores = { centroCustoAnteriorId: string | null; vinculoAnterior: VinculoColaborador | null; funcaoAnteriorId: string | null };
+export const SELECT_DOS_ANTERIORES = { centroCustoAnteriorId: true, vinculoAnterior: true, funcaoAnteriorId: true } as const;
+/** A troca de linha de uma movimentação gravada: só a Atualização tem os anteriores (pelos dados, mesmo se o cadastro mudar depois). */
+export function trocaDeLinha(m: ComAnteriores): TrocaDeLinha | undefined {
+  if (!m.centroCustoAnteriorId || !m.vinculoAnterior) return undefined;
+  return { de: { centroCustoId: m.centroCustoAnteriorId, vinculo: m.vinculoAnterior, ...(m.funcaoAnteriorId ? { funcaoId: m.funcaoAnteriorId } : {}) }, entra: true };
+}
 /** A chave da contagem: o centro e o vínculo ("centroId|CLT"). */
 const porCentroEVinculo = (i: ItemDoQuadro) => `${i.centroCustoId}|${i.vinculo}`;
 export type QuadroDoMes = {
@@ -105,7 +126,8 @@ export type QuadroDoMes = {
 };
 
 /**
- * O quadro de cada competência, em ordem: o inicial (o Lançamento Inicial no mês dele, senão o final da anterior) e o final,
+ * O quadro de cada competência, em ordem: o inicial (o Lançamento Inicial no mês dele ou, se ele vier antes, na primeira; senão, o
+ * final da anterior) e o final,
  * com as movimentações aprovadas. Uma função pura, para os testes: `carga` é o Lançamento Inicial (o mês e os
  * colaboradores), `movimentos`, as movimentações de cada competência. `chave` agrupa a contagem (o centro e o vínculo;
  * com a função, o QL Realizado das linhas dos cenários).
@@ -119,6 +141,9 @@ export function calcularQuadros(
   const ordenadas = [...competencias].sort((a, b) => ordem(a) - ordem(b));
   const quadros: QuadroDoMes[] = [];
   let anterior: Contagem = new Map();
+  // O Lançamento Inicial de um mês antes da primeira competência (10/12/2026: o de 10/2026, com o Quadro de Lotação aberto só em
+  // 11/2026) é o início dela: sem a competência do mês dele, nenhuma movimentação o mudou. Antes, a primeira começava vazia.
+  if (carga && ordenadas.length && ordem(carga) < ordem(ordenadas[0])) for (const i of carga.itens) somar(anterior, chave(i), 1);
   for (const c of ordenadas) {
     let inicial: Contagem;
     if (carga && ordem(carga) === ordem(c)) {
@@ -135,7 +160,11 @@ export function calcularQuadros(
     for (const m of movimentos(c)) {
       if (m.status !== "APROVADA") continue;
       porTipo[m.tipo] = (porTipo[m.tipo] ?? 0) + 1;
-      if (m.contagem === "POSITIVA") {
+      if (m.atualizacao) {
+        // A Atualização (10/12/2026) só troca a linha do colaborador: não é entrada nem saída (Turnover, Contratações).
+        if (m.atualizacao.de) somar(final, chave(m.atualizacao.de), -1);
+        if (m.atualizacao.entra) somar(final, chave(m), 1);
+      } else if (m.contagem === "POSITIVA") {
         positivas++;
         somar(final, chave(m), 1);
       } else if (m.contagem === "NEGATIVA") {
@@ -167,7 +196,7 @@ async function quadrosDoBanco(db: Db) {
     db.colaboradorCompetencia.findMany({ select: { id: true, ano: true, mes: true } }),
     db.colaboradorCargaInicial.findMany({ select: { ano: true, mes: true, centroCustoId: true, vinculo: true } }),
     db.colaboradorMovimentacao.findMany({
-      select: { competenciaId: true, centroCustoId: true, vinculo: true, status: true, tipoMovimentacao: { select: { contagem: true, nome: true } } },
+      select: { competenciaId: true, centroCustoId: true, vinculo: true, status: true, ...SELECT_DOS_ANTERIORES, tipoMovimentacao: { select: { contagem: true, nome: true } } },
     }),
   ]);
   const carga = cargaItens.length ? { ano: cargaItens[0].ano, mes: cargaItens[0].mes, itens: cargaItens } : null;
@@ -175,7 +204,7 @@ async function quadrosDoBanco(db: Db) {
   const porCompetencia = new Map<string, MovimentoDoQuadro[]>();
   for (const m of movs) {
     const lista = porCompetencia.get(m.competenciaId) ?? [];
-    lista.push({ centroCustoId: m.centroCustoId, vinculo: m.vinculo, status: m.status, contagem: m.tipoMovimentacao.contagem, tipo: m.tipoMovimentacao.nome });
+    lista.push({ centroCustoId: m.centroCustoId, vinculo: m.vinculo, status: m.status, contagem: m.tipoMovimentacao.contagem, tipo: m.tipoMovimentacao.nome, atualizacao: trocaDeLinha(m) });
     porCompetencia.set(m.competenciaId, lista);
   }
   return calcularQuadros(competencias, carga, (c) => porCompetencia.get(idDe.get(ordem(c)) ?? "") ?? []);
@@ -192,7 +221,7 @@ export async function quadrosRealizadosPorLinha(db: Db) {
     db.colaboradorCompetencia.findMany({ select: { id: true, ano: true, mes: true } }),
     db.colaboradorCargaInicial.findMany({ select: { ano: true, mes: true, centroCustoId: true, vinculo: true, funcaoId: true, unidadeNegocioId: true } }),
     db.colaboradorMovimentacao.findMany({
-      select: { competenciaId: true, centroCustoId: true, vinculo: true, funcaoId: true, status: true, tipoMovimentacao: { select: { contagem: true, nome: true } } },
+      select: { competenciaId: true, centroCustoId: true, vinculo: true, funcaoId: true, status: true, ...SELECT_DOS_ANTERIORES, tipoMovimentacao: { select: { contagem: true, nome: true } } },
     }),
   ]);
   const unidades = new Map<string, Map<string, number>>();
@@ -206,7 +235,18 @@ export async function quadrosRealizadosPorLinha(db: Db) {
   if (!competencias.length) return { quadros: [] as QuadroDoMes[], unidadeDaChave };
   const carga = cargaItens.length ? { ano: cargaItens[0].ano, mes: cargaItens[0].mes, itens: cargaItens } : null;
   const porCompetencia = new Map<string, MovimentoDoQuadro[]>();
-  for (const m of movs) porCompetencia.set(m.competenciaId, [...(porCompetencia.get(m.competenciaId) ?? []), { ...m, contagem: m.tipoMovimentacao.contagem, tipo: m.tipoMovimentacao.nome }]);
+  for (const m of movs) {
+    const movimento: MovimentoDoQuadro = {
+      centroCustoId: m.centroCustoId,
+      vinculo: m.vinculo,
+      funcaoId: m.funcaoId,
+      status: m.status,
+      contagem: m.tipoMovimentacao.contagem,
+      tipo: m.tipoMovimentacao.nome,
+      atualizacao: trocaDeLinha(m),
+    };
+    porCompetencia.set(m.competenciaId, [...(porCompetencia.get(m.competenciaId) ?? []), movimento]);
+  }
   const idDe = new Map(competencias.map((c) => [ordem(c), c.id]));
   return { quadros: calcularQuadros(competencias, carga, (c) => porCompetencia.get(idDe.get(ordem(c)) ?? "") ?? [], chaveDaLinhaDoQuadro), unidadeDaChave };
 }
@@ -305,18 +345,23 @@ export async function valoresDeUmQuadro(db: Db, q: QuadroDoMes) {
 
 // --------------------------------------------------------------------------------------------------- as movimentações
 const INCLUIR = {
-  tipoMovimentacao: { select: { nome: true, contagem: true, aprovacao: true } },
+  tipoMovimentacao: { select: { nome: true, contagem: true, aprovacao: true, natureza: true } },
   classificacao: { select: { nome: true } },
   centroCusto: { select: { codigoRM: true, nomeRM: true, departamento: true } },
   funcao: { select: { nome: true } },
+  // Os anteriores da Atualização (10/12/2026).
+  centroCustoAnterior: { select: { codigoRM: true, nomeRM: true } },
+  funcaoAnterior: { select: { nome: true } },
   geradaPor: { select: { id: true } },
   vagasGeradas: { select: { id: true } },
 } as const;
 type MovimentacaoLida = Awaited<ReturnType<Db["colaboradorMovimentacao"]["findMany"]>>[number] & {
-  tipoMovimentacao: { nome: string; contagem: string; aprovacao: string };
+  tipoMovimentacao: { nome: string; contagem: string; aprovacao: string; natureza: string | null };
   classificacao: { nome: string } | null;
   centroCusto: { codigoRM: string | null; nomeRM: string; departamento: string | null };
   funcao: { nome: string };
+  centroCustoAnterior: { codigoRM: string | null; nomeRM: string } | null;
+  funcaoAnterior: { nome: string } | null;
   geradaPor: { id: string } | null;
   vagasGeradas: Array<{ id: string }>;
 };
@@ -328,12 +373,17 @@ function apresentar(m: MovimentacaoLida) {
     tipo: m.tipoMovimentacao.nome,
     contagem: m.tipoMovimentacao.contagem,
     aprovacao: m.tipoMovimentacao.aprovacao,
+    natureza: m.tipoMovimentacao.natureza,
     classificacao: m.classificacao?.nome ?? null,
     centroCustoId: m.centroCustoId,
     centroCusto: centroRotulo(m.centroCusto),
     departamento: m.centroCusto.departamento,
     vinculo: m.vinculo,
     funcao: m.funcao.nome,
+    // Na Atualização (10/12/2026): o centro de custo, o tipo e o cargo de antes; nulos nas outras.
+    centroCustoAnterior: m.centroCustoAnterior ? centroRotulo(m.centroCustoAnterior) : null,
+    vinculoAnterior: m.vinculoAnterior,
+    funcaoAnterior: m.funcaoAnterior?.nome ?? null,
     motivo: m.motivo,
     origem: m.origem,
     matricula: m.matricula,
@@ -457,6 +507,16 @@ export const quadroService = {
     return { tipos, classificacoes, centros: centros.map((c) => ({ id: c.id, nome: centroRotulo(c) })), funcoes };
   },
 
+  /**
+   * O Quadro de Lotação vigente por colaborador no fim da competência (10/12/2026, pedido do Adão): a lupa da Matrícula e o que a
+   * matrícula puxa no modal Nova Movimentação, com as colunas do Lançamento Inicial (colaboradoresVigentes.ts).
+   */
+  async vigentes(anoMes: string) {
+    const db = getPrismaClient();
+    const c = await competencia(db, anoMes);
+    return { competencia: { ano: c.ano, mes: c.mes, status: c.status }, itens: await vigentesAte(db, c.ano, c.mes) };
+  },
+
   /** Todas as movimentações do mês, sem o recorte (13/11/2026). */
   async movimentacoes(anoMes: string) {
     const db = getPrismaClient();
@@ -484,14 +544,37 @@ export const quadroService = {
     ]);
     if (!tipo?.ativo) throw new QuadroError(400, "Escolha um tipo de movimentação ativo.");
     if (v.classificacaoId && (!classificacao?.ativo || classificacao.tipoMovimentacaoId !== tipo.id)) throw new QuadroError(400, `A classificação não é de ${tipo.nome}.`);
-    if (!centro?.ativo) throw new QuadroError(400, "Escolha um centro de custo ativo.");
-    if (!funcao?.ativo) throw new QuadroError(400, "Escolha um cargo ativo.");
-    if (!TIPOS_DO_COLABORADOR.includes(v.vinculo)) throw new QuadroError(400, "O tipo é CLT, PJ, Aprendiz ou Estagiário.");
     // A Origem e a Data de Admissão: só no Tipo de Movimentação Demissão (09/12/2026), obrigatórias nele.
     const desligamento = tipo.natureza === "DEMISSAO";
+    const atualizacao = tipo.natureza === "ATUALIZACAO";
     if (desligamento && !v.origem) throw new QuadroError(400, "Escolha a origem do desligamento.");
     const matricula = matriculaDoTexto(v.matricula);
     if (matricula === undefined) throw new QuadroError(400, "A matrícula é um número inteiro, sem pontos nem letras.");
+
+    // Pela matrícula (10/12/2026, pedido do Adão): o colaborador do Quadro de Lotação vigente no fim da competência. A Demissão e a
+    // Atualização são de quem está nele; a Admissão, de quem não está. A matrícula com uma movimentação pendente espera a decisão dela.
+    const doQuadro = matricula !== null ? (await vigentesAte(db, c.ano, c.mes)).find((x) => x.matricula === matricula) : undefined;
+    if ((desligamento || atualizacao) && matricula === null) throw new QuadroError(400, `Informe a matrícula: a ${desligamento ? "Demissão" : "Atualização"} é de um colaborador do Quadro de Lotação.`);
+    if ((desligamento || atualizacao) && !doQuadro) throw new QuadroError(400, `A matrícula ${matricula} não está no Quadro de Lotação vigente de ${mesAno(c.ano, c.mes)}.`);
+    if (tipo.natureza === "ADMISSAO" && doQuadro) throw new QuadroError(409, `A matrícula ${matricula} já está no Quadro de Lotação vigente de ${mesAno(c.ano, c.mes)}: a Admissão é de um colaborador novo.`);
+    if (matricula !== null) {
+      const pendente = await db.colaboradorMovimentacao.findFirst({ where: { matricula, status: "PENDENTE" }, select: { data: true, tipoMovimentacao: { select: { nome: true } } } });
+      if (pendente) {
+        throw new QuadroError(409, `A matrícula ${matricula} tem a movimentação ${pendente.tipoMovimentacao.nome} de ${dataBR(pendente.data)} pendente de aprovação: decida-a na aba Aprovações antes.`);
+      }
+    }
+    // Fora da Atualização, o colaborador do quadro traz o centro, o tipo e o cargo (o modal os mostra bloqueados); na Atualização, eles
+    // são os novos, e os do quadro ficam como os anteriores.
+    const travado = !atualizacao && !!doQuadro;
+    const [centroId, vinculo, funcaoId] = travado ? [doQuadro.centroCustoId, doQuadro.vinculo, doQuadro.funcaoId] : [v.centroCustoId, v.vinculo, v.funcaoId];
+    if (!travado) {
+      if (!centro?.ativo) throw new QuadroError(400, "Escolha um centro de custo ativo.");
+      if (!funcao?.ativo) throw new QuadroError(400, "Escolha um cargo ativo.");
+      if (!TIPOS_DO_COLABORADOR.includes(v.vinculo)) throw new QuadroError(400, "O tipo é CLT, PJ, Aprendiz ou Estagiário.");
+    }
+    if (atualizacao && doQuadro && doQuadro.centroCustoId === centroId && doQuadro.vinculo === vinculo && doQuadro.funcaoId === funcaoId) {
+      throw new QuadroError(400, "A Atualização muda o centro de custo, o tipo ou o cargo: escolha ao menos um diferente dos da matrícula.");
+    }
     // A Data de Admissão do desligamento: obrigatória, até a data da movimentação.
     const dataAdmissao = desligamento && v.dataAdmissao ? new Date(`${v.dataAdmissao}T00:00:00Z`) : null;
     if (desligamento && (!dataAdmissao || Number.isNaN(dataAdmissao.getTime()))) throw new QuadroError(400, "Informe a data de admissão do colaborador desligado.");
@@ -501,9 +584,11 @@ export const quadroService = {
       data: {
         competenciaId: c.id,
         data,
-        centroCustoId: centro.id,
-        vinculo: v.vinculo,
-        funcaoId: funcao.id,
+        centroCustoId: centroId,
+        vinculo,
+        funcaoId,
+        // Na Atualização (10/12/2026), de onde o colaborador sai: o quadro tira um da linha anterior e soma um na nova.
+        ...(atualizacao && doQuadro ? { centroCustoAnteriorId: doQuadro.centroCustoId, vinculoAnterior: doQuadro.vinculo, funcaoAnteriorId: doQuadro.funcaoId } : {}),
         motivo: v.motivo?.trim() || null,
         registradaPor: quem.id,
         registradaPorNome: quem.nome,
@@ -526,8 +611,10 @@ export const quadroService = {
       depois: {
         tipo: tipo.nome,
         data: v.data,
-        centroCustoId: centro.id,
-        vinculo: v.vinculo,
+        centroCustoId: centroId,
+        vinculo,
+        funcaoId,
+        ...(atualizacao && doQuadro ? { anteriores: { centroCustoId: doQuadro.centroCustoId, vinculo: doQuadro.vinculo, funcaoId: doQuadro.funcaoId } } : {}),
         matricula,
         dataAdmissao: dataAdmissao ? v.dataAdmissao : null,
         tempoEmpresaMeses: criada.tempoEmpresaMeses,
@@ -605,7 +692,7 @@ export const quadroService = {
     const ql = porLinha.find((x) => ordem(x) === ordem(c));
     const movs = await db.colaboradorMovimentacao.findMany({
       where: { competenciaId: c.id, status: "APROVADA" },
-      select: { centroCustoId: true, funcaoId: true, tipoMovimentacao: { select: { contagem: true } } },
+      select: { centroCustoId: true, funcaoId: true, ...SELECT_DOS_ANTERIORES, tipoMovimentacao: { select: { contagem: true } } },
     });
     const cenario = marcacao ? await comparacaoDoQuadroService.cenarioDaMarcacao(marcacao) : null;
     const doCenario = cenario ? await colaboradoresPorCentro(cenario, true) : null;
@@ -629,7 +716,15 @@ export const quadroService = {
     }
     for (const m of movs) {
       const x = da(`${m.centroCustoId}|${m.funcaoId}`);
-      if (m.tipoMovimentacao.contagem === "POSITIVA") x.entradas++;
+      // A Atualização (10/12/2026): sai da linha anterior (o centro e o cargo de antes) e entra na nova; a do mesmo centro e cargo
+      // (só o tipo mudou) não muda a linha.
+      if (trocaDeLinha(m)) {
+        const de = `${m.centroCustoAnteriorId}|${m.funcaoAnteriorId ?? ""}`;
+        if (de !== `${m.centroCustoId}|${m.funcaoId}`) {
+          da(de).saidas++;
+          x.entradas++;
+        }
+      } else if (m.tipoMovimentacao.contagem === "POSITIVA") x.entradas++;
       else if (m.tipoMovimentacao.contagem === "NEGATIVA") x.saidas++;
     }
     for (const [k, vs] of doCenario ?? new Map<string, number[]>()) if (vs[c.mes - 1]) da(k);

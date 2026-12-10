@@ -52,8 +52,8 @@ const usosNoQuadro = (carga: number, movimentacoes: number, cenarios = 0) =>
 
 export const ROTULO_CONTAGEM: Record<string, string> = { POSITIVA: "Positiva", NEGATIVA: "Negativa", NULA: "Nula" };
 export const ROTULO_APROVACAO: Record<string, string> = { AUTOMATICA: "Automática", MANUAL: "Manual" };
-/** O Tipo de Movimentação do cadastro (09/12/2026): Admissão ou Demissão. */
-export const ROTULO_NATUREZA: Record<string, string> = { ADMISSAO: "Admissão", DEMISSAO: "Demissão" };
+/** O Tipo de Movimentação do cadastro (09/12/2026): Admissão ou Demissão; desde 10/12/2026, também a Atualização. */
+export const ROTULO_NATUREZA: Record<string, string> = { ADMISSAO: "Admissão", DEMISSAO: "Demissão", ATUALIZACAO: "Atualização" };
 const opcoesDe = (rotulos: Record<string, string>): Opcao[] => Object.entries(rotulos).map(([valor, rotulo]) => ({ valor, rotulo }));
 
 const opcoesFuncoes = async (db: Db) =>
@@ -199,16 +199,17 @@ const movimentacoes: DefinicaoCadastro = {
   explicacao:
     "A Contagem diz como a movimentação mexe no Quadro de Lotação: Positiva soma um colaborador, Negativa subtrai um, Nula não muda o quadro (as vagas). " +
     "Na aprovação Automática, a movimentação vale ao ser registrada; na Manual, fica Pendente até o gestor do centro de custo aprová-la ou recusá-la. " +
-    "O Tipo de Movimentação Demissão libera a Origem e a Data de Admissão no registro da movimentação, no Quadro de Lotação.",
+    "O Tipo de Movimentação Demissão libera a Origem e a Data de Admissão no registro da movimentação, no Quadro de Lotação. " +
+    "A Atualização muda o centro de custo, o tipo ou o cargo de um colaborador do quadro (pela matrícula), com a contagem sempre Nula: tira um da linha anterior e soma um na nova.",
   campos: [
     { nome: "nome", rotulo: "Movimentação", tipo: "texto", obrigatorio: true, ajuda: "Ex.: Admissão, Reposição, Desligamento, Abertura de Vaga." },
-    // Ao lado da Movimentação (09/12/2026, pedido do Adão): Admissão ou Demissão; vazio nas demais (as vagas).
+    // Ao lado da Movimentação (09/12/2026, pedido do Adão): Admissão, Demissão ou (10/12/2026) Atualização; vazio nas demais (as vagas).
     {
       nome: "natureza",
       rotulo: "Tipo de Movimentação",
       tipo: "opcao",
       opcoes: async () => opcoesDe(ROTULO_NATUREZA),
-      ajuda: "Na Demissão, o registro pede a Origem e a Data de Admissão.",
+      ajuda: "Na Demissão, o registro pede a Origem e a Data de Admissão. Na Atualização, o centro de custo, o tipo e o cargo da matrícula se editam.",
     },
     { nome: "descricao", rotulo: "Descrição", tipo: "texto", larguraInteira: true },
     { nome: "contagem", rotulo: "Tipo de Contagem", rotuloColuna: "Contagem", tipo: "opcao", obrigatorio: true, opcoes: async () => opcoesDe(ROTULO_CONTAGEM) },
@@ -228,12 +229,14 @@ const movimentacoes: DefinicaoCadastro = {
     // O nome entra nas fórmulas dos indicadores ([MQL|nome] no editor; gravado pelo ID desde 30/11/2026).
     if (/[|[\]]/.test(nome)) throw new RegraCadastroError(400, "O nome não pode ter | [ ou ]: eles são da escrita das fórmulas.");
     await nomeLivre(() => db.colaboradorTipoMovimentacao.findFirst({ where: { nome: { equals: nome, mode: "insensitive" } }, select: { id: true, nome: true } }), id, (n) => `Já existe a movimentação ${n}.`);
-    const contagem = exigir(v.contagem, "O tipo de contagem");
+    let contagem = exigir(v.contagem, "O tipo de contagem");
     const aprovacao = exigir(v.aprovacao, "O modelo de aprovação");
     if (!(contagem in ROTULO_CONTAGEM)) throw new RegraCadastroError(400, "Tipo de contagem inválido.");
     if (!(aprovacao in ROTULO_APROVACAO)) throw new RegraCadastroError(400, "Modelo de aprovação inválido.");
     const natureza = texto(v.natureza);
-    if (natureza && !(natureza in ROTULO_NATUREZA)) throw new RegraCadastroError(400, "Tipo de movimentação inválido: Admissão ou Demissão.");
+    if (natureza && !(natureza in ROTULO_NATUREZA)) throw new RegraCadastroError(400, "Tipo de movimentação inválido: Admissão, Demissão ou Atualização.");
+    // A Atualização (10/12/2026) só troca a linha do colaborador no quadro: a contagem é sempre Nula.
+    if (natureza === "ATUALIZACAO") contagem = "NULA";
     return { nome, descricao: texto(v.descricao), contagem, natureza, aprovacao, ativo: ativoDe(v) };
   },
   async gravar(db, d, id) {

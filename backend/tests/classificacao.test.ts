@@ -56,6 +56,23 @@ describe("verificarLancamento (coluna LANÇ. OK?, por nome)", () => {
     assert.equal(v({ departamento: "CUSTOS DE PRODUÇÃO (CP)", atribuicao: "DIRETA" }, { departamento: "CUSTOS DE PRODUÇÃO (CP)", atribuicao: "Mão de Obra Direta" }), "OK");
     assert.equal(v({ departamento: "CUSTOS DE PRODUÇÃO (CP)", atribuicao: "INDIRETA" }, { departamento: "CUSTOS DE PRODUÇÃO (CP)", atribuicao: "Gastos Gerais Variáveis" }), "OK");
   });
+
+  it("o Tipo de Verificação da conta (09/12/2026): Só Departamento sem a atribuição, Só Atribuição sem o departamento", () => {
+    const cp = "CUSTOS DE PRODUÇÃO (CP)";
+    const direto = { departamento: cp, atribuicao: "DIRETA" as const };
+    const ggi = { departamento: cp, atribuicao: "Gastos Gerais Indiretos" };
+    // A Manutenção do CP nos GGI num centro direto: Total acusa a <ATR.!>; Só Departamento, não.
+    assert.equal(v(direto, { ...ggi, tipoVerificacao: "TOTAL" }), "ERRO_ATRIBUICAO");
+    assert.equal(v(direto, { ...ggi, tipoVerificacao: "SO_DEPARTAMENTO" }), "OK");
+    // Só Departamento continua acusando o departamento, e o <ERRO!> do departamento, mas não o da atribuição.
+    assert.equal(v({ departamento: "DESPESAS COMERCIAIS (DC)", atribuicao: "DIRETA" }, { ...ggi, tipoVerificacao: "SO_DEPARTAMENTO" }), "ERRO_DEPARTAMENTO");
+    assert.equal(v(direto, { departamento: null, atribuicao: null, tipoVerificacao: "SO_DEPARTAMENTO" }), "ERRO_PARAMETRIZACAO");
+    assert.equal(v({ departamento: null, atribuicao: "DIRETA" }, { departamento: cp, atribuicao: null, tipoVerificacao: "SO_DEPARTAMENTO" }), "OK");
+    // Só Atribuição: sem a <DEP.!> e sem o <ERRO!> do departamento; a atribuição, sim.
+    assert.equal(v({ departamento: "DESPESAS COMERCIAIS (DC)", atribuicao: "INDIRETA" }, { ...ggi, tipoVerificacao: "SO_ATRIBUICAO" }), "OK");
+    assert.equal(v({ departamento: "DESPESAS COMERCIAIS (DC)", atribuicao: "DIRETA" }, { ...ggi, tipoVerificacao: "SO_ATRIBUICAO" }), "ERRO_ATRIBUICAO");
+    assert.equal(v({ departamento: cp, atribuicao: null }, { departamento: null, atribuicao: "Gastos Gerais Indiretos", tipoVerificacao: "SO_ATRIBUICAO" }), "OK");
+  });
 });
 
 describe("classificarLancamento", () => {

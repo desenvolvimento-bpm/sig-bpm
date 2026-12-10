@@ -35,7 +35,7 @@ export const INDICADORES_DO_QUADRO: Array<{
     formatar: (v) => (v === null ? "—" : v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })),
     formatarCurto: (v) => (v === null ? "—" : v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })),
     fatorDaEscala: 1,
-    explicacao: "O quadro do fim do mês: o do início (o Lançamento Inicial, no mês dele, ou o fim do mês anterior) + as movimentações Positivas − as Negativas, aprovadas. No ano, o do último mês.",
+    explicacao: "O quadro do fim do mês: o do início (o Lançamento Inicial, no mês dele ou na primeira competência depois dele, ou o fim do mês anterior) + as movimentações Positivas − as Negativas, aprovadas. No ano, o do último mês.",
   },
   {
     chave: "turnover",

@@ -42,6 +42,11 @@ function formatar(v: number | null, l: Pick<LinhaDaPremissa, "casas" | "und">) {
  * sentido; o Total mostra a média, como os percentuais no Exportar dos centros.
  */
 export const ehTaxa = (und: string) => und.includes("/") || und.startsWith("%");
+/**
+ * A linha é uma taxa ou um percentual? O Volume no Mês das linhas por percentual (10/12/2026, pedido do Adão: Outros e Estacas, em
+ * %) é um volume, como o m³: o Total é a soma dos meses, e ele fica à vista com a linha de produto ou de obra recolhida.
+ */
+const ehTaxaDaLinha = (l: Pick<LinhaDaPremissa, "chave" | "und">) => !l.chave.startsWith("VOLUME:") && ehTaxa(l.und);
 
 /**
  * O Total e a Média dos doze meses de uma linha (19/11/2026, pedido do Adão): nos valores e nas quantidades, o Total é a soma
@@ -49,11 +54,16 @@ export const ehTaxa = (und: string) => und.includes("/") || und.startsWith("%");
  * lotação no Exportar dos centros); nas taxas e nos percentuais, os dois são a média dos meses com valor. O mês em branco (a
  * premissa sem valor gravado) não conta; sem nenhum mês com valor, sem Total nem Média.
  */
-export function totalEMedia(valores: Array<number | null>, und: string, emBranco: (i: number) => boolean = () => false): { total: number | null; media: number | null } {
+export function totalEMedia(
+  valores: Array<number | null>,
+  und: string,
+  emBranco: (i: number) => boolean = () => false,
+  taxa = ehTaxa(und),
+): { total: number | null; media: number | null } {
   const comValor = valores.flatMap((v, i) => (v === null || v === undefined || emBranco(i) ? [] : [v]));
   if (!comValor.length) return { total: null, media: null };
   const soma = comValor.reduce((s, v) => s + v, 0);
-  if (ehTaxa(und)) {
+  if (taxa) {
     const media = soma / comValor.length;
     return { total: media, media };
   }
@@ -65,7 +75,7 @@ export function totalEMedia(valores: Array<number | null>, und: string, emBranco
 }
 
 /** O Total mostra a média (as taxas, os percentuais e os colaboradores)? */
-const totalEhMedia = (und: string) => ehTaxa(und) || und === "colab.";
+const totalEhMedia = (l: Pick<LinhaDaPremissa, "chave" | "und">) => ehTaxaDaLinha(l) || l.und === "colab.";
 
 /** A linha em negrito: a marcada (19/10/2026) ou, sem a marca, os cálculos em R$ (os totais). */
 const negrito = (l: LinhaDaPremissa) => l.negrito ?? (l.tipo === "CALCULO" && l.und === "R$");
@@ -76,12 +86,12 @@ const negrito = (l: LinhaDaPremissa) => l.negrito ?? (l.tipo === "CALCULO" && l.
  */
 function CelulasDoTotal({ l, fundo = "bg-gray-50" }: { l: LinhaDaPremissa; fundo?: string }) {
   const { total, media } =
-    l.totalDoAno !== undefined ? { total: l.totalDoAno, media: l.totalDoAno } : totalEMedia(l.valores, l.und, (i) => l.tipo === "PREMISSA" && !l.gravados[i] && !l.valores[i]);
+    l.totalDoAno !== undefined ? { total: l.totalDoAno, media: l.totalDoAno } : totalEMedia(l.valores, l.und, (i) => l.tipo === "PREMISSA" && !l.gravados[i] && !l.valores[i], ehTaxaDaLinha(l));
   const classe = `px-3 py-1.5 text-right text-sm whitespace-nowrap ${fundo} ${negrito(l) ? "font-bold text-gray-900" : "text-gray-700"}`;
   const casasDaMedia = { ...l, casas: l.und === "R$" ? l.casas : Math.max(l.casas, 1) };
   return (
     <>
-      <td className={`${classe} border-l border-gray-300`}>{formatar(total, totalEhMedia(l.und) ? casasDaMedia : l)}</td>
+      <td className={`${classe} border-l border-gray-300`}>{formatar(total, totalEhMedia(l) ? casasDaMedia : l)}</td>
       <td className={classe}>{formatar(media, casasDaMedia)}</td>
     </>
   );
@@ -134,8 +144,9 @@ function niveisDasUnidades(linhas: LinhaDaPremissa[]): NiveisDaTabela {
     opcoes: NIVEIS_DAS_UNIDADES,
     nivelDaSecao: (secao) => (comLinhas.has(secao) ? "ATRIBUICAO" : "TOTAL"),
     abertaDesde: () => 1,
-    // Os unitários: as taxas e os percentuais (R$/m³, m³/dia, kg/m³, %/ROB…), não os volumes do mês (m³, kg, pistas, acomp.).
-    unitaria: (l) => ehTaxa(l.und),
+    // Os unitários: as taxas e os percentuais (R$/m³, m³/dia, kg/m³, %/ROB…), não os volumes do mês (m³, kg, pistas, acomp. e,
+    // nas linhas por percentual, o Volume no Mês em %).
+    unitaria: (l) => ehTaxaDaLinha(l),
   };
 }
 

@@ -4,7 +4,8 @@ import { acumular, type DadosDoMes, type Parte } from "../relatorios/indicadores
 import { IND } from "../relatorios/indicadoresDoSistema.js";
 import { NOMES_DOS_INDICADORES } from "./comparacaoDoQuadro.js";
 import { indicadoresDaOperacao } from "./indicadoresDaOperacao.js";
-import { calcularQuadros, indicadoresDoMes, valoresDeUmQuadro, type MovimentoDoQuadro, type QuadroDoMes } from "./quadroService.js";
+import { unidadesDoQuadro } from "./unidadeDoColaborador.js";
+import { calcularQuadros, indicadoresDoMes, SELECT_DOS_ANTERIORES, trocaDeLinha, valoresDeUmQuadro, type MovimentoDoQuadro, type QuadroDoMes } from "./quadroService.js";
 
 /**
  * O Painel de Bordo da Gestão de Colaboradores com os filtros (09/12/2026, pedido do Adão: o botão Filtrar Resultados), nas abas
@@ -33,8 +34,17 @@ export const temFiltro = (f: FiltrosDoPainel) => !!(f.unidades.length || f.centr
 
 /** Um colaborador do Lançamento Inicial, com a unidade dele. */
 export type ItemDaCarga = { centroCustoId: string; vinculo: VinculoColaborador; unidadeId: string | null };
-/** Uma movimentação com o que os filtros leem: a unidade do centro, a classificação, se é do Tipo Demissão e o tempo de empresa. */
-export type MovimentoDoPainel = MovimentoDoQuadro & { unidadeId: string | null; classificacaoId: string | null; demissao: boolean; tempoEmpresaMeses: number | null };
+/**
+ * Uma movimentação com o que os filtros leem: a unidade do centro, a classificação, se é do Tipo Demissão e o tempo de empresa; na
+ * Atualização (10/12/2026), também a unidade do centro anterior.
+ */
+export type MovimentoDoPainel = MovimentoDoQuadro & {
+  unidadeId: string | null;
+  classificacaoId: string | null;
+  demissao: boolean;
+  tempoEmpresaMeses: number | null;
+  unidadeAnteriorId?: string | null;
+};
 
 /**
  * Os quadros de cada competência com os filtros (uma função pura, para os testes): o inicial e o final com o recorte de Unidade e
@@ -48,7 +58,15 @@ export function quadrosDoPainel(
 ): QuadroDoMes[] {
   const noRecorte = (centro: string, unidade: string | null) =>
     (!f.centros.length || f.centros.includes(centro)) && (!f.unidades.length || (!!unidade && f.unidades.includes(unidade)));
-  const doRecorte = (c: { ano: number; mes: number }) => movimentos(c).filter((m) => noRecorte(m.centroCustoId, m.unidadeId));
+  // A Atualização (10/12/2026) fica com a metade que cai no recorte: a saída da linha anterior, a entrada na nova ou as duas.
+  const doRecorte = (c: { ano: number; mes: number }) =>
+    movimentos(c).flatMap((m) => {
+      const entra = noRecorte(m.centroCustoId, m.unidadeId);
+      if (!m.atualizacao?.de) return entra ? [m] : [];
+      const sai = noRecorte(m.atualizacao.de.centroCustoId, m.unidadeAnteriorId ?? null);
+      if (!entra && !sai) return [];
+      return [{ ...m, atualizacao: { de: sai ? m.atualizacao.de : null, entra } }];
+    });
   const cargaDoRecorte = carga ? { ...carga, itens: carga.itens.filter((i) => noRecorte(i.centroCustoId, i.unidadeId)) } : null;
   const comTempo = f.tempoMinimo !== null || f.tempoMaximo !== null;
   const noTempo = (t: number | null) => t !== null && (f.tempoMinimo === null || t >= f.tempoMinimo) && (f.tempoMaximo === null || t <= f.tempoMaximo);
@@ -62,6 +80,8 @@ export function quadrosDoPainel(
     const porTipo: Record<string, number> = {};
     for (const m of doRecorte(q).filter(conta)) {
       porTipo[m.tipo] = (porTipo[m.tipo] ?? 0) + 1;
+      // A Atualização não é entrada nem saída (10/12/2026), como em calcularQuadros.
+      if (m.atualizacao) continue;
       if (m.contagem === "POSITIVA") positivas++;
       else if (m.contagem === "NEGATIVA") negativas++;
     }
@@ -69,28 +89,8 @@ export function quadrosDoPainel(
   });
 }
 
-/**
- * A unidade de uma movimentação ou de um centro (09/12/2026): a mais comum dos colaboradores do Lançamento Inicial no centro e no cargo
- * ou, sem eles, só no centro (a regra da aba Realizado); sem nenhum, a do cadastro do centro (que a produção quase não preenche).
- */
-export function unidadesDoQuadro(
-  carga: Array<{ centroCustoId: string; funcaoId: string; unidadeNegocioId: string }>,
-  doCadastro: ReadonlyMap<string, string | null>,
-): (centro: string, funcao?: string) => string | null {
-  const contagem = new Map<string, Map<string, number>>();
-  for (const i of carga) {
-    for (const chave of [`${i.centroCustoId}|${i.funcaoId}`, i.centroCustoId]) {
-      const m = contagem.get(chave) ?? new Map<string, number>();
-      m.set(i.unidadeNegocioId, (m.get(i.unidadeNegocioId) ?? 0) + 1);
-      contagem.set(chave, m);
-    }
-  }
-  const maisComum = (chave: string) => {
-    const m = contagem.get(chave);
-    return m ? [...m].sort((a, b) => b[1] - a[1])[0][0] : null;
-  };
-  return (centro, funcao) => (funcao ? maisComum(`${centro}|${funcao}`) : null) ?? maisComum(centro) ?? doCadastro.get(centro) ?? null;
-}
+// A unidade de uma movimentação ou de um centro: unidadeDoColaborador.ts (10/12/2026; também o Quadro de Lotação vigente).
+export { unidadesDoQuadro };
 
 /** Os dados de um mês para as fórmulas da aba Operação: só os itens do Quadro de Lotação ([QL] e [MQL]); os demais, sem valor. */
 const dadosDoQuadro = (v: Awaited<ReturnType<typeof valoresDeUmQuadro>>): DadosDoMes => ({
@@ -122,6 +122,7 @@ export const painelDoQuadroService = {
           status: true,
           classificacaoId: true,
           tempoEmpresaMeses: true,
+          ...SELECT_DOS_ANTERIORES,
           tipoMovimentacao: { select: { contagem: true, nome: true, natureza: true } },
         },
       }),
@@ -148,6 +149,8 @@ export const painelDoQuadroService = {
         classificacaoId: m.classificacaoId,
         demissao: m.tipoMovimentacao.natureza === "DEMISSAO",
         tempoEmpresaMeses: m.tempoEmpresaMeses,
+        atualizacao: trocaDeLinha(m),
+        unidadeAnteriorId: m.centroCustoAnteriorId ? unidadeDe(m.centroCustoAnteriorId, m.funcaoAnteriorId ?? undefined) : null,
       });
       porCompetencia.set(m.competenciaId, lista);
     }
@@ -198,11 +201,12 @@ export const painelDoQuadroService = {
     const [unidades, carga, movs, classificacoes] = await Promise.all([
       db.unidadeNegocio.findMany({ orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { id: true, nome: true, codigo: true } }),
       db.colaboradorCargaInicial.findMany({ select: { centroCustoId: true, funcaoId: true, unidadeNegocioId: true } }),
-      db.colaboradorMovimentacao.findMany({ select: { centroCustoId: true }, distinct: ["centroCustoId"] }),
+      // Com os centros anteriores das Atualizações (10/12/2026).
+      db.colaboradorMovimentacao.findMany({ select: { centroCustoId: true, centroCustoAnteriorId: true } }),
       db.colaboradorClassificacao.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true, ativo: true, tipoMovimentacao: { select: { nome: true } } } }),
     ]);
     // Os centros que o Quadro de Lotação tem (o Lançamento Inicial e as movimentações): os outros não mudam nenhum número.
-    const ids = [...new Set([...carga, ...movs].map((c) => c.centroCustoId))];
+    const ids = [...new Set([...carga.map((c) => c.centroCustoId), ...movs.flatMap((m) => [m.centroCustoId, m.centroCustoAnteriorId ?? m.centroCustoId])])];
     const centros = await db.centroCusto.findMany({
       where: { id: { in: ids } },
       orderBy: [{ codigoRM: "asc" }, { nomeRM: "asc" }],

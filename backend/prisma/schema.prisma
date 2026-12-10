@@ -522,7 +522,9 @@ model CentroCusto {
   contestacoesNovas    Contestacao[] @relation("ContestacaoCentroNovo")
   movimentosContestadosAntes ContestacaoMovimento[] @relation("ContestacaoMovimentoCentroAntes")
   colaboradoresIniciais      ColaboradorCargaInicial[]
-  movimentacoesQuadro        ColaboradorMovimentacao[]
+  movimentacoesQuadro        ColaboradorMovimentacao[] @relation("CentroDaMovimentacao")
+  /// As Atualizações do Quadro de Lotação que tiraram um colaborador do centro (10/12/2026).
+  movimentacoesQuadroAnteriores ColaboradorMovimentacao[] @relation("CentroAnteriorDaMovimentacao")
   /// As cópias do centro nos cenários analíticos (20/11/2026, Cadastros por cenário).
   centrosDosCenarios         CenarioCentroCusto[] @relation("CentroDoCenario")
   /// A Jornada do Quadro de Lotação (13/11/2026): as horas extras e as faltas das linhas deste centro.
@@ -568,6 +570,9 @@ model ContaResultado {
   /// A Regra de Rateio da conta (02/12/2026): a dos movimentos sem centro do cadastro; o balde é o dela.
   rateioId     String? @map("rateio_id")
   rateio       Rateio? @relation(fields: [rateioId], references: [id], onDelete: Restrict)
+  /// O Tipo de Verificação (09/12/2026, pedido do Adão): o que a classificação dos fechamentos confere entre o centro de custo
+  /// e a conta — o departamento e a atribuição (Total), só o departamento ou só a atribuição.
+  tipoVerificacao TipoVerificacao @default(TOTAL) @map("tipo_verificacao")
 
   linhaDRE LinhaDRE? @relation(fields: [linhaDREId], references: [id])
 
@@ -585,6 +590,13 @@ model ContaResultado {
   @@index([conta])
   @@index([linhaDREId])
   @@map("contas_resultado")
+}
+
+/// O Tipo de Verificação das Contas de Resultado (09/12/2026): o que a classificação confere entre o centro e a conta.
+enum TipoVerificacao {
+  TOTAL
+  SO_DEPARTAMENTO
+  SO_ATRIBUICAO
 }
 
 /// A estrutura da DRE é dado, não código (RF003 do SPEC).
@@ -3799,7 +3811,9 @@ model ColaboradorFuncao {
   atualizadoEm                DateTime           @updatedAt @map("atualizado_em")
 
   cargaInicial  ColaboradorCargaInicial[]
-  movimentacoes ColaboradorMovimentacao[]
+  movimentacoes ColaboradorMovimentacao[] @relation("CargoDaMovimentacao")
+  /// As Atualizações do Quadro de Lotação que tiraram um colaborador do cargo (10/12/2026).
+  movimentacoesAnteriores ColaboradorMovimentacao[] @relation("CargoAnteriorDaMovimentacao")
   cenarios      CenarioLotacao[]
   jornadas      ColaboradorJornada[]
 
@@ -3819,6 +3833,9 @@ enum ContagemMovimentacao {
 enum NaturezaMovimentacao {
   ADMISSAO
   DEMISSAO
+  /// A Atualização (10/12/2026, pedido do Adão): muda o centro de custo, o tipo ou o cargo de um colaborador do quadro (pela
+  /// matrícula); a movimentação guarda os anteriores e os novos, e o quadro tira um da linha anterior e soma um na nova.
+  ATUALIZACAO
 }
 
 /// A aprovação da movimentação: automática ao registrar, ou manual, pelo gestor do centro de custo (Controle das Movimentações).
@@ -3980,6 +3997,11 @@ model ColaboradorMovimentacao {
   /// O tempo de empresa do desligado, em meses completos da Data de Admissão à data da movimentação (09/12/2026, pedido do Adão):
   /// calculado e gravado ao registrar; os filtros do Painel de Bordo o usam.
   tempoEmpresaMeses  Int?                     @map("tempo_empresa_meses")
+  /// Na Atualização (10/12/2026): o centro de custo, o tipo e o cargo do colaborador antes dela (os do Quadro de Lotação vigente
+  /// pela matrícula); os novos ficam em centroCustoId, vinculo e funcaoId. Nulos nas outras movimentações.
+  centroCustoAnteriorId String?             @map("centro_custo_anterior_id")
+  vinculoAnterior    VinculoColaborador?      @map("vinculo_anterior")
+  funcaoAnteriorId   String?                  @map("funcao_anterior_id")
   status             StatusMovimentacaoQuadro
   /// A Abertura de Vaga que um desligamento gerava (a caixa "Gerar Vaga em Aberto", fora do modal desde 08/12/2026): o desligamento.
   geradaPorId        String?                  @map("gerada_por_id")
@@ -3995,8 +4017,10 @@ model ColaboradorMovimentacao {
   competencia      ColaboradorCompetencia      @relation(fields: [competenciaId], references: [id])
   tipoMovimentacao ColaboradorTipoMovimentacao @relation(fields: [tipoMovimentacaoId], references: [id])
   classificacao    ColaboradorClassificacao?   @relation(fields: [classificacaoId], references: [id])
-  centroCusto      CentroCusto                 @relation(fields: [centroCustoId], references: [id])
-  funcao           ColaboradorFuncao           @relation(fields: [funcaoId], references: [id])
+  centroCusto      CentroCusto                 @relation("CentroDaMovimentacao", fields: [centroCustoId], references: [id])
+  funcao           ColaboradorFuncao           @relation("CargoDaMovimentacao", fields: [funcaoId], references: [id])
+  centroCustoAnterior CentroCusto?             @relation("CentroAnteriorDaMovimentacao", fields: [centroCustoAnteriorId], references: [id])
+  funcaoAnterior   ColaboradorFuncao?          @relation("CargoAnteriorDaMovimentacao", fields: [funcaoAnteriorId], references: [id])
   geradaPor        ColaboradorMovimentacao?    @relation("VagaDoDesligamento", fields: [geradaPorId], references: [id], onDelete: Cascade)
   vagasGeradas     ColaboradorMovimentacao[]   @relation("VagaDoDesligamento")
 

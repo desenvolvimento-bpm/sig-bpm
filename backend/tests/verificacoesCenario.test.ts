@@ -80,6 +80,24 @@ describe("as Verificações das Premissas (20/11/2026)", () => {
     assert.deepEqual(tipos(dados({ linhas, premissas: corrigidas })), []);
   });
 
+  it("nas linhas por percentual (10/12/2026): sem o Volume no Mês, os valores não geram resultado; a origem é o Volume no Mês", () => {
+    const linhas = [{ codigo: "ESTACAS", nome: "Estacas", unidade: 2 as const, medida: "%", medidaFisica: "m³ e pistas", porPercentual: true }];
+    const rb = `RB:ESTACAS:${C.RBPF}`;
+    const premissas = [
+      ...[1, 2, 3].map((mes) => ({ unidade: 2, venda: "GLOBAL", chave: "VOLUME:ESTACAS", mes, valor: 10 })),
+      ...[2, 3, 4].map((mes) => ({ unidade: 2, venda: "GLOBAL", chave: rb, mes, valor: 1000 })),
+    ];
+    const vs = verificar(dados({ est: [...EST, { ...linhaDRE(C.RBPF, "Receita Bruta do Pré-Fabricado"), unidades: [1, 2] }], linhas, premissas }));
+    const semVolume = vs.find((v) => v.tipo === "VALORES_SEM_VOLUME")!;
+    assert.deepEqual(semVolume.meses, [4]);
+    assert.equal(semVolume.alvo, "Global · Estacas (%)");
+    assert.match(semVolume.descricao, /Preencha o Volume no Mês ou tire/);
+    assert.deepEqual(semVolume.origem, { tipo: "PREMISSAS", unidade: 2, venda: "GLOBAL", chaves: ["VOLUME:ESTACAS", rb] });
+    const semReceita = vs.find((v) => v.tipo === "VOLUME_SEM_RECEITA")!;
+    assert.deepEqual(semReceita.meses, [1]);
+    assert.equal((semReceita.origem as { chaves: string[] }).chaves[0], "VOLUME:ESTACAS");
+  });
+
   it("no Quadro de Lotação: sem salário, salário sem colaboradores, PJ sem aumento e salário que cai", () => {
     const semSalario = linhaQL({ meses: doze((m) => ({ colaboradores: 1, salario: m < 3 ? 0 : 2000 })) });
     assert.deepEqual(verificar(dados({ quadro: [semSalario] })).find((v) => v.tipo === "COLABORADORES_SEM_SALARIO")?.meses, [1, 2]);

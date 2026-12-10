@@ -383,18 +383,20 @@ export function PremissasContent() {
             <li>
               Cada tabela traz, mês a mês: a Jornada (os dias úteis, já calculados pelo calendário — segunda a sexta, menos os feriados nacionais), a
               Demanda Diária de cada linha (na
-              unidade de medida dela; nas linhas de m³ e pistas, as pistas por dia e o volume por pista), na Matriz e na Filial a Expedição Diária (em m³ por dia,
-              separada da produção: a base do frete e do estoque), a Armadura (Interno) Unit. e a Metalúrgica (Interno) Unit. (em kg por
-              unidade da linha: kg/m³, kg/kg, kg/m²; só nas linhas que as levam), a Receita Bruta Média (na Matriz e na Filial, também a de Devoluções e
+              unidade de medida dela; nas linhas de m³ e pistas, as pistas por dia e o volume por pista; em Outros, em Serviços, e nas Estacas, na
+              Filial, as linhas por percentual, o Volume no Mês em %, digitado ou importado: o percentual das obras planejadas alocado no mês, sem
+              relação com a Jornada), na Matriz e na Filial a Expedição Diária (em m³ por dia, separada da produção: a base do frete e do estoque; as
+              Estacas não a têm), a Armadura (Interno) Unit. e a Metalúrgica (Interno) Unit. (em kg por
+              unidade da linha: kg/m³, kg/kg, kg/m²; só nas linhas que as levam, e não nas linhas por percentual), a Receita Bruta Média (na Matriz e na Filial, também a de Devoluções e
               Inventários, negativa) e os Impostos, os Custos (Mão de Obra Terceirizada, Matérias Primas, Gastos Gerais Variáveis e Estoque, por conta) e
-              as Despesas Variáveis de Venda, em R$ por unidade da linha; antes da conta das comissões, as Comissões (em %/ROB, sobre a receita
-              bruta).
+              as Despesas Variáveis de Venda, em R$ por unidade da linha (nas linhas por percentual, em R$ por ponto percentual, R$/%); antes da conta das
+              comissões, as Comissões (em %/ROB, sobre a receita bruta).
             </li>
             <li>
               Os títulos das seções (Jornada, Produção e Serviços, Receita Operacional, Custos de Produção — em Serviços, Custos de Serviços —,
               Despesas Variáveis de Venda e Resultado das Premissas) ficam no amarelo mais forte das linhas de resultado das DREs. Os cálculos ficam no amarelo claro das atribuições das
               DREs (calculados pelo SIG, não digitados nem importados; também nas outras abas) e não
-              se editam: o volume do mês (a demanda × os dias úteis), a Expedição no Mês (a Expedição Diária
+              se editam: o volume do mês (a demanda × os dias úteis; nas linhas por percentual, o Volume no Mês é a premissa e se edita), a Expedição no Mês (a Expedição Diária
               × os dias úteis; sem ela digitada, igual à produção, mas sem frete no mês) e o Volume de Estoque no Mês (a produção menos a expedição), a armadura e a metalurgia do mês (o
               volume × o kg por unidade), a Receita Líquida Média, a conta das comissões (a soma das Receitas Brutas Médias × as Comissões) e, no fim, o
               Resultado das Premissas em R$ (o que a tabela leva para a DRE).
@@ -438,7 +440,10 @@ export function PremissasContent() {
           <>
             <p>
               As premissas do cenário analítico, de onde a DRE dele se calcula: em cada unidade e venda, o volume de cada linha é a demanda diária ×
-              os dias úteis (nas linhas de m³ e pistas, as pistas × o volume por pista); cada conta é o volume produzido × o valor unitário (os totais
+              os dias úteis (nas linhas de m³ e pistas, as pistas × o volume por pista); em Outros (Serviços) e nas Estacas (Filial), as linhas por
+              percentual, é o Volume no Mês digitado ou importado, em % (o percentual das obras planejadas alocado no mês, somado na linha e na venda),
+              sem relação com a Jornada: elas não têm demanda física (sem pistas, expedição, estoque, armadura nem metalurgia), e todas as contas
+              delas, também o frete e a Variação do Estoque, são o Volume no Mês × o valor por ponto percentual; cada conta é o volume produzido × o valor unitário (os totais
               consideram só as médias e as demandas, sem ajustes); na Matriz e na Filial, a Receita Bruta de Frete e o Frete e Descarga são a Expedição
               Diária digitada × os dias úteis × o mesmo valor unitário (como no realizado, em que o frete sai das expedições): sem expedição, não há frete
               (o mês sem a Expedição Diária digitada fica sem receita e sem custo de frete); em Serviços, o frete é a demanda da linha × o valor unitário;
@@ -446,6 +451,12 @@ export function PremissasContent() {
               menos a expedição) × o custo unitário dela; as comissões são as Comissões (%) × a receita bruta da linha no mês; a receita líquida é a bruta × (1 −
               os impostos). As contas de Global e Mercantil somam-se na DRE da unidade, com os volumes (a produção, a
               expedição — a da Expedição Diária, ou a produção quando ela não foi digitada —, a metalurgia consumida pelas linhas da unidade e a montagem), e os totais e o Consolidado saem da Estrutura da DRE.
+              A produção e a expedição (m³ e pistas) e a metalurgia (kg) da Filial são só as dos Alveolares: as Estacas, por percentual, não entram
+              nelas nem nas bases dos rateios da Produção, da Armadura e da Metalurgia (entre as unidades, quando a regra é pela base, e entre as
+              linhas). Num cenário travado (congelado ou marcado) que tem, em Outros ou nas Estacas, as premissas pela Demanda Diária (com as pistas,
+              a expedição, a armadura e a metalurgia), a tabela as mostra e o cálculo é por elas, sem mudar nada no cenário; ao reabrir a versão ou
+              tirar a marcação, e nas cópias para um cenário aberto (Criar Revisão, Copiar e a Referência por outro cenário), elas viram o Volume no
+              Mês em %, com o mesmo valor em R$ em todas as contas, e a DRE fica pendente de recálculo.
             </p>
             <p>
               Em Serviços, as linhas de Montagem e Vedação levam à receita de montagem e aos custos da CSM; as demais, à receita complementar (a Fundação, também à
@@ -456,7 +467,10 @@ export function PremissasContent() {
               demanda e os valores dos meses na mesma unidade. No frete (a Receita Bruta de Frete e o Frete e Descarga), a Média de Referência é o total
               do período ÷ o m³ expedido na Matriz e na Filial (a mesma base do total do mês) e ÷ a demanda executada da linha em Serviços; sem expedição
               ou sem demanda executada (como na Fundação), ela fica zerada (—), com um aviso ao carregar a referência (Configurações / Referência). A demanda diária é o volume do período ÷ os dias úteis dele, e a Expedição Diária, o m³
-              expedido (a lista de expedições) ÷ os mesmos dias úteis; os doze meses começam iguais às médias.
+              expedido (a lista de expedições) ÷ os mesmos dias úteis; os doze meses começam iguais às médias. Nas linhas por percentual, o realizado
+              não tem o percentual das obras: o mês médio do período vale 100%. O Volume no Mês tem a Média de Referência de 100% (nas Estacas,
+              dividida entre a Global e a Mercantil pelo m³ produzido de cada venda; sem ele, pela receita), e os valores por ponto percentual são o
+              total do período ÷ (100 × os meses do período), também o frete e a Variação do Estoque; na receita, o da venda ÷ a parte dela.
               A mão de obra direta e indireta, os gastos gerais diretos e indiretos e as despesas vêm dos centros de custo; a depreciação, dos investimentos; o imposto de
               renda, a contribuição social e o resultado financeiro, do extra-operacional, como as Assessorias e Consultorias do RN e da Leben.
             </p>
@@ -476,9 +490,9 @@ export function PremissasContent() {
               o que não tem tarefa vai pelo m³ das linhas (pela receita, nas despesas variáveis de venda). Em Serviços, como nos Resultados por Linha (a Alocação nas
               Linhas): cada linha fica com a tarefa dela, só na parte que o valor da conta explica, e o resto vai pelos dias de acompanhamento das linhas que têm a
               conta (pela receita, nas despesas variáveis de venda); a linha sem acompanhamentos, como a Vedação, fica só com a tarefa. A Variação do Estoque vai só para as
-              Estacas, as únicas que movimentam o estoque, e o custo unitário dela é a variação do período ÷ o Volume de Estoque dele (o m³ produzido menos o
-              expedido). Como o estoque das Estacas caiu no realizado e a variação foi custo, o unitário fica negativo: no cenário, o mês que expede mais do
-              que produz (Volume de Estoque negativo) tem custo, e o que produz mais do que expede reduz o custo. A armadura e a metalurgia por
+              Estacas, as únicas que movimentam o estoque; como elas são por percentual, o custo unitário dela é a variação do período ÷ (100 × os
+              meses), como os outros custos, e no cenário ela é o Volume no Mês × esse valor. O m³ das Estacas nas listas continua dividindo o realizado
+              entre as linhas da Filial (a parte sem tarefa dos custos). A armadura e a metalurgia por
               unidade são as das listas de cada linha ÷ o volume dela. A Metalúrgica, na Matriz, presta serviço às outras linhas e não entra nas premissas: os custos dela ficam com a Estrutura, e a metalurgia que as linhas consomem é a Metalúrgica (Interno) Unit. delas. As Comissões são as da DRE da unidade
               em % da receita bruta, por venda (as da unidade divididas entre a Global e a Mercantil pela receita bruta de cada uma).
             </p>

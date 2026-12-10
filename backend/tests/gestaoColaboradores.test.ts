@@ -9,7 +9,8 @@ import { abaDosCargos, type CargoExportado, pdfDosCargos, quebrar } from "../src
 import { largura } from "../src/lib/pdfEscrita.js";
 import { ROTULO_DO_TIPO, tipoDoTexto } from "../src/services/colaboradores/tiposDoColaborador.js";
 import { matriculaDoTexto } from "../src/services/colaboradores/matricula.js";
-import { calcularQuadros, departamentosDoGrupo, indicadoresDoMes, mesesDeEmpresa } from "../src/services/colaboradores/quadroService.js";
+import { calcularQuadros, departamentosDoGrupo, indicadoresDoMes, mesesDeEmpresa, trocaDeLinha } from "../src/services/colaboradores/quadroService.js";
+import { colaboradoresVigentes } from "../src/services/colaboradores/colaboradoresVigentes.js";
 import { quadrosDoPainel, SEM_FILTROS, temFiltro, unidadesDoQuadro, type MovimentoDoPainel } from "../src/services/colaboradores/painelDoQuadro.js";
 import { formulaEfetiva, montarIndicador } from "../src/services/relatorios/catalogoIndicadores.js";
 import { lerItem } from "../src/services/relatorios/formulaIndicador.js";
@@ -238,6 +239,82 @@ describe("Gestão de Colaboradores (06/11/2026)", () => {
     assert.equal(i12.quadroDeLotacao, 8);
     assert.equal(i12.contratacoes, 0);
     assert.equal(i12.turnover, 2 / 2 / 8);
+    // O Lançamento Inicial de um mês antes da primeira competência (10/12/2026: o de 10/2026 com o quadro só em 11/2026) é o início
+    // dela; com a competência do mês dele aberta, vale nela, como sempre.
+    const deOutubro = { ...carga, mes: 10 };
+    const [soNov] = calcularQuadros([{ ano: 2026, mes: 11 }], deOutubro, movimentos);
+    assert.deepEqual([indicadoresDoMes({ ...soNov, final: soNov.inicial }).quadroDeLotacao, indicadoresDoMes(soNov).quadroDeLotacao], [10, 10]);
+    const [out, nov2] = calcularQuadros([{ ano: 2026, mes: 10 }, { ano: 2026, mes: 11 }], deOutubro, (c) => (c.mes === 10 ? [] : movimentos(c)));
+    assert.deepEqual([indicadoresDoMes(out).quadroDeLotacao, indicadoresDoMes(nov2).quadroDeLotacao], [10, 10]);
+    // Antes do Lançamento Inicial, sem base.
+    const [set] = calcularQuadros([{ ano: 2026, mes: 9 }], deOutubro, () => []);
+    assert.equal(indicadoresDoMes(set).quadroDeLotacao, 0);
+  });
+
+  it("a Atualização (10/12/2026): troca a linha do colaborador sem ser entrada nem saída; no Painel filtrado, só a metade do recorte", () => {
+    const carga = { ano: 2026, mes: 11, itens: [...Array(4)].map((_, i) => ({ centroCustoId: i < 3 ? "A" : "B", vinculo: "CLT" as const })) };
+    // De A (CLT) para B (PJ), aprovada; e uma pendente, que não conta.
+    const atualizacao = (status: string) => ({
+      centroCustoId: "B",
+      vinculo: "PJ" as const,
+      contagem: "NULA" as const,
+      status,
+      tipo: "Atualização",
+      atualizacao: trocaDeLinha({ centroCustoAnteriorId: "A", vinculoAnterior: "CLT", funcaoAnteriorId: "F1" }),
+    });
+    const [nov] = calcularQuadros([{ ano: 2026, mes: 11 }], carga, () => [atualizacao("APROVADA"), atualizacao("PENDENTE")]);
+    assert.deepEqual(Object.fromEntries(nov.final), { "A|CLT": 2, "B|CLT": 1, "B|PJ": 1 });
+    assert.deepEqual([nov.positivas, nov.negativas, nov.porTipo], [0, 0, { Atualização: 1 }]);
+    assert.deepEqual(indicadoresDoMes(nov).turnover, 0);
+    // Sem os anteriores, não é Atualização (as outras movimentações seguem a contagem).
+    assert.equal(trocaDeLinha({ centroCustoAnteriorId: null, vinculoAnterior: null, funcaoAnteriorId: null }), undefined);
+    // O Painel com o recorte: no centro A, só a saída; no B, só a entrada; nos dois, a troca inteira (o total não muda).
+    const cargaDoPainel = { ...carga, itens: carga.itens.map((i) => ({ ...i, unidadeId: "U1" })) };
+    const mov: MovimentoDoPainel = { ...atualizacao("APROVADA"), unidadeId: "U1", unidadeAnteriorId: "U1", classificacaoId: null, demissao: false, tempoEmpresaMeses: null };
+    const total = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+    const resumo = (centros: string[]) => {
+      const [q] = quadrosDoPainel([{ ano: 2026, mes: 11 }], cargaDoPainel, () => [mov], { ...SEM_FILTROS, centros });
+      return [total(q.inicial), total(q.final), q.positivas, q.negativas];
+    };
+    assert.deepEqual(resumo(["A"]), [3, 2, 0, 0]);
+    assert.deepEqual(resumo(["B"]), [1, 2, 0, 0]);
+    assert.deepEqual(resumo(["A", "B"]), [4, 4, 0, 0]);
+    assert.deepEqual(resumo(["C"]), [0, 0, 0, 0]);
+  });
+
+  it("o Quadro de Lotação vigente por colaborador (10/12/2026): o Lançamento Inicial com as movimentações aprovadas que têm a matrícula", () => {
+    const pessoa = (matricula: number | null, centroCustoId: string, funcaoId = "F1") => ({ matricula, unidadeNegocioId: "U1", vinculo: "CLT" as const, funcaoId, centroCustoId });
+    const carga = [pessoa(1, "A"), pessoa(2, "A"), pessoa(null, "B"), pessoa(3, "B")];
+    const mov = (matricula: number | null, natureza: "ADMISSAO" | "DEMISSAO" | "ATUALIZACAO" | null, centroCustoId: string, status = "APROVADA", funcaoId = "F1") => ({
+      matricula,
+      natureza,
+      status,
+      centroCustoId,
+      vinculo: "CLT" as const,
+      funcaoId,
+    });
+    const vigentes = colaboradoresVigentes(
+      carga,
+      [
+        mov(4, "ADMISSAO", "C"), // entra, com a unidade do centro novo
+        mov(1, "DEMISSAO", "A"), // sai
+        mov(2, "ATUALIZACAO", "B", "APROVADA", "F2"), // muda de centro e de cargo
+        mov(3, "DEMISSAO", "B", "PENDENTE"), // pendente: fica
+        mov(null, "ADMISSAO", "C"), // sem matrícula (a vaga): ninguém
+        mov(5, null, "C"), // tipo sem o Tipo de Movimentação: ninguém
+        mov(9, "ATUALIZACAO", "C"), // matrícula fora do quadro: nada
+      ],
+      (centro) => (centro === "C" ? "U2" : "U1"),
+    );
+    assert.deepEqual(
+      vigentes.map((v) => [v.matricula, v.centroCustoId, v.funcaoId, v.unidadeNegocioId]),
+      [
+        [null, "B", "F1", "U1"],
+        [2, "B", "F2", "U1"],
+        [3, "B", "F1", "U1"],
+        [4, "C", "F1", "U2"],
+      ],
+    );
   });
 
   it("a Metodologia: o Valor Registrado, o Quadro de Lotação por departamento ou centro e os Movimentos do QL do mês", () => {

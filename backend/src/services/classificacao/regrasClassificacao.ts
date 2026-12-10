@@ -3,6 +3,7 @@ import type {
   BaldeAlocacao,
   TipoAlocacao,
   TipoConta,
+  TipoVerificacao,
   ValidacaoLancamento,
 } from "../../generated/prisma/enums.js";
 import { ehCentroDeObra } from "./centrosObra.js";
@@ -39,6 +40,8 @@ export type ContaParaClassificar = {
   linhaDREDescricao: string | null;
   /** Sem Resultado (13/11/2026): a conta não vai à DRE, e o movimento não vira pendência. */
   semResultado?: boolean;
+  /** O Tipo de Verificação (09/12/2026): Total (sem ele), Só Departamento ou Só Atribuição. */
+  tipoVerificacao?: TipoVerificacao;
 };
 
 export type Classificacao = {
@@ -106,18 +109,26 @@ const ROTULO_BALDE: Partial<Record<BaldeAlocacao, string>> = {
  *  3. departamento do centro ≠ da conta → <DEP.!>; atribuição incompatível → <ATR.!>.
  * O caso inverso de 1 (conta com parâmetro, centro sem) NÃO é erro: é o caso
  * dos centros de obra, que por definição não têm parâmetro.
+ *
+ * O Tipo de Verificação da conta (09/12/2026, pedido do Adão: a Manutenção do Maquinário e os Equipamentos Locados do CP nos
+ * Gastos Gerais Indiretos, lançados também nos centros diretos): Total (o padrão) confere o departamento e a atribuição; Só
+ * Departamento deixa a atribuição de fora (nem <ATR.!>, nem o <ERRO!> da atribuição); Só Atribuição deixa o departamento de fora
+ * (nem <DEP.!>, nem o <ERRO!> do departamento). A atribuição continua sendo conferida só nas contas de custo e despesa.
  */
 export function verificarLancamento(
   centro: { departamento: string | null; atribuicao: AtribuicaoCusto | null },
-  conta: { departamento: string | null; atribuicao: string | null },
+  conta: { departamento: string | null; atribuicao: string | null; tipoVerificacao?: TipoVerificacao },
 ): ValidacaoLancamento {
-  if (centro.departamento && !conta.departamento) return "ERRO_PARAMETRIZACAO";
-  if (centro.atribuicao && !conta.atribuicao) return "ERRO_PARAMETRIZACAO";
+  const tipo = conta.tipoVerificacao ?? "TOTAL";
+  const confereDepartamento = tipo !== "SO_ATRIBUICAO";
+  const confereAtribuicao = tipo !== "SO_DEPARTAMENTO";
+  if (confereDepartamento && centro.departamento && !conta.departamento) return "ERRO_PARAMETRIZACAO";
+  if (confereAtribuicao && centro.atribuicao && !conta.atribuicao) return "ERRO_PARAMETRIZACAO";
   if (!conta.departamento || !DEPARTAMENTOS_VERIFICADOS.has(conta.departamento)) return "OK";
-  if (centro.departamento && centro.departamento !== conta.departamento) {
+  if (confereDepartamento && centro.departamento && centro.departamento !== conta.departamento) {
     return "ERRO_DEPARTAMENTO";
   }
-  if (!atribuicaoCabeNoCentro(centro.atribuicao, conta.atribuicao)) return "ERRO_ATRIBUICAO";
+  if (confereAtribuicao && !atribuicaoCabeNoCentro(centro.atribuicao, conta.atribuicao)) return "ERRO_ATRIBUICAO";
   return "OK";
 }
 
@@ -147,6 +158,7 @@ export function classificarLancamento(
           {
             departamento: contaAdotada.departamento,
             atribuicao: contaAdotada.atribuicao,
+            tipoVerificacao: contaAdotada.tipoVerificacao,
           },
         );
 

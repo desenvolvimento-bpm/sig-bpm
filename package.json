@@ -20,6 +20,8 @@
     "servicos-agrupados:construir": "node scripts/teste.mjs construir --ambiente=servicos-agrupados",
     "indicadores": "node scripts/teste.mjs --ambiente=indicadores",
     "indicadores:construir": "node scripts/teste.mjs construir --ambiente=indicadores",
+    "ggi": "node scripts/teste.mjs --ambiente=ggi",
+    "ggi:construir": "node scripts/teste.mjs construir --ambiente=ggi",
     "db:copiar-producao": "npm run db:copiar-producao --prefix backend",
     "db:migrar-producao": "npm run db:migrar-producao --prefix backend",
     "dev:frontend": "npm run dev -w frontend",

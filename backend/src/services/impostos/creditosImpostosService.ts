@@ -16,11 +16,17 @@ const rotulo = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${
 
 /**
  * Os grupos das contas dos créditos: o código do subtotal, o prefixo dos itens dele e as contas de fora do prefixo que a aba
- * Impostos (Lista) põe no grupo (o Frete e Descarga das Despesas Variáveis de Venda, 04/11/2026).
+ * Impostos (Lista) põe no grupo (o Frete e Descarga das Despesas Variáveis de Venda, 04/11/2026; a Manutenção do Maquinário e os
+ * Equipamentos Locados do CP, quando estão nos Gastos Gerais Indiretos — 10/12/2026, pedido do Adão: o crédito segue a natureza
+ * do gasto, e não a atribuição na DRE). Na importação, essas contas valem também com a atribuição do grupo.
  */
 export const GRUPOS_DOS_CREDITOS: ReadonlyArray<{ subtotal: string; prefixo: string; extras: readonly string[] }> = [
   { subtotal: "CPP.MP.MATERIAS_PRIMAS", prefixo: "CPP.MP.", extras: [] },
-  { subtotal: "CPP.GGV.GASTOS_GERAIS_VARIAVEIS", prefixo: "CPP.GGV.", extras: ["DVV.GGV.FRETE_E_DESCARGA"] },
+  {
+    subtotal: "CPP.GGV.GASTOS_GERAIS_VARIAVEIS",
+    prefixo: "CPP.GGV.",
+    extras: ["DVV.GGV.FRETE_E_DESCARGA", "CPP.GGI.MANUTENCAO_DO_MAQUINARIO", "CPP.GGI.EQUIPAMENTOS_LOCADOS"],
+  },
 ];
 
 /** As unidades dos créditos, pelo código da unidade de negócio. */
@@ -54,8 +60,11 @@ async function contas() {
   }));
 }
 
-/** As contas dos créditos, sem os grupos: a importação da aba Impostos (Lista) as acha pela atribuição e pelo nome. */
-export const contasDosCreditos = async () => (await contas()).flatMap((g) => g.itens);
+/**
+ * As contas dos créditos, sem os grupos: a importação da aba Impostos (Lista) as acha pela atribuição e pelo nome — a da conta ou,
+ * desde 10/12/2026, a do grupo (a do subtotal: a Manutenção e a Locação do CP nos GGI vêm na aba como Gastos Gerais Variáveis).
+ */
+export const contasDosCreditos = async () => (await contas()).flatMap((g) => g.itens.map((i) => ({ ...i, atribuicaoDoGrupo: g.subtotal?.atribuicao ?? null })));
 
 /** Chave de uma conta numa unidade. */
 const chave = (unidade: number, id: string) => `${unidade}|${id}`;

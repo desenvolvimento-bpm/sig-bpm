@@ -329,7 +329,7 @@ export function ReferenciaAnalitica({ cenario, podeEditar = true, aviso }: { cen
                     <>
                       <li>
                         As premissas são substituídas pelas Médias de Referência do realizado de {ano} (
-                        {modo === "MEDIA" ? `${abrev(de)} a ${abrev(ate)}` : mesesFechados.map(abrev).join(", ")}), por linha e venda (a demanda diária é o volume médio ÷ os dias úteis), e os doze meses
+                        {modo === "MEDIA" ? `${abrev(de)} a ${abrev(ate)}` : mesesFechados.map(abrev).join(", ")}), por linha e venda (a demanda diária é o volume médio ÷ os dias úteis; em Outros e nas Estacas, as linhas por percentual, o Volume no Mês é 100% no mês médio), e os doze meses
                         ficam em branco. Os dias úteis e os ajustes voltam ao padrão.
                       </li>
                       <li>

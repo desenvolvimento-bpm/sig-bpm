@@ -226,6 +226,10 @@ export function ClassificacaoContent() {
               Complementares, as contas de Montagem dos centros de rateio COMPLEMENTAR entram na linha equivalente dos Complementares; sem ela, a pendência
               aparece.
             </li>
+            <li>
+              O que a verificação confere entre o centro e a conta segue o Tipo de Verificação da conta (Cadastros Gerais › Contábil › Contas de
+              Resultado): Total, o departamento e a atribuição; Só Departamento, sem a &lt;ATR.!&gt;; Só Atribuição, sem a &lt;DEP.!&gt;.
+            </li>
             <li>Use os filtros nos rótulos das colunas (centro de custo, conta, classificação…) para achar os lançamentos.</li>
             <li>Corrija a causa no cadastro (Centros de Custo, Contas de Resultado ou Reclassificações) e clique em “Reclassificar”.</li>
             <li>Sem pendências, siga para a tela Resultados e apure a competência.</li>

@@ -6,7 +6,7 @@ import { gruposDoCadastro } from "../cenarios/centrosCenario.js";
 import { quadrosDeLotacao } from "../cenarios/lotacaoCenario.js";
 import { gravarLotacaoDoMes } from "../importacoes/lotacao/processarLotacao.js";
 import { IND, nomeDo } from "../relatorios/indicadoresDoSistema.js";
-import { calcularQuadros, indicadoresDoMes, lerAnoMes, QuadroError, type QuadroDoMes } from "./quadroService.js";
+import { calcularQuadros, indicadoresDoMes, lerAnoMes, QuadroError, SELECT_DOS_ANTERIORES, trocaDeLinha, type QuadroDoMes } from "./quadroService.js";
 import { indicadoresParaReferencias, nomeDaReferencia, referenciaDoNome } from "../relatorios/referenciasDosIndicadores.js";
 
 /**
@@ -33,7 +33,9 @@ async function quadroDoMes(db: Db, ano: number, mes: number): Promise<QuadroDoMe
   const [competencias, cargaItens, movs] = await Promise.all([
     db.colaboradorCompetencia.findMany({ select: { id: true, ano: true, mes: true } }),
     db.colaboradorCargaInicial.findMany({ select: { ano: true, mes: true, centroCustoId: true, vinculo: true } }),
-    db.colaboradorMovimentacao.findMany({ select: { competenciaId: true, centroCustoId: true, vinculo: true, status: true, tipoMovimentacao: { select: { contagem: true, nome: true } } } }),
+    db.colaboradorMovimentacao.findMany({
+      select: { competenciaId: true, centroCustoId: true, vinculo: true, status: true, ...SELECT_DOS_ANTERIORES, tipoMovimentacao: { select: { contagem: true, nome: true } } },
+    }),
   ]);
   if (!competencias.some((c) => c.ano === ano && c.mes === mes)) {
     throw new QuadroError(409, `A competência ${mesAno(ano, mes)} do Quadro de Lotação (Gestão de Colaboradores) não está aberta: não há o que apurar.`);
@@ -43,7 +45,7 @@ async function quadroDoMes(db: Db, ano: number, mes: number): Promise<QuadroDoMe
   const quadros = calcularQuadros(competencias, carga, (c) =>
     movs
       .filter((m) => m.competenciaId === idDe.get(`${c.ano}-${c.mes}`))
-      .map((m) => ({ centroCustoId: m.centroCustoId, vinculo: m.vinculo, status: m.status, contagem: m.tipoMovimentacao.contagem, tipo: m.tipoMovimentacao.nome })),
+      .map((m) => ({ centroCustoId: m.centroCustoId, vinculo: m.vinculo, status: m.status, contagem: m.tipoMovimentacao.contagem, tipo: m.tipoMovimentacao.nome, atualizacao: trocaDeLinha(m) })),
   );
   return quadros.find((q) => q.ano === ano && q.mes === mes)!;
 }

@@ -23,10 +23,15 @@ export function SeloDaSituacao({ status }: { status: StatusMovimentacao }) {
 }
 
 const decididaPor = (m: Movimentacao) => (m.decididaEm && m.decididaPorNome !== "Automática" ? m.decididaPorNome : null);
+/** Na Atualização (10/12/2026), o valor de antes, abaixo do novo, quando mudou. */
+function Antes({ valor, novo }: { valor: string | null; novo: string }) {
+  return valor !== null && valor !== novo ? <span className="block text-xs text-gray-500">Antes: {valor}</span> : null;
+}
 
 /**
- * As colunas da exportação: as da tabela e, em colunas próprias, a Origem, a Data de Admissão, o Tempo de Empresa, quem registrou e
- * (em Aprovações) quem decidiu, que a tabela mostra em linhas menores abaixo da movimentação, da data e da situação.
+ * As colunas da exportação: as da tabela e, em colunas próprias, a Origem, a Data de Admissão, o Tempo de Empresa, o centro de custo, o
+ * tipo e o cargo anteriores da Atualização (10/12/2026), quem registrou e (em Aprovações) quem decidiu, que a tabela mostra em linhas
+ * menores abaixo da movimentação, do centro, do tipo, do cargo, da data e da situação.
  */
 export function colunasParaExportar(controle: boolean): Coluna<Movimentacao>[] {
   return [
@@ -41,12 +46,15 @@ export function colunasParaExportar(controle: boolean): Coluna<Movimentacao>[] {
     },
     // O tempo de empresa do desligado (09/12/2026), em meses completos.
     { chave: "tempo", rotulo: "Tempo de Empresa (Meses)", tipo: "numero", valor: (m) => m.tempoEmpresaMeses, texto: (m) => (m.tempoEmpresaMeses === null ? null : String(m.tempoEmpresaMeses)) },
+    { chave: "centroAnterior", rotulo: "Centro de Custo Anterior", valor: (m) => m.centroCustoAnterior },
+    { chave: "vinculoAnterior", rotulo: "Tipo Anterior", valor: (m) => (m.vinculoAnterior ? rotuloDoTipo(m.vinculoAnterior) : null) },
+    { chave: "funcaoAnterior", rotulo: "Cargo Anterior", valor: (m) => m.funcaoAnterior },
     { chave: "registrada", rotulo: "Registrada Por", valor: (m) => m.registradaPorNome },
     ...(controle ? [{ chave: "decidida", rotulo: "Decidida Por", valor: decididaPor }] : []),
   ];
 }
 
-/** As colunas da tabela de movimentações, na ordem do modal Nova Movimentação (com a Matrícula ao lado da data, 09/12/2026). */
+/** As colunas da tabela de movimentações, na ordem do modal Nova Movimentação (com a Matrícula ao lado da data, 09/12/2026, e o Tipo ao lado dela, 10/12/2026). */
 export function colunasDasMovimentacoes(): Coluna<Movimentacao>[] {
   return [
     { chave: "data", rotulo: "Data", tipo: "data", valor: (m) => new Date(m.data).getTime(), texto: (m) => dia(m.data) },
@@ -54,8 +62,8 @@ export function colunasDasMovimentacoes(): Coluna<Movimentacao>[] {
     { chave: "tipo", rotulo: "Movimentação", valor: (m) => m.tipo },
     { chave: "classificacao", rotulo: "Classificação", valor: (m) => m.classificacao },
     { chave: "matricula", rotulo: "Matrícula", tipo: "numero", alinhamento: "direita", valor: (m) => m.matricula, texto: (m) => (m.matricula === null ? null : String(m.matricula)) },
-    { chave: "centro", rotulo: "Centro de Custo", valor: (m) => m.centroCusto },
     { chave: "vinculo", rotulo: "Tipo", valor: (m) => rotuloDoTipo(m.vinculo) },
+    { chave: "centro", rotulo: "Centro de Custo", valor: (m) => m.centroCusto },
     { chave: "funcao", rotulo: "Cargo", valor: (m) => m.funcao },
     { chave: "motivo", rotulo: "Motivo", valor: (m) => m.motivo },
     { chave: "situacao", rotulo: "Situação", valor: (m) => ROTULO_STATUS[m.status] },
@@ -110,9 +118,18 @@ export function TabelaDeMovimentacoes({
           </td>
           <td className="px-4 py-2 text-sm">{m.classificacao ?? <span className="text-gray-400">—</span>}</td>
           <td className="px-4 py-2 text-right text-sm whitespace-nowrap">{m.matricula ?? <span className="text-gray-400">—</span>}</td>
-          <td className="px-4 py-2 text-sm">{m.centroCusto}</td>
-          <td className="px-4 py-2 text-sm">{rotuloDoTipo(m.vinculo)}</td>
-          <td className="px-4 py-2 text-sm">{m.funcao}</td>
+          <td className="px-4 py-2 text-sm">
+            {rotuloDoTipo(m.vinculo)}
+            <Antes valor={m.vinculoAnterior ? rotuloDoTipo(m.vinculoAnterior) : null} novo={rotuloDoTipo(m.vinculo)} />
+          </td>
+          <td className="px-4 py-2 text-sm">
+            {m.centroCusto}
+            <Antes valor={m.centroCustoAnterior} novo={m.centroCusto} />
+          </td>
+          <td className="px-4 py-2 text-sm">
+            {m.funcao}
+            <Antes valor={m.funcaoAnterior} novo={m.funcao} />
+          </td>
           <td className="min-w-36 px-4 py-2 text-sm" title={m.motivo ?? undefined}>
             {m.motivo ? <span className="line-clamp-2">{m.motivo}</span> : <span className="text-gray-400">—</span>}
           </td>

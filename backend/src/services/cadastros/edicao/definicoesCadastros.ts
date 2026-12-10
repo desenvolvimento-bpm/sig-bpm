@@ -1,5 +1,5 @@
 import { getPrismaClient } from "../../../config/prisma.js";
-import { Prisma, type BaldeAlocacao } from "../../../generated/prisma/client.js";
+import { Prisma, type BaldeAlocacao, type TipoVerificacao } from "../../../generated/prisma/client.js";
 import { abasDaConta, combinacoesDaConta } from "../../dre/apuracaoUnidades.js";
 import { avaliarExpressao, codigosDaExpressao } from "../../dre/expressao.js";
 import { chaveDaLinha } from "../../../lib/linhas.js";
@@ -513,6 +513,13 @@ const centros: DefinicaoCadastro = {
  */
 export const SEM_RESULTADO = "SEM_RESULTADO";
 
+/** Os Tipos de Verificação das contas (09/12/2026), na ordem da lista. */
+const TIPOS_DE_VERIFICACAO: Array<[TipoVerificacao, string]> = [
+  ["TOTAL", "Total"],
+  ["SO_DEPARTAMENTO", "Só Departamento"],
+  ["SO_ATRIBUICAO", "Só Atribuição"],
+];
+
 const contas: DefinicaoCadastro = {
   entidade: "contas-resultado",
   titulo: "Conta de resultado",
@@ -554,6 +561,17 @@ const contas: DefinicaoCadastro = {
       ],
     },
     { nome: "atribuicao", rotulo: "Atribuição", tipo: "texto", derivado: true },
+    // O Tipo de Verificação (09/12/2026, pedido do Adão): o que a classificação dos fechamentos confere entre o centro e a conta.
+    {
+      nome: "tipoVerificacao",
+      rotulo: "Tipo de Verificação",
+      tipo: "opcao",
+      obrigatorio: true,
+      padrao: "TOTAL",
+      ajuda:
+        "O que a Classificação dos fechamentos confere entre o centro de custo do lançamento e a conta: Total, o departamento e a atribuição; Só Departamento, só o departamento (sem a pendência de atribuição); Só Atribuição, só a atribuição (sem a de departamento).",
+      opcoes: opcoesFixas(TIPOS_DE_VERIFICACAO),
+    },
     {
       nome: "rateioId",
       rotulo: "Regra de Rateio",
@@ -591,7 +609,11 @@ const contas: DefinicaoCadastro = {
     if (linha && departamento && departamento !== linha.grupo) throw new RegraCadastroError(400, `A Linha do DRE escolhida é do departamento ${linha.grupo}, e não de ${departamento}.`);
     const { rateioId, balde } = await regraDoCadastro(db, v.rateioId);
     if (linha?.tipo === "ITEM" && tipoConta === "ANALITICA") await exigirAbaQueLeia(db, linha.id, balde);
+    // O Tipo de Verificação (09/12/2026): sem ele, Total.
+    const tipoVerificacao = (texto(v.tipoVerificacao) ?? "TOTAL") as TipoVerificacao;
+    if (!TIPOS_DE_VERIFICACAO.some(([t]) => t === tipoVerificacao)) throw new RegraCadastroError(400, "Tipo de Verificação deve ser Total, Só Departamento ou Só Atribuição.");
     return {
+      tipoVerificacao,
       reduzido,
       conta: exigir(v.conta, "A conta"),
       descricao: exigir(v.descricao, "A descrição"),

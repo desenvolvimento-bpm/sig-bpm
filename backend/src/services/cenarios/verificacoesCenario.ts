@@ -7,7 +7,7 @@ import { linhaSensivel } from "../acesso/recorteDepartamento.js";
 import { percentuaisPelasRegras } from "../volumes/vigenciaDosRateios.js";
 import { regrasDoCenario } from "./regrasDoCenario.js";
 import { alocarCentros, gruposDoCenario, type GrupoDoCenario, type Percentuais } from "./centrosCenario.js";
-import { C, calcularPremissas, calcularTabela, CONTAS_PELA_EXPEDICAO, linhasDaTabela, linhasDoCadastro, VENDAS_DA_UNIDADE, type LinhaDoCadastro, type UnidadePremissa } from "./premissasCenario.js";
+import { C, calcularPremissas, calcularTabela, CONTAS_PELA_EXPEDICAO, linhasDaTabela, linhasDasPremissas, linhasDoCadastro, porPercentual, VENDAS_DA_UNIDADE, type LinhaDoCadastro, type UnidadePremissa } from "./premissasCenario.js";
 import { basesDosProjetos, ondeEstaoOsProjetos } from "./projetosCenario.js";
 import { gruposDasMedias, marcadoresDasMedias } from "./maoDeObraDasMedias.js";
 import { linhasDoQuadro, quadroDosGrupos } from "./quadroDoCenario.js";
@@ -138,8 +138,11 @@ const TIPO_NO_GRUPO: Record<LinhaDoQuadroVerificada["vinculo"], string> = { CLT:
 /** As chaves de rateio (os baldes que se rateiam), como em centrosCenario. */
 const CHAVES_DE_RATEIO: Record<string, string> = { PRODUCAO: "Produção", PROJETO: "Projeto", METALURGIA: "Metalurgia", ARMADURA: "Armadura", ACOMPANHAMENTO: "Acompanhamento" };
 
-/** As premissas por unidade de uma linha que dependem do volume (as receitas, os impostos, os custos, o kg e o volume por pista). */
-const dependeDoVolume = (chave: string) => !/^(DEMANDA|EXPEDICAO|ACOMPANHAMENTO|DIAS_UTEIS)(:|$)/.test(chave);
+/**
+ * As premissas por unidade de uma linha que dependem do volume (as receitas, os impostos, os custos, o kg e o volume por pista);
+ * não o volume (a demanda, a expedição, os acompanhamentos, os dias úteis e, nas linhas por percentual, o Volume no Mês).
+ */
+const dependeDoVolume = (chave: string) => !/^(DEMANDA|VOLUME|EXPEDICAO|ACOMPANHAMENTO|DIAS_UTEIS)(:|$)/.test(chave);
 
 /**
  * Os dados das verificações de um cenário analítico: a estrutura da DRE, as linhas, as premissas, os grupos de centros (a cópia do
@@ -204,17 +207,22 @@ export function verificar(d: DadosDasVerificacoes): Verificacao[] {
 
 function verificarUnidades(d: DadosDasVerificacoes): Verificacao[] {
   const r: Verificacao[] = [];
+  // As linhas como as premissas as têm (10/12/2026: num cenário travado desde antes das linhas por percentual, as de antes).
+  const linhas = linhasDasPremissas(d.linhas, d.premissas);
   for (const unidade of [1, 2, 3] as UnidadePremissa[]) {
-    const estrutura = linhasDaTabela(d.est, d.linhas, unidade);
+    const estrutura = linhasDaTabela(d.est, linhas, unidade);
     const rotulos = new Map(estrutura.map((e) => [e.chave, e.rotulo]));
     for (const venda of VENDAS_DA_UNIDADE[unidade]) {
       const gravadas = new Map(d.premissas.filter((p) => p.unidade === unidade && p.venda === venda).map((p) => [`${p.chave}|${p.mes}`, p.valor]));
-      const { valores } = calcularTabela(d.est, d.linhas, unidade, d.ano, (chave, mes) => gravadas.get(`${chave}|${mes}`));
+      const { valores } = calcularTabela(d.est, linhas, unidade, d.ano, (chave, mes) => gravadas.get(`${chave}|${mes}`));
       const nomeDaVenda = venda === "MERCANTIL" ? "Mercantil" : "Global";
-      for (const l of d.linhas.filter((x) => x.unidade === unidade)) {
+      for (const l of linhas.filter((x) => x.unidade === unidade)) {
         const nome = `${l.nome} (${l.medida})`;
         const daLinha = estrutura.filter((e) => e.tipo === "PREMISSA" && e.grupo === nome).map((e) => e.chave);
         const volume = MESES_DO_ANO.map((m) => Number(valores.get(`VOLUME:${l.codigo}`)?.[m - 1] ?? 0));
+        // A premissa do volume (10/12/2026): nas linhas por percentual, o Volume no Mês; nas demais, a Demanda Diária.
+        const doVolume = porPercentual(l) ? `VOLUME:${l.codigo}` : `DEMANDA:${l.codigo}`;
+        const preencha = porPercentual(l) ? "Preencha o Volume no Mês" : "Preencha a Demanda Diária (ou a Expedição Diária, no frete e na Variação do Estoque)";
         const alvo = `${nomeDaVenda} · ${nome}`;
         const base = { aba: String(unidade) as AbaDaVerificacao, grupo: null, alvo, venda };
         // Os valores por unidade em meses sem volume: gravados e diferentes de zero, não geram resultado. A Variação do Estoque
@@ -236,9 +244,9 @@ function verificarUnidades(d: DadosDasVerificacoes): Verificacao[] {
             chave: `VALORES_SEM_VOLUME|${unidade}|${venda}|${l.codigo}`,
             tipo: "VALORES_SEM_VOLUME",
             meses: semVolume,
-            descricao: `Sem volume em ${nMeses(semVolume.length)} (${textoDosMeses(semVolume)}), mas com valores em ${nomes.slice(0, 4).join("; ")}${nomes.length > 4 ? ` e mais ${nomes.length - 4}` : ""}: eles não geram resultado. Preencha a Demanda Diária (ou a Expedição Diária, no frete e na Variação do Estoque) ou tire os valores desses meses.`,
+            descricao: `Sem volume em ${nMeses(semVolume.length)} (${textoDosMeses(semVolume)}), mas com valores em ${nomes.slice(0, 4).join("; ")}${nomes.length > 4 ? ` e mais ${nomes.length - 4}` : ""}: eles não geram resultado. ${preencha} ou tire os valores desses meses.`,
             assinatura: assinar([semVolume, chaves.map((k) => semVolume.map((m) => gravadas.get(`${k}|${m}`) ?? 0))]),
-            origem: { tipo: "PREMISSAS", unidade, venda, chaves: [`DEMANDA:${l.codigo}`, ...chaves] },
+            origem: { tipo: "PREMISSAS", unidade, venda, chaves: [doVolume, ...chaves] },
           });
         }
         // O volume sem a Receita Bruta Média (na linha com receita).
@@ -253,7 +261,7 @@ function verificarUnidades(d: DadosDasVerificacoes): Verificacao[] {
               meses: semReceita,
               descricao: `Com volume e sem a Receita Bruta Média em ${nMeses(semReceita.length)} (${textoDosMeses(semReceita)}): a produção desses meses não tem receita.`,
               assinatura: assinar([semReceita, semReceita.map((m) => volume[m - 1])]),
-              origem: { tipo: "PREMISSAS", unidade, venda, chaves: [`DEMANDA:${l.codigo}`, ...receitas] },
+              origem: { tipo: "PREMISSAS", unidade, venda, chaves: [doVolume, ...receitas] },
             });
         }
       }
