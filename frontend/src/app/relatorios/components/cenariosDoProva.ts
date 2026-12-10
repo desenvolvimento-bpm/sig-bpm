@@ -1,4 +1,4 @@
-import { destaqueDaLinha, fundoDoOrcado, ROTULO_DO_ORCADO } from "@/app/competencias/[anoMes]/dre/components/NiveisDRE";
+import { destaqueDaLinha, DIVISAS_ESCURAS, fundoDoOrcado, ROTULO_DO_ORCADO } from "@/app/competencias/[anoMes]/dre/components/NiveisDRE";
 
 import type { MarcacaoComparavel } from "../services/relatoriosService";
 
@@ -34,9 +34,11 @@ export type EstiloNaTabela = { rotulo: string; fundo: (l: { codigo: string; tipo
  * O fundo em escala, como o do orçado (02/12/2026, pedido do Adão: um tom acima): as linhas de resultado na variação média com um
  * pouco da cor do rótulo (`forte`), os totais dos grupos na variação média, as atribuições na mais fraca, as contas brancas.
  */
-const emEscala = (forte: string, resultado: string, total: string) => (l: { codigo: string; tipo: string }, nivel?: number) => {
+// `divisas`: as divisas internas mais escuras nas células coloridas (09/12/2026, DIVISAS_ESCURAS), só nos rótulos cinza (o Forecast) e
+// amarelo escuro (o Vendido).
+const emEscala = (forte: string, resultado: string, total: string, divisas = false) => (l: { codigo: string; tipo: string }, nivel?: number) => {
   const d = destaqueDaLinha(l, nivel);
-  return `celula-orcado ${d === "resultado" ? forte : d === "total" ? resultado : d === "atribuicao" ? total : "bg-white"}`;
+  return `celula-orcado ${d === "resultado" ? forte : d === "total" ? resultado : d === "atribuicao" ? total : "bg-white"}${divisas && d !== "conta" ? ` ${DIVISAS_ESCURAS}` : ""}`;
 };
 const ROTULO = {
   PREVISAO: "!bg-[var(--cor-grafico-previsao)] !text-[var(--cor-texto-rotulo-previsao)]",
@@ -54,6 +56,7 @@ export const ESTILOS_NA_TABELA: Record<MarcacaoComparavel, EstiloNaTabela> = {
       "bg-[color-mix(in_oklab,var(--cor-tabela-previsao-resultado)_80%,var(--cor-grafico-previsao))]",
       "bg-[var(--cor-tabela-previsao-resultado)]",
       "bg-[var(--cor-tabela-previsao-total)]",
+      true,
     ),
   },
   ORCAMENTO_EMPRESARIAL: { rotulo: ROTULO_DO_ORCADO, fundo: fundoDoOrcado },
@@ -63,6 +66,7 @@ export const ESTILOS_NA_TABELA: Record<MarcacaoComparavel, EstiloNaTabela> = {
       "bg-[color-mix(in_oklab,var(--cor-tabela-vendido-resultado)_80%,var(--cor-grafico-vendido))]",
       "bg-[var(--cor-tabela-vendido-resultado)]",
       "bg-[var(--cor-tabela-vendido-total)]",
+      true,
     ),
   },
   // O rótulo do Anterior é claro: a linha de resultado fica no meio do caminho até ele.

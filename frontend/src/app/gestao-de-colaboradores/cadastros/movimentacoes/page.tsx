@@ -15,7 +15,7 @@ export default function MovimentacoesPage() {
           rota="/gestao-de-colaboradores/cadastros/movimentacoes"
           titulo="Movimentações"
           oRegistro="a movimentação"
-          descricao="Os tipos de movimentação do Quadro de Lotação (Admissão, Reposição, Desligamento, Abertura de Vaga, Encerramento de Vaga…), com o Tipo de Movimentação (Admissão ou Demissão), a contagem e o modelo de aprovação de cada um."
+          descricao="Os tipos de movimentação do Quadro de Lotação (Admissão, Reposição, Desligamento, Abertura de Vaga, Encerramento de Vaga…), com o Tipo de Movimentação (Admissão, Demissão ou Atualização), a contagem e o modelo de aprovação de cada um."
           comoUsar={
             <ul>
               <li>
@@ -23,8 +23,10 @@ export default function MovimentacoesPage() {
                 Contagem e o Modelo de Aprovação.
               </li>
               <li>
-                Tipo de Movimentação: Admissão ou Demissão; vazio nas demais (como a Abertura e o Encerramento de Vaga). Na Demissão, o registro da movimentação no
-                Quadro de Lotação pede a Origem e a Data de Admissão do colaborador; nas outras, os dois campos ficam desabilitados.
+                Tipo de Movimentação: Admissão, Demissão ou Atualização; vazio nas demais (como a Abertura e o Encerramento de Vaga). Na Demissão, o registro da
+                movimentação no Quadro de Lotação pede a Origem e a Data de Admissão do colaborador; nas outras, os dois campos ficam desabilitados. No registro,
+                o centro de custo, o tipo e o cargo vêm da matrícula e ficam bloqueados, salvo na Atualização, em que se editam: ela muda o centro, o tipo ou o
+                cargo de um colaborador do quadro, com a contagem sempre Nula (o SIG grava Nula), e tira o colaborador da linha anterior para pô-lo na nova.
               </li>
               <li>
                 Tipo de Contagem: Positiva soma um colaborador ao Quadro de Lotação (Admissão, Reposição), Negativa subtrai um (Desligamento) e Nula não muda o

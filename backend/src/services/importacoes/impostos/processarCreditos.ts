@@ -26,9 +26,14 @@ const chaveDeOrigem = (atribuicao: string | null, origem: string) => `${chaveDaC
  * ATRIBUIÇÃO e pela CONTA: os créditos com a conta; as linhas de outra conta da Estrutura da DRE (Gastos Gerais Diretos e
  * Indiretos, montagem…), ignoradas (04/11/2026, pedido do Adão); e a rejeição das de conta que a Estrutura não tem.
  */
-export function separarPorConta(itens: ItemCredito[], dosCreditos: Array<ContaDaEstrutura & { id: string }>, daEstrutura: ContaDaEstrutura[]) {
-  // Pela Descrição atual ou pela de origem (25/11/2026: os nomes da Estrutura da DRE mudam a qualquer momento).
-  const porChave = new Map(dosCreditos.flatMap((c) => [[chaveDaConta(c.atribuicao, c.descricao), c.id] as const, [chaveDeOrigem(c.atribuicao, descricaoDeOrigem(c.codigo)), c.id] as const]));
+export function separarPorConta(itens: ItemCredito[], dosCreditos: Array<ContaDaEstrutura & { id: string; atribuicaoDoGrupo?: string | null }>, daEstrutura: ContaDaEstrutura[]) {
+  // Pela Descrição atual ou pela de origem (25/11/2026: os nomes da Estrutura da DRE mudam a qualquer momento), com a atribuição
+  // da conta ou a do grupo dos créditos (10/12/2026: a Manutenção e a Locação do CP nos GGI vêm na aba como Gastos Gerais Variáveis).
+  const porChave = new Map(
+    dosCreditos.flatMap((c) =>
+      [...new Set([c.atribuicao, c.atribuicaoDoGrupo ?? c.atribuicao])].flatMap((a) => [[chaveDaConta(a, c.descricao), c.id] as const, [chaveDeOrigem(a, descricaoDeOrigem(c.codigo)), c.id] as const]),
+    ),
+  );
   const naEstrutura = new Set(daEstrutura.flatMap((c) => [chaveDaConta(c.atribuicao, c.descricao), chaveDeOrigem(c.atribuicao, descricaoDeOrigem(c.codigo))]));
   const creditos: CreditoDaConta[] = [];
   const ignoradas: ItemCredito[] = [];

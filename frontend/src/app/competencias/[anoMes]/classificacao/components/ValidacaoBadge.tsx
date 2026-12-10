@@ -18,20 +18,20 @@ export const VALIDACOES: Record<
   ERRO_PARAMETRIZACAO: {
     rotulo: "Parametrização",
     codigo: "<ERRO!>",
-    explicacao: "O centro tem departamento ou atribuição, e a conta não.",
+    explicacao: "O centro tem departamento ou atribuição, e a conta não (só o que o Tipo de Verificação da conta confere).",
     classe: "border-red-200 bg-red-50 text-red-700",
   },
   ERRO_DEPARTAMENTO: {
     rotulo: "Departamento",
     codigo: "<DEP.!>",
-    explicacao: "O departamento do centro é diferente do departamento da conta.",
+    explicacao: "O departamento do centro é diferente do departamento da conta (nas contas de Tipo de Verificação Total ou Só Departamento).",
     classe: "border-red-200 bg-red-50 text-red-700",
   },
   ERRO_ATRIBUICAO: {
     rotulo: "Atribuição",
     codigo: "<ATR.!>",
     explicacao:
-      "Centro de atribuição direta com conta de Mão de Obra Indireta ou Gastos Gerais Indiretos, ou centro indireto com Mão de Obra Direta ou Gastos Gerais Diretos.",
+      "Centro de atribuição direta com conta de Mão de Obra Indireta ou Gastos Gerais Indiretos, ou centro indireto com Mão de Obra Direta ou Gastos Gerais Diretos (nas contas de Tipo de Verificação Total ou Só Atribuição).",
     classe: "border-red-200 bg-red-50 text-red-700",
   },
   SEM_DESTINO: {

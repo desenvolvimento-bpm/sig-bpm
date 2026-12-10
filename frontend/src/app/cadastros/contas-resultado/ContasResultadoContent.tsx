@@ -16,6 +16,7 @@ import { useEdicaoCadastro } from "../components/EdicaoCadastro";
 import { RecarregarPlanilha } from "../components/RecarregarPlanilha";
 import {
   cadastrosService,
+  ROTULO_DO_TIPO_DE_VERIFICACAO,
   type ContaResultado,
 } from "../services/cadastrosService";
 import { useApenasAtivas } from "../components/ApenasAtivas";
@@ -38,6 +39,8 @@ const COLUNAS: Coluna<ContaResultado>[] = [
     // traço das sintéticas, filtra por "Sem Resultado" (13/11/2026).
     valor: (c) => c.linhaDRE?.descricao ?? (c.semResultado ? "Sem Resultado" : c.tipoConta === "ANALITICA" ? "sem destino" : null),
   },
+  // O Tipo de Verificação (09/12/2026): o que a Classificação confere entre o centro e a conta.
+  { chave: "tipoVerificacao", rotulo: "Tipo de Verificação", valor: (c) => ROTULO_DO_TIPO_DE_VERIFICACAO[c.tipoVerificacao] },
   { chave: "rateio", rotulo: "Regra de Rateio", valor: (c) => c.rateio ?? c.balde },
 ];
 const EDITAR: Coluna<ContaResultado> = { chave: "editar", rotulo: "", semFiltro: true, classe: "w-12" };
@@ -79,6 +82,12 @@ export function ContasResultadoContent() {
             na DRE; o filtro da coluna a acha por “Sem Resultado”.
           </li>
           <li>
+            O Tipo de Verificação diz o que a Classificação dos fechamentos confere entre o centro de custo do lançamento e a conta: Total (o padrão), o
+            departamento e a atribuição; Só Departamento, só o departamento (a conta pode ir a centros de qualquer atribuição, sem a pendência
+            &lt;ATR.!&gt;); Só Atribuição, só a atribuição (sem a pendência &lt;DEP.!&gt;). Ao gravar, as competências ainda não apuradas são
+            reclassificadas; as apuradas, ao reapurar.
+          </li>
+          <li>
             A Regra de Rateio da conta (na edição) vale para os movimentos sem centro de custo do cadastro (de obras, de centros fora do cadastro e sem
             centro): o destino na DRE e, nos Resultados por Linha, como chegam às linhas depois da tarefa e, nas obras, do Rateio sem Tarefa. A gravação é
             recusada quando nenhuma aba de resultado lê a combinação da Linha do DRE com o destino da regra: esses lançamentos ficariam fora do resultado,
@@ -96,7 +105,7 @@ export function ContasResultadoContent() {
           <li>Mudar este cadastro com uma competência apurada e ainda não fechada pede reapurar (vale para todos os Cadastros Gerais): até lá, ela não fecha, e a tela Resultados do mês mostra o aviso. Ao gravar, a mensagem diz quais competências reapurar.</li>
         </ul>
       }
-      descricao="As contas de resultado, editáveis aqui. O departamento escolhe o grupo da DRE; a atribuição vem da linha de destino."
+      descricao="As contas de resultado, editáveis aqui. O departamento escolhe o grupo da DRE; a atribuição vem da linha de destino; o Tipo de Verificação diz o que a Classificação confere entre o centro e a conta."
       acoes={
         <div className="flex items-center gap-2">
           <RecarregarPlanilha />
@@ -125,6 +134,7 @@ export function ContasResultadoContent() {
           "Descrição",
           "Tipo",
           "Destino na DRE",
+          "Tipo de Verificação",
           "Regra de Rateio",
           ...edicao.colunaEditar,
         ]}
@@ -164,6 +174,7 @@ export function ContasResultadoContent() {
                   </span>
                 )}
               </td>
+              <td className="px-4 py-3 text-sm text-gray-600">{ROTULO_DO_TIPO_DE_VERIFICACAO[item.tipoVerificacao]}</td>
               <td className="px-4 py-3 text-sm">
                 {item.rateio ?? <BaldeBadge balde={item.balde} />}
               </td>

@@ -8,7 +8,22 @@ import { contasDoGrupo, ehContaDeCentro, gruposDoCadastro, type GrupoDoCenario }
 import { CONTAS_DEPRECIACAO, contasExtra, UNIDADES_EXTRA, VENDA_BASE, VENDA_EXTRA } from "./investimentosCenario.js";
 import { centroPadrao, grupoDoCentroRM, type MovimentacaoForaDoPadrao } from "./realocacoesCenario.js";
 import { redistribuirMovimentos, type RegraDoCenario } from "./redistribuicoesDoCenario.js";
-import { C, CONTAS_PELA_EXPEDICAO, contasDaLinha, LINHAS_COM_ARMADURA, LINHAS_COM_ESTOQUE, LINHAS_COM_METALURGIA, LIQUIDA_DA_BRUTA, linhasDoCadastro, UNIDADES_PREMISSAS, VENDAS_DA_UNIDADE, type LinhaDoCadastro, type UnidadePremissa, type Venda } from "./premissasCenario.js";
+import {
+  C,
+  CONTAS_PELA_EXPEDICAO,
+  contasDaLinha,
+  LINHAS_COM_ESTOQUE,
+  LIQUIDA_DA_BRUTA,
+  linhasDoCadastro,
+  porPercentual,
+  temArmadura,
+  temMetalurgia,
+  UNIDADES_PREMISSAS,
+  VENDAS_DA_UNIDADE,
+  type LinhaDoCadastro,
+  type UnidadePremissa,
+  type Venda,
+} from "./premissasCenario.js";
 
 /**
  * A referência realizada dos cenários analíticos (14/10/2026, etapa 5): do realizado das competências de um período,
@@ -41,6 +56,14 @@ import { C, CONTAS_PELA_EXPEDICAO, contasDaLinha, LINHAS_COM_ARMADURA, LINHAS_CO
  * fica zerada, com um aviso (`divisorDoFrete`). A Variação do Estoque
  * (20/11/2026, pedido do Adão) vai só para as linhas que movimentam o estoque (as Estacas), e o custo unitário dela é a
  * variação ÷ o Volume de Estoque do período (a produção menos a expedição).
+ *
+ * Nas linhas por percentual (10/12/2026, pedido do Adão: Outros e Estacas; LINHAS_POR_PERCENTUAL), o realizado não tem o
+ * percentual das obras: o mês médio do período vale 100%. O Volume no Mês fica com a Média de Referência de 100% (nas Estacas,
+ * dividido entre a Global e a Mercantil pelo m³ produzido de cada venda; sem ele, pela receita), e os valores por unidade são
+ * por ponto percentual: o valor do período ÷ (100 × os meses do período) — na receita, o da venda ÷ a parte dela —, também o
+ * frete e a Variação do Estoque (sem expedição nem Volume de Estoque nas premissas); a armadura e a metalurgia, não (as linhas por
+ * percentual não as têm). O m³ e a expedição das Estacas nas listas
+ * continuam dividindo o realizado entre as linhas (a parte sem tarefa dos custos e a Variação do Estoque).
  */
 
 /**
@@ -55,6 +78,10 @@ const RECEITA_DA_NATUREZA: Record<string, string> = { PRE_FABRICADO: C.RBPF, FRE
 const RECEITAS = [C.RBPF, C.RBF, C.RBM, C.RBC, C.RBDI];
 const PISTAS = "m³ e pistas";
 const emM3 = (l: LinhaDoCadastro) => l.medida === "m³" || l.medida === PISTAS;
+/** A linha tem o m³ nas listas do realizado (10/12/2026: pela medida do cadastro; as Estacas são "%" nas premissas). */
+const fisicaEmM3 = (l: LinhaDoCadastro) => [l.medidaFisica ?? l.medida].some((m) => m === "m³" || m === PISTAS);
+/** O nome da base do Volume no Mês das linhas por percentual (10/12/2026): o mês médio do período é 100%. */
+const MESES_DO_PERIODO = "Meses do Período (100% cada)";
 
 export const normalizarTarefa = (t: string | null | undefined) => (t ?? "").trim().replace(/\s+/g, " ").toUpperCase();
 
@@ -269,7 +296,7 @@ export async function referenciaDoRealizado(
   const acomp = new Map<string, number>();
   for (const p of producoes) {
     const l = linha(p.unidadeNegocio?.codigo, p.linha?.codigo);
-    if (l && l.unidade !== 3 && emM3(l)) somar(m3, `${chave(l)}|${vendaDaObra(p.obra) ?? "?"}`, Number(p.quantidade));
+    if (l && l.unidade !== 3 && fisicaEmM3(l)) somar(m3, `${chave(l)}|${vendaDaObra(p.obra) ?? "?"}`, Number(p.quantidade));
   }
   for (const p of pistas) {
     const l = linha(p.unidadeNegocio?.codigo, p.linha?.codigo);
@@ -303,7 +330,7 @@ export async function referenciaDoRealizado(
   const expedido = new Map<string, number>();
   for (const p of expedicoes) {
     const l = linha(p.unidadeNegocio?.codigo, p.linha?.codigo) ?? linhas.find((x) => x.unidade !== 3 && x.codigo === p.linha?.codigo);
-    if (l && l.unidade !== 3 && emM3(l)) somar(expedido, `${chave(l)}|${vendaDaObra(p.obra) ?? "?"}`, Number(p.quantidade));
+    if (l && l.unidade !== 3 && fisicaEmM3(l)) somar(expedido, `${chave(l)}|${vendaDaObra(p.obra) ?? "?"}`, Number(p.quantidade));
   }
 
   // A receita: a de cada conta da DRE realizada da unidade, dividida entre as linhas e as vendas pelos itens.
@@ -357,7 +384,19 @@ export async function referenciaDoRealizado(
     const sem = m.get(`${chave(l)}|?`) ?? 0;
     return (m.get(`${chave(l)}|${venda}`) ?? 0) + sem * (venda === "GLOBAL" ? parteGlobal(l) : 1 - parteGlobal(l));
   };
-  const volume = (l: LinhaDoCadastro, venda: Venda) => (emM3(l) && l.unidade !== 3 ? porVenda(m3, l, venda) : porVenda(outros, l, venda));
+  // O volume físico da linha na venda (o m³ das listas; em Serviços, o kg da Metálica e o m³ da Montagem): o que divide o realizado
+  // entre as linhas, também nas linhas por percentual (10/12/2026: o m³ das Estacas).
+  const volumeFisico = (l: LinhaDoCadastro, venda: Venda) => (fisicaEmM3(l) && l.unidade !== 3 ? porVenda(m3, l, venda) : porVenda(outros, l, venda));
+  const volumeFisicoTotal = (l: LinhaDoCadastro) => VENDAS_DA_UNIDADE[l.unidade].reduce((s, v) => s + volumeFisico(l, v), 0);
+  // A parte da venda no 100% de cada mês das linhas por percentual (10/12/2026): pelo volume físico; sem ele, pela receita (em
+  // Serviços, tudo Global).
+  const parteDaVenda = (l: LinhaDoCadastro, venda: Venda) => {
+    const total = volumeFisicoTotal(l);
+    const global = total ? volumeFisico(l, "GLOBAL") / total : parteGlobal(l);
+    return venda === "GLOBAL" ? global : 1 - global;
+  };
+  // O volume das premissas na venda: o físico; nas linhas por percentual, 100% em cada mês do período, na parte da venda.
+  const volume = (l: LinhaDoCadastro, venda: Venda) => (porPercentual(l) ? 100 * meses.length * parteDaVenda(l, venda) : volumeFisico(l, venda));
   const volumeTotal = (l: LinhaDoCadastro) => VENDAS_DA_UNIDADE[l.unidade].reduce((s, v) => s + volume(l, v), 0);
   // Em Serviços, a linha sem volume nas listas vai por dia útil.
   const porDia = (l: LinhaDoCadastro) => l.unidade === 3 && !volumeTotal(l);
@@ -365,13 +404,16 @@ export async function referenciaDoRealizado(
   const baseTotal = (l: LinhaDoCadastro) => (porDia(l) ? dias : volumeTotal(l));
   // A expedição da linha na venda e o Volume de Estoque do período (20/11/2026): a produção menos a expedição, nas duas vendas.
   const expedicao = (l: LinhaDoCadastro, venda: Venda) => porVenda(expedido, l, venda);
-  const volumeDeEstoque = (l: LinhaDoCadastro) => VENDAS_DA_UNIDADE[l.unidade].reduce((s, v) => s + volume(l, v) - expedicao(l, v), 0);
+  const volumeDeEstoque = (l: LinhaDoCadastro) => VENDAS_DA_UNIDADE[l.unidade].reduce((s, v) => s + volumeFisico(l, v) - expedicao(l, v), 0);
   // A base do frete (30/11/2026): na Matriz e na Filial, o m³ expedido da linha na venda (só as de m³ têm expedição); em Serviços, o
-  // volume da linha. A do Frete e Descarga, o mesmo nas duas vendas, é a soma delas. Null: a referência do frete fica zerada.
-  const baseDoFrete = (l: LinhaDoCadastro, venda: Venda) => divisorDoFrete(l.unidade, expedicao(l, venda), volume(l, venda), porDia(l));
+  // volume da linha. A do Frete e Descarga, o mesmo nas duas vendas, é a soma delas. Null: a referência do frete fica zerada. Nas
+  // linhas por percentual (10/12/2026), sem expedição nas premissas, o volume (o ponto percentual), como as outras contas.
+  const doVolume = (v: number) => (v > 1e-9 ? v : null);
+  const baseDoFrete = (l: LinhaDoCadastro, venda: Venda) =>
+    porPercentual(l) ? doVolume(volume(l, venda)) : divisorDoFrete(l.unidade, expedicao(l, venda), volume(l, venda), porDia(l));
   const baseTotalDoFrete = (l: LinhaDoCadastro) =>
-    divisorDoFrete(l.unidade, VENDAS_DA_UNIDADE[l.unidade].reduce((s, v) => s + expedicao(l, v), 0), volumeTotal(l), porDia(l));
-  const semBaseDoFrete = (l: LinhaDoCadastro) => (l.unidade === 3 ? "sem demanda executada" : "sem expedição");
+    porPercentual(l) ? doVolume(volumeTotal(l)) : divisorDoFrete(l.unidade, VENDAS_DA_UNIDADE[l.unidade].reduce((s, v) => s + expedicao(l, v), 0), volumeTotal(l), porDia(l));
+  const semBaseDoFrete = (l: LinhaDoCadastro) => (porPercentual(l) ? "sem volume na venda" : l.unidade === 3 ? "sem demanda executada" : "sem expedição");
   // Os custos e as despesas variáveis de venda: a DRE realizada de cada conta e mês, pelas linhas.
   const reduzidos = new Map(contas.map((c) => [c.reduzido, c.linhaDRE!.codigo]));
   const correspondencias: Correspondencia[] = corr.map((c) => ({ coluna: c.coluna, tarefa: c.tarefa, unidade: c.linha.unidadeNegocio?.codigo ?? 0, linha: c.linha.codigo }));
@@ -432,7 +474,7 @@ export async function referenciaDoRealizado(
       }
       // Os pesos da parte sem tarefa: o m³ das linhas (sem ele, o volume delas); nas despesas variáveis de venda, a receita.
       const pelaReceita = codigo.startsWith("DVV.");
-      let pesos = new Map(ls.map((l) => [chave(l), pelaReceita ? receitaDaLinha(l) : emM3(l) ? volumeTotal(l) : 0]));
+      let pesos = new Map(ls.map((l) => [chave(l), pelaReceita ? receitaDaLinha(l) : fisicaEmM3(l) ? volumeFisicoTotal(l) : 0]));
       if (![...pesos.values()].some(Boolean)) pesos = new Map(ls.map((l) => [chave(l), baseTotal(l)]));
       for (const mes of meses) {
         const total = real.get(`${u}|${codigo}`)?.[mes - 1] ?? 0;
@@ -483,17 +525,25 @@ export async function referenciaDoRealizado(
     if (peso !== undefined && nomeDoPeso && Number.isFinite(peso) && Math.abs(peso) >= 1e-9) pesos.push({ unidade, venda, chave: k, peso: Number(peso.toFixed(6)), base: nomeDoPeso });
   };
   const DIAS = "Dias Úteis";
+  // A linha com receita ou custos no período (o Volume no Mês das linhas por percentual, 10/12/2026).
+  const comMovimento = (l: LinhaDoCadastro) => receitaDaLinha(l) !== 0 || [...custos].some(([k, v]) => k.startsWith(`${chave(l)}|`) && Math.abs(v) >= 0.005);
   // A base dos custos, da armadura e da metalurgia por unidade da linha: o volume (as duas vendas) ou, por dia, os dias úteis.
   const nomeDaBase = (l: LinhaDoCadastro) => (porDia(l) ? DIAS : `Volume da Linha (${emM3(l) ? "m³" : l.medida})`);
   const nomeDoVolume = (l: LinhaDoCadastro) => (porDia(l) ? DIAS : `Volume da Venda (${emM3(l) ? "m³" : l.medida})`);
-  const nomeDoFrete = (l: LinhaDoCadastro) => (l.unidade === 3 ? (porDia(l) ? DIAS : `Demanda Executada (${emM3(l) ? "m³" : l.medida})`) : "Expedição (m³)");
+  // Nas linhas por percentual (10/12/2026), o volume: o da venda na receita de frete, o da linha (as duas vendas) no Frete e Descarga.
+  const nomeDoFrete = (l: LinhaDoCadastro, daLinha = false) =>
+    porPercentual(l) ? (daLinha ? nomeDaBase(l) : nomeDoVolume(l)) : l.unidade === 3 ? (porDia(l) ? DIAS : `Demanda Executada (${emM3(l) ? "m³" : l.medida})`) : "Expedição (m³)";
   for (const u of UNIDADES_PREMISSAS) {
     for (const l of daUnidade(u)) {
       const pistasDaLinha = qtdPistas.get(chave(l)) ?? 0;
       for (const venda of VENDAS_DA_UNIDADE[u]) {
         const b = base(l, venda);
-        // Por dia útil, a Demanda Diária fica sem Média de Referência (19/11/2026; antes, 1): ela não se replica.
-        if (!porDia(l)) {
+        // Nas linhas por percentual (10/12/2026), o Volume no Mês: 100% no mês médio do período, na parte da venda (só na linha com
+        // receita ou custos no período).
+        if (porPercentual(l)) {
+          if (comMovimento(l)) add(u, venda, `VOLUME:${l.codigo}`, b / meses.length, meses.length, MESES_DO_PERIODO);
+        } else if (!porDia(l)) {
+          // Por dia útil, a Demanda Diária fica sem Média de Referência (19/11/2026; antes, 1): ela não se replica.
           if (l.medida === PISTAS && pistasDaLinha) {
             // As pistas da venda na proporção do m³ dela.
             add(u, venda, `DEMANDA:${l.codigo}`, (pistasDaLinha * (volumeTotal(l) ? b / volumeTotal(l) : 0)) / dias, dias, DIAS);
@@ -504,8 +554,8 @@ export async function referenciaDoRealizado(
         if (u !== 3 && emM3(l)) add(u, venda, `EXPEDICAO:${l.codigo}`, expedicao(l, venda) / dias, dias, DIAS);
         // A armadura e a metalurgia por unidade da linha: o kg do período ÷ o volume dele.
         const bt0 = baseTotal(l);
-        if (LINHAS_COM_ARMADURA.has(l.codigo) && bt0) add(u, venda, `ARMADURA:${l.codigo}`, VENDAS_DA_UNIDADE[u].reduce((s, v) => s + porVenda(armadura, l, v), 0) / bt0, bt0, nomeDaBase(l));
-        if (LINHAS_COM_METALURGIA.has(l.codigo) && bt0) add(u, venda, `METALURGIA:${l.codigo}`, (metalurgia.get(chave(l)) ?? 0) / bt0, bt0, nomeDaBase(l));
+        if (temArmadura(l) && bt0) add(u, venda, `ARMADURA:${l.codigo}`, VENDAS_DA_UNIDADE[u].reduce((s, v) => s + porVenda(armadura, l, v), 0) / bt0, bt0, nomeDaBase(l));
+        if (temMetalurgia(l) && bt0) add(u, venda, `METALURGIA:${l.codigo}`, (metalurgia.get(chave(l)) ?? 0) / bt0, bt0, nomeDaBase(l));
         if (u === 3 && venda === "GLOBAL") add(u, venda, `ACOMPANHAMENTO:${l.codigo}`, (acomp.get(chave(l)) ?? 0) / dias, dias, DIAS);
         // A receita bruta média de cada conta e os impostos (dos itens: a bruta menos a líquida, sobre a bruta).
         let rb = 0;
@@ -535,7 +585,8 @@ export async function referenciaDoRealizado(
           const v = custos.get(`${chave(l)}|${c.codigo}`) ?? 0;
           // A Variação do Estoque (20/11/2026, pedido do Adão): o custo unitário é a variação ÷ o Volume de Estoque do período
           // (a produção menos a expedição; o sinal vem junto — a variação de custo com o estoque caindo dá o unitário negativo).
-          if (c.codigo === C.VARIACAO_ESTOQUE) {
+          // Nas linhas por percentual (10/12/2026), sem Volume de Estoque nas premissas: por ponto percentual, como os outros custos.
+          if (c.codigo === C.VARIACAO_ESTOQUE && !porPercentual(l)) {
             const ve = volumeDeEstoque(l);
             // Com a base, também o custo zero (02/12/2026): o peso do mês entra na média do período.
             if (Math.abs(ve) >= 1e-6) add(u, venda, `CUSTO:${l.codigo}:${c.codigo}`, v / ve, ve, "Volume de Estoque (m³)");
@@ -546,7 +597,7 @@ export async function referenciaDoRealizado(
           // referência fica zerada. Os demais custos, pelo volume produzido.
           if (CONTAS_PELA_EXPEDICAO.has(c.codigo)) {
             const divisor = baseTotalDoFrete(l);
-            if (divisor) add(u, venda, `CUSTO:${l.codigo}:${c.codigo}`, v / divisor, divisor, nomeDoFrete(l));
+            if (divisor) add(u, venda, `CUSTO:${l.codigo}:${c.codigo}`, v / divisor, divisor, nomeDoFrete(l, true));
             else if (v && venda === VENDAS_DA_UNIDADE[u][0]) avisos.push(`${l.nome} (${NOME_DA_UNIDADE[u]}): ${reais(v)} de ${c.descricao} ${semBaseDoFrete(l)} no período: a Média de Referência dele fica zerada.`);
             continue;
           }

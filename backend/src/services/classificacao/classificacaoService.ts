@@ -107,6 +107,8 @@ export const classificacaoService = {
           balde: true,
           linhaDREId: true,
           semResultado: true,
+          // O Tipo de Verificação (09/12/2026): o que a verificação confere entre o centro e a conta.
+          tipoVerificacao: true,
           linhaDRE: { select: { descricao: true } },
         },
       }),

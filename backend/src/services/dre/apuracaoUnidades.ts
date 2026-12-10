@@ -1,7 +1,7 @@
 import { Prisma } from "../../generated/prisma/client.js";
 import { avaliarExpressao, codigosDaExpressao } from "./expressao.js";
 import type { CodigoTotais } from "../volumes/totaisOperacao.js";
-import { descricaoDeOrigem, ehAConta, semOGrupo, slugDaDRE } from "./descricaoDeOrigem.js";
+import { descricaoDeOrigem, ehAConta, equivalentesDaDRE, semOGrupo, slugDaDRE } from "./descricaoDeOrigem.js";
 
 const Decimal = Prisma.Decimal;
 type Decimal = Prisma.Decimal;
@@ -282,12 +282,13 @@ export function combinacoesDaConta(escolhida: LinhaDaConta, linhas: LinhaDaConta
 export function apurarUnidades(d: DadosApuracao): { resultados: ResultadoLinha[]; avisos: string[] } {
   const avisos: string[] = [];
   // A linha equivalente de outro departamento: a mesma atribuição e descrição de origem (25/11/2026: pelo código, e não
-  // pelos nomes do grupo, da atribuição e da conta, que mudam a qualquer momento).
-  const porGrupoESemGrupo = new Map(d.linhas.filter((l) => l.tipo === "ITEM").map((l) => [`${l.grupoSigla}|${semOGrupo(l.codigo)}`, l]));
+  // pelos nomes do grupo, da atribuição e da conta, que mudam a qualquer momento); sem ela, a única com a mesma descrição de
+  // origem (09/12/2026, equivalentesDaDRE).
+  const equivalente = equivalentesDaDRE(d.linhas);
   const porCodigo = new Map(d.linhas.map((l) => [l.codigo, l]));
-  const linhaCP = (l: LinhaEstrutura) => porGrupoESemGrupo.get(`CPP|${semOGrupo(l.codigo)}`);
-  const linhaCSM = (l: LinhaEstrutura) => porGrupoESemGrupo.get(`CSM|${semOGrupo(l.codigo)}`);
-  const linhaCSC = (l: LinhaEstrutura) => porGrupoESemGrupo.get(`CSC|${semOGrupo(l.codigo)}`);
+  const linhaCP = (l: LinhaEstrutura) => equivalente(l, "CPP");
+  const linhaCSM = (l: LinhaEstrutura) => equivalente(l, "CSM");
+  const linhaCSC = (l: LinhaEstrutura) => equivalente(l, "CSC");
 
   // Os lançamentos manuais fora dos baldes RN e LEBEN (21/10/2026): como lançamentos do balancete do mesmo balde, filial e linha,
   // no sinal do balancete; os que nenhuma aba soma ficam num aviso.

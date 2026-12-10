@@ -219,6 +219,45 @@ publicada na versão 1.11.0, com o script dos dados rodado na produção logo de
 - O backend lê o `backend/.env.indicadores` (fora do git): o do teste com `PORT=3501`, `schema=indicadores`,
   `CORS_ORIGIN=http://localhost:3500` e `UPLOAD_DIR=./uploads-indicadores`.
 
+### A base teste Manutenção e Locação em GGI
+
+Um quinto teste (pedido do Adão, 09/12/2026), para ver a Manutenção do Maquinário e os Equipamentos Locados dos Custos de Produção
+(CP) nos Gastos Gerais Indiretos (GGI), no lugar dos Variáveis (GGV); os de Serviços (CSM e CSC) continuam nos GGV. Usa o código
+da pasta `sig-bpm-ggi`, ao lado da `sig-bpm`: o da `sig-bpm` com a automação das mudanças de atribuição (abaixo), que fica fora das
+publicações (pedido do Adão, 10/12/2026). A `sig-bpm-ggi` é um worktree do git (branch local `feature/base-ggi-automacao`, sem
+commits), com os `node_modules` da `sig-bpm` por ligações; o índice dela guarda a `sig-bpm`, e o `git diff` de lá é só a automação.
+Para levar à 3600 o que mudou na `sig-bpm`: copiar os arquivos alterados da `sig-bpm` para a `sig-bpm-ggi`, marcá-los no índice
+(`git add`) e reaplicar a automação com o kit `aplicar-automacao.mjs` (pasta `ggi/automacao` do back-up abaixo; com qualquer
+trecho fora do lugar, não grava nada); depois, as migrações novas no esquema `ggi` e o `ggi:construir`.
+
+| | Manutenção e Locação em GGI |
+|---|---|
+| Endereço | http://localhost:3600 |
+| Backend | porta 3601 (`backend/dist-ggi`) |
+| Banco | `sig_bpm_dev` (no notebook), esquema `ggi` |
+| Iniciar | `npm run ggi:construir` (gera; só na pasta `sig-bpm-ggi`, na `sig-bpm` recusa) e `npm run ggi` (na pasta da última compilação) |
+| Marca | borda e etiqueta azul-céu (Manutenção e Locação em GGI) |
+| Cookie da sessão | `bpm_token_ggi` |
+
+- Os dados: o back-up lógico da produção de 09/12/2026 17:55 (versão 1.15.0), carregado no esquema criado pelas migrações do código
+  de agora (`tmp-teste/carregar-esquema.mjs`, 111 tabelas iguais à produção). Os arquivos: uma cópia da `backend/uploads-teste` em
+  `backend/uploads-ggi`. O login é o da produção. O backend lê o `backend/.env.ggi` (fora do git): o do teste com `PORT=3601`,
+  `schema=ggi`, `CORS_ORIGIN=http://localhost:3600` e `UPLOAD_DIR=./uploads-ggi`.
+- O que mudou nos dados (scripts e registros na pasta `Backups/2026-12-09 back-up da produção (17h55, para a base teste Manutenção e
+  Locação em GGI)/ggi`): as duas linhas com o código `CPP.GGI.MANUTENCAO_DO_MAQUINARIO` e `CPP.GGI.EQUIPAMENTOS_LOCADOS`, a
+  atribuição Gastos Gerais Indiretos, antes de Outros Custos/Despesas, e as expressões dos subtotais GGV e GGI; as chaves das
+  configurações por conta dos cenários (`mudar-para-ggi.mjs`). As 16 contas contábeis das duas linhas com o Tipo de Verificação Só
+  Departamento e a atribuição Gastos Gerais Indiretos (`tipo-de-verificacao.mjs`; antes dele, a atribuição gravada ficou Gastos Gerais
+  Variáveis, porque com a dos GGI e a verificação Total 3.130 lançamentos de 2026 em centros diretos dariam Erro de Atribuição). O
+  realizado de 01 a 10/2026 reaberto, apurado e fechado (`reapurar-2026.mjs`, a última vez com o Só Departamento); a Projeção de Resultados (p/ Orçamento 2027) VER01 e o
+  Orçamento Empresarial 2027 VER01 com a referência refeita (mantendo os meses), as Médias de Referência das duas contas replicadas
+  nos doze meses e o Recalcular (`cenarios-analiticos.mjs`); nos demais cenários, só os subtotais GGV e GGI do CP
+  (`subtotais-dos-outros-cenarios.mjs`).
+- A automação das mudanças de atribuição (10/12/2026, só nesta base, fora das publicações): as regras seguem a Atribuição da Estrutura da DRE, e os códigos das duas contas do
+  CP voltaram aos de nascimento (`CPP.GGV.…`, com a atribuição GGI; `voltar-codigos.mjs`); a Estrutura da DRE troca a Atribuição de uma
+  conta também com movimentos e mostra as Pendências (os passos guiados das competências e dos cenários). Provado sem mudar valores e
+  ensaiado do zero, só pela tela, num esquema de rascunho (`ensaio-automacao.mjs`, igual a esta base).
+
 De 15 a 20/10/2026 a ferramenta rodou no notebook em dois ambientes separados, com bancos separados.
 
 | | Produção | Desenvolvimento |
@@ -321,7 +360,8 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | 1.13.0 | 08/12/2026 19:17 | #19 | `fa07e8c5` | Novidades: Matrícula e Reposição na Gestão de Colaboradores, Média de Referência que segue os centros de custo nos analíticos |
 | 1.13.1 | 09/12/2026 09:17 | #20 | `7f50c4a9` | Correção: a mão de obra das médias vai junto quando os grupos de centros se juntam (cenários analíticos) |
 | 1.14.0 | 09/12/2026 11:56 | #21 | `3c460c43` | Novidades: o Tipo de Movimentação (Admissão ou Demissão) no cadastro das Movimentações; sem a Reposição no modal das Movimentações do Quadro de Lotação, com a Origem e a Data de Admissão só na Demissão |
-| 1.15.0 | 09/12/2026 | #22 | — | Novidades: o tempo de empresa dos desligados; o Painel de Bordo da Gestão de Colaboradores com a aba Operação, só os indicadores ativos nos Resultados e o Filtrar Resultados; os modais dos indicadores e dos filtros sem os textos explicativos |
+| 1.15.0 | 09/12/2026 14:15 | #22 | `efff4272` | Novidades: o tempo de empresa dos desligados; o Painel de Bordo da Gestão de Colaboradores com a aba Operação, só os indicadores ativos nos Resultados e o Filtrar Resultados; os modais dos indicadores e dos filtros sem os textos explicativos |
+| 1.16.0 | 10/12/2026 | #23 | — | Novidades: a Atualização nas Movimentações e a matrícula que traz o centro, o tipo e o cargo do Quadro de Lotação vigente; as linhas por percentual (Outros e Estacas) nas Premissas dos analíticos; o Tipo de Verificação das Contas de Resultado; as divisas internas mais escuras nas tabelas da DRE |
 
 ## Publicar uma alteração (desde 20/10/2026)
 

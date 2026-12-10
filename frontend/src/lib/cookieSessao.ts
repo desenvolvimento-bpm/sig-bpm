@@ -12,6 +12,8 @@ const COOKIE_DO_AMBIENTE: Record<string, string> = {
   "pre-contestacoes": "bpm_token_pre_contestacoes",
   "servicos-agrupados": "bpm_token_servicos_agrupados",
   indicadores: "bpm_token_indicadores",
+  // A base teste Manutenção e Locação em GGI (09/12/2026, porta 3600).
+  ggi: "bpm_token_ggi",
 };
 export const COOKIE_SESSAO =
   COOKIE_DO_AMBIENTE[process.env.NEXT_PUBLIC_AMBIENTE ?? ""] ?? (process.env.NODE_ENV === "production" ? "bpm_token" : "bpm_token_dev");

@@ -118,7 +118,7 @@ export function PainelDoQuadro({ aba }: { aba: "resultados" | "operacao" }) {
           sobre={
             <p>
               Os indicadores do Quadro de Lotação, mês a mês, a partir das competências do Quadro de Lotação. Na aba Resultados, os ativos no cadastro dos
-              indicadores (Cadastros Gerais / Analítico) entre Quadro de Lotação (o quadro do fim do mês: o anterior, ou o Lançamento Inicial no mês dele, + as
+              indicadores (Cadastros Gerais / Analítico) entre Quadro de Lotação (o quadro do fim do mês: o anterior, ou o Lançamento Inicial no mês dele ou na primeira competência depois dele, + as
               movimentações aprovadas de contagem Positiva − as de Negativa), Turnover ((Positivas + Negativas) ÷ 2 ÷ Quadro de Lotação) e Abertura de Vagas x
               Contratações (as contratações: as Positivas aprovadas). Na aba Operação, os indicadores ativos do cadastro com os Movimentos do Quadro de Lotação
               na Metodologia, como Admissões e Desligamentos, calculados pela Metodologia de cada um. Com a Comparação, os do cenário marcado escolhido: os

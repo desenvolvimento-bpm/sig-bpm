@@ -29,7 +29,8 @@ type Tx = Prisma.TransactionClient;
  * - Produção e Serviços: a demanda diária de cada linha do cadastro Linhas da unidade, na Und. de Medida dela (nas
  *   linhas de "m³ e pistas", as pistas por dia e os m³ por pista: o m³ é o m³/pista × as pistas); o volume do mês é a
  *   demanda × os dias úteis. Na Matriz e na Filial (20/11/2026), também a Expedição Diária (m³), separada da produção: a
- *   Expedição no Mês (sem ela gravada, igual à produção) e o Volume de Estoque no Mês (a produção menos a expedição);
+ *   Expedição no Mês (sem ela gravada, igual à produção) e o Volume de Estoque no Mês (a produção menos a expedição). Nas
+ *   linhas por percentual (10/12/2026: Outros e Estacas, LINHAS_POR_PERCENTUAL), só o Volume no Mês, em %, que se digita;
  * - Receita Operacional: por linha, a receita bruta média de cada conta da ROB (R$ por unidade da linha — o m³, nas
  *   de pistas), os impostos operacionais (%/ROB) e a receita líquida média (calculada);
  * - Custos de Produção / Serviços: por linha, as Matérias Primas, a Mão de Obra Terceirizada (14/10/2026) e os Gastos
@@ -111,19 +112,177 @@ export const LINHAS_COM_METALURGIA = new Set(["ESTRUTURA", "ALVEOLARES", "ESTACA
  */
 export const LINHAS_COM_ESTOQUE = new Set(["ESTACAS"]);
 
-/** Uma linha de produto ou de obra do cadastro Linhas, na unidade dela. */
-export type LinhaDoCadastro = { codigo: string; nome: string; unidade: UnidadePremissa; medida: string };
+/**
+ * As linhas por percentual (10/12/2026, pedido do Adão: Outros, em Serviços, e Estacas, na Filial): sem demanda física — sem a
+ * Demanda Diária, as pistas, a expedição, o Volume de Estoque, a armadura e a metalurgia —, só o Volume no Mês, em %, que se
+ * digita ou se importa (o percentual alocado no mês a cada obra planejada, somado na linha e na venda: 1,5 = 1,5%), sem relação
+ * com a Jornada. As receitas, os impostos, os custos e as despesas seguem por unidade da linha, agora o ponto percentual (R$/%),
+ * × o Volume no Mês; o frete e a Variação do Estoque também (não há expedição nem estoque para multiplicar). Nas premissas, a
+ * medida delas é "%" (`linhasDoCadastro`), qualquer que seja a do cadastro: as Estacas seguem em "m³ e pistas" no realizado (as
+ * listas, os Resultados por Linha), e é esse volume físico que divide o realizado entre as linhas na referência (`medidaFisica`).
+ * Sem o volume e o kg das Estacas, a Produção do Pré-Fabricado (m³ e pistas), a Expedição (m³) e a Produção da Metalurgia (kg) da
+ * Filial ficam só com os Alveolares, e as bases da Produção, da Armadura e da Metalurgia também (os rateios entre as unidades,
+ * quando a regra é pela base, e entre as linhas, na aba Linhas dos Resultados).
+ *
+ * Os cenários travados (congelados ou marcados) com as premissas de antes delas (`CHAVES_DE_ANTES`) ficam como estão e se
+ * calculam como antes (`linhasDasPremissas`), até ficarem editáveis: ao reabrir a versão ou tirar a marcação, e nas cópias para um
+ * cenário aberto (Criar Revisão, Copiar e a Referência), as premissas se convertem (`converterPremissasDeAntes`), sem mudar o valor
+ * em R$ de nenhuma conta, e a DRE fica pendente de recálculo.
+ */
+export const LINHAS_POR_PERCENTUAL: ReadonlySet<string> = new Set(["OUTROS", "ESTACAS"]);
+/** A medida das linhas por percentual nas premissas. */
+export const PERCENTUAL = "%";
+/** A linha é por percentual (o Volume no Mês em %, digitado)? */
+export const porPercentual = (l: Pick<LinhaDoCadastro, "porPercentual">) => l.porPercentual === true;
+/** A linha tem a armadura e a metalurgia: as das listas, fora das linhas por percentual (10/12/2026, pedido do Adão: sem as Estacas). */
+export const temArmadura = (l: Pick<LinhaDoCadastro, "codigo" | "porPercentual">) => LINHAS_COM_ARMADURA.has(l.codigo) && !porPercentual(l);
+export const temMetalurgia = (l: Pick<LinhaDoCadastro, "codigo" | "porPercentual">) => LINHAS_COM_METALURGIA.has(l.codigo) && !porPercentual(l);
+
+/**
+ * Uma linha de produto ou de obra do cadastro Linhas, na unidade dela. `porPercentual` (10/12/2026): a linha por percentual, com a
+ * medida "%"; `medidaFisica`, a Und. de Medida do cadastro, quando as premissas usam outra (as Estacas, em "m³ e pistas" no
+ * realizado).
+ */
+export type LinhaDoCadastro = { codigo: string; nome: string; unidade: UnidadePremissa; medida: string; medidaFisica?: string; porPercentual?: boolean };
 
 /**
  * As linhas das premissas: as ativas do cadastro. A Metalúrgica saiu delas como linha de apoio (14/10/2026; antes, por um
  * conjunto fixo no código) e, desde 26/10/2026, está inativa no cadastro: a metalurgia é apoio pelo centro METALURGIA, e a
- * que as linhas consomem é a Metalúrgica (Interno) Unit. delas.
+ * que as linhas consomem é a Metalúrgica (Interno) Unit. delas. As linhas por percentual (10/12/2026) ficam com a medida "%".
  */
 export async function linhasDoCadastro(): Promise<LinhaDoCadastro[]> {
   const linhas = await getPrismaClient().linha.findMany({ where: { ativo: true, tipo: { in: ["PRODUTO", "OBRA"] } }, orderBy: { ordem: "asc" }, include: { unidadeNegocio: { select: { codigo: true } } } });
   return linhas
     .filter((l) => UNIDADES_PREMISSAS.includes(l.unidadeNegocio?.codigo as UnidadePremissa))
-    .map((l) => ({ codigo: l.codigo, nome: l.nome, unidade: l.unidadeNegocio!.codigo as UnidadePremissa, medida: l.unidadeMedida || "und" }));
+    .map((l) => {
+      const medida = l.unidadeMedida || "und";
+      const doCadastro = { codigo: l.codigo, nome: l.nome, unidade: l.unidadeNegocio!.codigo as UnidadePremissa, medida };
+      if (!LINHAS_POR_PERCENTUAL.has(l.codigo)) return doCadastro;
+      return { ...doCadastro, medida: PERCENTUAL, porPercentual: true, ...(medida !== PERCENTUAL ? { medidaFisica: medida } : {}) };
+    });
+}
+
+/**
+ * As premissas de antes das linhas por percentual (10/12/2026), por linha: em Outros, a Demanda Diária; nas Estacas, a Demanda
+ * Diária, o Volume por Pista e a Expedição Diária. O cenário com alguma delas numa linha tem as premissas de antes nela.
+ */
+export const CHAVES_DE_ANTES: Readonly<Record<string, readonly string[]>> = { OUTROS: ["DEMANDA"], ESTACAS: ["DEMANDA", "M3_PISTA", "EXPEDICAO"] };
+const UNIDADE_DA_LINHA_POR_PERCENTUAL: Readonly<Record<string, number>> = { OUTROS: 3, ESTACAS: 2 };
+/** As linhas por percentual com as premissas de antes ("unidade|código"). */
+export function linhasDeAntes(gravadas: ReadonlyArray<{ unidade: number; chave: string }>) {
+  const r = new Set<string>();
+  for (const p of gravadas) {
+    const [tipo, codigo] = p.chave.split(":");
+    if (codigo && UNIDADE_DA_LINHA_POR_PERCENTUAL[codigo] === p.unidade && CHAVES_DE_ANTES[codigo]?.includes(tipo)) r.add(`${p.unidade}|${codigo}`);
+  }
+  return r;
+}
+
+/**
+ * As linhas como as premissas gravadas as têm (10/12/2026): a linha por percentual com as premissas de antes (um cenário travado
+ * desde antes delas) volta a ser a de antes — a medida do cadastro, a demanda diária, as pistas, a expedição, a armadura e a
+ * metalurgia —, e o cenário se calcula como antes, sem mudar nada.
+ */
+export function linhasDasPremissas(linhas: LinhaDoCadastro[], gravadas: ReadonlyArray<{ unidade: number; chave: string }>): LinhaDoCadastro[] {
+  const deAntes = linhasDeAntes(gravadas);
+  if (!deAntes.size) return linhas;
+  return linhas.map((l) => (porPercentual(l) && deAntes.has(`${l.unidade}|${l.codigo}`) ? { ...l, medida: l.medidaFisica ?? l.medida, porPercentual: false } : l));
+}
+
+type PremissaGravada = { unidade: number; venda: string; chave: string; mes: number; valor: Prisma.Decimal };
+/** As contas das Estacas pela base do frete e pelo Volume de Estoque, nas premissas de antes. */
+const DO_FRETE_DAS_ESTACAS = new Set([`RB:ESTACAS:${C.RBF}`, `CUSTO:ESTACAS:${C.FRETE_E_DESCARGA}`]);
+const DO_ESTOQUE_DAS_ESTACAS = `CUSTO:ESTACAS:${C.VARIACAO_ESTOQUE}`;
+
+/**
+ * A conversão das premissas de antes das linhas por percentual (10/12/2026; a mesma da migração 20261210120000), sem mudar o valor em
+ * R$ de nenhuma conta:
+ *
+ * - Outros: o Volume no Mês de cada mês é a Demanda Diária × os dias úteis (os da Jornada gravada; sem ela, os do calendário); os
+ *   valores por unidade e a Média de Referência deles ficam (eram por unidade do volume);
+ * - Estacas: o mês com produção, frete ou estoque fica com o Volume no Mês 100%, e cada valor por unidade passa a ser o valor do mês
+ *   da conta ÷ 100 (o valor por m³ × a base dele ÷ 100: a produção — as pistas por dia × os dias úteis × o m³ por pista —, a Expedição
+ *   Diária gravada × os dias úteis no frete, a produção menos ela na Variação do Estoque); a Média de Referência dos valores por m³
+ *   sai, e a armadura e a metalurgia também (as Estacas não as têm mais); os impostos e as comissões (% da receita bruta) ficam;
+ * - saem a Demanda Diária de Outros e a Demanda Diária, o Volume por Pista e a Expedição Diária das Estacas.
+ *
+ * Devolve as premissas (as outras, como estão), as que saem, as novas e as linhas convertidas ("unidade|código").
+ */
+export function converterPremissasDeAntes<T extends PremissaGravada>(ps: T[], ano: number) {
+  const linhas = linhasDeAntes(ps);
+  if (!linhas.size) return { premissas: ps, removidas: [] as T[], novas: [] as T[], linhas: [] as string[] };
+  const k = (u: number, v: string, chave: string, mes: number) => `${u}|${v}|${chave}|${mes}`;
+  const porChave = new Map(ps.map((p) => [k(p.unidade, p.venda, p.chave, p.mes), p]));
+  const zero = new Prisma.Decimal(0);
+  const dias = (u: number, v: string, mes: number) => porChave.get(k(u, v, "DIAS_UTEIS", mes))?.valor ?? new Prisma.Decimal(diasUteis(ano, mes));
+  const removidas = new Set<T>();
+  const novas = new Map<string, T>();
+  const nova = (modelo: T, chave: string, mes: number, valor: Prisma.Decimal) => {
+    const x = { ...modelo, chave, mes, valor };
+    novas.set(k(x.unidade, x.venda, chave, mes), x);
+    const antes = porChave.get(k(x.unidade, x.venda, chave, mes));
+    if (antes) removidas.add(antes);
+  };
+  if (linhas.has("3|OUTROS"))
+    for (const p of ps.filter((x) => x.unidade === 3 && x.chave === "DEMANDA:OUTROS")) {
+      removidas.add(p);
+      if (p.mes >= 1 && p.mes <= 12) nova(p, "VOLUME:OUTROS", p.mes, p.valor.mul(dias(3, p.venda, p.mes)));
+    }
+  if (linhas.has("2|ESTACAS")) {
+    const dasEstacas = ps.filter((x) => x.unidade === 2 && x.chave.includes(":ESTACAS"));
+    const bases = new Map<string, { producao: Prisma.Decimal; frete: Prisma.Decimal; estoque: Prisma.Decimal }>();
+    for (const modelo of new Map(dasEstacas.map((p) => [p.venda, p])).values())
+      for (let mes = 1; mes <= 12; mes++) {
+        const d = dias(2, modelo.venda, mes);
+        const ler = (chave: string) => porChave.get(k(2, modelo.venda, chave, mes))?.valor;
+        const producao = (ler("DEMANDA:ESTACAS") ?? zero).mul(d).mul(ler("M3_PISTA:ESTACAS") ?? zero);
+        const expedicao = ler("EXPEDICAO:ESTACAS");
+        const b = { producao, frete: expedicao ? expedicao.mul(d) : zero, estoque: expedicao ? producao.sub(expedicao.mul(d)) : zero };
+        bases.set(`${modelo.venda}|${mes}`, b);
+        if (!b.producao.isZero() || !b.frete.isZero() || !b.estoque.isZero()) nova(modelo, "VOLUME:ESTACAS", mes, new Prisma.Decimal(100));
+      }
+    for (const p of dasEstacas) {
+      const tipo = p.chave.split(":")[0];
+      if (CHAVES_DE_ANTES.ESTACAS.includes(tipo) || tipo === "ARMADURA" || tipo === "METALURGIA") removidas.add(p);
+      else if (tipo === "RB" || tipo === "CUSTO") {
+        removidas.add(p);
+        const b = bases.get(`${p.venda}|${p.mes}`);
+        if (p.mes >= 1 && p.mes <= 12 && b) {
+          const base = DO_FRETE_DAS_ESTACAS.has(p.chave) ? b.frete : p.chave === DO_ESTOQUE_DAS_ESTACAS ? b.estoque : b.producao;
+          nova(p, p.chave, p.mes, p.valor.mul(base).div(100));
+        }
+      }
+    }
+  }
+  const novasLista = [...novas.values()];
+  return { premissas: [...ps.filter((p) => !removidas.has(p)), ...novasLista], removidas: [...removidas], novas: novasLista, linhas: [...linhas] };
+}
+
+/**
+ * Converte as premissas de antes das linhas por percentual de um cenário analítico (10/12/2026; converterPremissasDeAntes): ao ficar
+ * editável (Reabrir Versão, sem a marcação) e nas cópias para um cenário aberto (Criar Revisão, Copiar). A justificativa da Demanda
+ * Diária de Outros vai para o Volume no Mês, e a DRE fica pendente de recálculo (os volumes físicos e os rateios mudam nele). Devolve
+ * as linhas convertidas ("unidade|código"; nenhuma, sem as premissas de antes).
+ */
+export async function converterPremissasDoCenario(tx: Tx, cenarioId: string): Promise<string[]> {
+  const c = await tx.cenario.findUnique({ where: { id: cenarioId }, select: { ano: true, tipo: true } });
+  if (!c || c.tipo !== "ANALITICO") return [];
+  const ps = await tx.cenarioPremissa.findMany({
+    where: { cenarioId, OR: [{ unidade: 3, chave: { contains: ":OUTROS" } }, { unidade: 2, chave: { contains: ":ESTACAS" } }, { unidade: { in: [2, 3] }, chave: "DIAS_UTEIS" }] },
+  });
+  const r = converterPremissasDeAntes(ps, c.ano);
+  if (!r.linhas.length) return [];
+  for (let i = 0; i < r.removidas.length; i += 200)
+    await tx.cenarioPremissa.deleteMany({ where: { cenarioId, OR: r.removidas.slice(i, i + 200).map(({ unidade, venda, chave, mes }) => ({ unidade, venda, chave, mes })) } });
+  for (let i = 0; i < r.novas.length; i += 500) await tx.cenarioPremissa.createMany({ data: r.novas.slice(i, i + 500) });
+  const justificativas = await tx.cenarioPremissaJustificativa.findMany({ where: { cenarioId, chave: { startsWith: "P|3|", endsWith: "|DEMANDA:OUTROS" } } });
+  for (const j of justificativas) {
+    const chave = j.chave.replace(/\|DEMANDA:OUTROS$/, "|VOLUME:OUTROS");
+    if (!(await tx.cenarioPremissaJustificativa.findUnique({ where: { cenarioId_chave: { cenarioId, chave } } })))
+      await tx.cenarioPremissaJustificativa.update({ where: { cenarioId_chave: { cenarioId, chave: j.chave } }, data: { chave } });
+  }
+  await alteradoSemRecalcular(tx, cenarioId, "premissas", false);
+  return r.linhas;
 }
 
 /**
@@ -198,7 +357,9 @@ export function linhasDaTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
   add("JORNADA", null, "DIAS_UTEIS", "Dias Úteis", "dia", "PREMISSA", 0);
   for (const l of daUnidade) {
     const g = nomeDaLinha(l);
-    if (pistas(l)) {
+    // As linhas por percentual (10/12/2026): só o Volume no Mês, em %, que se digita (sem a Demanda Diária × os dias úteis).
+    if (porPercentual(l)) add("PRODUÇÃO E SERVIÇOS", g, `VOLUME:${l.codigo}`, "Volume no Mês", PERCENTUAL);
+    else if (pistas(l)) {
       add("PRODUÇÃO E SERVIÇOS", g, `DEMANDA:${l.codigo}`, "Demanda Diária", "pistas/dia");
       add("PRODUÇÃO E SERVIÇOS", g, `M3_PISTA:${l.codigo}`, "Volume por Pista", "m³/pista");
       add("PRODUÇÃO E SERVIÇOS", g, `VOLUME_PISTAS:${l.codigo}`, "Pistas no Mês", "pistas", "CALCULO");
@@ -214,12 +375,13 @@ export function linhasDaTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
       add("PRODUÇÃO E SERVIÇOS", g, `VOLUME_EXPEDICAO:${l.codigo}`, "Expedição no Mês", "m³", "CALCULO");
       add("PRODUÇÃO E SERVIÇOS", g, `VOLUME_ESTOQUE:${l.codigo}`, "Volume de Estoque no Mês", "m³", "CALCULO");
     }
-    // As bases dos rateios de armadura e de metalurgia (14/10/2026), em kg por unidade da linha (o volume × a demanda).
-    if (LINHAS_COM_ARMADURA.has(l.codigo)) {
+    // As bases dos rateios de armadura e de metalurgia (14/10/2026), em kg por unidade da linha (o volume × a demanda); as linhas
+    // por percentual não as têm (10/12/2026).
+    if (temArmadura(l)) {
       add("PRODUÇÃO E SERVIÇOS", g, `ARMADURA:${l.codigo}`, "Armadura (Interno) Unit.", `kg/${undDoValor(l)}`);
       add("PRODUÇÃO E SERVIÇOS", g, `VOLUME_ARMADURA:${l.codigo}`, "Armadura (Interno) no Mês", "kg", "CALCULO");
     }
-    if (LINHAS_COM_METALURGIA.has(l.codigo)) {
+    if (temMetalurgia(l)) {
       add("PRODUÇÃO E SERVIÇOS", g, `METALURGIA:${l.codigo}`, "Metalúrgica (Interno) Unit.", `kg/${undDoValor(l)}`);
       add("PRODUÇÃO E SERVIÇOS", g, `VOLUME_METALURGIA:${l.codigo}`, "Metalúrgica (Interno) no Mês", "kg", "CALCULO");
     }
@@ -311,16 +473,18 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
       somar(codigo, mes, v);
       acumular(daLinha, codigo, mes, v);
     };
-    const demanda = premissa(`DEMANDA:${l.codigo}`);
     let volume: number[];
-    if (pistas(l)) {
+    // As linhas por percentual (10/12/2026): o Volume no Mês (%) é a premissa; as demais, a demanda diária × os dias úteis.
+    if (porPercentual(l)) volume = premissa(`VOLUME:${l.codigo}`);
+    else if (pistas(l)) {
+      const demanda = premissa(`DEMANDA:${l.codigo}`);
       const porPista = premissa(`M3_PISTA:${l.codigo}`);
       const qtd = demanda.map((d, k) => d * dias[k]);
       valores.set(`VOLUME_PISTAS:${l.codigo}`, qtd);
       volume = qtd.map((p, k) => p * porPista[k]);
       meses.forEach((m) => somarNaLinha(C.PRODUCAO_PISTAS, m, qtd[m - 1]));
     } else {
-      volume = demanda.map((d, k) => d * dias[k]);
+      volume = premissa(`DEMANDA:${l.codigo}`).map((d, k) => d * dias[k]);
     }
     valores.set(`VOLUME:${l.codigo}`, volume);
     // A expedição (20/11/2026): a Expedição Diária × os dias úteis; sem ela gravada no mês, a expedição é a produção (como antes),
@@ -329,8 +493,9 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
     let estoque: number[] | null = null;
     // A base do frete (30/11/2026, pedido do Adão: "quando não há expedição, não deve haver receita e custo de frete"): na Matriz e na
     // Filial, só a Expedição Diária gravada × os dias úteis — o mês sem ela não tem frete (o estoque segue com a produção, acima) —, e
-    // a linha sem a Expedição Diária não tem frete; em Serviços, o volume (a demanda) da linha.
-    let baseDoFrete = l.unidade === 3 ? volume : Array<number>(12).fill(0);
+    // a linha sem a Expedição Diária não tem frete; em Serviços e nas linhas por percentual (10/12/2026: as Estacas, sem expedição),
+    // o volume (a demanda) da linha.
+    let baseDoFrete = l.unidade === 3 || porPercentual(l) ? volume : Array<number>(12).fill(0);
     if (comExpedicao(l)) {
       const k = `EXPEDICAO:${l.codigo}`;
       const diaria = premissa(k, (m) => (dias[m - 1] ? volume[m - 1] / dias[m - 1] : 0));
@@ -342,10 +507,10 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
     }
     valores.set(`VOLUME_FRETE:${l.codigo}`, baseDoFrete);
     // A armadura e a metalurgia: o volume × o kg por unidade da linha (14/10/2026; antes, a armadura por dia útil).
-    const armadura = LINHAS_COM_ARMADURA.has(l.codigo) ? premissa(`ARMADURA:${l.codigo}`).map((a, k) => a * volume[k]) : Array<number>(12).fill(0);
-    if (LINHAS_COM_ARMADURA.has(l.codigo)) valores.set(`VOLUME_ARMADURA:${l.codigo}`, armadura);
-    const metalurgia = LINHAS_COM_METALURGIA.has(l.codigo) ? premissa(`METALURGIA:${l.codigo}`).map((a, k) => a * volume[k]) : Array<number>(12).fill(0);
-    if (LINHAS_COM_METALURGIA.has(l.codigo)) valores.set(`VOLUME_METALURGIA:${l.codigo}`, metalurgia);
+    const armadura = temArmadura(l) ? premissa(`ARMADURA:${l.codigo}`).map((a, k) => a * volume[k]) : Array<number>(12).fill(0);
+    if (temArmadura(l)) valores.set(`VOLUME_ARMADURA:${l.codigo}`, armadura);
+    const metalurgia = temMetalurgia(l) ? premissa(`METALURGIA:${l.codigo}`).map((a, k) => a * volume[k]) : Array<number>(12).fill(0);
+    if (temMetalurgia(l)) valores.set(`VOLUME_METALURGIA:${l.codigo}`, metalurgia);
     const acompanhamentos = l.unidade === 3 ? premissa(`ACOMPANHAMENTO:${l.codigo}`).map((a, k) => a * dias[k]) : null;
     if (acompanhamentos) valores.set(`VOLUME_ACOMPANHAMENTO:${l.codigo}`, acompanhamentos);
     const destino = destinoDaLinha(l);
@@ -420,7 +585,8 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
       }
       const unitario = premissa(k);
       // A Variação do Estoque (20/11/2026, pedido do Adão): o custo unitário × o Volume de Estoque (a produção menos a
-      // expedição); o Frete e Descarga (27/11/2026), × a base do frete; as demais contas, × o volume produzido.
+      // expedição; nas linhas por percentual, sem estoque, o Volume no Mês, 10/12/2026); o Frete e Descarga (27/11/2026), × a base do
+      // frete; as demais contas, × o volume produzido.
       const baseDoCusto = c.codigo === C.VARIACAO_ESTOQUE && estoque ? estoque : CONTAS_PELA_EXPEDICAO.has(c.codigo) ? baseDoFrete : volume;
       for (const m of meses) somarNaLinha(c.codigo, m, baseDoCusto[m - 1] * unitario[m - 1]);
     }
@@ -436,9 +602,11 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
 
 /**
  * As premissas do cenário inteiro (13/10/2026): por unidade e conta da DRE ("u|código"), os doze meses das tabelas (as de
- * Global e Mercantil somadas) e as bases dos rateios ("CHAVE|DESTINO"), somadas em todas as tabelas.
+ * Global e Mercantil somadas) e as bases dos rateios ("CHAVE|DESTINO"), somadas em todas as tabelas. As linhas por percentual com as
+ * premissas de antes (um cenário travado desde antes delas, 10/12/2026) se calculam como antes (`linhasDasPremissas`).
  */
-export function calcularPremissas(est: LinhaEstrutura[], linhas: LinhaDoCadastro[], ano: number, gravadas: Array<{ unidade: number; venda: string; chave: string; mes: number; valor: unknown }>) {
+export function calcularPremissas(est: LinhaEstrutura[], doCadastro: LinhaDoCadastro[], ano: number, gravadas: Array<{ unidade: number; venda: string; chave: string; mes: number; valor: unknown }>) {
+  const linhas = linhasDasPremissas(doCadastro, gravadas);
   const dados = new Map(gravadas.map((p) => [`${p.unidade}|${p.venda}|${p.chave}|${p.mes}`, Number(p.valor)]));
   const somas = new Map<string, number[]>();
   // As contas de cada tabela ("unidade|venda|código", 21/11/2026): os reajustes dos Custos de Produção por venda.

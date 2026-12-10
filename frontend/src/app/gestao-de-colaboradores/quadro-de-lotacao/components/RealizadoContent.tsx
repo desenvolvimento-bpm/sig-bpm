@@ -75,8 +75,9 @@ export function RealizadoContent() {
         aba="realizado"
         sobre={
           <p>
-            O Quadro de Lotação Realizado do mês, por departamento, centro de custo e cargo (como no Lançamento Inicial): os colaboradores do início do mês (o Lançamento Inicial, no mês dele, ou o fim da
-            competência anterior), as entradas (as movimentações aprovadas de contagem Positiva), as saídas (as de Negativa) e os do fim do mês, com os de cada
+            O Quadro de Lotação Realizado do mês, por departamento, centro de custo e cargo (como no Lançamento Inicial): os colaboradores do início do mês (o Lançamento Inicial, no mês dele ou na primeira competência depois dele, ou o fim da
+            competência anterior), as entradas (as movimentações aprovadas de contagem Positiva e, na linha nova, a Atualização que mudou o centro ou o cargo),
+            as saídas (as de Negativa e, na linha anterior, a mesma Atualização) e os do fim do mês, com os de cada
             tipo (CLT, PJ, Aprendizes e Estagiários).
             Com a Comparação, por centro e cargo, os colaboradores do mês na aba Quadro de Lotação do cenário escolhido (nos cenários analíticos que a têm) e a
             diferença. Os indicadores do mês (Quadro de Lotação, Turnover e Abertura de Vagas x Contratações) ficam no Painel de Bordo.

@@ -8,7 +8,7 @@ import { gerarXlsx } from "../src/lib/xlsxEscrita.js";
 import { classificar, rotuloDoComparado } from "../src/services/cenarios/indicadoresDoCenario.js";
 import { acharAba, lerAbaDRE, lerAbaMetas } from "../src/services/cenarios/leituraCenario.js";
 import { diasUteis, pascoa } from "../src/services/cenarios/calendario.js";
-import { calcularTabela, linhasDaTabela } from "../src/services/cenarios/premissasCenario.js";
+import { C, calcularPremissas, calcularTabela, converterPremissasDeAntes, linhasDaTabela, linhasDasPremissas, porPercentual } from "../src/services/cenarios/premissasCenario.js";
 import { alocarCentros, contasDoGrupo, percentuaisDasBases, rateiosSemBase } from "../src/services/cenarios/centrosCenario.js";
 import { dividirPelaAlocacao, dividirPorLinhas, linhaDaTarefa, mediaDoPeriodo, mediaNoPeriodo, vendaDaObra, divisorDoFrete } from "../src/services/cenarios/referenciaAnalitico.js";
 import { quadroDoGrupo, quadrosDeLotacao } from "../src/services/cenarios/lotacaoCenario.js";
@@ -438,6 +438,128 @@ describe("premissas dos cenários analíticos (13/10/2026)", () => {
     // As outras contas seguem o volume produzido.
     assert.equal(Math.round(com.dre.get("CPP.MP.CIMENTO")![0]), 700 * 300);
     assert.equal(com.valores.get("RESULTADO:E")![0], 95_000);
+  });
+
+  const ESTACAS = { codigo: "ESTACAS", nome: "Estacas", unidade: 2 as const, medida: "%", medidaFisica: "m³ e pistas", porPercentual: true };
+  const OUTROS = { codigo: "OUTROS", nome: "Outros", unidade: 3 as const, medida: "%", porPercentual: true };
+  const EST3 = [item("ROB.RBC.RECEITA_BRUTA_COMPLEMENTAR", [3]), item("CSC.MP.MATERIAIS", [3])];
+
+  it("linhas por percentual (10/12/2026): Estacas e Outros só com o Volume no Mês (%), digitado; as contas, o frete e o estoque × ele; sem demanda física, armadura nem metalurgia", () => {
+    const daEstacas = linhasDaTabela(EST, [ALVEOLARES, ESTACAS], 2).filter((l) => l.grupo === "Estacas (%)");
+    assert.deepEqual(
+      daEstacas.filter((l) => l.secao === "PRODUÇÃO E SERVIÇOS").map((l) => [l.chave, l.rotulo, l.und, l.tipo]),
+      [["VOLUME:ESTACAS", "Volume no Mês", "%", "PREMISSA"]],
+    );
+    // Os valores por ponto percentual.
+    assert.equal(daEstacas.find((l) => l.chave === "CUSTO:ESTACAS:CPP.MP.CIMENTO")?.und, "R$/%");
+    assert.equal(daEstacas.find((l) => l.chave === `RB:ESTACAS:${C.RBF}`)?.und, "R$/%");
+    const p: Record<string, number> = {
+      "VOLUME:ESTACAS": 12.5,
+      // As premissas de antes (a demanda, as pistas, a expedição, a armadura e a metalurgia) não entram.
+      "M3_PISTA:ESTACAS": 17.5,
+      "EXPEDICAO:ESTACAS": 80,
+      "ARMADURA:ESTACAS": 100,
+      "METALURGIA:ESTACAS": 10,
+      [`RB:ESTACAS:${C.RBPF}`]: 1000,
+      [`RB:ESTACAS:${C.RBF}`]: 40,
+      "IMPOSTOS:ESTACAS": 10,
+      "CUSTO:ESTACAS:CPP.MP.CIMENTO": 300,
+      "CUSTO:ESTACAS:CPP.E.VARIACAO_DO_ESTOQUE": -20,
+      "CUSTO:ESTACAS:DVV.GGV.FRETE_E_DESCARGA": 30,
+    };
+    const calcular = (dias: number) => calcularTabela(EST, [ESTACAS], 2, 2026, (chave, mes) => (mes === 0 ? undefined : chave === "DIAS_UTEIS" ? dias : p[chave]));
+    const t = calcular(10);
+    const jan = (codigo: string) => t.dre.get(codigo)?.[0];
+    assert.equal(t.valores.get("VOLUME:ESTACAS")![0], 12.5);
+    assert.equal(jan(C.RBPF), 12_500);
+    assert.equal(jan("ROL.RLPF.RECEITA_LIQUIDA_DO_PRE_FABRICADO"), 11_250);
+    // O frete e a Variação do Estoque também × o Volume no Mês (sem expedição nem Volume de Estoque).
+    assert.equal(jan(C.RBF), 500);
+    assert.equal(jan(C.FRETE_E_DESCARGA), 375);
+    assert.equal(jan(C.VARIACAO_ESTOQUE), -250);
+    assert.equal(jan("CPP.MP.CIMENTO"), 3750);
+    // Sem demanda física: nem produção, pistas, expedição, metalurgia ou armadura, nem as bases dos rateios.
+    for (const c of [C.PRODUCAO_M3, C.PRODUCAO_PISTAS, C.EXPEDICAO_M3, C.METALURGIA_KG]) assert.equal(t.dre.get(c), undefined, c);
+    assert.deepEqual([...t.bases.keys()], []);
+    assert.ok(!t.valores.has("VOLUME_EXPEDICAO:ESTACAS") && !t.valores.has("VOLUME_PISTAS:ESTACAS") && !t.valores.has("VOLUME_ARMADURA:ESTACAS"));
+    // Sem relação com a Jornada.
+    assert.equal(calcular(22).dre.get(C.RBPF)![0], 12_500);
+    // Outros, em Serviços: o Volume no Mês (%) no lugar da Demanda Diária; os acompanhamentos seguem por dia útil.
+    const deOutros = linhasDaTabela(EST3, [OUTROS], 3);
+    assert.ok(!deOutros.some((l) => l.chave.startsWith("DEMANDA:")));
+    assert.deepEqual(
+      deOutros.filter((l) => l.chave === "VOLUME:OUTROS").map((l) => [l.rotulo, l.und, l.tipo]),
+      [["Volume no Mês", "%", "PREMISSA"]],
+    );
+    const q: Record<string, number> = { "VOLUME:OUTROS": 3, [`RB:OUTROS:${C.RBC}`]: 2000, "CUSTO:OUTROS:CSC.MP.MATERIAIS": 500, "ACOMPANHAMENTO:OUTROS": 2 };
+    const o = calcularTabela(EST3, [OUTROS], 3, 2026, (chave, mes) => (mes === 0 ? undefined : chave === "DIAS_UTEIS" ? 10 : q[chave]));
+    assert.equal(o.dre.get(C.RBC)![0], 6000);
+    assert.equal(o.dre.get("CSC.MP.MATERIAIS")![0], 1500);
+    assert.equal(o.valores.get("VOLUME_ACOMPANHAMENTO:OUTROS")![0], 20);
+  });
+
+  it("linhas por percentual (10/12/2026): o cenário com as premissas de antes se calcula como antes; convertido, o mesmo R$ em todas as contas", () => {
+    const D = (v: number) => new Prisma.Decimal(v);
+    const de = (unidade: number, venda: string, chave: string, valores: Record<number, number>) =>
+      Object.entries(valores).map(([mes, v]) => ({ unidade, venda, chave, mes: Number(mes), valor: D(v) }));
+    const antigas = [
+      // Estacas, Global: pistas em janeiro e fevereiro; expedição gravada só em fevereiro; março só expede (do estoque).
+      ...de(2, "GLOBAL", "DEMANDA:ESTACAS", { 0: 3, 1: 4, 2: 2 }),
+      ...de(2, "GLOBAL", "M3_PISTA:ESTACAS", { 0: 17, 1: 17.5, 2: 18, 3: 18 }),
+      ...de(2, "GLOBAL", "EXPEDICAO:ESTACAS", { 0: 50, 2: 30, 3: 25 }),
+      ...de(2, "GLOBAL", "ARMADURA:ESTACAS", { 0: 9, 1: 10, 2: 10 }),
+      ...de(2, "GLOBAL", "METALURGIA:ESTACAS", { 1: 2, 2: 2 }),
+      ...de(2, "GLOBAL", `RB:ESTACAS:${C.RBPF}`, { 0: 1600, 1: 1700, 2: 1750, 3: 1750 }),
+      ...de(2, "GLOBAL", `RB:ESTACAS:${C.RBF}`, { 0: 90, 1: 100, 2: 100, 3: 110 }),
+      ...de(2, "GLOBAL", "IMPOSTOS:ESTACAS", { 0: 9, 1: 9.25, 2: 9.25, 3: 9.25 }),
+      ...de(2, "GLOBAL", "COMISSOES:ESTACAS", { 1: 2, 2: 2, 3: 2 }),
+      ...de(2, "GLOBAL", "CUSTO:ESTACAS:CPP.MP.CIMENTO", { 0: 280, 1: 300, 2: 310, 3: 310 }),
+      ...de(2, "GLOBAL", "CUSTO:ESTACAS:CPP.E.VARIACAO_DO_ESTOQUE", { 1: -900, 2: -950, 3: -950 }),
+      ...de(2, "GLOBAL", "CUSTO:ESTACAS:DVV.GGV.FRETE_E_DESCARGA", { 1: 60, 2: 60, 3: 65 }),
+      ...de(2, "GLOBAL", "DIAS_UTEIS", { 2: 18 }),
+      // Outros: a Demanda Diária (%/dia) × os dias úteis.
+      ...de(3, "GLOBAL", "DEMANDA:OUTROS", { 1: 0.05, 2: 0.1, 4: 0.075 }),
+      ...de(3, "GLOBAL", `RB:OUTROS:${C.RBC}`, { 0: 20_000, 1: 21_000, 2: 21_000, 4: 22_000 }),
+      ...de(3, "GLOBAL", "CUSTO:OUTROS:CSC.MP.MATERIAIS", { 1: 4000, 2: 4000, 4: 4100 }),
+      ...de(3, "GLOBAL", "DIAS_UTEIS", { 4: 15 }),
+    ];
+    const EST23 = [...EST, ...EST3];
+    // As linhas como antes: as Estacas em m³ e pistas, com a armadura e a metalurgia; Outros pela Demanda Diária.
+    const comoAntes = linhasDasPremissas([ALVEOLARES, ESTACAS, OUTROS], antigas);
+    assert.deepEqual(comoAntes.map((l) => [l.codigo, l.medida, porPercentual(l)]), [["ALVEOLARES", "m³ e pistas", false], ["ESTACAS", "m³ e pistas", false], ["OUTROS", "%", false]]);
+    assert.ok(linhasDaTabela(EST, comoAntes, 2).some((l) => l.chave === "ARMADURA:ESTACAS"));
+    const antes = calcularPremissas(EST23, [ESTACAS, OUTROS], 2026, antigas);
+    assert.ok(antes.somas.get(`2|${C.PRODUCAO_M3}`)![0] > 0);
+    // Convertidas: 100% nos meses com produção, frete ou estoque; o valor do mês ÷ 100; sem a demanda, as pistas, a expedição, a armadura e a metalurgia.
+    const r = converterPremissasDeAntes(antigas, 2026);
+    assert.deepEqual(r.linhas.sort(), ["2|ESTACAS", "3|OUTROS"]);
+    const k = (x: { unidade: number; chave: string; mes: number }) => `${x.unidade}|${x.chave}|${x.mes}`;
+    const conv = new Map(r.premissas.map((x) => [k(x), Number(x.valor)]));
+    assert.deepEqual([1, 2, 3, 4].map((m) => conv.get(`2|VOLUME:ESTACAS|${m}`)), [100, 100, 100, undefined]);
+    assert.ok(![...conv.keys()].some((x) => /^2\|(DEMANDA|M3_PISTA|EXPEDICAO|ARMADURA|METALURGIA):|^3\|DEMANDA:/.test(x)));
+    // Janeiro: 4 pistas × 21 dias úteis × 17,5 = 1.470 m³ → R$ 1.700/m³ = R$ 24.990/%; o frete sem expedição gravada fica 0.
+    assert.equal(diasUteis(2026, 1), 21);
+    assert.equal(conv.get(`2|RB:ESTACAS:${C.RBPF}|1`), 24_990);
+    assert.equal(conv.get(`2|RB:ESTACAS:${C.RBF}|1`), 0);
+    // A Média de Referência dos valores por m³ sai; a dos impostos fica; em Outros, os valores e a média ficam.
+    assert.equal(conv.get(`2|RB:ESTACAS:${C.RBPF}|0`), undefined);
+    assert.equal(conv.get("2|IMPOSTOS:ESTACAS|0"), 9);
+    assert.equal(conv.get(`3|RB:OUTROS:${C.RBC}|0`), 20_000);
+    // Outros: o Volume no Mês = a Demanda Diária × os dias úteis (os gravados em abril; os do calendário nos outros meses).
+    assert.deepEqual([1, 2, 4].map((m) => conv.get(`3|VOLUME:OUTROS|${m}`)), [0.05 * diasUteis(2026, 1), 0.1 * diasUteis(2026, 2), 0.075 * 15].map((x) => Number(D(x))));
+    const depois = calcularPremissas(EST23, [ESTACAS, OUTROS], 2026, r.premissas);
+    // O mesmo R$ em todas as contas; só saem o volume físico (m³, pistas e expedição) e o kg da metalurgia.
+    const FISICOS = new Set([C.PRODUCAO_M3, C.PRODUCAO_PISTAS, C.EXPEDICAO_M3, C.METALURGIA_KG]);
+    for (const chave of new Set([...antes.somas.keys(), ...depois.somas.keys()])) {
+      if (FISICOS.has(chave.split("|")[1])) continue;
+      const a = antes.somas.get(chave) ?? Array(12).fill(0);
+      const b = depois.somas.get(chave) ?? Array(12).fill(0);
+      a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-6, `${chave} mês ${i + 1}: ${v} × ${b[i]}`));
+    }
+    assert.equal(depois.somas.get(`2|${C.PRODUCAO_M3}`), undefined);
+    assert.deepEqual([...depois.bases.keys()], []);
+    // Sem as premissas de antes, nada a converter.
+    assert.equal(converterPremissasDeAntes(r.premissas, 2026).linhas.length, 0);
   });
 
   it("o frete pela expedição (27/11/2026): a Receita Bruta de Frete e o Frete e Descarga × a Expedição no Mês; o Pré-Fabricado e as devoluções × a produção; as comissões sobre a receita bruta do mês", () => {

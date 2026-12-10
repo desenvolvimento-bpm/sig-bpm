@@ -59,7 +59,20 @@ export function MovimentacoesContent() {
           <ul>
             <li>
               Use Novo, à direita do título, para registrar uma movimentação: o tipo de movimentação e a classificação (a lista traz só as do tipo), a data
-              (hoje, por padrão) e a Matrícula (opcional, só números), o centro de custo, o tipo (CLT, PJ, Aprendiz ou Estagiário), o cargo e o motivo.
+              (hoje, por padrão), a Matrícula (só números) e o tipo (CLT, PJ, Aprendiz ou Estagiário) ao lado dela, o centro de custo, o cargo e o motivo.
+            </li>
+            <li>
+              Pela Matrícula, o SIG traz o centro de custo, o tipo e o cargo do colaborador no Quadro de Lotação vigente (o Lançamento Inicial com as
+              movimentações aprovadas até a competência). A lupa ao lado da Matrícula abre o Quadro de Lotação vigente, com as colunas do Lançamento Inicial
+              (Unidade, Tipo, Matrícula, Cargo e Centro de Custo), a busca e os filtros nos rótulos: clicar num colaborador escolhe a matrícula dele.
+            </li>
+            <li>
+              O Tipo de Movimentação do cadastro (Cadastros Auxiliares / Colaboradores / Movimentações) decide o que se edita. Na Demissão, a matrícula precisa
+              estar no quadro, e o centro de custo, o tipo e o cargo ficam bloqueados. Na Atualização, a matrícula também precisa estar no quadro, e os três vêm
+              dela e se editam: a movimentação aprovada tira o colaborador da linha anterior e o põe na nova, sem ser entrada nem saída no Turnover e nas
+              Contratações. Na Admissão, a matrícula (opcional) não pode estar no quadro, e os três se escolhem. Nos tipos sem o Tipo de Movimentação (as
+              vagas), os três ficam bloqueados só com uma matrícula do quadro. A matrícula com uma movimentação pendente de aprovação só recebe outra depois da
+              decisão.
             </li>
             <li>
               A Origem (Iniciativa da Empresa ou Pedido do Colaborador) e, ao lado dela, a Data de Admissão do colaborador (até a data da movimentação) ficam
@@ -69,7 +82,8 @@ export function MovimentacoesContent() {
             </li>
             <li>
               A tabela traz os campos do modal, na mesma ordem; a Origem, a Data de Admissão e o tempo de empresa do desligamento ficam abaixo da
-              movimentação (no Exportar, em colunas próprias).
+              movimentação, e o centro de custo, o tipo e o cargo anteriores da Atualização, abaixo dos novos, quando mudaram (no Exportar, em colunas
+              próprias).
             </li>
             <li>No menu Ações, Excluir apaga a movimentação, depois da confirmação.</li>
             <li>Com a competência fechada, as movimentações ficam como estão: reabra-a na lista das competências para mudar.</li>

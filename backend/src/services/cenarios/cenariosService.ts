@@ -64,7 +64,10 @@ import {
   centrosNaDREDoCenario,
   calcularPremissas,
   calcularTabela,
+  converterPremissasDeAntes,
+  converterPremissasDoCenario,
   linhasDaTabela,
+  linhasDasPremissas,
   linhasDoCadastro,
   NOME_DA_UNIDADE,
   NOME_DA_VENDA,
@@ -1039,14 +1042,16 @@ async function fontesDaReferencia(c: { id: string; ano: number; nomeArquivo: str
     const origem = await prisma.cenario.findUnique({ where: { id: detalhe.cenarioId }, select: { id: true, nome: true, versao: true, ano: true, tipo: true } });
     if (!origem || origem.tipo !== "ANALITICO") return null;
     const referencias = await indicadoresParaReferencias(prisma);
-    const [premissas, centros, indicadores, quadro, coluna] = await Promise.all([
-      prisma.cenarioPremissa.findMany({ where: { cenarioId: origem.id, mes: { gte: 1 } } }),
+    const [premissasDaOrigem, centros, indicadores, quadro, coluna] = await Promise.all([
+      prisma.cenarioPremissa.findMany({ where: { cenarioId: origem.id } }),
       prisma.cenarioCentro.findMany({ where: { cenarioId: origem.id, mes: { gte: 1 } }, include: { linhaDRE: { select: { codigo: true } } } }),
       prisma.cenarioIndicador.findMany({ where: { cenarioId: origem.id, mes: { gte: 1 } } }),
       linhasDoQuadro(prisma, origem.id),
       // Os colaboradores do último mês do Quadro de Lotação de origem, pelos cadastros da linha.
       colunaDoQuadroDe(detalhe, c.id),
     ]);
+    // A origem travada desde antes das linhas por percentual (10/12/2026): os meses dela convertidos, como as premissas do cenário.
+    const premissas = converterPremissasDeAntes(premissasDaOrigem, origem.ano).premissas.filter((p) => p.mes >= 1);
     return {
       rotulo: "Referência",
       meses: MESES_1_A_12.map((m) => rotuloMes(origem.ano, m)),
@@ -1201,7 +1206,7 @@ async function linhasDaPlanilha(c: { id: string } & ComVariacoes, fonte: FontesD
   const quadroDaReferencia = fonte?.linhasDoQuadro ? quadroDosGrupos(fonte.linhasDoQuadro, grupos) : null;
   for (const u of UNIDADES_PREMISSAS) {
     for (const venda of VENDAS_DA_UNIDADE[u]) {
-      for (const l of linhasDaTabela(est, cadastro, u).filter((x) => x.tipo === "PREMISSA")) {
+      for (const l of linhasDaTabela(est, linhasDasPremissas(cadastro, premissas), u).filter((x) => x.tipo === "PREMISSA")) {
         const ler = (mes: number) => prem.get(`${u}|${venda}|${l.chave}|${mes}`);
         const conta = contaDaPremissa(l.chave);
         add({
@@ -1822,6 +1827,8 @@ export const cenariosService = {
           // As premissas do analítico (13/10/2026).
           const premissas = await tx.cenarioPremissa.findMany({ where: { cenarioId: origem.id } });
           await gravarEmLotes(premissas, (lote) => tx.cenarioPremissa.createMany({ data: lote.map((p) => ({ ...p, cenarioId: c.id })) }));
+          // A cópia aberta de um cenário travado desde antes das linhas por percentual (10/12/2026): as premissas convertidas.
+          await converterPremissasDoCenario(tx, c.id);
           const centros = await tx.cenarioCentro.findMany({ where: { cenarioId: origem.id } });
           await gravarEmLotes(centros, (lote) => tx.cenarioCentro.createMany({ data: lote.map((x) => ({ ...x, cenarioId: c.id })) }));
           const investimentos = await tx.cenarioInvestimento.findMany({ where: { cenarioId: origem.id } });
@@ -1891,7 +1898,10 @@ export const cenariosService = {
     await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "EXCLUSAO", entidade: "cenario", entidadeId: id, antes });
   },
 
-  /** Marca o cenário (ou tira a marcação); a marcação sai do outro cenário que a tinha (de qualquer exercício). */
+  /**
+   * Marca o cenário (ou tira a marcação); a marcação sai do outro cenário que a tinha (de qualquer exercício). O analítico que fica
+   * editável (sem a marcação e sem congelar) com as premissas de antes das linhas por percentual (10/12/2026) as tem convertidas.
+   */
   async marcar(id: string, marcacao: MarcacaoCenario | null, usuario: Usuario) {
     const prisma = getPrismaClient();
     const antes = await obterOuFalhar(id, usuario);
@@ -1902,10 +1912,15 @@ export const cenariosService = {
     // A DRE do analítico marcado é a de todos (o orçado dos Resultados Empresariais): com todas as alterações (21/11/2026).
     if (marcacao && antes.tipo === "ANALITICO") exigirRecalculado(antes, `marcar ${antes.nome}`);
     const anterior = marcacao ? await prisma.cenario.findFirst({ where: { marcacao, id: { not: id } }, select: { id: true, nome: true } }) : null;
-    await prisma.$transaction(async (tx) => {
-      if (anterior) await tx.cenario.update({ where: { id: anterior.id }, data: { marcacao: null } });
-      await tx.cenario.update({ where: { id }, data: { marcacao } });
-    });
+    await prisma.$transaction(
+      async (tx) => {
+        if (anterior) await tx.cenario.update({ where: { id: anterior.id }, data: { marcacao: null } });
+        await tx.cenario.update({ where: { id }, data: { marcacao } });
+        for (const x of await tx.cenario.findMany({ where: { id: { in: [id, ...(anterior ? [anterior.id] : [])] }, marcacao: null, versaoSalvaEm: null }, select: { id: true } }))
+          await converterPremissasDoCenario(tx, x.id);
+      },
+      { timeout: 120_000 },
+    );
     await auditar({
       usuarioId: usuario.id,
       usuarioNome: usuario.nome,
@@ -2600,7 +2615,10 @@ export const cenariosService = {
         await tx.cenarioPremissa.deleteMany({ where: { cenarioId: id, ...soMedias, ...semAMaoDeObraDasMedias } });
         await tx.cenarioCentro.deleteMany({ where: { cenarioId: id, ...soMedias } });
         await tx.cenarioIndicador.deleteMany({ where: { cenarioId: id, ...soMedias } });
-        const premissas = ligar.premissas(await tx.cenarioPremissa.findMany({ where: { cenarioId: origem.id, ...soMedias, ...semAMaoDeObraDasMedias } }));
+        // A origem travada desde antes das linhas por percentual (10/12/2026): as premissas dela convertidas antes de vir (todas, para
+        // achar as de antes; depois, só as médias, mantendo os meses).
+        const premissasDaOrigem = converterPremissasDeAntes(await tx.cenarioPremissa.findMany({ where: { cenarioId: origem.id, ...semAMaoDeObraDasMedias } }), origem.ano).premissas;
+        const premissas = ligar.premissas(manterMeses ? premissasDaOrigem.filter((p) => p.mes === 0) : premissasDaOrigem);
         await gravarEmLotes(premissas, (lote) => tx.cenarioPremissa.createMany({ data: lote.map((p) => ({ ...p, cenarioId: id })) }));
         const daOrigemNosCentros = await tx.cenarioCentro.findMany({ where: { cenarioId: origem.id, ...soMedias } });
         gruposFora = ligar.foraDoCenario(daOrigemNosCentros.filter((x) => !x.valor.isZero()).map((x) => x.grupo));
@@ -2772,13 +2790,20 @@ export const cenariosService = {
   /**
    * Reabrir Versão (13/10/2026): destrava a versão congelada, como a reabertura de uma competência — a DRE, os
    * indicadores manuais e a referência voltam a se editar (no cenário marcado, a marcação continua travando). As
-   * revisões criadas dela não mudam. Fica no log de auditoria.
+   * revisões criadas dela não mudam. Fica no log de auditoria. O analítico que fica editável com as premissas de antes das linhas
+   * por percentual (10/12/2026) as tem convertidas, e a DRE fica pendente de recálculo.
    */
   async reabrirVersao(id: string, usuario: Usuario) {
     const c = await obterOuFalhar(id, usuario);
     if (!c.versaoSalvaEm) throw new CenarioError(409, `A ${rotuloVersao(c.versao)} do cenário ${c.nome} não está congelada.`);
     if (c.tipo === "ANALITICO") exigirRateios(await regrasDeRateioDoCenario(getPrismaClient(), c.id), c.ano, `reabrir a ${rotuloVersao(c.versao)} de ${c.nome}`, "Configurações / Regras de Rateio");
-    await getPrismaClient().cenario.update({ where: { id }, data: { versaoSalvaEm: null, versaoSalvaPor: null } });
+    const convertidas = await getPrismaClient().$transaction(
+      async (tx) => {
+        await tx.cenario.update({ where: { id }, data: { versaoSalvaEm: null, versaoSalvaPor: null } });
+        return c.marcacao ? [] : converterPremissasDoCenario(tx, id);
+      },
+      { timeout: 120_000 },
+    );
     await auditar({
       usuarioId: usuario.id,
       usuarioNome: usuario.nome,
@@ -2787,7 +2812,7 @@ export const cenariosService = {
       entidadeId: id,
       antes: { versaoSalvaEm: c.versaoSalvaEm, versaoSalvaPor: c.versaoSalvaPor },
       depois: { versaoSalvaEm: null },
-      metadados: { reabrirVersao: rotuloVersao(c.versao) },
+      metadados: { reabrirVersao: rotuloVersao(c.versao), ...(convertidas.length ? { premissasConvertidas: convertidas } : {}) },
     });
     return this.obter(id, usuario);
   },
@@ -2848,6 +2873,8 @@ export const cenariosService = {
         await gravarEmLotes(justificativas, (lote) => tx.cenarioJustificativa.createMany({ data: lote.map((j) => ({ ...j, cenarioId: c.id })) }));
         const premissas = await tx.cenarioPremissa.findMany({ where: { cenarioId: origem.id } });
         await gravarEmLotes(premissas, (lote) => tx.cenarioPremissa.createMany({ data: lote.map((p) => ({ ...p, cenarioId: c.id })) }));
+        // A revisão aberta de uma versão travada desde antes das linhas por percentual (10/12/2026): as premissas convertidas.
+        await converterPremissasDoCenario(tx, c.id);
         const centros = await tx.cenarioCentro.findMany({ where: { cenarioId: origem.id } });
         await gravarEmLotes(centros, (lote) => tx.cenarioCentro.createMany({ data: lote.map((x) => ({ ...x, cenarioId: c.id })) }));
         const investimentos = await tx.cenarioInvestimento.findMany({ where: { cenarioId: origem.id } });
@@ -2885,7 +2912,9 @@ export const cenariosService = {
     const c = await obterOuFalhar(id, usuario);
     exigirAnalitico(c);
     exigirNoRecorte(veDepartamentos(recorteDoCenario(c, usuario), departamentosDaUnidade(unidade)));
-    const [est, linhas, gravadas] = await Promise.all([estruturaDRE(), linhasDoCadastro(), getPrismaClient().cenarioPremissa.findMany({ where: { cenarioId: id, unidade } })]);
+    const [est, doCadastro, gravadas] = await Promise.all([estruturaDRE(), linhasDoCadastro(), getPrismaClient().cenarioPremissa.findMany({ where: { cenarioId: id, unidade } })]);
+    // O cenário travado desde antes das linhas por percentual (10/12/2026) mostra as premissas de antes, como estão.
+    const linhas = linhasDasPremissas(doCadastro, gravadas);
     const estrutura = linhasDaTabela(est, linhas, unidade);
     return {
       ano: c.ano,

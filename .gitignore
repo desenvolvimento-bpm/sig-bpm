@@ -18,6 +18,8 @@ node_modules/
 .env.servicos-agrupados
 # A base teste Reformulação dos Indicadores (07/12/2026), como o teste.
 .env.indicadores
+# A base teste Manutenção e Locação em GGI (09/12/2026), como o teste.
+.env.ggi
 !.env.example
 
 # Build
@@ -35,6 +37,10 @@ dist-servicos-agrupados/
 dist-indicadores/
 .next-indicadores/
 uploads-indicadores/
+# A compilação e os arquivos da base teste Manutenção e Locação em GGI (09/12/2026).
+dist-ggi/
+.next-ggi/
+uploads-ggi/
 
 # Debug
 npm-debug.log*

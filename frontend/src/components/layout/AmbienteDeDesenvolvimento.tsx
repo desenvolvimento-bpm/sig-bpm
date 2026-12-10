@@ -15,6 +15,9 @@ import { useEffect } from "react";
  * A base teste Custos de Serviços Agrupados (01/12/2026, porta 3400, `npm run servicos-agrupados`), com a cópia da produção de
  * 01/12/2026 e o CSM e o CSC somados no CS nas DREs consolidadas, tem a marca em azul-petróleo e a etiqueta "Custos de Serviços
  * Agrupados" (NEXT_PUBLIC_AMBIENTE=servicos-agrupados).
+ * A base teste Manutenção e Locação em GGI (09/12/2026, porta 3600, `npm run ggi`), com a cópia da produção de 09/12/2026 17:55 e
+ * as duas contas do CP nos Gastos Gerais Indiretos, tem a marca em azul-céu e a etiqueta "Manutenção e Locação em GGI"
+ * (NEXT_PUBLIC_AMBIENTE=ggi).
  * A produção (o servidor da empresa) não tem marca.
  */
 export const EH_DESENVOLVIMENTO = process.env.NODE_ENV === "development";
@@ -22,12 +25,14 @@ export const EH_PRE_CONTESTACOES = process.env.NEXT_PUBLIC_AMBIENTE === "pre-con
 export const EH_SERVICOS_AGRUPADOS = process.env.NEXT_PUBLIC_AMBIENTE === "servicos-agrupados";
 /** A base teste Reformulação dos Indicadores (07/12/2026, porta 3500, `npm run indicadores`). */
 export const EH_INDICADORES = process.env.NEXT_PUBLIC_AMBIENTE === "indicadores";
-export const EH_TESTE = process.env.NEXT_PUBLIC_AMBIENTE === "teste" || EH_PRE_CONTESTACOES || EH_SERVICOS_AGRUPADOS || EH_INDICADORES;
+/** A base teste Manutenção e Locação em GGI (09/12/2026, porta 3600, `npm run ggi`). */
+export const EH_GGI = process.env.NEXT_PUBLIC_AMBIENTE === "ggi";
+export const EH_TESTE = process.env.NEXT_PUBLIC_AMBIENTE === "teste" || EH_PRE_CONTESTACOES || EH_SERVICOS_AGRUPADOS || EH_INDICADORES || EH_GGI;
 
 /**
  * A cor da marca, em RGB, para o ícone: o vermelho do desenvolvimento (red-600), o laranja do teste (orange-500), o
- * violeta da Pré-Contestações (violet-600), o azul-petróleo da Custos de Serviços Agrupados (teal-600) ou o fúcsia da
- * Reformulação dos Indicadores (fuchsia-600).
+ * violeta da Pré-Contestações (violet-600), o azul-petróleo da Custos de Serviços Agrupados (teal-600), o fúcsia da
+ * Reformulação dos Indicadores (fuchsia-600) ou o azul-céu da Manutenção e Locação em GGI (sky-600).
  */
 const COR_DO_ICONE: [number, number, number] = EH_PRE_CONTESTACOES
   ? [124, 58, 237]
@@ -35,18 +40,22 @@ const COR_DO_ICONE: [number, number, number] = EH_PRE_CONTESTACOES
     ? [13, 148, 136]
     : EH_INDICADORES
       ? [192, 38, 211]
-      : EH_TESTE
-        ? [249, 115, 22]
-        : [220, 38, 38];
+      : EH_GGI
+        ? [2, 132, 199]
+        : EH_TESTE
+          ? [249, 115, 22]
+          : [220, 38, 38];
 const COR_DA_BORDA = EH_PRE_CONTESTACOES
   ? "border-violet-600"
   : EH_SERVICOS_AGRUPADOS
     ? "border-teal-600"
     : EH_INDICADORES
       ? "border-fuchsia-600"
-      : EH_TESTE
-        ? "border-orange-500"
-        : "border-red-600";
+      : EH_GGI
+        ? "border-sky-600"
+        : EH_TESTE
+          ? "border-orange-500"
+          : "border-red-600";
 
 /** A borda em volta da tela, por cima de tudo e sem pegar os cliques, e o ícone da aba na cor do ambiente. */
 export function BordaDoDesenvolvimento() {
@@ -141,6 +150,16 @@ export function EtiquetaDoDesenvolvimento() {
         className="shrink-0 rounded-sm bg-fuchsia-800 px-2 py-0.5 text-xs font-bold text-white"
       >
         Reformulação dos Indicadores
+      </span>
+    );
+  }
+  if (EH_GGI) {
+    return (
+      <span
+        title="Base teste Manutenção e Locação em GGI (porta 3600): a versão compilada, com a cópia da produção de 09/12/2026 17:55; a Manutenção do Maquinário e os Equipamentos Locados do CP nos Gastos Gerais Indiretos"
+        className="shrink-0 rounded-sm bg-sky-800 px-2 py-0.5 text-xs font-bold text-white"
+      >
+        Manutenção e Locação em GGI
       </span>
     );
   }

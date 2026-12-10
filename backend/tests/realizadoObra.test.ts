@@ -168,6 +168,28 @@ describe("Realizado por Obra: os Créditos de Impostos (04/11/2026)", () => {
     );
   });
 
+  it("a Manutenção e a Locação do CP nos GGI continuam nos créditos, e a importação as acha com a atribuição do grupo (10/12/2026)", () => {
+    assert.equal(ehContaDosCreditos("CPP.GGI.MANUTENCAO_DO_MAQUINARIO"), true);
+    assert.equal(ehContaDosCreditos("CPP.GGI.EQUIPAMENTOS_LOCADOS"), true);
+    assert.equal(ehContaDosCreditos("CPP.GGI.OUTROS_CUSTOS_DESPESAS"), false);
+    assert.equal(ehContaDosCreditos("CSM.GGV.MANUTENCAO_DO_MAQUINARIO"), false);
+    const item = (linhaArquivo: number, atribuicao: string, conta: string) => ({ linhaArquivo, unidade: 1 as const, atribuicao, conta, creditado: 10, estornado: 1 });
+    const manutencao = { id: "man", atribuicao: "Gastos Gerais Indiretos", codigo: "CPP.GGI.MANUTENCAO_DO_MAQUINARIO", descricao: "Manutenção do Maquinário" };
+    const r = separarPorConta(
+      [item(2, "Gastos Gerais Variáveis", "Manutenção do Maquinário"), item(3, "Gastos Gerais Indiretos", "Manutenção do Maquinário"), item(4, "Gastos Gerais Indiretos", "Outros Custos/Despesas")],
+      [{ ...manutencao, atribuicaoDoGrupo: "Gastos Gerais Variáveis" }],
+      [manutencao, { atribuicao: "Gastos Gerais Variáveis", codigo: "CSM.GGV.MANUTENCAO_DO_MAQUINARIO", descricao: "Manutenção do Maquinário" }, { atribuicao: "Gastos Gerais Indiretos", codigo: "CPP.GGI.OUTROS_CUSTOS_DESPESAS", descricao: "Outros Custos/Despesas" }],
+    );
+    assert.deepEqual(
+      r.creditos.map((c) => [c.linhaArquivo, c.linhaDREId]),
+      [
+        [2, "man"],
+        [3, "man"],
+      ],
+    );
+    assert.deepEqual(r.ignoradas.map((i) => i.linhaArquivo), [4]);
+  });
+
   it("na venda mercantil, sem o Estornado; na global, sem o Estornado e com o Creditado reaplicado", () => {
     const p = { creditado: 0.2, estornado: 0.05 };
     assert.equal(Math.round(comOsCreditos(1000, "MERCANTIL", p)! * 100) / 100, 950);

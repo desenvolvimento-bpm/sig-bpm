@@ -31,6 +31,70 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 10/12/2026, versão 1.16.0, pedidos do Adão de 09 e 10/12: a Atualização nas Movimentações e a matrícula que traz o centro, o tipo e o
+  // cargo do Quadro de Lotação vigente, as linhas por percentual (Outros e Estacas), o Tipo de Verificação das Contas de Resultado e as
+  // divisas internas mais escuras nas tabelas da DRE.
+  {
+    publicada: "2026-12-10T12:20",
+    versao: "1.16.0",
+    processo: "Gestão de Colaboradores",
+    tela: "Quadro de Lotação",
+    rota: "/gestao-de-colaboradores/quadro-de-lotacao",
+    itens: [
+      "No modal Nova Movimentação, a Matrícula vem logo depois da Data, com a lupa que abre o Quadro de Lotação vigente. O Centro de Custo, o Tipo e o Cargo vêm do colaborador da matrícula e ficam travados, menos na Atualização. O Desligamento e a Atualização pedem uma matrícula do quadro; na Admissão, os campos ficam livres, e a matrícula não pode ser de alguém do quadro. Uma matrícula com movimentação Pendente só recebe outra depois da decisão dela, na aba Aprovações.",
+      "A Atualização troca o centro de custo, o tipo ou o cargo do colaborador: ele sai da linha de antes e entra na nova, no quadro e no Realizado. A tabela das Movimentações mostra o que era antes, abaixo do novo, e o Exportar traz as colunas de antes. Na tabela, as colunas ficam na ordem do modal: Matrícula, Tipo e Centro de Custo.",
+      "Correção: quando o Lançamento Inicial é de um mês anterior ao da primeira competência, o quadro dela parte do Lançamento Inicial, no Quadro de Lotação, no Realizado e no Painel de Bordo (antes, ficava vazio).",
+    ],
+  },
+  {
+    publicada: "2026-12-10T12:20",
+    versao: "1.16.0",
+    processo: "Cadastros Auxiliares",
+    tela: "Gestão de Colaboradores",
+    rota: "/gestao-de-colaboradores/cadastros/movimentacoes",
+    itens: [
+      "No cadastro das Movimentações, o Tipo de Movimentação ganha a Atualização (a troca de centro de custo, tipo ou cargo), que não conta como entrada nem como saída. Para usar a Atualização no Quadro de Lotação, cadastre uma movimentação com esse Tipo de Movimentação.",
+    ],
+  },
+  {
+    publicada: "2026-12-10T12:20",
+    versao: "1.16.0",
+    processo: "Cenários Analíticos",
+    tela: "Premissas",
+    rota: "/cenarios/analiticos/0/premissas",
+    itens: [
+      "Outros (Serviços) e Estacas (Filial) são linhas por percentual: na seção Produção e Serviços, só o Volume no Mês (%), que se digita ou se importa (o percentual alocado no mês às obras planejadas); os valores das contas delas ficam em R$ por 1%. As Estacas ficam sem a armadura e a metalurgia.",
+      "Os cenários congelados ou marcados continuam com as premissas de antes e calculam como antes. Os editáveis foram convertidos com os mesmos valores, e os Resultados mudam só no Recalcular.",
+    ],
+  },
+  {
+    publicada: "2026-12-10T12:20",
+    versao: "1.16.0",
+    processo: "Cadastros Gerais",
+    tela: "Contábil",
+    rota: "/cadastros/contas-resultado",
+    itens: [
+      "Em Contas de Resultado, o campo e a coluna Tipo de Verificação (Total, Só Departamento ou Só Atribuição), que dizem o que a Classificação dos fechamentos confere nos lançamentos da conta. Todas as contas estão com Total, que confere os dois, como sempre.",
+    ],
+  },
+  {
+    publicada: "2026-12-10T12:20",
+    versao: "1.16.0",
+    processo: "Fechamento Mensal",
+    tela: "Classificação",
+    rota: "/competencias/0000-00/classificacao",
+    itens: [
+      "Nas contas com o Tipo de Verificação Só Departamento, a Classificação não confere a atribuição do centro de custo; nas com Só Atribuição, não confere o departamento.",
+    ],
+  },
+  {
+    publicada: "2026-12-10T12:20",
+    versao: "1.16.0",
+    processo: TODO_O_SIG,
+    itens: [
+      "Nas tabelas da DRE, as linhas internas das colunas de rótulo preto, cinza e amarelo escuro (como o Orçado, o Forecast e o Vendido) ficam um pouco mais escuras, para as linhas não se confundirem com o fundo.",
+    ],
+  },
   // 09/12/2026, versão 1.15.0, pedidos do Adão da tarde: o tempo de empresa dos desligados, o Painel de Bordo da Gestão de Colaboradores
   // (a aba Operação no lugar da Indicadores, só os ativos nos Resultados, o Filtrar Resultados) e os modais sem os textos explicativos.
   {

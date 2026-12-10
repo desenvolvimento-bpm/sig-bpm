@@ -5,6 +5,8 @@ import type { TipoDoColaborador } from "./tiposDoColaborador";
 export type StatusCompetenciaQuadro = "ABERTA" | "FECHADA";
 export type StatusMovimentacao = "PENDENTE" | "APROVADA" | "REPROVADA";
 export type Contagem = "POSITIVA" | "NEGATIVA" | "NULA";
+/** O Tipo de Movimentação do cadastro (09/12/2026): Admissão ou Demissão; desde 10/12/2026, também a Atualização. */
+export type NaturezaDaMovimentacao = "ADMISSAO" | "DEMISSAO" | "ATUALIZACAO";
 
 export type CompetenciaDoQuadro = {
   id: string;
@@ -27,12 +29,17 @@ export type Movimentacao = {
   tipo: string;
   contagem: Contagem;
   aprovacao: "AUTOMATICA" | "MANUAL";
+  natureza: NaturezaDaMovimentacao | null;
   classificacao: string | null;
   centroCustoId: string;
   centroCusto: string;
   departamento: string | null;
   vinculo: TipoDoColaborador;
   funcao: string;
+  /** Na Atualização (10/12/2026): o centro de custo, o tipo e o cargo de antes; nulos nas outras. */
+  centroCustoAnterior: string | null;
+  vinculoAnterior: TipoDoColaborador | null;
+  funcaoAnterior: string | null;
   motivo: string | null;
   origem: "INICIATIVA_EMPRESA" | "PEDIDO_COLABORADOR" | null;
   matricula: number | null;
@@ -51,8 +58,11 @@ export type Movimentacao = {
 };
 
 export type OpcoesDoQuadro = {
-  /** `natureza`: o Tipo de Movimentação do cadastro (09/12/2026); a Demissão libera a Origem e a Data de Admissão. */
-  tipos: Array<{ id: string; nome: string; contagem: Contagem; natureza: "ADMISSAO" | "DEMISSAO" | null; aprovacao: "AUTOMATICA" | "MANUAL" }>;
+  /**
+   * `natureza`: o Tipo de Movimentação do cadastro (09/12/2026); a Demissão libera a Origem e a Data de Admissão; a Atualização (10/12/2026)
+   * libera o centro de custo, o tipo e o cargo, que nas outras vêm da matrícula.
+   */
+  tipos: Array<{ id: string; nome: string; contagem: Contagem; natureza: NaturezaDaMovimentacao | null; aprovacao: "AUTOMATICA" | "MANUAL" }>;
   classificacoes: Array<{ id: string; nome: string; tipoMovimentacaoId: string }>;
   centros: Array<{ id: string; nome: string }>;
   funcoes: Array<{ id: string; nome: string }>;
@@ -71,6 +81,18 @@ export type NovaMovimentacao = {
   matricula: string;
   /** A Data de Admissão (aaaa-mm-dd): só na Demissão. */
   dataAdmissao: string | null;
+};
+
+/** Um colaborador do Quadro de Lotação vigente (10/12/2026): a lupa da Matrícula, com as colunas do Lançamento Inicial. */
+export type ColaboradorVigente = {
+  matricula: number | null;
+  unidadeNegocioId: string | null;
+  unidade: string | null;
+  vinculo: TipoDoColaborador;
+  funcaoId: string;
+  funcao: string;
+  centroCustoId: string;
+  centroCusto: string;
 };
 
 export type IndicadoresDoMes = { quadroDeLotacao: number; turnover: number | null; contratacoes: number; positivas: number; negativas: number };
@@ -175,6 +197,7 @@ export const quadroService = {
   excluir: (anoMes: string) => api.delete(`${base}/quadro/competencias/${anoMes}`),
   opcoes: () => dados(api.get<{ data: OpcoesDoQuadro }>(`${base}/quadro/opcoes`)),
   movimentacoes: (anoMes: string) => dados(api.get<{ data: DaCompetencia & { itens: Movimentacao[] } }>(`${base}/quadro/competencias/${anoMes}/movimentacoes`)),
+  vigentes: (anoMes: string) => dados(api.get<{ data: DaCompetencia & { itens: ColaboradorVigente[] } }>(`${base}/quadro/competencias/${anoMes}/vigentes`)),
   registrar: (anoMes: string, m: NovaMovimentacao) => api.post(`${base}/quadro/competencias/${anoMes}/movimentacoes`, m),
   excluirMovimentacao: (id: string) => api.delete(`${base}/quadro/movimentacoes/${id}`),
   controle: (anoMes: string) => dados(api.get<{ data: DaCompetencia & { itens: Movimentacao[] } }>(`${base}/quadro/competencias/${anoMes}/controle`)),

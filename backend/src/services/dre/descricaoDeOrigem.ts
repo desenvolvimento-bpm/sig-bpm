@@ -26,6 +26,29 @@ export const ehAConta = (l: { codigo: string }, descricao: string) => descricaoD
 /** O código sem o grupo — a atribuição e a descrição de origem: liga as linhas equivalentes de outros departamentos (CPP, CSM, CSC). */
 export const semOGrupo = (codigo: string) => codigo.slice(codigo.indexOf(".") + 1);
 
+/**
+ * A linha equivalente de outro grupo da DRE (CPP, CSM, CSC): a da mesma atribuição e descrição de origem (o código sem o grupo);
+ * sem ela (09/12/2026, pedido do Adão: a Manutenção do Maquinário e os Equipamentos Locados do CP nos Gastos Gerais Indiretos, e os
+ * de Serviços nos Variáveis), a única do grupo com a mesma descrição de origem que não tenha, ela mesma, a equivalente exata no
+ * grupo da linha — assim, a parte do rateio do CP que vai a Serviços continua na conta de Serviços com o mesmo nome de origem.
+ * Devolve a função `(linha, grupo) → equivalente`, com os itens da estrutura dada.
+ */
+export function equivalentesDaDRE<L extends { tipo: string; grupoSigla: string; codigo: string }>(linhas: readonly L[]) {
+  const itens = linhas.filter((l) => l.tipo === "ITEM");
+  const exata = new Map(itens.map((l) => [`${l.grupoSigla}|${semOGrupo(l.codigo)}`, l]));
+  const porDescricao = new Map<string, L[]>();
+  for (const l of itens) {
+    const k = `${l.grupoSigla}|${descricaoDeOrigem(l.codigo)}`;
+    porDescricao.set(k, [...(porDescricao.get(k) ?? []), l]);
+  }
+  return (l: { grupoSigla: string; codigo: string }, grupo: string): L | undefined => {
+    const e = exata.get(`${grupo}|${semOGrupo(l.codigo)}`);
+    if (e) return e;
+    const xs = (porDescricao.get(`${grupo}|${descricaoDeOrigem(l.codigo)}`) ?? []).filter((x) => !exata.has(`${l.grupoSigla}|${semOGrupo(x.codigo)}`));
+    return xs.length === 1 ? xs[0] : undefined;
+  };
+}
+
 const normal = (s: string | null | undefined) => (s ?? "").trim().replace(/\s+/g, " ").toUpperCase();
 
 /**

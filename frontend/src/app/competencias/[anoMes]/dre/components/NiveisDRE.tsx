@@ -168,6 +168,13 @@ export const destaqueDaLinha = (l: { codigo: string; tipo: string }, nivel?: num
  * (03/12/2026, pedido do Adão: Matriz, Filial, Serviços, Centros de Custo e a Depreciação dos Investimentos).
  */
 export const FUNDO_DE_RESULTADO = "bg-[color-mix(in_oklab,var(--color-yellow-200),var(--color-yellow-300))]";
+/**
+ * As divisas internas das células coloridas (09/12/2026, pedido do Adão: "nas colunas em cinza escuro e amarelo escuro, deixe as
+ * linhas internas um pouco mais escuras"): a marca que o globals.css escurece (as linhas entre as linhas e entre as colunas), só nas
+ * colunas de rótulo preto (o orçado e o comparado, FUNDO_DO_ORCADO), cinza (o Forecast da PROVA) e amarelo escuro (o Vendido da PROVA,
+ * cenariosDoProva); as colunas de rótulo amarelo-ouro e amarelo fraco e as contas, em branco, ficam com as divisas de sempre.
+ */
+export const DIVISAS_ESCURAS = "divisas-escuras";
 const FUNDO_DA_LINHA: Record<DestaqueDaLinha, string> = {
   resultado: FUNDO_DE_RESULTADO,
   total: "bg-yellow-200",
@@ -182,9 +189,9 @@ export const fundoDaLinha = (l: { codigo: string; tipo: string }, nivel?: number
  * em gray-200 (02/12/2026, um tom acima, como o amarelo).
  */
 const FUNDO_DO_ORCADO: Record<DestaqueDaLinha, string> = {
-  resultado: "bg-[color-mix(in_oklab,var(--color-gray-300)_70%,var(--color-gray-400))]",
-  total: "bg-gray-300",
-  atribuicao: "bg-gray-200",
+  resultado: `bg-[color-mix(in_oklab,var(--color-gray-300)_70%,var(--color-gray-400))] ${DIVISAS_ESCURAS}`,
+  total: `bg-gray-300 ${DIVISAS_ESCURAS}`,
+  atribuicao: `bg-gray-200 ${DIVISAS_ESCURAS}`,
   conta: "bg-white",
 };
 // A marca celula-orcado (13/10/2026): no tema Escuro, as células do orçado/comparado ficam claras, com o texto preto.
