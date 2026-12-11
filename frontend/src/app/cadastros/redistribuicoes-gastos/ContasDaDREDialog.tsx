@@ -17,27 +17,29 @@ import type { ContaDaRedistribuicao } from "../services/redistribuicoesService";
  * A lista das Contas da DRE do modal Redistribuição de Gastos (20/11/2026, pedido do Adão; a lupa ao lado da Conta da DRE, como
  * a das contas no modal Contestar): as linhas de item ativas da Estrutura da DRE, com o código, o grupo, a atribuição e as unidades
  * em que aparecem. Desde 25/11/2026 (pedido do Adão), várias de uma vez: as caixas das linhas (o clique na linha também marca) e a
- * do rótulo (todas as da tabela, com os filtros), e "Incluir Marcadas". De início, só as do departamento e da unidade escolhidos;
- * com a caixa desmarcada, as de fora do departamento aparecem em cinza, sem a caixa (a redistribuição de um departamento só vale
- * nas contas dele), e as de outra unidade podem ser escolhidas (a Unidade só filtra). As já escolhidas aparecem em cinza.
+ * do rótulo (todas as da tabela, com os filtros), e "Incluir Marcadas". De início, só as dos departamentos e das unidades marcados
+ * (11/12/2026: um ou mais de cada); com a caixa desmarcada, as de fora dos departamentos aparecem em cinza, sem a caixa (a
+ * redistribuição só vale nas contas dos departamentos dela), e as de outra unidade podem ser escolhidas (a Unidade só filtra). As já
+ * escolhidas aparecem em cinza.
  */
 export function ContasDaDREDialog({
   contas,
   unidades,
   doDepartamento,
-  nomeDoDepartamento,
-  unidade,
+  nomesDosDepartamentos,
+  unidadesMarcadas,
   escolhidas,
   onEscolher,
   onFechar,
 }: {
   contas: ContaDaRedistribuicao[];
   unidades: Array<{ codigo: number; nome: string }>;
-  /** As contas do departamento escolhido (nulo: Todos). */
+  /** As contas dos departamentos marcados (nulo: Todos). */
   doDepartamento: Set<string> | null;
-  nomeDoDepartamento: string | null;
-  /** O código da unidade escolhida (nulo: Todas). */
-  unidade: number | null;
+  /** Os nomes dos departamentos marcados (vazio: Todos). */
+  nomesDosDepartamentos: string[];
+  /** Os códigos das unidades marcadas (vazio: Todas). */
+  unidadesMarcadas: number[];
   escolhidas: Set<string>;
   /** As contas marcadas, na ordem da Estrutura da DRE. */
   onEscolher: (contas: ContaDaRedistribuicao[]) => void;
@@ -59,7 +61,7 @@ export function ContasDaDREDialog({
     [nomeDaUnidade],
   );
   const cabe = (c: ContaDaRedistribuicao) => !doDepartamento || doDepartamento.has(c.id);
-  const noFiltro = (c: ContaDaRedistribuicao) => cabe(c) && (unidade === null || c.unidades.includes(unidade));
+  const noFiltro = (c: ContaDaRedistribuicao) => cabe(c) && (!unidadesMarcadas.length || c.unidades.some((u) => unidadesMarcadas.includes(u)));
   const termos = normal(busca).split(/\s+/).filter(Boolean);
   // Na ordem da Estrutura da DRE (a das opções).
   const achadas = useMemo(
@@ -68,7 +70,7 @@ export function ContasDaDREDialog({
         .filter((c) => !soDoFiltro || noFiltro(c))
         .filter((c) => !termos.length || termos.every((t) => normal(`${c.codigo} ${c.descricao} ${c.grupo} ${c.atribuicao ?? ""}`).includes(t))),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- os termos saem da busca; o filtro, do departamento e da unidade.
-    [contas, busca, soDoFiltro, doDepartamento, unidade],
+    [contas, busca, soDoFiltro, doDepartamento, unidadesMarcadas],
   );
   const tabela = useTabelaFiltravel(achadas, colunas);
   // As que se podem marcar: as do departamento (ou de Todos) que ainda não estão entre as escolhidas.
@@ -91,8 +93,11 @@ export function ContasDaDREDialog({
       }
       return nova;
     });
-  const filtro = [nomeDoDepartamento, unidade !== null ? nomeDaUnidade.get(unidade) : null].filter(Boolean).join(" · ");
-  const rotuloDoFiltro = nomeDoDepartamento && unidade !== null ? "Só as do Departamento e da Unidade" : nomeDoDepartamento ? "Só as do Departamento" : "Só as da Unidade";
+  const nomesDasUnidades = unidadesMarcadas.map((u) => nomeDaUnidade.get(u) ?? String(u));
+  const filtro = [nomesDosDepartamentos.join(", "), nomesDasUnidades.join(", ")].filter(Boolean).join(" · ");
+  const doDep = nomesDosDepartamentos.length > 1 ? "dos Departamentos" : "do Departamento";
+  const daUni = nomesDasUnidades.length > 1 ? "das Unidades" : "da Unidade";
+  const rotuloDoFiltro = nomesDosDepartamentos.length && nomesDasUnidades.length ? `Só as ${doDep} e ${daUni}` : nomesDosDepartamentos.length ? `Só as ${doDep}` : `Só as ${daUni}`;
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent className="flex max-h-[90vh] w-[min(72rem,calc(100%_-_2rem))] max-w-none flex-col overflow-hidden rounded-sm sm:max-w-none">
@@ -154,7 +159,7 @@ export function ContasDaDREDialog({
                           ? "Esta conta já está entre as escolhidas"
                           : pode
                             ? "Marcar ou desmarcar esta conta"
-                            : `Fora do departamento ${nomeDoDepartamento ?? ""}: escolha outro departamento (ou Todos) para usar esta conta`
+                            : `Fora ${nomesDosDepartamentos.length > 1 ? "dos departamentos" : "do departamento"} ${nomesDosDepartamentos.join(", ")}: marque o departamento dela (ou Todos) para usar esta conta`
                       }
                       className={`border-b border-gray-100 align-top ${pode ? "cursor-pointer hover:bg-gray-100 focus:bg-gray-100 focus:outline-none" : "text-gray-400"}`}
                     >

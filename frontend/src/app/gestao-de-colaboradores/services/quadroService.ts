@@ -63,7 +63,8 @@ export type OpcoesDoQuadro = {
    * libera o centro de custo, o tipo e o cargo, que nas outras vêm da matrícula.
    */
   tipos: Array<{ id: string; nome: string; contagem: Contagem; natureza: NaturezaDaMovimentacao | null; aprovacao: "AUTOMATICA" | "MANUAL" }>;
-  classificacoes: Array<{ id: string; nome: string; tipoMovimentacaoId: string }>;
+  /** As classificações do Tipo de Movimentação (10/12/2026): a lista do modal, as da `natureza` da movimentação escolhida. */
+  classificacoes: Array<{ id: string; nome: string; natureza: NaturezaDaMovimentacao }>;
   centros: Array<{ id: string; nome: string }>;
   funcoes: Array<{ id: string; nome: string }>;
 };
@@ -155,7 +156,8 @@ export const temFiltro = (f: FiltrosDoPainel) => !!(f.unidades.length || f.centr
 export type OpcoesDosFiltros = {
   unidades: Array<{ id: string; nome: string; codigo: number }>;
   centros: Array<{ id: string; codigo: string | null; nome: string; unidade: string | null; ativo: boolean }>;
-  classificacoes: Array<{ id: string; nome: string; movimentacao: string; ativo: boolean }>;
+  /** `tipoMovimentacao`: o rótulo do Tipo de Movimentação da classificação (10/12/2026). */
+  classificacoes: Array<{ id: string; nome: string; tipoMovimentacao: string; ativo: boolean }>;
 };
 /** Um indicador da aba Operação (09/12/2026): o do cadastro, com o valor e o acumulado de cada mês com competência. */
 export type IndicadorDaOperacao = {

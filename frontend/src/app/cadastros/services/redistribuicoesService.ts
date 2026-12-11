@@ -6,12 +6,14 @@ export type Redistribuicao = {
   id: string;
   /** O nome (25/11/2026, pedido do Adão): o primeiro campo do modal e da tabela. */
   nome: string;
-  departamentoId: string | null;
-  /** O departamento e a unidade; nulo = Todos. */
-  departamento: string | null;
+  /** Os departamentos (11/12/2026: um ou mais), na ordem do modal; vazio = Todos. */
+  departamentosIds: string[];
+  /** O nome e a unidade de cada departamento; vazio = Todos. */
+  departamentos: string[];
   /** As contas da DRE (uma ou mais), na ordem do modal. */
   linhasDREIds: string[];
-  contas: Array<{ codigo: string; rotulo: string }>;
+  /** Cada conta com o departamento (o grupo da DRE), a atribuição e a descrição (11/12/2026: a tabela das contas escolhidas). */
+  contas: Array<{ codigo: string; rotulo: string; grupo: string; atribuicao: string | null; descricao: string }>;
   fornecedores: string[];
   /**
    * O centro, a Conta da DRE dele (23/11/2026: uma conta do departamento do centro; nula num destino anterior sem conta equivalente)
@@ -37,7 +39,7 @@ export type OpcoesDaRedistribuicao = {
   centros: CentroDaRedistribuicao[];
 };
 export type FornecedorDaCombinacao = { fornecedor: string; movimentos: number; valor: number; competencias: string };
-export type DadosDaRedistribuicao = Omit<Redistribuicao, "id" | "departamento" | "contas" | "competencias" | "destinos"> & {
+export type DadosDaRedistribuicao = Omit<Redistribuicao, "id" | "departamentos" | "contas" | "competencias" | "destinos"> & {
   destinos: Array<{ centroCustoId: string; linhaDREId: string; percentual: number }>;
 };
 /** O efeito de gravar: as competências reclassificadas e as apuradas que pedem reapurar. */
@@ -47,8 +49,9 @@ const base = "/proxy/cadastros/redistribuicoes";
 export const redistribuicoesService = {
   listar: async () => (await api.get<{ data: Redistribuicao[] }>(base)).data.data,
   opcoes: async () => (await api.get<{ data: OpcoesDaRedistribuicao }>(`${base}/opcoes`)).data.data,
-  fornecedores: async (departamentoId: string | null, linhasDREIds: string[]) =>
-    (await api.get<{ data: FornecedorDaCombinacao[] }>(`${base}/fornecedores`, { params: { linhasDREIds: linhasDREIds.join(","), ...(departamentoId ? { departamentoId } : {}) } })).data.data,
+  fornecedores: async (departamentosIds: string[], linhasDREIds: string[]) =>
+    (await api.get<{ data: FornecedorDaCombinacao[] }>(`${base}/fornecedores`, { params: { linhasDREIds: linhasDREIds.join(","), ...(departamentosIds.length ? { departamentosIds: departamentosIds.join(",") } : {}) } }))
+      .data.data,
   gravar: async (id: string | null, d: DadosDaRedistribuicao) =>
     (id ? await api.put<{ data: EfeitoDaRedistribuicao }>(`${base}/${id}`, d) : await api.post<{ data: EfeitoDaRedistribuicao }>(base, d)).data.data,
   excluir: async (id: string) => (await api.delete<{ data: EfeitoDaRedistribuicao }>(`${base}/${id}`)).data.data,

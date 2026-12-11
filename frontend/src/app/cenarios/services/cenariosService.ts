@@ -917,10 +917,10 @@ export const cenariosService = {
   excluirDepartamentoDoCenario: async (id: string, departamentoId: string) =>
     (await api.delete<{ data: DepartamentosDoCenario }>(`/proxy/cenarios/${id}/cadastros/departamentos/${departamentoId}`)).data.data,
   redistribuicoesDoCenario: async (id: string) => (await api.get<{ data: RedistribuicoesDoCenario }>(`/proxy/cenarios/${id}/cadastros/redistribuicoes`)).data.data,
-  fornecedoresDaRedistribuicaoDoCenario: async (id: string, departamentoId: string | null, linhasDREIds: string[]) =>
+  fornecedoresDaRedistribuicaoDoCenario: async (id: string, departamentosIds: string[], linhasDREIds: string[]) =>
     (
       await api.get<{ data: FornecedorDaCombinacao[] }>(`/proxy/cenarios/${id}/cadastros/redistribuicoes/fornecedores`, {
-        params: { linhasDREIds: linhasDREIds.join(","), ...(departamentoId ? { departamentoId } : {}) },
+        params: { linhasDREIds: linhasDREIds.join(","), ...(departamentosIds.length ? { departamentosIds: departamentosIds.join(",") } : {}) },
       })
     ).data.data,
   gravarRedistribuicaoDoCenario: async (id: string, redistribuicaoId: string | null, dados: DadosDaRedistribuicao) =>

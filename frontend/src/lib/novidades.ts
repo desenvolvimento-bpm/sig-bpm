@@ -31,6 +31,51 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 11/12/2026, versão 1.17.0, pedidos do Adão de 10 e 11/12: o modal Redistribuição de Gastos (vários departamentos e unidades, as
+  // Contas da DRE e os Fornecedores em tabelas, a lupa dos fornecedores) e as Classificações pelo Tipo de Movimentação.
+  {
+    publicada: "2026-12-11T10:45",
+    versao: "1.17.0",
+    processo: "Cadastros Gerais",
+    tela: "Controladoria",
+    rota: "/cadastros/redistribuicoes-gastos",
+    itens: [
+      "No modal Redistribuição de Gastos, o Departamento da DRE e a Unidade são listas de marcar: a regra vale em um ou mais departamentos (nenhum marcado: todos), e as unidades marcadas filtram as contas oferecidas.",
+      "As Contas da DRE escolhidas ficam numa tabela logo abaixo do campo (o Departamento, a Atribuição e a Conta da DRE, com os filtros nos rótulos), e o X tira cada uma.",
+      "Em Fornecedores, a lupa ao lado do campo abre todos os fornecedores com movimentos nas contas escolhidas, com os filtros nos rótulos e o Total Realizado: marque e use Incluir Marcados. O modal mostra só os selecionados, numa tabela com o Total Realizado e o X de cada um.",
+      "Em Redistribuir Para, o Percentual de cada centro fica à direita, e a Soma dos percentuais aparece no fim do modal, à direita da caixa Ativa.",
+    ],
+  },
+  {
+    publicada: "2026-12-11T10:45",
+    versao: "1.17.0",
+    processo: "Cenários Analíticos",
+    tela: "Configurações",
+    rota: "/cenarios/analiticos/0/configuracoes",
+    itens: [
+      "Na aba Redistribuições de Gastos, o modal é o mesmo dos Cadastros Gerais: um ou mais departamentos e unidades, as Contas da DRE e os Fornecedores em tabelas, a lupa dos fornecedores com o Total Realizado e a Soma ao lado da caixa Ativa.",
+    ],
+  },
+  {
+    publicada: "2026-12-11T10:45",
+    versao: "1.17.0",
+    processo: "Cadastros Auxiliares",
+    tela: "Gestão de Colaboradores",
+    rota: "/gestao-de-colaboradores/cadastros/classificacoes",
+    itens: [
+      "Nas Classificações, o campo e a coluna Movimentação dão lugar ao Tipo de Movimentação (Admissão, Demissão ou Atualização): cada classificação vale em todas as movimentações desse tipo. As classificações cadastradas ficaram com o Tipo de Movimentação da movimentação delas.",
+    ],
+  },
+  {
+    publicada: "2026-12-11T10:45",
+    versao: "1.17.0",
+    processo: "Gestão de Colaboradores",
+    tela: "Quadro de Lotação",
+    rota: "/gestao-de-colaboradores/quadro-de-lotacao",
+    itens: [
+      "No modal Nova Movimentação, o primeiro campo se chama Movimentação, e a lista da Classificação traz as classificações do Tipo de Movimentação da movimentação escolhida.",
+    ],
+  },
   // 10/12/2026, versão 1.16.0, pedidos do Adão de 09 e 10/12: a Atualização nas Movimentações e a matrícula que traz o centro, o tipo e o
   // cargo do Quadro de Lotação vigente, as linhas por percentual (Outros e Estacas), o Tipo de Verificação das Contas de Resultado e as
   // divisas internas mais escuras nas tabelas da DRE.

@@ -10,7 +10,7 @@ import { redistribuirMovimentos, type RegraDoCenario } from "../src/services/cen
 const regra = (extra: Partial<RegraDoCenario> = {}): RegraDoCenario => ({
   id: "r1",
   linhasDRE: new Set(["L1"]),
-  departamento: null,
+  departamentos: [],
   fornecedores: new Set(["ACME LTDA"]),
   inicio: new Date(Date.UTC(2026, 2, 1)),
   fim: null,
@@ -66,10 +66,15 @@ describe("as Redistribuições de Gastos do cenário na referência (20/11/2026,
   });
 
   it("o departamento da regra: o grupo da DRE da conta e, na Produção, a filial da unidade", () => {
-    const daMatriz = regra({ departamento: { grupos: new Set(["CPP"]), filial: 1 } });
+    const daMatriz = regra({ departamentos: [{ grupos: new Set(["CPP"]), filial: 1 }] });
     assert.equal(redistribuirMovimentos([mov({ filial: 2 })], [daMatriz], doMes).mantidos.length, 1);
     assert.equal(redistribuirMovimentos([mov({ grupoSigla: "DA" })], [daMatriz], doMes).mantidos.length, 1);
     assert.equal(redistribuirMovimentos([mov()], [daMatriz], doMes).redistribuidos.length, 1);
+    // Em vários departamentos (11/12/2026): o movimento de qualquer deles.
+    const matrizEAdministrativo = regra({ departamentos: [{ grupos: new Set(["CPP"]), filial: 1 }, { grupos: new Set(["DA"]), filial: null }] });
+    const r = redistribuirMovimentos([mov(), mov({ grupoSigla: "DA", filial: 2 }), mov({ filial: 2 })], [matrizEAdministrativo], doMes);
+    assert.equal(r.redistribuidos.length, 2);
+    assert.equal(r.mantidos.length, 1);
   });
 
   it("com várias contas da DRE, divide o movimento de qualquer delas (20/11/2026)", () => {

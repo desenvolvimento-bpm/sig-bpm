@@ -226,7 +226,7 @@ describe("Redistribuições de Gastos (13/11/2026)", () => {
   const regra = (over: Partial<Parameters<typeof redistribuicaoDoMovimento>[1][number]> = {}) => ({
     id: "r1",
     linhasDRE: new Set(["linha-pj"]),
-    departamento: null,
+    departamentos: [] as Array<{ grupos: Set<string>; filial: number | null }>,
     fornecedores: new Set(["MK ENGENHARIA E CONSULTORIA"]),
     destinos: [{ centro: { id: "a" }, percentual: 0.6, linhaDREId: null }, { centro: { id: "b" }, percentual: 0.4, linhaDREId: null }],
     ...over,
@@ -248,12 +248,23 @@ describe("Redistribuições de Gastos (13/11/2026)", () => {
   });
 
   it("no departamento: os grupos da DRE dele e, na Produção, a filial da unidade (1 Matriz, 2 Filial)", () => {
-    const matriz = regra({ departamento: { grupos: new Set(["CPP"]), filial: filialDoDepartamento(1) } });
+    const matriz = regra({ departamentos: [{ grupos: new Set(["CPP"]), filial: filialDoDepartamento(1) }] });
     assert.equal(redistribuicaoDoMovimento(mov({ filial: 1 }), [matriz])?.id, "r1");
     assert.equal(redistribuicaoDoMovimento(mov({ filial: 2 }), [matriz]), null);
-    const administrativo = regra({ departamento: { grupos: new Set(["DA"]), filial: filialDoDepartamento(4) } });
+    const administrativo = regra({ departamentos: [{ grupos: new Set(["DA"]), filial: filialDoDepartamento(4) }] });
     assert.equal(redistribuicaoDoMovimento(mov({ grupoSigla: "DA", filial: 2 }), [administrativo])?.id, "r1");
     assert.equal(redistribuicaoDoMovimento(mov({ grupoSigla: "CPP" }), [administrativo]), null);
+  });
+
+  it("em vários departamentos (11/12/2026): o movimento de qualquer deles; nenhum, todos", () => {
+    const matrizEFilial = regra({ departamentos: [{ grupos: new Set(["CPP"]), filial: filialDoDepartamento(1) }, { grupos: new Set(["CPP"]), filial: filialDoDepartamento(2) }] });
+    assert.equal(redistribuicaoDoMovimento(mov({ filial: 1 }), [matrizEFilial])?.id, "r1");
+    assert.equal(redistribuicaoDoMovimento(mov({ filial: 2 }), [matrizEFilial])?.id, "r1");
+    assert.equal(redistribuicaoDoMovimento(mov({ grupoSigla: "DA", filial: 1 }), [matrizEFilial]), null);
+    const producaoEAdministrativo = regra({ departamentos: [{ grupos: new Set(["CPP"]), filial: filialDoDepartamento(1) }, { grupos: new Set(["DA"]), filial: filialDoDepartamento(4) }] });
+    assert.equal(redistribuicaoDoMovimento(mov({ grupoSigla: "DA", filial: 2 }), [producaoEAdministrativo])?.id, "r1");
+    assert.equal(redistribuicaoDoMovimento(mov({ filial: 2 }), [producaoEAdministrativo]), null);
+    assert.equal(redistribuicaoDoMovimento(mov({ grupoSigla: "DC", filial: 7 }), [regra()])?.id, "r1");
   });
 
   it("divide o valor em centavos, e as partes somam exatamente o valor", () => {

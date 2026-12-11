@@ -3,7 +3,7 @@ import type { MarcacaoCenario, OrigemDesligamento, VinculoColaborador } from "..
 import { auditar } from "../auditoriaService.js";
 import { plural } from "../../utils/plural.js";
 import { matriculaDoTexto } from "./matricula.js";
-import { TIPOS_DO_COLABORADOR } from "./tiposDoColaborador.js";
+import { ROTULO_NATUREZA, TIPOS_DO_COLABORADOR } from "./tiposDoColaborador.js";
 import { gruposDoCadastro, type GrupoDoCenario } from "../cenarios/centrosCenario.js";
 import type { Acesso } from "../acesso/acesso.js";
 import { podeVerCentro } from "../acesso/recorteDepartamento.js";
@@ -500,7 +500,8 @@ export const quadroService = {
         orderBy: [{ ordem: "asc" }, { nome: "asc" }],
         select: { id: true, nome: true, contagem: true, natureza: true, aprovacao: true },
       }),
-      db.colaboradorClassificacao.findMany({ where: { ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, tipoMovimentacaoId: true } }),
+      // As classificações são do Tipo de Movimentação (10/12/2026): o modal lista as da natureza da movimentação escolhida.
+      db.colaboradorClassificacao.findMany({ where: { ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, natureza: true } }),
       db.centroCusto.findMany({ where: { ativo: true }, orderBy: [{ codigoRM: "asc" }, { nomeRM: "asc" }], select: { id: true, codigoRM: true, nomeRM: true } }),
       db.colaboradorFuncao.findMany({ where: { ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     ]);
@@ -543,7 +544,9 @@ export const quadroService = {
       db.colaboradorFuncao.findUnique({ where: { id: v.funcaoId }, select: { id: true, ativo: true, nome: true } }),
     ]);
     if (!tipo?.ativo) throw new QuadroError(400, "Escolha um tipo de movimentação ativo.");
-    if (v.classificacaoId && (!classificacao?.ativo || classificacao.tipoMovimentacaoId !== tipo.id)) throw new QuadroError(400, `A classificação não é de ${tipo.nome}.`);
+    if (v.classificacaoId && (!classificacao?.ativo || classificacao.natureza !== tipo.natureza)) {
+      throw new QuadroError(400, tipo.natureza ? `A classificação não é do Tipo de Movimentação ${ROTULO_NATUREZA[tipo.natureza]}.` : `${tipo.nome} não tem Tipo de Movimentação: fica sem classificação.`);
+    }
     // A Origem e a Data de Admissão: só no Tipo de Movimentação Demissão (09/12/2026), obrigatórias nele.
     const desligamento = tipo.natureza === "DEMISSAO";
     const atualizacao = tipo.natureza === "ATUALIZACAO";

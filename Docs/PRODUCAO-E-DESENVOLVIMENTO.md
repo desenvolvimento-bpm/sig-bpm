@@ -325,6 +325,10 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 
 ### Na publicação (PR de `develop` para `main`)
 
+0. Antes de toda publicação (regra do Adão, 11/12/2026), um back-up completo e conferido da produção, mesmo com mais de
+   uma publicação no mesmo dia. É o back-up lógico (`exportar-banco.mjs` pelo contêiner do backend), numa pasta nova em
+   `Backups/` com a hora e a versão no nome: relido por inteiro, a contagem de cada tabela igual ao log, o sha256 e o
+   LEIA-ME. Ele é um segundo back-up: o deploy continua fazendo o dele (abaixo, no item 5).
 1. No commit da publicação: o `versao.json` com a versão nova (pela regra acima: novidades sobem o segundo número;
    só correções, o terceiro) e os registros das Novidades dela com `publicada` e `versao`.
 2. O título do PR começa por “Versão X.Y.Z · …”. A tabela abaixo ganha a linha da versão.
@@ -361,7 +365,8 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | 1.13.1 | 09/12/2026 09:17 | #20 | `7f50c4a9` | Correção: a mão de obra das médias vai junto quando os grupos de centros se juntam (cenários analíticos) |
 | 1.14.0 | 09/12/2026 11:56 | #21 | `3c460c43` | Novidades: o Tipo de Movimentação (Admissão ou Demissão) no cadastro das Movimentações; sem a Reposição no modal das Movimentações do Quadro de Lotação, com a Origem e a Data de Admissão só na Demissão |
 | 1.15.0 | 09/12/2026 14:15 | #22 | `efff4272` | Novidades: o tempo de empresa dos desligados; o Painel de Bordo da Gestão de Colaboradores com a aba Operação, só os indicadores ativos nos Resultados e o Filtrar Resultados; os modais dos indicadores e dos filtros sem os textos explicativos |
-| 1.16.0 | 10/12/2026 | #23 | — | Novidades: a Atualização nas Movimentações e a matrícula que traz o centro, o tipo e o cargo do Quadro de Lotação vigente; as linhas por percentual (Outros e Estacas) nas Premissas dos analíticos; o Tipo de Verificação das Contas de Resultado; as divisas internas mais escuras nas tabelas da DRE |
+| 1.16.0 | 10/12/2026 12:26 | #23 | `deba4eb5` | Novidades: a Atualização nas Movimentações e a matrícula que traz o centro, o tipo e o cargo do Quadro de Lotação vigente; as linhas por percentual (Outros e Estacas) nas Premissas dos analíticos; o Tipo de Verificação das Contas de Resultado; as divisas internas mais escuras nas tabelas da DRE |
+| 1.17.0 | 11/12/2026 | #24 | — | Novidades: o modal Redistribuição de Gastos com um ou mais departamentos e unidades, as Contas da DRE e os Fornecedores em tabelas e a lupa dos fornecedores (Cadastros Gerais e cenários analíticos); as Classificações pelo Tipo de Movimentação. No Docs, a regra do back-up da produção antes de toda publicação |
 
 ## Publicar uma alteração (desde 20/10/2026)
 
