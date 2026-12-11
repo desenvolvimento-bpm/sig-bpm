@@ -1,6 +1,7 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
+import type { NaturezaMovimentacao } from "../../../generated/prisma/enums.js";
 import { plural } from "../../../utils/plural.js";
-import { ROTULO_DO_TIPO } from "../../colaboradores/tiposDoColaborador.js";
+import { ROTULO_DO_TIPO, ROTULO_NATUREZA } from "../../colaboradores/tiposDoColaborador.js";
 import { travaDoLancamentoInicial } from "../../colaboradores/travaDoLancamentoInicial.js";
 import { CAMPOS_DA_MATRIZ, GRUPO_DA_MATRIZ, hojeNoBrasil, textoComMarcadores, textoDaRevisao } from "../../colaboradores/camposDosCargos.js";
 import type { Campo, DefinicaoCadastro, Opcao, Valores } from "./definicoesCadastros.js";
@@ -11,7 +12,7 @@ import { matriculaDoTexto } from "../../colaboradores/matricula.js";
 /**
  * Os cadastros da Gestão de Colaboradores (06/11/2026, pedido do Adão; a tela Cadastros dos Processos Administrativos), na
  * edição genérica dos cadastros: Cargos (antes, Funções), Movimentações (os tipos de movimentação do Quadro de Lotação),
- * Classificações (as de cada tipo) e o Lançamento Inicial (o quadro de lotação do início de um mês, um registro por
+ * Classificações (as de cada Tipo de Movimentação) e o Lançamento Inicial (o quadro de lotação do início de um mês, um registro por
  * colaborador). A lista leva `emUso` em cada registro — o motivo de não poder ser excluído, ou nulo —, para a tela deixar o
  * Excluir do menu Ações só nos que não têm registros em outras telas; esses se inativam.
  */
@@ -38,7 +39,6 @@ async function nomeLivre(achar: () => Promise<{ id: string; nome: string } | nul
 async function comUso<T extends { id: string }>(itens: T[], uso: (id: string) => Promise<string | null>) {
   return Promise.all(itens.map(async (i) => ({ ...i, emUso: await uso(i.id) })));
 }
-const inativo = (ativo: boolean) => (ativo ? "" : " (inativa)");
 /** "A, B e C". */
 const emLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}` : (xs[0] ?? ""));
 /** Os usos no Lançamento Inicial e nas movimentações do Quadro de Lotação, em texto. */
@@ -52,8 +52,7 @@ const usosNoQuadro = (carga: number, movimentacoes: number, cenarios = 0) =>
 
 export const ROTULO_CONTAGEM: Record<string, string> = { POSITIVA: "Positiva", NEGATIVA: "Negativa", NULA: "Nula" };
 export const ROTULO_APROVACAO: Record<string, string> = { AUTOMATICA: "Automática", MANUAL: "Manual" };
-/** O Tipo de Movimentação do cadastro (09/12/2026): Admissão ou Demissão; desde 10/12/2026, também a Atualização. */
-export const ROTULO_NATUREZA: Record<string, string> = { ADMISSAO: "Admissão", DEMISSAO: "Demissão", ATUALIZACAO: "Atualização" };
+export { ROTULO_NATUREZA };
 const opcoesDe = (rotulos: Record<string, string>): Opcao[] => Object.entries(rotulos).map(([valor, rotulo]) => ({ valor, rotulo }));
 
 const opcoesFuncoes = async (db: Db) =>
@@ -65,8 +64,6 @@ const opcoesSuperiores = async (db: Db): Promise<Opcao[]> =>
     rotulo: `${f.nome}${f.ativo ? "" : " (inativo)"}`,
     ...(f.ativo ? {} : { soSeEscolhida: true }),
   }));
-const opcoesTipos = async (db: Db) =>
-  (await db.colaboradorTipoMovimentacao.findMany({ orderBy: [{ ordem: "asc" }, { nome: "asc" }] })).map((t) => ({ valor: t.id, rotulo: `${t.nome}${inativo(t.ativo)}` }));
 const opcoesUnidades = async (db: Db) => (await db.unidadeNegocio.findMany({ orderBy: { codigo: "asc" } })).map((u) => ({ valor: u.id, rotulo: u.nome }));
 const opcoesCentros = async (db: Db) =>
   (await db.centroCusto.findMany({ orderBy: [{ codigoRM: "asc" }, { nomeRM: "asc" }], select: { id: true, codigoRM: true, nomeRM: true, ativo: true } })).map((c) => ({
@@ -246,9 +243,9 @@ const movimentacoes: DefinicaoCadastro = {
       : (await db.colaboradorTipoMovimentacao.create({ data: { ...dados, ordem: (await db.colaboradorTipoMovimentacao.count()) + 1 } })).id;
   },
   async impedimentoExclusao(db, id) {
-    const [c, m] = await Promise.all([db.colaboradorClassificacao.count({ where: { tipoMovimentacaoId: id } }), db.colaboradorMovimentacao.count({ where: { tipoMovimentacaoId: id } })]);
-    const usos = [c ? `${c} ${plural(c, "classificação", "classificações")}` : "", m ? `${m} ${plural(m, "registro", "registros")} do Quadro de Lotação` : ""].filter(Boolean);
-    if (usos.length) return `A movimentação tem ${emLista(usos)}: inative-a em vez de excluir.`;
+    // As classificações são do Tipo de Movimentação desde 10/12/2026: não prendem a movimentação.
+    const m = await db.colaboradorMovimentacao.count({ where: { tipoMovimentacaoId: id } });
+    if (m) return `A movimentação tem ${m} ${plural(m, "registro", "registros")} do Quadro de Lotação: inative-a em vez de excluir.`;
     const indicadores = await indicadoresComAMovimentacao(db, id);
     return indicadores.length
       ? `A movimentação está na Metodologia ${plural(indicadores.length, "do indicador", "dos indicadores")} ${emLista(indicadores)} (Cadastros Gerais / Analítico, na aba do tipo de cada um): tire-a da fórmula antes de excluir.`
@@ -273,6 +270,10 @@ async function indicadoresComAMovimentacao(db: Db, id: string): Promise<string[]
 }
 
 // ----------------------------------------------------------------------------------------------------- classificações
+/**
+ * As Classificações (10/12/2026, pedido do Adão: do Tipo de Movimentação — Admissão, Demissão ou Atualização —, e não de uma
+ * movimentação do cadastro): o modal Nova Movimentação lista as do Tipo de Movimentação da movimentação escolhida.
+ */
 const classificacoes: DefinicaoCadastro = {
   entidade: "colaboradores-classificacoes",
   titulo: "Classificação",
@@ -280,30 +281,29 @@ const classificacoes: DefinicaoCadastro = {
   criar: true,
   excluir: true,
   campos: [
-    { nome: "tipoMovimentacaoId", rotulo: "Movimentação", tipo: "opcao", obrigatorio: true, opcoes: opcoesTipos },
+    { nome: "natureza", rotulo: "Tipo de Movimentação", tipo: "opcao", obrigatorio: true, opcoes: async () => opcoesDe(ROTULO_NATUREZA) },
     { nome: "nome", rotulo: "Classificação", tipo: "texto", obrigatorio: true },
     { nome: "descricao", rotulo: "Descrição", tipo: "texto", larguraInteira: true },
     { nome: "ativo", rotulo: "Ativa", tipo: "booleano" },
   ],
   listar: async (db, busca) =>
     comUso(
-      (await db.colaboradorClassificacao.findMany({ orderBy: [{ tipoMovimentacao: { ordem: "asc" } }, { nome: "asc" }], include: { tipoMovimentacao: { select: { nome: true } } } }))
-        .filter((c) => contem(busca, c.nome, c.descricao, c.tipoMovimentacao.nome))
-        .map(({ tipoMovimentacao: _t, ...c }) => c),
+      (await db.colaboradorClassificacao.findMany({ orderBy: [{ natureza: "asc" }, { nome: "asc" }] })).filter((c) =>
+        contem(busca, c.nome, c.descricao, ROTULO_NATUREZA[c.natureza]),
+      ),
       (id) => classificacoes.impedimentoExclusao!(db, id),
     ),
   ler: (db, id) => db.colaboradorClassificacao.findUnique({ where: { id } }),
   async preparar(db, v, id) {
-    const tipoMovimentacaoId = exigir(v.tipoMovimentacaoId, "A movimentação");
-    const tipo = await db.colaboradorTipoMovimentacao.findUnique({ where: { id: tipoMovimentacaoId }, select: { nome: true } });
-    if (!tipo) throw new RegraCadastroError(400, "Movimentação inexistente.");
+    const natureza = exigir(v.natureza, "O tipo de movimentação");
+    if (!(natureza in ROTULO_NATUREZA)) throw new RegraCadastroError(400, "Tipo de movimentação inválido: Admissão, Demissão ou Atualização.");
     const nome = exigir(v.nome, "A classificação");
     await nomeLivre(
-      () => db.colaboradorClassificacao.findFirst({ where: { tipoMovimentacaoId, nome: { equals: nome, mode: "insensitive" } }, select: { id: true, nome: true } }),
+      () => db.colaboradorClassificacao.findFirst({ where: { natureza: natureza as NaturezaMovimentacao, nome: { equals: nome, mode: "insensitive" } }, select: { id: true, nome: true } }),
       id,
-      (n) => `Já existe a classificação ${n} em ${tipo.nome}.`,
+      (n) => `Já existe a classificação ${n} em ${ROTULO_NATUREZA[natureza]}.`,
     );
-    return { tipoMovimentacaoId, nome, descricao: texto(v.descricao), ativo: ativoDe(v) };
+    return { natureza, nome, descricao: texto(v.descricao), ativo: ativoDe(v) };
   },
   async gravar(db, d, id) {
     const dados = d as Prisma.ColaboradorClassificacaoUncheckedCreateInput;

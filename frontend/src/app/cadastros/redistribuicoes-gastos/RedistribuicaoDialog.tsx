@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { BuscaNaLista, type OpcaoDaBusca } from "@/components/shared/BuscaNaLista";
 import { CampoMesAno } from "@/components/shared/CampoMesAno";
+import { ListaDeMarcar } from "@/components/shared/ListaDeMarcar";
 import { ConfirmacaoDialog } from "@/components/shared/ConfirmacaoDialog";
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import { Button } from "@/components/ui/button";
@@ -33,8 +34,7 @@ import {
   type Redistribuicao,
 } from "../services/redistribuicoesService";
 import { ContasDaDREDialog } from "./ContasDaDREDialog";
-
-const moeda = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+import { COLUNAS_DO_FORNECEDOR, FornecedoresDialog, moeda, TotalRealizado, type LinhaDoFornecedor } from "./FornecedoresDialog";
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}%`;
 const chave = (f: string) => f.trim().toUpperCase();
 
@@ -46,8 +46,6 @@ export function textoDoEfeito(e: EfeitoDaRedistribuicao) {
   return partes.join(" ");
 }
 
-type LinhaDoFornecedor = FornecedorDaCombinacao & { marcado: boolean };
-
 /** O registro que o modal edita (o do cadastro ou o da cópia de um cenário). */
 export type RegistroDaRedistribuicao = Omit<Redistribuicao, "competencias" | "departamento">;
 
@@ -58,7 +56,8 @@ export type RegistroDaRedistribuicao = Omit<Redistribuicao, "competencias" | "de
  */
 export type ServicoDaRedistribuicao = {
   chave: readonly unknown[];
-  fornecedores: (departamentoId: string | null, linhasDREIds: string[]) => Promise<FornecedorDaCombinacao[]>;
+  /** Os fornecedores das contas, nos departamentos (11/12/2026: nenhum, um ou mais). */
+  fornecedores: (departamentosIds: string[], linhasDREIds: string[]) => Promise<FornecedorDaCombinacao[]>;
   gravar: (id: string | null, d: DadosDaRedistribuicao) => Promise<string>;
   excluir: (id: string) => Promise<string>;
   aoConcluir: (queryClient: QueryClient) => void;
@@ -78,17 +77,22 @@ const DO_CADASTRO: ServicoDaRedistribuicao = {
     atualizarCompetencia(queryClient);
   },
   descricao:
-    "Os movimentos dos fornecedores marcados, nas Contas da DRE (e no departamento), valem divididos entre os centros de custo de Redistribuir Para, pelos percentuais, nas competências da vigência — cada centro na Conta da DRE escolhida para ele, uma do departamento e da atribuição do centro. Movimentos redistribuídos não podem ser contestados.",
+    "Os movimentos dos fornecedores marcados, nas Contas da DRE (e nos departamentos marcados), valem divididos entre os centros de custo de Redistribuir Para, pelos percentuais, nas competências da vigência — cada centro na Conta da DRE escolhida para ele, uma do departamento e da atribuição do centro. Movimentos redistribuídos não podem ser contestados.",
   descricaoDaExclusao: (nome) =>
     `A redistribuição ${nome} sai do cadastro, e as competências ainda não apuradas da vigência voltam a ser classificadas sem ela. Já usada numa competência apurada ou fechada, ela não se exclui: encerre a vigência.`,
 };
-const COLUNAS: Coluna<LinhaDoFornecedor>[] = [
-  { chave: "marcar", rotulo: "", semFiltro: true, classe: "w-10" },
-  { chave: "fornecedor", rotulo: "Fornecedor", valor: (f) => f.fornecedor },
-  { chave: "movimentos", rotulo: "Movimentos", valor: (f) => f.movimentos, tipo: "numero", alinhamento: "direita" },
-  { chave: "valor", rotulo: "Valor", valor: (f) => f.valor, texto: (f) => moeda(f.valor), tipo: "numero", alinhamento: "direita" },
-  { chave: "competencias", rotulo: "Competências", valor: (f) => f.competencias },
+/** Uma Conta da DRE escolhida (11/12/2026): o departamento (o grupo da DRE), a atribuição e a descrição. */
+type ContaEscolhida = { id: string; departamento: string | null; atribuicao: string | null; descricao: string };
+/** As contas escolhidas (11/12/2026, pedido do Adão: numa tabela, como os fornecedores): Departamento, Atribuição, Conta da DRE e o X. */
+const COLUNAS_DAS_CONTAS: Coluna<ContaEscolhida>[] = [
+  { chave: "departamento", rotulo: "Departamento", valor: (c) => c.departamento },
+  { chave: "atribuicao", rotulo: "Atribuição", valor: (c) => c.atribuicao },
+  { chave: "conta", rotulo: "Conta da DRE", valor: (c) => c.descricao },
+  { chave: "tirar", rotulo: "", semFiltro: true, classe: "w-10" },
 ];
+
+/** Os fornecedores selecionados (11/12/2026): as colunas da lupa e, na edição, o X de tirar. */
+const COLUNAS_DOS_SELECIONADOS: Coluna<LinhaDoFornecedor>[] = [...COLUNAS_DO_FORNECEDOR, { chave: "tirar", rotulo: "", semFiltro: true, classe: "w-10" }];
 
 /** A atribuição da conta combina com a do centro: Direta com os Diretos, Indireta com os Indiretos. */
 const atribuicaoCombina = (atribuicaoDaConta: string | null, atribuicaoDoCentro: string | null) => {
@@ -122,12 +126,17 @@ const percentualNoCampo = (texto: string) => {
 };
 
 /**
- * O modal Redistribuição de Gastos (13/11/2026, pedido do Adão): o Nome (25/11/2026, o primeiro campo), o Departamento da DRE (ou Todos), a Unidade (ou Todas; só
- * filtra as contas) e as Contas da DRE (20/11/2026: uma ou mais, pela busca ou pela lupa, listadas abaixo do campo), os
+ * O modal Redistribuição de Gastos (13/11/2026, pedido do Adão): o Nome (25/11/2026, o primeiro campo), o Departamento da DRE (11/12/2026: um
+ * ou mais, na lista com caixas; nenhum = Todos), a Unidade (também com caixas; nenhuma = Todas; só filtra as contas) e as Contas da DRE (20/11/2026: uma ou mais, pela busca ou pela lupa, listadas abaixo do campo), os
  * fornecedores com movimentos em qualquer das contas (de competências fechadas ou abertas; a tabela com os filtros nos rótulos
  * e a caixa de cada um e a de todos), os centros de Redistribuir Para (pela busca ou pela lupa, como no modal Contestar) com a Conta
  * da DRE de cada um (23/11/2026, pedido do Adão: uma conta do departamento e da atribuição do centro, sugerida ao escolher o centro) e o percentual
  * (somando 100%), e a vigência.
+ *
+ * 11/12/2026 (pedido do Adão): as Contas da DRE escolhidas numa tabela (Departamento, Atribuição, Conta da DRE e o X); os Fornecedores como as Contas da DRE — a busca e a lupa (FornecedoresDialog: todos os da
+ * combinação, com os filtros nos rótulos e o Total Realizado) incluem; o modal mostra só os selecionados, numa tabela com os
+ * filtros nos rótulos, o Total Realizado e o X de cada um. O Percentual até a borda
+ * direita (o X de cada centro ao lado da lupa) e a Soma na linha da caixa Ativa, à direita.
  */
 export function RedistribuicaoDialog({
   registro,
@@ -144,12 +153,15 @@ export function RedistribuicaoDialog({
 }) {
   const queryClient = useQueryClient();
   const [nome, setNome] = useState(registro?.nome ?? "");
-  const [departamentoId, setDepartamentoId] = useState(registro?.departamentoId ?? "");
+  // Os departamentos e as unidades (11/12/2026, pedido do Adão: as listas com caixas; nenhum marcado = Todos / Todas).
+  const [departamentosIds, setDepartamentosIds] = useState<string[]>(registro?.departamentosIds ?? []);
   const [linhasDREIds, setLinhasDREIds] = useState<string[]>(registro?.linhasDREIds ?? []);
-  const [unidade, setUnidade] = useState("");
+  const [unidades, setUnidades] = useState<string[]>([]);
   // A busca da conta volta vazia a cada conta incluída (a chave remonta o campo).
   const [buscaDaConta, setBuscaDaConta] = useState(0);
-  const [consulta, setConsulta] = useState<{ tipo: "contas" } | { tipo: "centros"; linha: number } | null>(null);
+  const [consulta, setConsulta] = useState<{ tipo: "contas" } | { tipo: "fornecedores" } | { tipo: "centros"; linha: number } | null>(null);
+  // A busca do fornecedor também volta vazia a cada um incluído.
+  const [buscaDoFornecedor, setBuscaDoFornecedor] = useState(0);
   const [marcados, setMarcados] = useState<Set<string>>(() => new Set((registro?.fornecedores ?? []).map(chave)));
   const [destinos, setDestinos] = useState<Array<{ centroCustoId: string; linhaDREId: string; texto: string }>>(() =>
     registro
@@ -163,23 +175,33 @@ export function RedistribuicaoDialog({
   const [ativo, setAtivo] = useState(registro?.ativo ?? true);
   const [excluindo, setExcluindo] = useState(false);
 
-  // As contas da DRE do departamento escolhido (Todos: todas) e da unidade (Todas: todas), fora as já escolhidas.
-  const doDepartamento = useMemo(() => (departamentoId ? new Set(opcoes.departamentos.find((d) => d.id === departamentoId)?.linhas ?? []) : null), [departamentoId, opcoes]);
-  const codigoDaUnidade = unidade ? Number(unidade) : null;
+  // As contas da DRE dos departamentos marcados (nenhum: todas) e das unidades (nenhuma: todas), fora as já escolhidas.
+  const contasDosDepartamentos = (ids: string[]) => (ids.length ? new Set(opcoes.departamentos.filter((d) => ids.includes(d.id)).flatMap((d) => d.linhas)) : null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- sai dos departamentos marcados e das opções.
+  const doDepartamento = useMemo(() => contasDosDepartamentos(departamentosIds), [departamentosIds, opcoes]);
+  const codigosDasUnidades = useMemo(() => unidades.map(Number), [unidades]);
   const escolhidas = useMemo(() => new Set(linhasDREIds), [linhasDREIds]);
   const contas = useMemo(
     () =>
       opcoes.linhas
-        .filter((l) => (!doDepartamento || doDepartamento.has(l.id)) && (codigoDaUnidade === null || l.unidades.includes(codigoDaUnidade)) && !escolhidas.has(l.id))
+        .filter((l) => (!doDepartamento || doDepartamento.has(l.id)) && (!codigosDasUnidades.length || l.unidades.some((u) => codigosDasUnidades.includes(u))) && !escolhidas.has(l.id))
         .map((l): OpcaoDaBusca => ({ id: l.id, codigo: "", nome: l.rotulo, detalhe: l.codigo })),
-    [doDepartamento, codigoDaUnidade, escolhidas, opcoes],
+    [doDepartamento, codigosDasUnidades, escolhidas, opcoes],
   );
-  // As escolhidas, na ordem; a que saiu da Estrutura da DRE (inativa) aparece com o nome gravado.
-  const contasEscolhidas = linhasDREIds.map((id) => {
-    const l = opcoes.linhas.find((x) => x.id === id);
-    const gravada = registro?.contas[registro.linhasDREIds.indexOf(id)];
-    return { id, codigo: l?.codigo ?? gravada?.codigo ?? "", rotulo: l?.rotulo ?? gravada?.rotulo ?? "Conta inativa" };
-  });
+  // As opções das listas com caixas do Departamento da DRE e da Unidade.
+  const departamentosDasOpcoes = useMemo(() => opcoes.departamentos.map((d) => ({ valor: d.id, rotulo: d.nome })), [opcoes]);
+  const unidadesDasOpcoes = useMemo(() => opcoes.unidades.map((u) => ({ valor: String(u.codigo), rotulo: u.nome })), [opcoes]);
+  // As escolhidas, na ordem; a que saiu da Estrutura da DRE (inativa) aparece com o que foi gravado.
+  const contasEscolhidas = useMemo(
+    () =>
+      linhasDREIds.map((id): ContaEscolhida => {
+        const l = opcoes.linhas.find((x) => x.id === id);
+        const gravada = registro?.contas[registro.linhasDREIds.indexOf(id)];
+        return { id, departamento: l?.grupo ?? gravada?.grupo ?? null, atribuicao: l?.atribuicao ?? gravada?.atribuicao ?? null, descricao: l?.descricao ?? gravada?.descricao ?? "Conta inativa" };
+      }),
+    [linhasDREIds, opcoes, registro],
+  );
+  const tabelaDasContas = useTabelaFiltravel(contasEscolhidas, COLUNAS_DAS_CONTAS);
   const incluirConta = (id: string) => {
     setLinhasDREIds((xs) => (xs.includes(id) ? xs : [...xs, id]));
     setBuscaDaConta((n) => n + 1);
@@ -200,8 +222,8 @@ export function RedistribuicaoDialog({
 
   // Os fornecedores com movimentos em qualquer das contas; numa edição, também os marcados que hoje não têm movimentos.
   const fornecedores = useQuery({
-    queryKey: [...fonte.chave, departamentoId, [...linhasDREIds].sort().join(",")],
-    queryFn: () => fonte.fornecedores(departamentoId || null, linhasDREIds),
+    queryKey: [...fonte.chave, [...departamentosIds].sort().join(","), [...linhasDREIds].sort().join(",")],
+    queryFn: () => fonte.fornecedores(departamentosIds, linhasDREIds),
     enabled: linhasDREIds.length > 0,
   });
   const linhas = useMemo<LinhaDoFornecedor[] | undefined>(() => {
@@ -213,24 +235,26 @@ export function RedistribuicaoDialog({
     }
     return lista;
   }, [fornecedores.data, marcados, registro]);
-  const tabela = useTabelaFiltravel(linhas, COLUNAS);
   const nomes = new Map((linhas ?? []).map((f) => [chave(f.fornecedor), f.fornecedor]));
-  const marcadosNaLista = (linhas ?? []).filter((f) => f.marcado);
-  const todosFiltradosMarcados = tabela.filtradas.length > 0 && tabela.filtradas.every((f) => f.marcado);
-  const alternarTodos = () =>
+  // Os selecionados (11/12/2026): só eles aparecem no modal, na tabela com os filtros e o X de cada um.
+  const marcadosNaLista = useMemo(() => (linhas ?? []).filter((f) => f.marcado), [linhas]);
+  const tabela = useTabelaFiltravel(marcadosNaLista, COLUNAS_DOS_SELECIONADOS);
+  // A busca oferece os que ainda não foram selecionados, com o valor e os movimentos.
+  const naoSelecionados = useMemo(
+    () =>
+      (linhas ?? [])
+        .filter((f) => !f.marcado)
+        .map((f): OpcaoDaBusca => ({ id: f.fornecedor, codigo: "", nome: f.fornecedor, detalhe: `R$ ${moeda(f.valor)} · ${f.movimentos.toLocaleString("pt-BR")} ${plural(f.movimentos, "movimento", "movimentos")}` })),
+    [linhas],
+  );
+  const incluirFornecedores = (fs: string[]) => {
+    setMarcados((atual) => new Set([...atual, ...fs.map(chave)]));
+    setBuscaDoFornecedor((n) => n + 1);
+  };
+  const tirarFornecedor = (f: string) =>
     setMarcados((atual) => {
       const novo = new Set(atual);
-      for (const f of tabela.filtradas) {
-        if (todosFiltradosMarcados) novo.delete(chave(f.fornecedor));
-        else novo.add(chave(f.fornecedor));
-      }
-      return novo;
-    });
-  const alternar = (f: string) =>
-    setMarcados((atual) => {
-      const novo = new Set(atual);
-      if (novo.has(chave(f))) novo.delete(chave(f));
-      else novo.add(chave(f));
+      novo.delete(chave(f));
       return novo;
     });
 
@@ -258,7 +282,7 @@ export function RedistribuicaoDialog({
     mutationFn: () =>
       fonte.gravar(registro?.id ?? null, {
         nome: nome.trim(),
-        departamentoId: departamentoId || null,
+        departamentosIds,
         linhasDREIds,
         fornecedores: marcadosNaLista.map((f) => nomes.get(chave(f.fornecedor)) ?? f.fornecedor),
         destinos: lidos.map((d) => ({ centroCustoId: d.centroCustoId, linhaDREId: d.linhaDREId, percentual: d.valor as number })),
@@ -296,37 +320,23 @@ export function RedistribuicaoDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="rd-departamento">Departamento da DRE</Label>
-            <select
+            <ListaDeMarcar
               id="rd-departamento"
-              value={departamentoId}
+              opcoes={departamentosDasOpcoes}
+              marcados={departamentosIds}
+              todos="Todos"
               disabled={!pode}
-              onChange={(e) => {
-                const novo = e.target.value;
-                setDepartamentoId(novo);
-                // As contas escolhidas ficam só se forem do departamento novo.
-                const doNovo = novo ? new Set(opcoes.departamentos.find((d) => d.id === novo)?.linhas ?? []) : null;
-                if (doNovo) setLinhasDREIds((xs) => xs.filter((x) => doNovo.has(x)));
+              onMudar={(novos) => {
+                setDepartamentosIds(novos);
+                // As contas escolhidas ficam só se forem de algum dos departamentos marcados.
+                const dosNovos = contasDosDepartamentos(novos);
+                if (dosNovos) setLinhasDREIds((xs) => xs.filter((x) => dosNovos.has(x)));
               }}
-              className={classeSelect}
-            >
-              <option value="">Todos</option>
-              {opcoes.departamentos.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nome}
-                </option>
-              ))}
-            </select>
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="rd-unidade">Unidade</Label>
-            <select id="rd-unidade" value={unidade} disabled={!pode} onChange={(e) => setUnidade(e.target.value)} className={classeSelect}>
-              <option value="">Todas</option>
-              {opcoes.unidades.map((u) => (
-                <option key={u.codigo} value={String(u.codigo)}>
-                  {u.nome}
-                </option>
-              ))}
-            </select>
+            <ListaDeMarcar id="rd-unidade" opcoes={unidadesDasOpcoes} marcados={unidades} todos="Todas" disabled={!pode} onMudar={setUnidades} />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="rd-conta">Conta da DRE</Label>
@@ -356,89 +366,131 @@ export function RedistribuicaoDialog({
               </div>
             ) : null}
             {contasEscolhidas.length ? (
-              <ul className="divide-y divide-gray-100 rounded-sm border border-gray-200">
-                {contasEscolhidas.map((c) => (
-                  <li key={c.id} className="flex items-center gap-3 px-3 py-1.5 text-sm">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-gray-900" title={c.rotulo}>
-                        {c.rotulo}
-                      </div>
-                      <div className="truncate text-xs text-gray-500">{c.codigo}</div>
-                    </div>
-                    {pode ? (
-                      <button
-                        type="button"
-                        data-altera
-                        aria-label={`Tirar a conta ${c.rotulo}`}
-                        title="Tirar a conta"
-                        onClick={() => setLinhasDREIds((xs) => xs.filter((x) => x !== c.id))}
-                        className="rounded-sm p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-900"
-                      >
-                        <X className="size-4" />
-                      </button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+              // As contas escolhidas numa tabela, como os fornecedores (11/12/2026): Departamento, Atribuição, Conta da DRE e o X.
+              <div className="max-h-60 overflow-auto rounded-sm border border-gray-200 [--topo-tabela:0px]">
+                <table className="tabela-sig w-full border-collapse text-xs">
+                  {tabelaDasContas.cabecalho}
+                  <tbody>
+                    {tabelaDasContas.visiveis.length === 0 ? (
+                      <SemResultado colunas={COLUNAS_DAS_CONTAS.length} onLimpar={tabelaDasContas.limpar} />
+                    ) : (
+                      tabelaDasContas.visiveis.map((c) => (
+                        <tr key={c.id} className="border-b border-gray-100 align-top">
+                          <td className="px-3 py-1.5 text-gray-700">{c.departamento ?? <span className="text-gray-400">—</span>}</td>
+                          <td className="px-3 py-1.5 text-gray-700">{c.atribuicao ?? <span className="text-gray-400">—</span>}</td>
+                          <td className="px-3 py-1.5 text-gray-900">{c.descricao}</td>
+                          <td className="w-10 px-3 py-1">
+                            {pode ? (
+                              <button
+                                type="button"
+                                data-altera
+                                aria-label={`Tirar a conta ${c.descricao}`}
+                                title="Tirar a conta"
+                                onClick={() => setLinhasDREIds((xs) => xs.filter((x) => x !== c.id))}
+                                className="rounded-sm p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-900"
+                              >
+                                <X className="size-4" />
+                              </button>
+                            ) : null}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             ) : !pode ? (
               <Input id="rd-conta" value="" disabled className="rounded-sm" />
             ) : null}
           </div>
         </div>
 
-        {/* Os fornecedores da combinação. */}
-        <section className="space-y-2">
+        {/* Os fornecedores da combinação: a busca e a lupa incluem; só os selecionados aparecem, com o X de cada um. */}
+        <section className="space-y-1.5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-sm font-bold text-gray-900">Fornecedores</h3>
-            {linhas ? (
+            <Label htmlFor="rd-fornecedor">Fornecedores</Label>
+            {linhas?.length ? (
               <span className="text-xs text-gray-600">
-                {marcadosNaLista.length} de {linhas.length} {plural(linhas.length, "fornecedor marcado", "fornecedores marcados")}
+                {marcadosNaLista.length} de {linhas.length} {plural(linhas.length, "fornecedor selecionado", "fornecedores selecionados")}
               </span>
             ) : null}
           </div>
           {!linhasDREIds.length ? (
             <p className="rounded-sm border border-dashed border-gray-300 px-3 py-4 text-sm text-gray-500">Escolha ao menos uma Conta da DRE para ver os fornecedores com movimentos nelas.</p>
           ) : fornecedores.isPending ? (
-            <div className="h-32 animate-pulse rounded-sm bg-gray-100" />
+            <div className="h-20 animate-pulse rounded-sm bg-gray-100" />
           ) : fornecedores.isError ? (
             <Erro erro={mensagemDeErro(fornecedores.error, "Erro ao carregar os fornecedores.")} />
           ) : !linhas?.length ? (
             <p className="rounded-sm border border-dashed border-gray-300 px-3 py-4 text-sm text-gray-500">Nenhum fornecedor com movimentos nesta combinação de departamento e contas.</p>
           ) : (
-            <div className="max-h-72 overflow-auto rounded-sm border border-gray-200">
-              <table className="w-full text-sm">
-                {tabela.cabecalhoCom({
-                  marcar: (
-                    <input
-                      type="checkbox"
-                      aria-label="Marcar todos os fornecedores da tabela"
-                      title="Marcar ou desmarcar todos os fornecedores da tabela (com os filtros)"
-                      checked={todosFiltradosMarcados}
-                      disabled={!pode}
-                      onChange={alternarTodos}
-                      className="size-4 accent-black"
+            <>
+              {pode ? (
+                <div className="flex gap-2">
+                  <div className="min-w-0 flex-1">
+                    <BuscaNaLista
+                      key={buscaDoFornecedor}
+                      id="rd-fornecedor"
+                      opcoes={naoSelecionados}
+                      valor={null}
+                      onEscolher={(o) => (o ? incluirFornecedores([o.id]) : undefined)}
+                      placeholder="Digite parte do nome do fornecedor para incluí-lo"
                     />
-                  ),
-                })}
-                <tbody>
-                  {tabela.visiveis.length === 0 ? (
-                    <SemResultado colunas={COLUNAS.length} onLimpar={tabela.limpar} />
-                  ) : (
-                    tabela.visiveis.map((f) => (
-                      <tr key={f.fornecedor} className="border-b border-gray-100 hover:bg-gray-50">
-                        <td className="w-10 px-4 py-2">
-                          <input type="checkbox" aria-label={`Marcar ${f.fornecedor}`} checked={f.marcado} disabled={!pode} onChange={() => alternar(f.fornecedor)} className="size-4 accent-black" />
-                        </td>
-                        <td className="px-4 py-2 text-gray-900">{f.fornecedor}</td>
-                        <td className="px-4 py-2 text-right text-gray-700">{f.movimentos.toLocaleString("pt-BR")}</td>
-                        <td className="px-4 py-2 text-right text-gray-700">{moeda(f.valor)}</td>
-                        <td className="px-4 py-2 text-gray-700">{f.competencias || "—"}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="shrink-0 rounded-sm"
+                    onClick={() => setConsulta({ tipo: "fornecedores" })}
+                    aria-label="Ver todos os fornecedores e incluir um ou mais"
+                    title="Ver todos os fornecedores e incluir um ou mais"
+                  >
+                    <Search className="size-4" />
+                  </Button>
+                </div>
+              ) : null}
+              {marcadosNaLista.length ? (
+                <div className="max-h-72 overflow-auto rounded-sm border border-gray-200 [--topo-tabela:0px]">
+                  <table className="tabela-sig w-full border-collapse text-xs">
+                    {tabela.cabecalho}
+                    <tbody>
+                      {tabela.visiveis.length === 0 ? (
+                        <SemResultado colunas={COLUNAS_DOS_SELECIONADOS.length} onLimpar={tabela.limpar} />
+                      ) : (
+                        tabela.visiveis.map((f) => (
+                          <tr key={f.fornecedor} className="border-b border-gray-100 align-top">
+                            <td className="px-3 py-1.5 text-gray-900">{f.fornecedor}</td>
+                            <td className="px-3 py-1.5 text-right text-gray-700">{f.movimentos.toLocaleString("pt-BR")}</td>
+                            <td className="px-3 py-1.5 text-right whitespace-nowrap text-gray-700">{moeda(f.valor)}</td>
+                            <td className="px-3 py-1.5 text-gray-700">{f.competencias || "—"}</td>
+                            <td className="w-10 px-3 py-1">
+                              {pode ? (
+                                <button
+                                  type="button"
+                                  data-altera
+                                  aria-label={`Tirar o fornecedor ${f.fornecedor}`}
+                                  title="Tirar o fornecedor"
+                                  onClick={() => tirarFornecedor(f.fornecedor)}
+                                  className="rounded-sm p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-900"
+                                >
+                                  <X className="size-4" />
+                                </button>
+                              ) : null}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                    <TotalRealizado linhas={tabela.filtradas} de={marcadosNaLista.length} depois={1} />
+                  </table>
+                </div>
+              ) : (
+                <p className="rounded-sm border border-dashed border-gray-300 px-3 py-4 text-sm text-gray-500">
+                  Nenhum fornecedor selecionado: digite o nome no campo ou use a lupa para incluir um ou mais.
+                </p>
+              )}
+            </>
           )}
         </section>
 
@@ -446,18 +498,17 @@ export function RedistribuicaoDialog({
         <section className="space-y-2">
           <h3 className="text-sm font-bold text-gray-900">Redistribuir Para</h3>
           <div className="space-y-2">
-            <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_7rem_2rem] gap-2 text-xs font-medium text-gray-600 sm:grid">
+            <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_7rem] gap-2 text-xs font-medium text-gray-600 sm:grid">
               <span>Centro de Custo</span>
               <span>Conta da DRE (do departamento e da atribuição do centro)</span>
               <span>Percentual</span>
-              <span />
             </div>
             {destinos.map((d, i) => {
               const doCentro = contasDoCentro(d.centroCustoId);
               const contaGravada = registro?.destinos.find((x) => x.centroCustoId === d.centroCustoId && x.linhaDREId === d.linhaDREId)?.conta ?? null;
               const contaInvalida = !!d.centroCustoId && !doCentro.some((l) => l.id === d.linhaDREId);
               return (
-                <div key={i} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_7rem_2rem]">
+                <div key={i} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_7rem]">
                   {pode ? (
                     <div className="flex gap-2">
                       <div className="min-w-0 flex-1">
@@ -480,6 +531,18 @@ export function RedistribuicaoDialog({
                       >
                         <Search className="size-4" />
                       </Button>
+                      {/* O X de tirar o centro ao lado da lupa (11/12/2026): o Percentual vai até a borda direita do modal. */}
+                      <button
+                        type="button"
+                        data-altera
+                        aria-label="Tirar o centro"
+                        title="Tirar o centro"
+                        disabled={destinos.length === 1}
+                        onClick={() => setDestinos((xs) => xs.filter((_, j) => j !== i))}
+                        className="shrink-0 rounded-sm p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-30"
+                      >
+                        <X className="size-4" />
+                      </button>
                     </div>
                   ) : (
                     <Input value={(() => { const c = centros.find((x) => x.id === d.centroCustoId); return c ? `${c.codigo} — ${c.nome}` : ""; })()} disabled className="rounded-sm" />
@@ -515,36 +578,16 @@ export function RedistribuicaoDialog({
                     />
                     <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-sm text-gray-500">%</span>
                   </div>
-                  {pode ? (
-                    <button
-                      type="button"
-                      data-altera
-                      aria-label="Tirar o centro"
-                      title="Tirar o centro"
-                      disabled={destinos.length === 1}
-                      onClick={() => setDestinos((xs) => xs.filter((_, j) => j !== i))}
-                      className="rounded-sm p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-30"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  ) : (
-                    <span />
-                  )}
                 </div>
               );
             })}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {pode ? (
-              <Button type="button" variant="outline" size="sm" data-altera className="rounded-sm" onClick={() => setDestinos((xs) => [...xs, { centroCustoId: "", linhaDREId: "", texto: "" }])}>
-                <Plus className="size-4" />
-                Adicionar Centro
-              </Button>
-            ) : (
-              <span />
-            )}
-            <span className={`text-sm font-bold ${somaCerta ? "text-gray-900" : "text-red-700"}`}>Soma: {pct(soma)}</span>
-          </div>
+          {pode ? (
+            <Button type="button" variant="outline" size="sm" data-altera className="rounded-sm" onClick={() => setDestinos((xs) => [...xs, { centroCustoId: "", linhaDREId: "", texto: "" }])}>
+              <Plus className="size-4" />
+              Adicionar Centro
+            </Button>
+          ) : null}
           {percentualInvalido ? <p className="text-xs text-red-700">Cada percentual precisa ser maior que 0% e no máximo 100%.</p> : null}
           {centrosRepetidos ? <p className="text-xs text-red-700">Um centro de custo aparece mais de uma vez.</p> : null}
           {centroSemDepartamento ? <p className="text-xs text-red-700">Um centro sem contas do seu departamento e da sua atribuição (estoque, investimento…) não recebe redistribuições: escolha outro.</p> : null}
@@ -576,6 +619,8 @@ export function RedistribuicaoDialog({
             <input type="checkbox" checked={ativo} disabled={!pode} onChange={(e) => setAtivo(e.target.checked)} className="size-4 accent-black" />
             Ativa
           </label>
+          {/* A Soma dos percentuais de Redistribuir Para, na linha da caixa Ativa, à direita (11/12/2026). */}
+          <span className={`flex h-9 items-center justify-end text-sm font-bold ${somaCerta ? "text-gray-900" : "text-red-700"}`}>Soma: {pct(soma)}</span>
         </div>
 
         <Erro erro={erro} />
@@ -609,11 +654,21 @@ export function RedistribuicaoDialog({
             contas={opcoes.linhas}
             unidades={opcoes.unidades}
             doDepartamento={doDepartamento}
-            nomeDoDepartamento={departamentoId ? (opcoes.departamentos.find((d) => d.id === departamentoId)?.nome ?? null) : null}
-            unidade={codigoDaUnidade}
+            nomesDosDepartamentos={opcoes.departamentos.filter((d) => departamentosIds.includes(d.id)).map((d) => d.nome)}
+            unidadesMarcadas={codigosDasUnidades}
             escolhidas={escolhidas}
             onEscolher={(marcadas) => {
               for (const c of marcadas) incluirConta(c.id);
+              setConsulta(null);
+            }}
+            onFechar={() => setConsulta(null)}
+          />
+        ) : null}
+        {consulta?.tipo === "fornecedores" && linhas ? (
+          <FornecedoresDialog
+            linhas={linhas}
+            onIncluir={(fs) => {
+              incluirFornecedores(fs);
               setConsulta(null);
             }}
             onFechar={() => setConsulta(null)}

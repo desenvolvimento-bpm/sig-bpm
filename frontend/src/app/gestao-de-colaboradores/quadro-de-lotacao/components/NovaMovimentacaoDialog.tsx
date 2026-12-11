@@ -42,8 +42,8 @@ function Campo({ id, rotulo, obrigatorio, children, largura = 2 }: { id: string;
 }
 
 /**
- * O modal Nova Movimentação (06/11/2026): o Tipo de Movimentação e a Classificação (13/11/2026, pedido do Adão: o tipo
- * primeiro, e a lista da Classificação só com as do tipo); a data (hoje, por padrão) e, ao lado, a Matrícula e o Tipo (10/12/2026,
+ * O modal Nova Movimentação (06/11/2026): a Movimentação e a Classificação (13/11/2026, pedido do Adão: a movimentação primeiro;
+ * desde 10/12/2026, a lista da Classificação traz as do Tipo de Movimentação da movimentação escolhida); a data (hoje, por padrão) e, ao lado, a Matrícula e o Tipo (10/12/2026,
  * pedido do Adão: os dois com ¼ da largura, a Matrícula com a lupa do Quadro de Lotação vigente); o centro de custo; o cargo; o motivo; e
  * a Origem e, ao lado dela, a Data de Admissão, sempre à mostra e editáveis só na movimentação do Tipo de Movimentação Demissão (o
  * cadastro, 09/12/2026, pedido do Adão).
@@ -91,8 +91,8 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
     return c && naturezaDoTipo !== "ADMISSAO" ? { centroCustoId: c.centroCustoId, vinculo: c.vinculo, funcaoId: c.funcaoId } : {};
   };
   const aviso = !v.matricula || vigentes.isPending ? null : natureza === "ADMISSAO" && doQuadro ? "Já está no quadro." : (desligamento || atualizacao) && !doQuadro ? "Fora do quadro." : null;
-  // As classificações do tipo escolhido (sem o tipo, nenhuma).
-  const classificacoes = (o?.classificacoes ?? []).filter((c) => !!v.tipoMovimentacaoId && c.tipoMovimentacaoId === v.tipoMovimentacaoId);
+  // As classificações do Tipo de Movimentação da movimentação escolhida (10/12/2026; sem ele, nenhuma).
+  const classificacoes = (o?.classificacoes ?? []).filter((c) => !!natureza && c.natureza === natureza);
   // O centro e o cargo da matrícula entram na lista se estiverem inativos (a lista só tem os ativos).
   const centros = [...(o?.centros ?? []), ...(doQuadro && !o?.centros.some((c) => c.id === doQuadro.centroCustoId) ? [{ id: doQuadro.centroCustoId, nome: doQuadro.centroCusto }] : [])];
   const funcoes = [...(o?.funcoes ?? []), ...(doQuadro && !o?.funcoes.some((f) => f.id === doQuadro.funcaoId) ? [{ id: doQuadro.funcaoId, nome: doQuadro.funcao }] : [])];
@@ -133,18 +133,18 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
           <div className="h-40 animate-pulse rounded-sm bg-gray-100" />
         ) : (
           <div className="grid gap-4 sm:grid-cols-4">
-            <Campo id="mov-tipo" rotulo="Tipo de Movimentação" obrigatorio>
+            <Campo id="mov-tipo" rotulo="Movimentação" obrigatorio>
               <select
                 id="mov-tipo"
                 value={v.tipoMovimentacaoId}
                 onChange={(e) => {
-                  // A classificação fica só se for do tipo novo; a Origem e a Data de Admissão, só na Demissão; a matrícula traz o
+                  // A classificação fica só se for do Tipo de Movimentação da nova; a Origem e a Data de Admissão, só na Demissão; a matrícula traz o
                   // centro, o tipo e o cargo (fora da Admissão).
                   const classificacao = o?.classificacoes.find((c) => c.id === v.classificacaoId);
                   const novo = o?.tipos.find((t) => t.id === e.target.value)?.natureza ?? null;
                   muda({
                     tipoMovimentacaoId: e.target.value,
-                    classificacaoId: classificacao?.tipoMovimentacaoId === e.target.value ? v.classificacaoId : null,
+                    classificacaoId: classificacao && classificacao.natureza === novo ? v.classificacaoId : null,
                     ...(novo === "DEMISSAO" ? {} : { origem: null, dataAdmissao: null }),
                     ...daMatricula(v.matricula, novo),
                   });
@@ -164,10 +164,10 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
                 id="mov-classificacao"
                 value={v.classificacaoId ?? ""}
                 onChange={(e) => muda({ classificacaoId: e.target.value || null })}
-                disabled={!v.tipoMovimentacaoId || !classificacoes.length}
+                disabled={!classificacoes.length}
                 className={classeBloqueavel}
               >
-                <option value="">{!v.tipoMovimentacaoId ? "Escolha o tipo antes" : classificacoes.length ? "—" : "Nenhuma para este tipo"}</option>
+                <option value="">{!v.tipoMovimentacaoId ? "Escolha a movimentação antes" : classificacoes.length ? "—" : "Nenhuma para esta movimentação"}</option>
                 {classificacoes.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nome}

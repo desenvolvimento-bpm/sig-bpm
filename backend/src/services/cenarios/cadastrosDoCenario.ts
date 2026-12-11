@@ -74,13 +74,16 @@ export async function copiarCadastros(tx: Tx, cenarioId: string, de: string | nu
         return { ...d, id: novo, cenarioId };
       }),
     });
-    const rs = await tx.cenarioRedistribuicao.findMany({ where: { cenarioId: de }, include: { destinos: true, contas: { orderBy: { ordem: "asc" } } } });
+    const rs = await tx.cenarioRedistribuicao.findMany({
+      where: { cenarioId: de },
+      include: { destinos: true, contas: { orderBy: { ordem: "asc" } }, departamentos: { orderBy: { ordem: "asc" } } },
+    });
     await criarRedistribuicoes(
       tx,
       cenarioId,
-      rs.map(({ id: _id, criadoEm: _c, atualizadoEm: _a, cenarioId: _ce, destinos, contas, ...r }) => ({
+      rs.map(({ id: _id, criadoEm: _c, atualizadoEm: _a, cenarioId: _ce, destinos, contas, departamentos, ...r }) => ({
         ...r,
-        departamentoId: r.departamentoId ? (deps.get(r.departamentoId) ?? null) : null,
+        departamentos: departamentosDaCopia(departamentos, deps),
         destinos,
         contas: contas.map((c) => ({ linhaDREId: c.linhaDREId, ordem: c.ordem })),
       })),
@@ -95,7 +98,7 @@ export async function copiarCadastros(tx: Tx, cenarioId: string, de: string | nu
         return { id: novo, cenarioId, origemId: d.id, unidadeNegocioId: d.unidadeNegocioId, nome: d.nome, gruposDRE: d.gruposDRE, ordem: d.ordem, ativo: d.ativo };
       }),
     });
-    const rs = await tx.redistribuicaoGasto.findMany({ include: { destinos: true, contas: { orderBy: { ordem: "asc" } } } });
+    const rs = await tx.redistribuicaoGasto.findMany({ include: { destinos: true, contas: { orderBy: { ordem: "asc" } }, departamentos: { orderBy: { ordem: "asc" } } } });
     await criarRedistribuicoes(
       tx,
       cenarioId,
@@ -113,14 +116,30 @@ type RedistribuicaoParaCopiar = Omit<Prisma.CenarioRedistribuicaoCreateManyInput
   destinos: Array<{ centroCustoId: string; linhaDREId: string | null; percentual: Prisma.Decimal; ordem: number }>;
   /** As contas da DRE (uma ou mais), na ordem. */
   contas: Array<{ linhaDREId: string; ordem: number }>;
+  /** Os departamentos da cópia (11/12/2026: um ou mais; nenhum = todos), na ordem. */
+  departamentos: Array<{ departamentoId: string; ordem: number }>;
 };
 
-/** Os campos da cópia de uma redistribuição dos Cadastros Gerais (o departamento pelo mapa das cópias). */
-function camposDaRedistribuicaoGeral(r: Prisma.RedistribuicaoGastoGetPayload<{ include: { destinos: true; contas: true } }>, deps: Map<string, string>): RedistribuicaoParaCopiar {
+/**
+ * Os departamentos de uma redistribuição na cópia (11/12/2026): cada um pelo mapa das cópias (`deps`: o de origem → o da cópia); o
+ * sem cópia fica de fora.
+ */
+function departamentosDaCopia(ds: Array<{ departamentoId: string; ordem: number }>, deps: Map<string, string>) {
+  return ds.flatMap((d) => {
+    const copia = deps.get(d.departamentoId);
+    return copia ? [{ departamentoId: copia, ordem: d.ordem }] : [];
+  });
+}
+
+/** Os campos da cópia de uma redistribuição dos Cadastros Gerais (os departamentos pelo mapa das cópias). */
+function camposDaRedistribuicaoGeral(
+  r: Prisma.RedistribuicaoGastoGetPayload<{ include: { destinos: true; contas: true; departamentos: true } }>,
+  deps: Map<string, string>,
+): RedistribuicaoParaCopiar {
   return {
     origemId: r.id,
     nome: r.nome,
-    departamentoId: r.departamentoId ? (deps.get(r.departamentoId) ?? null) : null,
+    departamentos: departamentosDaCopia(r.departamentos, deps),
     fornecedores: r.fornecedores,
     vigenciaInicio: r.vigenciaInicio,
     vigenciaFim: r.vigenciaFim,
@@ -138,7 +157,7 @@ function camposDaRedistribuicaoGeral(r: Prisma.RedistribuicaoGastoGetPayload<{ i
  */
 async function criarRedistribuicoes(tx: Tx, cenarioId: string, rs: RedistribuicaoParaCopiar[], centros: Map<string, string>) {
   const semCentro: string[] = [];
-  for (const { destinos, contas, ...r } of rs) {
+  for (const { destinos, contas, departamentos, ...r } of rs) {
     const ds = destinos.map((d) => ({ ...d, centroCustoId: centros.get(d.centroCustoId) }));
     if (ds.some((d) => !d.centroCustoId)) {
       semCentro.push(r.origemId ?? "");
@@ -148,6 +167,7 @@ async function criarRedistribuicoes(tx: Tx, cenarioId: string, rs: Redistribuica
       data: {
         ...r,
         cenarioId,
+        departamentos: { create: departamentos },
         contas: { create: contas },
         destinos: { create: ds.map((d) => ({ centroCustoId: d.centroCustoId!, linhaDREId: d.linhaDREId, percentual: d.percentual, ordem: d.ordem })) },
       },
@@ -243,7 +263,7 @@ export async function trazerNovosDosCadastros(tx: Tx, cenarioId: string) {
 
   // As redistribuições (etapa 2): as que não têm cópia pela origem, com os centros da cópia (pela origem ou pelo código).
   const [redistribuicoes, minhasRedistribuicoes, centrosDaCopia] = await Promise.all([
-    tx.redistribuicaoGasto.findMany({ include: { destinos: true, contas: { orderBy: { ordem: "asc" } } } }),
+    tx.redistribuicaoGasto.findMany({ include: { destinos: true, contas: { orderBy: { ordem: "asc" } }, departamentos: { orderBy: { ordem: "asc" } } } }),
     tx.cenarioRedistribuicao.findMany({ where: { cenarioId }, select: { origemId: true } }),
     tx.cenarioCentroCusto.findMany({ where: { cenarioId }, select: { id: true, origemId: true, codigoRM: true } }),
   ]);

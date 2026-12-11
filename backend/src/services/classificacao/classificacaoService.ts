@@ -167,14 +167,15 @@ export const classificacaoService = {
           id: true,
           contas: { select: { linhaDREId: true } },
           fornecedores: true,
-          departamento: { select: { gruposDRE: true, unidadeNegocio: { select: { codigo: true } } } },
+          departamentos: { select: { departamento: { select: { gruposDRE: true, unidadeNegocio: { select: { codigo: true } } } } } },
           destinos: { orderBy: { ordem: "asc" }, select: { centroCustoId: true, percentual: true, linhaDREId: true } },
         },
       })
     ).map((r) => ({
       id: r.id,
       linhasDRE: new Set(r.contas.map((c) => c.linhaDREId)),
-      departamento: r.departamento ? { grupos: new Set(r.departamento.gruposDRE), filial: filialDoDepartamento(r.departamento.unidadeNegocio.codigo) } : null,
+      // Os departamentos (11/12/2026: um ou mais; nenhum = todos).
+      departamentos: r.departamentos.map(({ departamento: d }) => ({ grupos: new Set(d.gruposDRE), filial: filialDoDepartamento(d.unidadeNegocio.codigo) })),
       fornecedores: new Set(r.fornecedores.map(chaveDoFornecedor)),
       destinos: r.destinos.flatMap((d) => (centroPorId.has(d.centroCustoId) ? [{ centro: centroPorId.get(d.centroCustoId)!, percentual: Number(d.percentual), linhaDREId: d.linhaDREId }] : [])),
     }));

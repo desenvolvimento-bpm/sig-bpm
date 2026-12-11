@@ -58,8 +58,8 @@ export function MovimentacoesContent() {
         comoUsar={
           <ul>
             <li>
-              Use Novo, à direita do título, para registrar uma movimentação: o tipo de movimentação e a classificação (a lista traz só as do tipo), a data
-              (hoje, por padrão), a Matrícula (só números) e o tipo (CLT, PJ, Aprendiz ou Estagiário) ao lado dela, o centro de custo, o cargo e o motivo.
+              Use Novo, à direita do título, para registrar uma movimentação: a movimentação e a classificação (a lista traz as do Tipo de Movimentação da
+              movimentação, no cadastro Cadastros Auxiliares / Colaboradores / Classificações), a data (hoje, por padrão), a Matrícula (só números) e o tipo (CLT, PJ, Aprendiz ou Estagiário) ao lado dela, o centro de custo, o cargo e o motivo.
             </li>
             <li>
               Pela Matrícula, o SIG traz o centro de custo, o tipo e o cargo do colaborador no Quadro de Lotação vigente (o Lançamento Inicial com as

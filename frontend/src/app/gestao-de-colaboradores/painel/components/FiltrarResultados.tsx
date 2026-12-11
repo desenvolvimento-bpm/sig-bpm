@@ -281,7 +281,7 @@ function definicaoDaLista(lista: Lista, o: OpcoesDosFiltros) {
     itens: o.classificacoes as Array<Unidade | Centro | Classificacao>,
     colunas: [
       { chave: "nome", rotulo: "Classificação", valor: (c) => (c as Classificacao).nome },
-      { chave: "movimentacao", rotulo: "Movimentação", valor: (c) => (c as Classificacao).movimentacao },
+      { chave: "tipoMovimentacao", rotulo: "Tipo de Movimentação", valor: (c) => (c as Classificacao).tipoMovimentacao },
       { chave: "ativo", rotulo: "Ativa", valor: (c) => inativo((c as Classificacao).ativo) },
     ] as Coluna<Unidade | Centro | Classificacao>[],
   };

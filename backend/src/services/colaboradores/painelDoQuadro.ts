@@ -4,6 +4,7 @@ import { acumular, type DadosDoMes, type Parte } from "../relatorios/indicadores
 import { IND } from "../relatorios/indicadoresDoSistema.js";
 import { NOMES_DOS_INDICADORES } from "./comparacaoDoQuadro.js";
 import { indicadoresDaOperacao } from "./indicadoresDaOperacao.js";
+import { ROTULO_NATUREZA } from "./tiposDoColaborador.js";
 import { unidadesDoQuadro } from "./unidadeDoColaborador.js";
 import { calcularQuadros, indicadoresDoMes, SELECT_DOS_ANTERIORES, trocaDeLinha, valoresDeUmQuadro, type MovimentoDoQuadro, type QuadroDoMes } from "./quadroService.js";
 
@@ -203,7 +204,7 @@ export const painelDoQuadroService = {
       db.colaboradorCargaInicial.findMany({ select: { centroCustoId: true, funcaoId: true, unidadeNegocioId: true } }),
       // Com os centros anteriores das Atualizações (10/12/2026).
       db.colaboradorMovimentacao.findMany({ select: { centroCustoId: true, centroCustoAnteriorId: true } }),
-      db.colaboradorClassificacao.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true, ativo: true, tipoMovimentacao: { select: { nome: true } } } }),
+      db.colaboradorClassificacao.findMany({ orderBy: [{ natureza: "asc" }, { nome: "asc" }], select: { id: true, nome: true, ativo: true, natureza: true } }),
     ]);
     // Os centros que o Quadro de Lotação tem (o Lançamento Inicial e as movimentações): os outros não mudam nenhum número.
     const ids = [...new Set([...carga.map((c) => c.centroCustoId), ...movs.flatMap((m) => [m.centroCustoId, m.centroCustoAnteriorId ?? m.centroCustoId])])];
@@ -218,7 +219,8 @@ export const painelDoQuadroService = {
     return {
       unidades: unidades.map((u) => ({ id: u.id, nome: u.nome, codigo: u.codigo })),
       centros: centros.map((c) => ({ id: c.id, codigo: c.codigoRM, nome: c.nomeRM, unidade: nomeDaUnidade.get(unidadeDe(c.id) ?? "") ?? null, ativo: c.ativo })),
-      classificacoes: classificacoes.map((c) => ({ id: c.id, nome: c.nome, movimentacao: c.tipoMovimentacao.nome, ativo: c.ativo })),
+      // O Tipo de Movimentação de cada uma (10/12/2026: as classificações são dele).
+      classificacoes: classificacoes.map((c) => ({ id: c.id, nome: c.nome, tipoMovimentacao: ROTULO_NATUREZA[c.natureza], ativo: c.ativo })),
     };
   },
 };

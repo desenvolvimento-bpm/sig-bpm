@@ -6115,7 +6115,8 @@ export const cenariosService = {
       prisma.cenarioDepartamento.findMany({ where: { cenarioId: id }, orderBy: [{ ordem: "asc" }, { nome: "asc" }] }),
       prisma.cenarioUnidade.findMany({ where: { cenarioId: id, unidadeNegocioId: { not: null } }, include: { unidadeNegocio: { select: { codigo: true } } }, orderBy: [{ ordem: "asc" }, { unidadeNegocio: { codigo: "asc" } }] }),
       gruposDaDREParaDepartamentos(),
-      prisma.cenarioRedistribuicao.groupBy({ by: ["departamentoId"], where: { cenarioId: id, departamentoId: { not: null } }, _count: { _all: true } }),
+      // As redistribuições de cada departamento (11/12/2026: pela ligação; uma redistribuição tem um ou mais).
+      prisma.cenarioRedistribuicaoDepartamento.groupBy({ by: ["departamentoId"], where: { redistribuicao: { cenarioId: id } }, _count: { _all: true } }),
     ]);
     const nomeDaUnidade = new Map(unidades.map((u) => [u.unidadeNegocioId, u.nome]));
     const nomeDoGrupoDRE = new Map(grupos.map((g) => [g.sigla, g.nome]));
@@ -6174,8 +6175,8 @@ export const cenariosService = {
     const prisma = getPrismaClient();
     const antes = await prisma.cenarioDepartamento.findFirst({ where: { id: departamentoId, cenarioId: id } });
     if (!antes) throw new CenarioError(404, "Departamento não encontrado no cenário.");
-    const usos = await prisma.cenarioRedistribuicao.count({ where: { cenarioId: id, departamentoId } });
-    if (usos) throw new CenarioError(409, `O departamento está em ${usos} ${usos === 1 ? "redistribuição" : "redistribuições"} de gastos do cenário: troque o departamento delas (ou inative-o) antes de excluir.`);
+    const usos = await prisma.cenarioRedistribuicao.count({ where: { cenarioId: id, departamentos: { some: { departamentoId } } } });
+    if (usos) throw new CenarioError(409, `O departamento está em ${usos} ${usos === 1 ? "redistribuição" : "redistribuições"} de gastos do cenário: tire o departamento delas (ou inative-o) antes de excluir.`);
     if (departamentosDosIndices(c).has(departamentoId)) {
       throw new CenarioError(409, "O departamento está nas combinações de Índices de Comparação ou de Reajuste do cenário (Configurações / Comparativo e Reajustes): tire-o delas antes de excluir.");
     }
@@ -6194,8 +6195,8 @@ export const cenariosService = {
         where: { cenarioId: id },
         orderBy: [{ ativo: "desc" }, { vigenciaInicio: "desc" }, { criadoEm: "asc" }],
         include: {
-          departamento: { select: { nome: true, unidadeNegocioId: true } },
-          contas: { orderBy: { ordem: "asc" }, select: { linhaDREId: true, linhaDRE: { select: { codigo: true, descricao: true, grupoSigla: true, atribuicao: true } } } },
+          departamentos: { orderBy: { ordem: "asc" }, select: { departamentoId: true, departamento: { select: { nome: true, unidadeNegocioId: true } } } },
+          contas: { orderBy: { ordem: "asc" }, select: { linhaDREId: true, linhaDRE: { select: { codigo: true, descricao: true, grupo: true, grupoSigla: true, atribuicao: true } } } },
           destinos: {
             orderBy: { ordem: "asc" },
             select: { centroCustoId: true, linhaDREId: true, percentual: true, centroCusto: { select: { codigoRM: true, nomeRM: true, ativo: true } }, linhaDRE: { select: { descricao: true, grupoSigla: true, atribuicao: true } } },
@@ -6213,10 +6214,11 @@ export const cenariosService = {
       redistribuicoes: rs.map((r) => ({
         id: r.id,
         nome: r.nome,
-        departamentoId: r.departamentoId,
-        departamento: r.departamento ? `${r.departamento.nome} (${nomeDaUnidade.get(r.departamento.unidadeNegocioId) ?? ""})` : null,
+        // Os departamentos da cópia (11/12/2026: um ou mais; nenhum = Todos).
+        departamentosIds: r.departamentos.map((x) => x.departamentoId),
+        departamentos: r.departamentos.map((x) => `${x.departamento.nome} (${nomeDaUnidade.get(x.departamento.unidadeNegocioId) ?? ""})`),
         linhasDREIds: r.contas.map((x) => x.linhaDREId),
-        contas: r.contas.map((x) => ({ codigo: x.linhaDRE.codigo, rotulo: rotuloDaLinha(x.linhaDRE) })),
+        contas: r.contas.map((x) => ({ codigo: x.linhaDRE.codigo, rotulo: rotuloDaLinha(x.linhaDRE), grupo: x.linhaDRE.grupo, atribuicao: x.linhaDRE.atribuicao, descricao: x.linhaDRE.descricao })),
         fornecedores: r.fornecedores,
         destinos: r.destinos.map((d) => ({
           centroCustoId: d.centroCustoId,
@@ -6246,16 +6248,14 @@ export const cenariosService = {
     };
   },
 
-  /** Os fornecedores com movimentos nas contas do modal, com o departamento da cópia do cenário (ou todos). */
-  async fornecedoresDaRedistribuicaoDoCenario(id: string, departamentoId: string | null, linhasDREIds: string[], usuario: Usuario = SISTEMA) {
+  /** Os fornecedores com movimentos nas contas do modal, nos departamentos da cópia do cenário (11/12/2026: um ou mais; nenhum, todos). */
+  async fornecedoresDaRedistribuicaoDoCenario(id: string, departamentosIds: string[], linhasDREIds: string[], usuario: Usuario = SISTEMA) {
     const c = await obterOuFalhar(id, usuario);
     exigirAnalitico(c);
-    let departamento: { gruposDRE: string[]; unidadeNegocio: { codigo: number } } | null = null;
-    if (departamentoId) {
-      departamento = await getPrismaClient().cenarioDepartamento.findFirst({ where: { id: departamentoId, cenarioId: id }, select: { gruposDRE: true, unidadeNegocio: { select: { codigo: true } } } });
-      if (!departamento) throw new CenarioError(404, "Departamento não encontrado no cenário.");
-    }
-    return daRegra(() => fornecedoresDaCombinacao(departamento, linhasDREIds));
+    const ids = [...new Set(departamentosIds.filter(Boolean))];
+    const departamentos = await getPrismaClient().cenarioDepartamento.findMany({ where: { id: { in: ids }, cenarioId: id }, select: { gruposDRE: true, unidadeNegocio: { select: { codigo: true } } } });
+    if (departamentos.length !== ids.length) throw new CenarioError(404, "Departamento não encontrado no cenário.");
+    return daRegra(() => fornecedoresDaCombinacao(departamentos, linhasDREIds));
   },
 
   /** Inclui (sem `redistribuicaoId`) ou altera uma redistribuição da cópia do cenário (as regras do cadastro). */
@@ -6266,20 +6266,35 @@ export const cenariosService = {
     exigirEditavel(c);
     const prisma = getPrismaClient();
     const antes = redistribuicaoId
-      ? await prisma.cenarioRedistribuicao.findFirst({ where: { id: redistribuicaoId, cenarioId: id }, include: { destinos: { orderBy: { ordem: "asc" } }, contas: { orderBy: { ordem: "asc" } } } })
+      ? await prisma.cenarioRedistribuicao.findFirst({
+          where: { id: redistribuicaoId, cenarioId: id },
+          include: { destinos: { orderBy: { ordem: "asc" } }, contas: { orderBy: { ordem: "asc" } }, departamentos: { orderBy: { ordem: "asc" } } },
+        })
       : null;
     if (redistribuicaoId && !antes) throw new CenarioError(404, "Redistribuição não encontrada no cenário.");
     const campos = await daRegra(() => prepararRedistribuicao(prisma, id, dados, redistribuicaoId));
-    const { destinos, linhasDREIds, ...regra } = campos;
+    const { destinos, linhasDREIds, departamentos, ...regra } = campos;
     const contas = contasParaGravar(linhasDREIds);
     const gravada = await prisma.$transaction(async (tx) => {
       if (antes) {
         await tx.cenarioRedistribuicaoDestino.deleteMany({ where: { redistribuicaoId: antes.id } });
         await tx.cenarioRedistribuicaoConta.deleteMany({ where: { redistribuicaoId: antes.id } });
-        return tx.cenarioRedistribuicao.update({ where: { id: antes.id }, data: { ...regra, contas: { create: contas }, destinos: { create: destinos } } });
+        await tx.cenarioRedistribuicaoDepartamento.deleteMany({ where: { redistribuicaoId: antes.id } });
+        return tx.cenarioRedistribuicao.update({
+          where: { id: antes.id },
+          data: { ...regra, departamentos: { create: departamentos }, contas: { create: contas }, destinos: { create: destinos } },
+        });
       }
       return tx.cenarioRedistribuicao.create({
-        data: { ...regra, cenarioId: id, origemId: null, ordem: (await tx.cenarioRedistribuicao.count({ where: { cenarioId: id } })) + 1, contas: { create: contas }, destinos: { create: destinos } },
+        data: {
+          ...regra,
+          cenarioId: id,
+          origemId: null,
+          ordem: (await tx.cenarioRedistribuicao.count({ where: { cenarioId: id } })) + 1,
+          departamentos: { create: departamentos },
+          contas: { create: contas },
+          destinos: { create: destinos },
+        },
       });
     });
     await auditar({
@@ -6289,7 +6304,7 @@ export const cenariosService = {
       entidade: "cenario_redistribuicao",
       entidadeId: gravada.id,
       antes: antes ? redistribuicaoParaAuditoria(antes) : undefined,
-      depois: redistribuicaoParaAuditoria({ ...regra, contas, destinos }),
+      depois: redistribuicaoParaAuditoria({ ...regra, departamentos, contas, destinos }),
       metadados: { cenario: c.nome, nome: regra.nome },
     });
     return this.redistribuicoesDoCenario(id, usuario);
@@ -6302,7 +6317,10 @@ export const cenariosService = {
     exigirAnalitico(c);
     exigirEditavel(c);
     const prisma = getPrismaClient();
-    const antes = await prisma.cenarioRedistribuicao.findFirst({ where: { id: redistribuicaoId, cenarioId: id }, include: { destinos: { orderBy: { ordem: "asc" } }, contas: { orderBy: { ordem: "asc" } } } });
+    const antes = await prisma.cenarioRedistribuicao.findFirst({
+      where: { id: redistribuicaoId, cenarioId: id },
+      include: { destinos: { orderBy: { ordem: "asc" } }, contas: { orderBy: { ordem: "asc" } }, departamentos: { orderBy: { ordem: "asc" } } },
+    });
     if (!antes) throw new CenarioError(404, "Redistribuição não encontrada no cenário.");
     await prisma.cenarioRedistribuicao.delete({ where: { id: redistribuicaoId } });
     await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "EXCLUSAO", entidade: "cenario_redistribuicao", entidadeId: redistribuicaoId, antes: redistribuicaoParaAuditoria(antes), metadados: { cenario: c.nome, nome: antes.nome } });

@@ -1203,13 +1203,15 @@ export const cenariosController = {
     return c ? responder(response, () => cenariosService.redistribuicoesDoCenario(c, usuario(request))) : undefined;
   },
 
-  /** Os fornecedores da combinação do modal: ?linhasDREIds=a,b&departamentoId= (o departamento da cópia, ou todos). */
+  /** Os fornecedores da combinação do modal: ?linhasDREIds=a,b&departamentosIds=c,d (os departamentos da cópia; nenhum, todos). */
   fornecedoresDaRedistribuicaoDoCenario(request: Request, response: Response) {
     const c = id(request, response);
     if (!c) return;
-    const q = z.object({ linhasDREIds: z.string().min(1).max(10000), departamentoId: z.string().optional() }).safeParse(request.query);
+    const q = z.object({ linhasDREIds: z.string().min(1).max(10000), departamentosIds: z.string().max(10000).optional() }).safeParse(request.query);
     if (!q.success) return response.status(400).json({ error: "Escolha ao menos uma Conta da DRE." });
-    return responder(response, () => cenariosService.fornecedoresDaRedistribuicaoDoCenario(c, q.data.departamentoId || null, idsDaConsulta(q.data.linhasDREIds), usuario(request)));
+    return responder(response, () =>
+      cenariosService.fornecedoresDaRedistribuicaoDoCenario(c, idsDaConsulta(q.data.departamentosIds ?? ""), idsDaConsulta(q.data.linhasDREIds), usuario(request)),
+    );
   },
 
   /** Inclui (POST) ou altera (PUT /:redistribuicaoId) uma redistribuição da cópia (os campos do modal do cadastro). */
@@ -1220,7 +1222,7 @@ export const cenariosController = {
     const corpo = z
       .object({
         nome: z.string().max(300),
-        departamentoId: z.string().min(1).nullable(),
+        departamentosIds: z.array(z.string().min(1)).max(200),
         linhasDREIds: z.array(z.string().min(1)).min(1).max(200),
         fornecedores: z.array(z.string().max(300)).max(2000),
         destinos: z.array(z.object({ centroCustoId: z.string().min(1), linhaDREId: z.string().max(100), percentual: z.number() })).max(200),

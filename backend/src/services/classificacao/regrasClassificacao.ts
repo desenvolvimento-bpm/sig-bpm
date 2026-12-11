@@ -270,8 +270,8 @@ export type RegraDeRedistribuicao<C> = {
   id: string;
   /** As contas da DRE (20/11/2026: várias; o movimento de qualquer delas). */
   linhasDRE: Set<string>;
-  /** Nulo: todos os departamentos. */
-  departamento: DepartamentoDaRedistribuicao | null;
+  /** Os departamentos (11/12/2026: um ou mais; o movimento de qualquer deles); vazio: todos. */
+  departamentos: DepartamentoDaRedistribuicao[];
   /** As chaves dos fornecedores marcados (chaveDoFornecedor). */
   fornecedores: Set<string>;
   /** O centro, o percentual e a conta da DRE de cada destino (23/11/2026; nula: a conta do movimento). */
@@ -284,10 +284,13 @@ export const filialDoDepartamento = (codigoDaUnidade: number) => (codigoDaUnidad
 /** O movimento é do departamento: a linha é de um grupo da DRE dele e, na Produção, a filial é a da unidade. */
 export const movimentoNoDepartamento = (d: DepartamentoDaRedistribuicao, grupoSigla: string | null, filial: number) =>
   !!grupoSigla && d.grupos.has(grupoSigla) && (d.filial === null || d.filial === filial);
+/** O movimento é de algum dos departamentos da redistribuição (11/12/2026); sem nenhum, de todos. */
+export const movimentoNosDepartamentos = (ds: DepartamentoDaRedistribuicao[], grupoSigla: string | null, filial: number) =>
+  !ds.length || ds.some((d) => movimentoNoDepartamento(d, grupoSigla, filial));
 
 /**
  * A redistribuição de gastos de um movimento (13/11/2026), ou nula: a que tem a conta da DRE dele entre as suas (a linha da
- * conta que vale depois das reclassificações), o fornecedor dele entre os marcados e o departamento (ou todos). As regras não se
+ * conta que vale depois das reclassificações), o fornecedor dele entre os marcados e um dos departamentos (ou todos). As regras não se
  * sobrepõem (o cadastro recusa); havendo mais de uma, vale a primeira.
  */
 export function redistribuicaoDoMovimento<R extends RegraDeRedistribuicao<unknown>>(
@@ -297,7 +300,7 @@ export function redistribuicaoDoMovimento<R extends RegraDeRedistribuicao<unknow
   if (!m.linhaDREId || !m.cliForn) return null;
   const fornecedor = chaveDoFornecedor(m.cliForn);
   const linha = m.linhaDREId;
-  return regras.find((r) => r.linhasDRE.has(linha) && r.fornecedores.has(fornecedor) && (!r.departamento || movimentoNoDepartamento(r.departamento, m.grupoSigla, m.filial))) ?? null;
+  return regras.find((r) => r.linhasDRE.has(linha) && r.fornecedores.has(fornecedor) && movimentoNosDepartamentos(r.departamentos, m.grupoSigla, m.filial)) ?? null;
 }
 
 /**

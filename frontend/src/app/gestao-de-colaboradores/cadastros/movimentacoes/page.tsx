@@ -26,7 +26,8 @@ export default function MovimentacoesPage() {
                 Tipo de Movimentação: Admissão, Demissão ou Atualização; vazio nas demais (como a Abertura e o Encerramento de Vaga). Na Demissão, o registro da
                 movimentação no Quadro de Lotação pede a Origem e a Data de Admissão do colaborador; nas outras, os dois campos ficam desabilitados. No registro,
                 o centro de custo, o tipo e o cargo vêm da matrícula e ficam bloqueados, salvo na Atualização, em que se editam: ela muda o centro, o tipo ou o
-                cargo de um colaborador do quadro, com a contagem sempre Nula (o SIG grava Nula), e tira o colaborador da linha anterior para pô-lo na nova.
+                cargo de um colaborador do quadro, com a contagem sempre Nula (o SIG grava Nula), e tira o colaborador da linha anterior para pô-lo na nova. As
+                Classificações (aba Classificações) são do Tipo de Movimentação: o registro lista as do tipo da movimentação.
               </li>
               <li>
                 Tipo de Contagem: Positiva soma um colaborador ao Quadro de Lotação (Admissão, Reposição), Negativa subtrai um (Desligamento) e Nula não muda o
@@ -42,8 +43,8 @@ export default function MovimentacoesPage() {
                 (Cadastros Gerais / Analítico, na aba do tipo do indicador) passa a mostrar o nome novo e continua com os mesmos valores.
               </li>
               <li>
-                Excluir só vale para a movimentação sem classificações, sem registros no Quadro de Lotação e fora da Metodologia dos indicadores; nas demais, o
-                motivo aparece ao passar o mouse.
+                Excluir só vale para a movimentação sem registros no Quadro de Lotação e fora da Metodologia dos indicadores; nas demais, o motivo aparece ao
+                passar o mouse.
               </li>
               <li>Marque Apenas Ativas para esconder as inativas, e use os filtros nos rótulos das colunas.</li>
             </ul>

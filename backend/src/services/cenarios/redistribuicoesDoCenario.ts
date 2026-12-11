@@ -1,9 +1,21 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { gruposDaDRE } from "../cadastros/edicao/definicoesCadastros.js";
-import { chaveDoFornecedor, filialDoDepartamento, movimentoNoDepartamento, partesDoValor, type DepartamentoDaRedistribuicao } from "../classificacao/regrasClassificacao.js";
+import { chaveDoFornecedor, filialDoDepartamento, movimentoNosDepartamentos, partesDoValor, type DepartamentoDaRedistribuicao } from "../classificacao/regrasClassificacao.js";
 import { plural } from "../../utils/plural.js";
-import { contaEmComum, contasDaRegra, mesDe, nomeDaRedistribuicao, RegraRedistribuicaoError, rotuloDaVigencia, textoDoMes, validarContasDosDestinos } from "../redistribuicoes/redistribuicoesService.js";
+import {
+  contaEmComum,
+  contasDaRegra,
+  departamentosParaGravar,
+  departamentosQueCruzam,
+  mesDe,
+  nomeDaRedistribuicao,
+  nomesDosDepartamentos,
+  RegraRedistribuicaoError,
+  rotuloDaVigencia,
+  textoDoMes,
+  validarContasDosDestinos,
+} from "../redistribuicoes/redistribuicoesService.js";
 
 /**
  * Os Departamentos e as Redistribuições de Gastos de cada cenário analítico (20/11/2026, pedido do Adão: Cadastros por cenário,
@@ -22,7 +34,8 @@ export type RegraDoCenario = {
   id: string;
   /** As contas da DRE da regra (uma ou mais). */
   linhasDRE: Set<string>;
-  departamento: DepartamentoDaRedistribuicao | null;
+  /** Os departamentos da cópia (11/12/2026: um ou mais); vazio: todos. */
+  departamentos: DepartamentoDaRedistribuicao[];
   fornecedores: Set<string>;
   inicio: Date;
   fim: Date | null;
@@ -41,14 +54,14 @@ export async function regrasDoCenario(cenarioId: string, db: Pick<Tx, "cenarioRe
       fornecedores: true,
       vigenciaInicio: true,
       vigenciaFim: true,
-      departamento: { select: { gruposDRE: true, unidadeNegocio: { select: { codigo: true } } } },
+      departamentos: { select: { departamento: { select: { gruposDRE: true, unidadeNegocio: { select: { codigo: true } } } } } },
       destinos: { orderBy: { ordem: "asc" }, select: { percentual: true, centroCusto: { select: { id: true, codigoRM: true, nomeRM: true } }, linhaDRE: { select: { codigo: true, tipo: true } } } },
     },
   });
   return rs.map((r) => ({
     id: r.id,
     linhasDRE: new Set(r.contas.map((c) => c.linhaDREId)),
-    departamento: r.departamento ? { grupos: new Set(r.departamento.gruposDRE), filial: filialDoDepartamento(r.departamento.unidadeNegocio.codigo) } : null,
+    departamentos: r.departamentos.map(({ departamento: d }) => ({ grupos: new Set(d.gruposDRE), filial: filialDoDepartamento(d.unidadeNegocio.codigo) })),
     fornecedores: new Set(r.fornecedores.map(chaveDoFornecedor)),
     inicio: r.vigenciaInicio,
     fim: r.vigenciaFim,
@@ -60,8 +73,8 @@ export async function regrasDoCenario(cenarioId: string, db: Pick<Tx, "cenarioRe
 export type MovimentoDaRedistribuicao = { linhaDREId: string | null; grupoSigla: string | null; filial: number; cliForn: string | null; valorMovimento: number | Prisma.Decimal };
 
 /**
- * Divide os movimentos pelas redistribuições do cenário (puro): o movimento de uma das contas, de um fornecedor marcado e do departamento
- * da regra (ou de todos), num mês da vigência, vai para os centros dos destinos pelos percentuais (as partes somam o valor dele,
+ * Divide os movimentos pelas redistribuições do cenário (puro): o movimento de uma das contas, de um fornecedor marcado e de um dos
+ * departamentos da regra (ou de todos), num mês da vigência, vai para os centros dos destinos pelos percentuais (as partes somam o valor dele,
  * em centavos, como na classificação), cada parte na conta do destino (`linha`; nula: a do movimento). `mes`: o dia 1º do mês do
  * movimento (UTC).
  */
@@ -93,7 +106,7 @@ function regraDoMovimento(m: MovimentoDaRedistribuicao, regras: RegraDoCenario[]
         r.inicio <= mes &&
         (!r.fim || mes <= r.fim) &&
         r.fornecedores.has(fornecedor) &&
-        (!r.departamento || movimentoNoDepartamento(r.departamento, m.grupoSigla, m.filial)),
+        movimentoNosDepartamentos(r.departamentos, m.grupoSigla, m.filial),
     ) ?? null
   );
 }
@@ -104,7 +117,8 @@ function regraDoMovimento(m: MovimentoDaRedistribuicao, regras: RegraDoCenario[]
 export type DadosDaRedistribuicaoDoCenario = {
   /** O nome (25/11/2026), como no cadastro. */
   nome: string;
-  departamentoId: string | null;
+  /** Os departamentos da cópia (11/12/2026: um ou mais); vazio: todos. */
+  departamentosIds: string[];
   linhasDREIds: string[];
   fornecedores: string[];
   /** O centro da cópia, a Conta da DRE dele (23/11/2026) e o percentual de 0 a 100. */
@@ -120,13 +134,16 @@ const DEPARTAMENTO_SEL = { id: true, nome: true, gruposDRE: true, ativo: true, u
 /** Valida e normaliza a redistribuição do cenário (as regras do cadastro, com o departamento e os centros da cópia). */
 export async function prepararRedistribuicao(tx: Tx, cenarioId: string, d: DadosDaRedistribuicaoDoCenario, id: string | null) {
   const nome = nomeDaRedistribuicao(d.nome);
-  let departamento: Prisma.CenarioDepartamentoGetPayload<{ select: typeof DEPARTAMENTO_SEL }> | null = null;
-  if (d.departamentoId) {
-    departamento = await tx.cenarioDepartamento.findFirst({ where: { id: d.departamentoId, cenarioId }, select: DEPARTAMENTO_SEL });
-    if (!departamento) throw new RegraRedistribuicaoError(400, "O departamento não é do cenário.");
-    if (!departamento.ativo) throw new RegraRedistribuicaoError(400, `O departamento ${departamento.nome} está inativo no cenário.`);
-  }
-  const linhas = await contasDaRegra(d.linhasDREIds, departamento);
+  // Os departamentos (11/12/2026: um ou mais), na ordem do modal.
+  const idsDosDepartamentos = [...new Set(d.departamentosIds.filter(Boolean))];
+  const achados = new Map((await tx.cenarioDepartamento.findMany({ where: { id: { in: idsDosDepartamentos }, cenarioId }, select: DEPARTAMENTO_SEL })).map((x) => [x.id, x]));
+  const departamentos = idsDosDepartamentos.map((x) => {
+    const dep = achados.get(x);
+    if (!dep) throw new RegraRedistribuicaoError(400, "Um departamento não é do cenário.");
+    if (!dep.ativo) throw new RegraRedistribuicaoError(400, `O departamento ${dep.nome} está inativo no cenário.`);
+    return dep;
+  });
+  const linhas = await contasDaRegra(d.linhasDREIds, departamentos);
   const idsDasContas = linhas.map((l) => l.id);
   const porChave = new Map<string, string>();
   for (const f of d.fornecedores) {
@@ -153,12 +170,12 @@ export async function prepararRedistribuicao(tx: Tx, cenarioId: string, d: Dados
   if (d.ativo) {
     const outras = await tx.cenarioRedistribuicao.findMany({
       where: { cenarioId, ativo: true, contas: { some: { linhaDREId: { in: idsDasContas } } }, ...(id ? { id: { not: id } } : {}) },
-      select: { nome: true, departamentoId: true, fornecedores: true, vigenciaInicio: true, vigenciaFim: true, departamento: { select: { nome: true } }, contas: { select: { linhaDREId: true } } },
+      select: { nome: true, fornecedores: true, vigenciaInicio: true, vigenciaFim: true, departamentos: { orderBy: { ordem: "asc" }, select: { departamentoId: true, departamento: { select: { nome: true, unidadeNegocio: { select: { nome: true } } } } } }, contas: { select: { linhaDREId: true } } },
     });
     const SEM_FIM = new Date(Date.UTC(9999, 0, 1));
     const conflito = outras.find(
       (o) =>
-        (!o.departamentoId || !d.departamentoId || o.departamentoId === d.departamentoId) &&
+        departamentosQueCruzam(o.departamentos.map((x) => x.departamentoId), idsDosDepartamentos) &&
         o.vigenciaInicio <= (fim ?? SEM_FIM) &&
         inicio <= (o.vigenciaFim ?? SEM_FIM) &&
         o.fornecedores.some((f) => porChave.has(chaveDoFornecedor(f))),
@@ -167,13 +184,13 @@ export async function prepararRedistribuicao(tx: Tx, cenarioId: string, d: Dados
       const comuns = conflito.fornecedores.filter((f) => porChave.has(chaveDoFornecedor(f)));
       throw new RegraRedistribuicaoError(
         409,
-        `Já há uma redistribuição ativa no cenário, ${conflito.nome}, ${contaEmComum(linhas, conflito.contas)} (${conflito.departamento?.nome ?? "Todos os departamentos"}, vigência ${rotuloDaVigencia(conflito.vigenciaInicio, conflito.vigenciaFim)}) com ${plural(comuns.length, "o fornecedor", "os fornecedores")} ${comuns.slice(0, 3).join(", ")}${comuns.length > 3 ? "…" : ""} no mesmo período. Encerre a vigência de uma delas ou tire o fornecedor.`,
+        `Já há uma redistribuição ativa no cenário, ${conflito.nome}, ${contaEmComum(linhas, conflito.contas)} (${nomesDosDepartamentos(conflito.departamentos.map((x) => `${x.departamento.nome} (${x.departamento.unidadeNegocio.nome})`))}, vigência ${rotuloDaVigencia(conflito.vigenciaInicio, conflito.vigenciaFim)}) com ${plural(comuns.length, "o fornecedor", "os fornecedores")} ${comuns.slice(0, 3).join(", ")}${comuns.length > 3 ? "…" : ""} no mesmo período. Encerre a vigência de uma delas ou tire o fornecedor.`,
       );
     }
   }
   return {
     nome,
-    departamentoId: departamento?.id ?? null,
+    departamentos: departamentosParaGravar(idsDosDepartamentos),
     linhasDREIds: idsDasContas,
     fornecedores: [...porChave.values()].sort((a, b) => a.localeCompare(b, "pt-BR")),
     destinos: d.destinos.map((x, i) => ({ centroCustoId: x.centroCustoId, linhaDREId: x.linhaDREId, percentual: new Prisma.Decimal(x.percentual).div(100), ordem: i + 1 })),
@@ -187,7 +204,7 @@ export async function prepararRedistribuicao(tx: Tx, cenarioId: string, d: Dados
 /** Os campos de uma redistribuição para a auditoria. */
 export const redistribuicaoParaAuditoria = (r: {
   nome: string;
-  departamentoId: string | null;
+  departamentos: Array<{ departamentoId: string }>;
   contas: Array<{ linhaDREId: string }>;
   fornecedores: string[];
   vigenciaInicio: Date;
@@ -197,7 +214,7 @@ export const redistribuicaoParaAuditoria = (r: {
   destinos: Array<{ centroCustoId: string; linhaDREId: string | null; percentual: Prisma.Decimal | number }>;
 }) => ({
   nome: r.nome,
-  departamentoId: r.departamentoId,
+  departamentosIds: r.departamentos.map((x) => x.departamentoId),
   linhasDREIds: r.contas.map((c) => c.linhaDREId),
   fornecedores: r.fornecedores,
   destinos: r.destinos.map((d) => ({ centroCustoId: d.centroCustoId, linhaDREId: d.linhaDREId, percentual: Number(d.percentual) })),

@@ -23,7 +23,7 @@ const destinosTexto = (r: Redistribuicao) => r.destinos.map((d) => `${d.centro}$
 
 const COLUNAS: Coluna<Redistribuicao>[] = [
   { chave: "nome", rotulo: "Nome", valor: (r) => r.nome },
-  { chave: "departamento", rotulo: "Departamento da DRE", valor: (r) => r.departamento ?? "Todos" },
+  { chave: "departamento", rotulo: "Departamento da DRE", valor: (r) => r.departamentos.join("; ") || "Todos" },
   // A quantidade de contas, como nos Fornecedores (25/11/2026, pedido do Adão); o arquivo e a dica levam os nomes.
   { chave: "contas", rotulo: "Contas da DRE", valor: (r) => r.contas.length, texto: (r) => r.contas.map((c) => c.rotulo).join("; "), tipo: "numero", alinhamento: "direita" },
   { chave: "fornecedores", rotulo: "Fornecedores", valor: (r) => r.fornecedores.length, texto: (r) => r.fornecedores.join("; "), tipo: "numero", alinhamento: "direita" },
@@ -54,7 +54,7 @@ export function RedistribuicoesContent() {
     <CadastroShell
       titulo="Redistribuições de Gastos"
       exportar={<ExportarTabela titulo="Cadastros · Controladoria · Redistribuições de Gastos" colunas={colunas} linhas={tabela.filtradas} />}
-      descricao="Os movimentos dos fornecedores marcados, nas contas da DRE escolhidas (e num departamento, ou em todos), valem divididos entre centros de custo, cada um numa conta do departamento e da atribuição dele, pelos percentuais, nas competências da vigência."
+      descricao="Os movimentos dos fornecedores marcados, nas contas da DRE escolhidas (e em um ou mais departamentos, ou em todos), valem divididos entre centros de custo, cada um numa conta do departamento e da atribuição dele, pelos percentuais, nas competências da vigência."
       comoUsar={
         <ul>
           <li>Use os filtros nos rótulos das colunas.</li>
@@ -64,24 +64,26 @@ export function RedistribuicoesContent() {
           </li>
           <li>
             Use “Novo” para incluir e o lápis para editar (a exclusão fica dentro da edição). No modal Redistribuição de Gastos, dê o Nome (o
-            primeiro campo, obrigatório; muda a qualquer momento), escolha o Departamento da DRE (ou Todos) e, se quiser, a Unidade (ou Todas:
-            ela só filtra as contas oferecidas).
+            primeiro campo, obrigatório; muda a qualquer momento), marque na lista do Departamento da DRE um ou mais departamentos (nenhum:
+            Todos) e, se quiser, na da Unidade uma ou mais unidades (nenhuma: Todas; elas só filtram as contas oferecidas).
           </li>
           <li>
             Em Conta da DRE, digite parte do nome ou do código da conta, ou use a lupa ao lado do campo para ver a lista das contas (com o código, o
-            grupo, a atribuição e as unidades; de início, só as do departamento e da unidade), marcar uma ou mais (a caixa ou a linha; a caixa do
-            rótulo marca todas as da tabela) e clicar em “Incluir Marcadas”. Cada conta escolhida entra na lista logo abaixo do campo, e o X a tira:
-            escolha quantas contas precisar.
+            grupo, a atribuição e as unidades; de início, só as dos departamentos e das unidades marcados), marcar uma ou mais (a caixa ou a linha; a caixa do
+            rótulo marca todas as da tabela) e clicar em “Incluir Marcadas”. Cada conta escolhida entra na tabela logo abaixo do campo (o
+            Departamento, a Atribuição e a Conta da DRE, com os filtros nos rótulos), e o X a tira: escolha quantas contas precisar.
           </li>
           <li>
-            A tabela Fornecedores traz os fornecedores com movimentos em qualquer das contas escolhidas, no departamento, em competências fechadas ou
-            abertas, com os filtros nos rótulos: marque um a um ou todos pela caixa do rótulo (a regra guarda só os marcados; um fornecedor que
-            aparecer depois entra só se for incluído).
+            Em Fornecedores, digite parte do nome do fornecedor, ou use a lupa ao lado do campo para ver todos os fornecedores com movimentos em
+            qualquer das contas escolhidas, nos departamentos marcados, em competências fechadas ou abertas (com os movimentos, o valor, as competências, os
+            filtros nos rótulos e o Total Realizado), marcar um ou mais (a caixa ou a linha; a caixa do rótulo marca todos os da tabela) e clicar em
+            “Incluir Marcados”. O modal mostra só os selecionados, na tabela com os filtros nos rótulos e o Total Realizado, e o X de cada um o
+            tira. A regra guarda só os selecionados: um fornecedor que aparecer depois entra só se for incluído.
           </li>
           <li>
             Em Redistribuir Para, adicione os centros de custo (digite o código ou o nome, ou use a lupa para ver a lista dos centros, com o
-            departamento, o grupo, a atribuição e o rateio), a Conta da DRE de cada um e o percentual: a Soma mostra o total, e a gravação fica
-            bloqueada enquanto ela não der 100%. Preencha a vigência em MM/AAAA (o mês do início e, se houver, o do fim): digite o mês ou escolha
+            departamento, o grupo, a atribuição e o rateio), a Conta da DRE de cada um e o percentual; o X ao lado da lupa tira o centro. A Soma,
+            no fim do modal, à direita da caixa Ativa, mostra o total dos percentuais, e a gravação fica bloqueada enquanto ela não der 100%. Preencha a vigência em MM/AAAA (o mês do início e, se houver, o do fim): digite o mês ou escolha
             no calendário do campo, com o ano nas setas e os doze meses.
           </li>
           <li>
@@ -92,14 +94,15 @@ export function RedistribuicoesContent() {
             da DRE (estoque, investimento…) não recebe redistribuições.
           </li>
           <li>
-            Na classificação de cada competência da vigência, os movimentos dos fornecedores marcados, nas contas e no departamento, valem divididos
+            Na classificação de cada competência da vigência, os movimentos dos fornecedores marcados, nas contas e em qualquer dos departamentos marcados (nenhum: todos), valem divididos
             entre os centros, pelos percentuais: cada parte vai à Conta da DRE do centro dela, à unidade e ao rateio dele. As partes não passam
             pela verificação de departamento e atribuição. A redistribuição vale por cima das reclassificações e das contestações.
           </li>
           <li>Movimentos redistribuídos não podem ser contestados: no balancete e na Pesquisa, a coluna Ações mostra a etiqueta Redistribuição, com os destinos (o centro, a conta e o percentual de cada parte).</li>
           <li>
             Ao gravar, as competências ainda não apuradas da vigência são reclassificadas; as apuradas só mudam se forem reapuradas, e as fechadas
-            ficam como foram fechadas. Numa mesma conta, duas redistribuições ativas não podem ter um fornecedor em comum no mesmo período.
+            ficam como foram fechadas. Numa mesma conta, duas redistribuições ativas com um departamento em comum (ou uma delas em Todos) não podem ter
+            um fornecedor em comum no mesmo período.
           </li>
           <li>A coluna Competências diz em quantas competências a regra já valeu; uma regra usada numa competência apurada ou fechada não se exclui: encerre a vigência.</li>
         </ul>
@@ -136,7 +139,9 @@ export function RedistribuicoesContent() {
                 {r.nome}
               </div>
             </td>
-            <td className="px-4 py-3 text-sm text-gray-900">{r.departamento ?? "Todos"}</td>
+            <td className="px-4 py-3 text-sm text-gray-900" title={r.departamentos.join("\n") || "Todos"}>
+              {r.departamentos.join("; ") || "Todos"}
+            </td>
             <td className="px-4 py-3 text-right text-sm text-gray-700" title={r.contas.map((c) => c.rotulo).join("\n")}>
               {r.contas.length} {plural(r.contas.length, "conta", "contas")}
             </td>

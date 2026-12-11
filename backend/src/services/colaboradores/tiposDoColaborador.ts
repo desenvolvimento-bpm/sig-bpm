@@ -8,6 +8,12 @@ export type TipoDoColaborador = "CLT" | "PJ" | "APRENDIZ" | "ESTAGIARIO";
 export const TIPOS_DO_COLABORADOR: TipoDoColaborador[] = ["CLT", "PJ", "APRENDIZ", "ESTAGIARIO"];
 export const ROTULO_DO_TIPO: Record<TipoDoColaborador, string> = { CLT: "CLT", PJ: "PJ", APRENDIZ: "Aprendiz", ESTAGIARIO: "Estagiário" };
 
+/**
+ * O Tipo de Movimentação das movimentações do cadastro (09/12/2026): Admissão ou Demissão; desde 10/12/2026, também a Atualização,
+ * e as Classificações são dele.
+ */
+export const ROTULO_NATUREZA: Record<string, string> = { ADMISSAO: "Admissão", DEMISSAO: "Demissão", ATUALIZACAO: "Atualização" };
+
 /** O Tipo pelo texto de uma planilha (CLT, PJ, Aprendiz ou Estagiário, sem diferença de maiúsculas e acentos), ou nulo. */
 export function tipoDoTexto(v: string): TipoDoColaborador | null {
   const t = v

@@ -835,7 +835,7 @@ export function RedistribuicoesDoCenarioAba({ id, podeEditar }: { id: string; po
   const fonte = useMemo<ServicoDaRedistribuicao>(
     () => ({
       chave: ["cenarios", id, "cadastros", "redistribuicoes", "fornecedores"],
-      fornecedores: (departamentoId, linhasDREIds) => cenariosService.fornecedoresDaRedistribuicaoDoCenario(id, departamentoId, linhasDREIds),
+      fornecedores: (departamentosIds, linhasDREIds) => cenariosService.fornecedoresDaRedistribuicaoDoCenario(id, departamentosIds, linhasDREIds),
       gravar: async (rid, d) => {
         await cenariosService.gravarRedistribuicaoDoCenario(id, rid, d);
         return "Vale na próxima carga do realizado (aba Referência).";
@@ -846,7 +846,7 @@ export function RedistribuicoesDoCenarioAba({ id, podeEditar }: { id: string; po
       },
       aoConcluir: (queryClient) => queryClient.invalidateQueries({ queryKey: ["cenarios", id, "cadastros"] }),
       descricao:
-        "Na carga do realizado da referência deste cenário, os movimentos dos fornecedores marcados, nas Contas da DRE (e no departamento), vão divididos entre os centros de custo de Redistribuir Para (os do cenário), cada um na Conta da DRE escolhida para ele (uma do departamento e da atribuição do centro), pelos percentuais, nos meses da vigência. Vale só aqui: o resto do SIG segue as redistribuições dos Cadastros Gerais.",
+        "Na carga do realizado da referência deste cenário, os movimentos dos fornecedores marcados, nas Contas da DRE (e nos departamentos marcados), vão divididos entre os centros de custo de Redistribuir Para (os do cenário), cada um na Conta da DRE escolhida para ele (uma do departamento e da atribuição do centro), pelos percentuais, nos meses da vigência. Vale só aqui: o resto do SIG segue as redistribuições dos Cadastros Gerais.",
       descricaoDaExclusao: (nome) => `A redistribuição ${nome} sai deste cenário (nos Cadastros Gerais, as redistribuições continuam); a próxima carga do realizado da referência fica sem ela.`,
     }),
     [id],
@@ -859,7 +859,7 @@ export function RedistribuicoesDoCenarioAba({ id, podeEditar }: { id: string; po
   // O arquivo leva os nomes dos fornecedores (na tela, a quantidade).
   const colunas: ColunaExportavel<RedistribuicaoDoCenario>[] = [
     { chave: "nome", rotulo: "Nome", valor: (r) => r.nome },
-    { chave: "departamento", rotulo: "Departamento da DRE", valor: (r) => r.departamento ?? "Todos" },
+    { chave: "departamento", rotulo: "Departamento da DRE", valor: (r) => r.departamentos.join("; ") || "Todos" },
     { chave: "contas", rotulo: "Contas da DRE", valor: (r) => r.contas.map((c) => c.rotulo).join("; ") },
     { chave: "fornecedores", rotulo: "Fornecedores", valor: (r) => r.fornecedores.join("; ") },
     { chave: "destinos", rotulo: "Redistribuir Para", valor: destinosTexto },
@@ -906,8 +906,8 @@ export function RedistribuicoesDoCenarioAba({ id, podeEditar }: { id: string; po
                 <td className={`${TD} font-medium`} title={r.nome}>
                   {r.nome}
                 </td>
-                <td className={TD} title={r.departamento ?? "Todos"}>
-                  {r.departamento ?? "Todos"}
+                <td className={TD} title={r.departamentos.join("\n") || "Todos"}>
+                  {r.departamentos.join("; ") || "Todos"}
                 </td>
                 <td className={`${TD} text-right`} title={r.contas.map((c) => c.rotulo).join("\n")}>
                   {r.contas.length} {plural(r.contas.length, "conta", "contas")}
@@ -949,7 +949,7 @@ export function RedistribuicoesDoCenarioAba({ id, podeEditar }: { id: string; po
 const destinosTexto = (r: RedistribuicaoDoCenario) => r.destinos.map((d) => `${d.centro}${d.conta ? ` (${d.conta})` : ""}: ${pctTexto(d.percentual)}`).join("; ");
 const COLUNAS_DAS_REDISTRIBUICOES: Coluna<RedistribuicaoDoCenario>[] = [
   { chave: "nome", rotulo: "Nome", valor: (r) => r.nome },
-  { chave: "departamento", rotulo: "Departamento da DRE", valor: (r) => r.departamento ?? "Todos" },
+  { chave: "departamento", rotulo: "Departamento da DRE", valor: (r) => r.departamentos.join("; ") || "Todos" },
   // A quantidade de contas, como nos Fornecedores (25/11/2026, pedido do Adão); o arquivo e a dica levam os nomes.
   {
     chave: "contas",

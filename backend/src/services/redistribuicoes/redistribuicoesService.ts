@@ -10,7 +10,7 @@ import { siglaNaTela } from "../../lib/siglaNaTela.js";
 
 /**
  * As Redistribuições de Gastos (13/11/2026, pedido do Adão; Cadastros Gerais / Controladoria): os movimentos dos
- * fornecedores marcados, nas contas da DRE (uma ou mais) e num departamento (ou em todos), valem divididos entre os centros de custo
+ * fornecedores marcados, nas contas da DRE (uma ou mais) e em um ou mais departamentos (11/12/2026; ou em todos), valem divididos entre os centros de custo
  * dos destinos, pelos percentuais (somam 100%), nas competências da vigência — cada centro numa Conta da DRE do departamento e da
  * atribuição dele (23/11/2026). A classificação aplica (classificacaoService); aqui, o cadastro: as listas do modal, a validação, a gravação (com a
  * reclassificação das competências ainda não apuradas da vigência) e a exclusão.
@@ -28,7 +28,8 @@ export class RegraRedistribuicaoError extends Error {
 export type DadosDaRedistribuicao = {
   /** O nome (25/11/2026, pedido do Adão): o primeiro campo do modal e da tabela. */
   nome: string;
-  departamentoId: string | null;
+  /** Os departamentos da DRE (11/12/2026, pedido do Adão: um ou mais), na ordem do modal; vazio: todos. */
+  departamentosIds: string[];
   /** As contas da DRE (uma ou mais), na ordem do modal. */
   linhasDREIds: string[];
   fornecedores: string[];
@@ -69,11 +70,15 @@ const DEPARTAMENTO_SEL = { id: true, nome: true, gruposDRE: true, ativo: true, u
 export const linhaDoDepartamento = (l: { grupoSigla: string | null; unidades: Array<{ unidadeNegocio: { codigo: number } }> }, d: { gruposDRE: string[]; unidadeNegocio: { codigo: number } }) =>
   !!l.grupoSigla && d.gruposDRE.includes(l.grupoSigla) && l.unidades.some((u) => u.unidadeNegocio.codigo === d.unidadeNegocio.codigo);
 
+/** Um departamento de uma redistribuição, para validar as contas: o nome, os grupos da DRE e a unidade. */
+type DepartamentoDaRegra = { nome: string; gruposDRE: string[]; unidadeNegocio: { codigo: number; nome: string } };
+
 /**
  * As contas da DRE de uma redistribuição (20/11/2026: uma ou mais): sem repetir, na ordem do modal, cada uma uma linha de item
- * ativa da Estrutura da DRE e, com o departamento, uma linha dele. Serve ao cadastro e às cópias dos cenários.
+ * ativa da Estrutura da DRE e, com departamentos (11/12/2026: um ou mais), uma linha de algum deles. Serve ao cadastro e às cópias
+ * dos cenários.
  */
-export async function contasDaRegra(ids: string[], departamento: { nome: string; gruposDRE: string[]; unidadeNegocio: { codigo: number; nome: string } } | null): Promise<LinhaDaRegra[]> {
+export async function contasDaRegra(ids: string[], departamentos: DepartamentoDaRegra[]): Promise<LinhaDaRegra[]> {
   const unicos = [...new Set(ids.filter(Boolean))];
   if (!unicos.length) throw new RegraRedistribuicaoError(400, "Escolha ao menos uma Conta da DRE.");
   const achadas = new Map((await getPrismaClient().linhaDRE.findMany({ where: { id: { in: unicos } }, select: LINHA_SEL })).map((l) => [l.id, l]));
@@ -81,7 +86,10 @@ export async function contasDaRegra(ids: string[], departamento: { nome: string;
     const linha = achadas.get(id);
     if (!linha || linha.tipo !== "ITEM") throw new RegraRedistribuicaoError(400, "Escolha Contas da DRE que sejam linhas de item da Estrutura da DRE.");
     if (!linha.ativo) throw new RegraRedistribuicaoError(400, `A Conta da DRE ${rotuloDaLinha(linha)} está inativa.`);
-    if (departamento && !linhaDoDepartamento(linha, departamento)) throw new RegraRedistribuicaoError(400, `A conta ${rotuloDaLinha(linha)} não é do departamento ${departamento.nome} (${departamento.unidadeNegocio.nome}).`);
+    if (departamentos.length && !departamentos.some((d) => linhaDoDepartamento(linha, d))) {
+      const nomes = departamentos.map((d) => `${d.nome} (${d.unidadeNegocio.nome})`);
+      throw new RegraRedistribuicaoError(400, `A conta ${rotuloDaLinha(linha)} não é ${nomes.length === 1 ? `do departamento ${nomes[0]}` : `de nenhum dos departamentos ${emLista(nomes)}`}.`);
+    }
     return linha;
   });
 }
@@ -94,6 +102,14 @@ export const contaEmComum = (linhas: LinhaDaRegra[], outras: Array<{ linhaDREId:
 
 /** As contas da DRE para gravar, na ordem do modal. */
 export const contasParaGravar = (ids: string[]) => ids.map((linhaDREId, i) => ({ linhaDREId, ordem: i + 1 }));
+/** Os departamentos para gravar (11/12/2026), na ordem do modal. */
+export const departamentosParaGravar = (ids: string[]) => ids.map((departamentoId, i) => ({ departamentoId, ordem: i + 1 }));
+/** Duas redistribuições se cruzam nos departamentos (11/12/2026): uma delas em todos (nenhum marcado) ou um em comum. */
+export const departamentosQueCruzam = (a: string[], b: string[]) => !a.length || !b.length || a.some((x) => b.includes(x));
+/** "A, B e C". */
+const emLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}` : (xs[0] ?? ""));
+/** Os departamentos de uma redistribuição, para as mensagens: os nomes, ou "Todos os departamentos". */
+export const nomesDosDepartamentos = (nomes: string[]) => (nomes.length ? emLista(nomes) : "Todos os departamentos");
 
 /**
  * Um centro de Redistribuir Para, para a conta dele: o código, o nome, o departamento e a atribuição (os dos Cadastros Gerais ou os da
@@ -186,6 +202,7 @@ async function ler(id: string) {
   const r = await getPrismaClient().redistribuicaoGasto.findUnique({
     where: { id },
     include: {
+      departamentos: { orderBy: { ordem: "asc" }, select: { departamentoId: true } },
       contas: { orderBy: { ordem: "asc" }, select: { linhaDREId: true, linhaDRE: { select: { descricao: true, grupoSigla: true, atribuicao: true } } } },
       destinos: { orderBy: { ordem: "asc" }, select: { centroCustoId: true, linhaDREId: true, percentual: true } },
     },
@@ -196,7 +213,7 @@ async function ler(id: string) {
 /** Para a auditoria: os campos como a tela os mostra. */
 const paraAuditoria = (r: Awaited<ReturnType<typeof ler>>) => ({
   nome: r.nome,
-  departamentoId: r.departamentoId,
+  departamentosIds: r.departamentos.map((x) => x.departamentoId),
   linhasDREIds: r.contas.map((c) => c.linhaDREId),
   fornecedores: r.fornecedores,
   destinos: r.destinos.map((d) => ({ centroCustoId: d.centroCustoId, linhaDREId: d.linhaDREId, percentual: Number(d.percentual) })),
@@ -210,12 +227,15 @@ const paraAuditoria = (r: Awaited<ReturnType<typeof ler>>) => ({
 async function preparar(d: DadosDaRedistribuicao, id: string | null) {
   const prisma = getPrismaClient();
   const nome = nomeDaRedistribuicao(d.nome);
-  let departamento: Prisma.DepartamentoGetPayload<{ select: typeof DEPARTAMENTO_SEL }> | null = null;
-  if (d.departamentoId) {
-    departamento = await prisma.departamento.findUnique({ where: { id: d.departamentoId }, select: DEPARTAMENTO_SEL });
-    if (!departamento) throw new RegraRedistribuicaoError(400, "Departamento da DRE inexistente.");
-  }
-  const linhas = await contasDaRegra(d.linhasDREIds, departamento);
+  // Os departamentos (11/12/2026: um ou mais), na ordem do modal.
+  const idsDosDepartamentos = [...new Set(d.departamentosIds.filter(Boolean))];
+  const achados = new Map((await prisma.departamento.findMany({ where: { id: { in: idsDosDepartamentos } }, select: DEPARTAMENTO_SEL })).map((x) => [x.id, x]));
+  const departamentos = idsDosDepartamentos.map((x) => {
+    const dep = achados.get(x);
+    if (!dep) throw new RegraRedistribuicaoError(400, "Departamento da DRE inexistente.");
+    return dep;
+  });
+  const linhas = await contasDaRegra(d.linhasDREIds, departamentos);
   const idsDasContas = linhas.map((l) => l.id);
   // Os fornecedores marcados, um por nome (sem caixa).
   const porChave = new Map<string, string>();
@@ -245,10 +265,18 @@ async function preparar(d: DadosDaRedistribuicao, id: string | null) {
   if (d.ativo) {
     const outras = await prisma.redistribuicaoGasto.findMany({
       where: { ativo: true, contas: { some: { linhaDREId: { in: idsDasContas } } }, ...(id ? { id: { not: id } } : {}) },
-      select: { id: true, nome: true, departamentoId: true, fornecedores: true, vigenciaInicio: true, vigenciaFim: true, departamento: { select: { nome: true } }, contas: { select: { linhaDREId: true } } },
+      select: {
+        id: true,
+        nome: true,
+        fornecedores: true,
+        vigenciaInicio: true,
+        vigenciaFim: true,
+        departamentos: { orderBy: { ordem: "asc" }, select: { departamentoId: true, departamento: { select: { nome: true, unidadeNegocio: { select: { nome: true } } } } } },
+        contas: { select: { linhaDREId: true } },
+      },
     });
     const cruza = (o: (typeof outras)[number]) =>
-      (!o.departamentoId || !d.departamentoId || o.departamentoId === d.departamentoId) &&
+      departamentosQueCruzam(o.departamentos.map((x) => x.departamentoId), idsDosDepartamentos) &&
       o.vigenciaInicio <= (fim ?? new Date(Date.UTC(9999, 0, 1))) &&
       inicio <= (o.vigenciaFim ?? new Date(Date.UTC(9999, 0, 1))) &&
       o.fornecedores.some((f) => porChave.has(chaveDoFornecedor(f)));
@@ -257,13 +285,13 @@ async function preparar(d: DadosDaRedistribuicao, id: string | null) {
       const comuns = conflito.fornecedores.filter((f) => porChave.has(chaveDoFornecedor(f)));
       throw new RegraRedistribuicaoError(
         409,
-        `Já há uma redistribuição ativa, ${conflito.nome}, ${contaEmComum(linhas, conflito.contas)} (${conflito.departamento?.nome ?? "Todos os departamentos"}, vigência ${rotuloDaVigencia(conflito.vigenciaInicio, conflito.vigenciaFim)}) com ${plural(comuns.length, "o fornecedor", "os fornecedores")} ${comuns.slice(0, 3).join(", ")}${comuns.length > 3 ? "…" : ""} no mesmo período. Encerre a vigência de uma delas ou tire o fornecedor.`,
+        `Já há uma redistribuição ativa, ${conflito.nome}, ${contaEmComum(linhas, conflito.contas)} (${nomesDosDepartamentos(conflito.departamentos.map((x) => `${x.departamento.nome} (${x.departamento.unidadeNegocio.nome})`))}, vigência ${rotuloDaVigencia(conflito.vigenciaInicio, conflito.vigenciaFim)}) com ${plural(comuns.length, "o fornecedor", "os fornecedores")} ${comuns.slice(0, 3).join(", ")}${comuns.length > 3 ? "…" : ""} no mesmo período. Encerre a vigência de uma delas ou tire o fornecedor.`,
       );
     }
   }
   return {
     nome,
-    departamentoId: departamento?.id ?? null,
+    departamentos: departamentosParaGravar(idsDosDepartamentos),
     linhasDREIds: idsDasContas,
     fornecedores: [...porChave.values()].sort((a, b) => a.localeCompare(b, "pt-BR")),
     destinos: d.destinos.map((x, i) => ({ centroCustoId: x.centroCustoId, linhaDREId: x.linhaDREId, percentual: new Prisma.Decimal(x.percentual).div(100), ordem: i + 1 })),
@@ -286,8 +314,8 @@ export const redistribuicoesService = {
       prisma.redistribuicaoGasto.findMany({
         orderBy: [{ ativo: "desc" }, { vigenciaInicio: "desc" }, { criadoEm: "asc" }],
         include: {
-          departamento: { select: { nome: true, unidadeNegocio: { select: { nome: true } } } },
-          contas: { orderBy: { ordem: "asc" }, select: { linhaDREId: true, linhaDRE: { select: { codigo: true, descricao: true, grupoSigla: true, atribuicao: true } } } },
+          departamentos: { orderBy: { ordem: "asc" }, select: { departamentoId: true, departamento: { select: { nome: true, unidadeNegocio: { select: { nome: true } } } } } },
+          contas: { orderBy: { ordem: "asc" }, select: { linhaDREId: true, linhaDRE: { select: { codigo: true, descricao: true, grupo: true, grupoSigla: true, atribuicao: true } } } },
           destinos: {
             orderBy: { ordem: "asc" },
             select: { centroCustoId: true, linhaDREId: true, percentual: true, centroCusto: { select: { codigoRM: true, nomeRM: true } }, linhaDRE: { select: { descricao: true, grupoSigla: true, atribuicao: true } } },
@@ -305,10 +333,12 @@ export const redistribuicoesService = {
     return rs.map((r) => ({
       id: r.id,
       nome: r.nome,
-      departamentoId: r.departamentoId,
-      departamento: r.departamento ? `${r.departamento.nome} (${r.departamento.unidadeNegocio.nome})` : null,
+      // Os departamentos (11/12/2026: um ou mais; nenhum = Todos).
+      departamentosIds: r.departamentos.map((x) => x.departamentoId),
+      departamentos: r.departamentos.map((x) => `${x.departamento.nome} (${x.departamento.unidadeNegocio.nome})`),
       linhasDREIds: r.contas.map((c) => c.linhaDREId),
-      contas: r.contas.map((c) => ({ codigo: c.linhaDRE.codigo, rotulo: rotuloDaLinha(c.linhaDRE) })),
+      // O departamento (o grupo da DRE), a atribuição e a descrição (11/12/2026: as colunas das contas escolhidas no modal).
+      contas: r.contas.map((c) => ({ codigo: c.linhaDRE.codigo, rotulo: rotuloDaLinha(c.linhaDRE), grupo: c.linhaDRE.grupo, atribuicao: c.linhaDRE.atribuicao, descricao: c.linhaDRE.descricao })),
       fornecedores: r.fornecedores,
       destinos: r.destinos.map((d) => ({
         centroCustoId: d.centroCustoId,
@@ -353,24 +383,28 @@ export const redistribuicoesService = {
 
   /**
    * Os fornecedores com movimentos na combinação (de competências fechadas ou abertas): nas contas da DRE (a linha que vale
-   * hoje para o movimento; em qualquer das escolhidas) e no departamento (os grupos da DRE dele e, na Produção, a filial).
-   * Com os movimentos e o valor.
+   * hoje para o movimento; em qualquer das escolhidas) e nos departamentos (11/12/2026: em qualquer dos marcados — os grupos da
+   * DRE dele e, na Produção, a filial; nenhum, todos). Com os movimentos e o valor.
    */
-  async fornecedores(departamentoId: string | null, linhasDREIds: string[]) {
-    let departamento: DepartamentoDaCombinacao | null = null;
-    if (departamentoId) {
-      departamento = await getPrismaClient().departamento.findUnique({ where: { id: departamentoId }, select: { gruposDRE: true, unidadeNegocio: { select: { codigo: true } } } });
-      if (!departamento) throw new RegraRedistribuicaoError(404, "Departamento da DRE inexistente.");
-    }
-    return fornecedoresDaCombinacao(departamento, linhasDREIds);
+  async fornecedores(departamentosIds: string[], linhasDREIds: string[]) {
+    const ids = [...new Set(departamentosIds.filter(Boolean))];
+    const departamentos = await getPrismaClient().departamento.findMany({ where: { id: { in: ids } }, select: { gruposDRE: true, unidadeNegocio: { select: { codigo: true } } } });
+    if (departamentos.length !== ids.length) throw new RegraRedistribuicaoError(404, "Departamento da DRE inexistente.");
+    return fornecedoresDaCombinacao(departamentos, linhasDREIds);
   },
 
   async criar(d: DadosDaRedistribuicao, usuarioId: string) {
     const prisma = getPrismaClient();
     const dados = await preparar(d, null);
-    const { destinos, linhasDREIds, ...regra } = dados;
+    const { destinos, linhasDREIds, departamentos, ...regra } = dados;
     const criada = await prisma.redistribuicaoGasto.create({
-      data: { ...regra, ordem: (await prisma.redistribuicaoGasto.count()) + 1, contas: { create: contasParaGravar(linhasDREIds) }, destinos: { create: destinos } },
+      data: {
+        ...regra,
+        ordem: (await prisma.redistribuicaoGasto.count()) + 1,
+        departamentos: { create: departamentos },
+        contas: { create: contasParaGravar(linhasDREIds) },
+        destinos: { create: destinos },
+      },
     });
     const depois = paraAuditoria(await ler(criada.id));
     await auditar({ usuarioId, acao: "CRIACAO", entidade: "redistribuicao_gasto", entidadeId: criada.id, depois, metadados: { nome: regra.nome } });
@@ -381,11 +415,15 @@ export const redistribuicoesService = {
     const prisma = getPrismaClient();
     const anterior = await ler(id);
     const dados = await preparar(d, id);
-    const { destinos, linhasDREIds, ...regra } = dados;
+    const { destinos, linhasDREIds, departamentos, ...regra } = dados;
     await prisma.$transaction([
       prisma.redistribuicaoDestino.deleteMany({ where: { redistribuicaoId: id } }),
       prisma.redistribuicaoConta.deleteMany({ where: { redistribuicaoId: id } }),
-      prisma.redistribuicaoGasto.update({ where: { id }, data: { ...regra, contas: { create: contasParaGravar(linhasDREIds) }, destinos: { create: destinos } } }),
+      prisma.redistribuicaoDepartamento.deleteMany({ where: { redistribuicaoId: id } }),
+      prisma.redistribuicaoGasto.update({
+        where: { id },
+        data: { ...regra, departamentos: { create: departamentos }, contas: { create: contasParaGravar(linhasDREIds) }, destinos: { create: destinos } },
+      }),
     ]);
     const depois = paraAuditoria(await ler(id));
     await auditar({ usuarioId, acao: "ALTERACAO", entidade: "redistribuicao_gasto", entidadeId: id, antes: paraAuditoria(anterior), depois, metadados: { nome: regra.nome } });
@@ -421,23 +459,27 @@ export type DepartamentoDaCombinacao = { gruposDRE: string[]; unidadeNegocio: { 
 
 /**
  * Os fornecedores com movimentos na combinação (de competências fechadas ou abertas): nas contas da DRE (a linha que vale
- * hoje para o movimento; em qualquer das escolhidas, somadas por fornecedor) e no departamento (os grupos da DRE dele e, na
- * Produção, a filial), com os movimentos e o valor. Serve ao cadastro e às Redistribuições de Gastos dos cenários analíticos.
+ * hoje para o movimento; em qualquer das escolhidas, somadas por fornecedor) e nos departamentos (11/12/2026: em qualquer deles —
+ * os grupos da DRE dele e, na Produção, a filial; nenhum, todos), com os movimentos e o valor. Serve ao cadastro e às
+ * Redistribuições de Gastos dos cenários analíticos.
  */
-export async function fornecedoresDaCombinacao(departamento: DepartamentoDaCombinacao | null, linhasDREIds: string[]) {
+export async function fornecedoresDaCombinacao(departamentos: DepartamentoDaCombinacao[], linhasDREIds: string[]) {
   const prisma = getPrismaClient();
-  let linhas = await prisma.linhaDRE.findMany({ where: { id: { in: [...new Set(linhasDREIds)] } }, select: { id: true, grupoSigla: true } });
+  const linhas = await prisma.linhaDRE.findMany({ where: { id: { in: [...new Set(linhasDREIds)] } }, select: { id: true, grupoSigla: true } });
   if (!linhas.length) throw new RegraRedistribuicaoError(404, "Conta da DRE inexistente.");
-  let filial: number | null = null;
-  if (departamento) {
-    linhas = linhas.filter((l) => movimentoNoDepartamento({ grupos: new Set(departamento.gruposDRE), filial: null }, l.grupoSigla, 0));
-    if (!linhas.length) return [];
-    filial = filialDoDepartamento(departamento.unidadeNegocio.codigo);
-  }
+  // Cada departamento: as contas dos grupos da DRE dele e, na Produção, a filial; o movimento de qualquer deles conta uma vez.
+  const recortes = departamentos.length
+    ? departamentos.flatMap((d) => {
+        const doDepartamento = linhas.filter((l) => movimentoNoDepartamento({ grupos: new Set(d.gruposDRE), filial: null }, l.grupoSigla, 0));
+        const filial = filialDoDepartamento(d.unidadeNegocio.codigo);
+        return doDepartamento.length ? [{ linhaDREId: { in: doDepartamento.map((l) => l.id) }, ...(filial !== null ? { filial } : {}) }] : [];
+      })
+    : [{ linhaDREId: { in: linhas.map((l) => l.id) } }];
+  if (!recortes.length) return [];
   const [grupos, competencias] = await Promise.all([
     prisma.lancamentoContabil.groupBy({
       by: ["cliForn", "competenciaId"],
-      where: { linhaDREId: { in: linhas.map((l) => l.id) }, cliForn: { not: null }, ...(filial !== null ? { filial } : {}) },
+      where: { cliForn: { not: null }, OR: recortes },
       _count: { _all: true },
       _sum: { valorMovimento: true },
     }),
