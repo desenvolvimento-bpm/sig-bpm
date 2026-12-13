@@ -7,6 +7,7 @@ import type { MarcacaoCenario } from "../../generated/prisma/enums.js";
  *
  * - a Referência e o Escolher Cenário Comparado das Configurações dos cenários;
  * - a Comparação Padrão e a Comparação PROVA dos Relatórios Executivos e dos Painéis e Apresentações;
+ * - a Referência em Cenários dos Painéis e Apresentações (11/12/2026), só com os públicos;
  * - a Comparação de Resultados Empresariais (Resultados, Painel de Bordo e o Painel do mês) e a do Quadro de Lotação;
  * - os Valores de Referência e os Valores para Comparação dos Comparativos de Resultados;
  * - o Copiar de do Novo Cenário (08/12/2026, decisão do Adão).

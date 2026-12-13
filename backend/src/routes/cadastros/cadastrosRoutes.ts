@@ -7,6 +7,7 @@ import { cadastrosController } from "../../controllers/cadastros/cadastrosContro
 import { cenariosController } from "../../controllers/cenarios/cenariosController.js";
 import { percentuaisFixosController } from "../../controllers/cadastros/percentuaisFixosController.js";
 import { redistribuicoesController } from "../../controllers/cadastros/redistribuicoesController.js";
+import { reclassificacoesItemController } from "../../controllers/cadastros/reclassificacoesItemController.js";
 import { autenticacao } from "../../middlewares/autenticacao.js";
 import { nomesDasUnidades } from "../../services/cadastros/nomesDasUnidades.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
@@ -80,6 +81,16 @@ cadastrosRoutes.get(
   verificarPermissao("cadastro_contabil.reclassificacoes_fornecedor:ler"),
   asyncHandler(cadastrosController.listarReclassificacoesFornecedor),
 );
+
+// As Reclassificações por Item (12/12/2026, pedido do Adão; a aba Reclassificações por Item da tela Contábil).
+const reclassificacoesItemLer = verificarPermissao("cadastro_contabil.reclassificacoes_item:ler");
+const reclassificacoesItemEditar = verificarPermissao("cadastro_contabil.reclassificacoes_item:editar");
+cadastrosRoutes.get("/reclassificacoes-item", autenticacao, reclassificacoesItemLer, asyncHandler(reclassificacoesItemController.listar));
+cadastrosRoutes.get("/reclassificacoes-item/opcoes", autenticacao, reclassificacoesItemLer, asyncHandler(reclassificacoesItemController.opcoes));
+cadastrosRoutes.get("/reclassificacoes-item/produtos", autenticacao, reclassificacoesItemLer, asyncHandler(reclassificacoesItemController.produtos));
+cadastrosRoutes.post("/reclassificacoes-item", autenticacao, reclassificacoesItemEditar, express.json({ limit: "2mb" }), asyncHandler(reclassificacoesItemController.criar));
+cadastrosRoutes.put("/reclassificacoes-item/:id", autenticacao, reclassificacoesItemEditar, express.json({ limit: "2mb" }), asyncHandler(reclassificacoesItemController.atualizar));
+cadastrosRoutes.delete("/reclassificacoes-item/:id", autenticacao, reclassificacoesItemEditar, asyncHandler(reclassificacoesItemController.excluir));
 
 cadastrosRoutes.get(
   "/precos-contrato",

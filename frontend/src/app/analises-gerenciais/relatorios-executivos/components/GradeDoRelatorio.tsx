@@ -290,14 +290,22 @@ const ESTILO_DA_EDICAO = `
  */
 const CURSOR_DA_ALCA: Record<string, string> = { n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize", nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize" };
 
-/** Os blocos que `fixo` encobre descem para logo abaixo dele; e os que esses encobrem, para baixo deles (em cascata). */
-function empurrar(l: Layout[], fixo: Layout) {
-  const encobre = (a: Layout, b: Layout) => a.i !== b.i && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+/** A espera, no arrasto, antes de o bloco encoberto descer (11/12/2026, pedido do Adão: meio segundo). */
+const ESPERA_DO_EMPURRAO = 500;
+
+/** O bloco `a` encobre o `b` (algum pedaço dos dois no mesmo lugar)? */
+const encobre = (a: Layout, b: Layout) => a.i !== b.i && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * Os blocos que `fixo` encobre descem para logo abaixo dele; e os que esses encobrem, para baixo deles (em cascata). Com `diretos`
+ * (11/12/2026: o arrasto), `fixo` só empurra os encobertos que ele aceita (os outros ficam por baixo dele); a cascata segue igual.
+ */
+function empurrar(l: Layout[], fixo: Layout, diretos?: (b: Layout) => boolean) {
   const fila = [fixo];
   for (let k = 0; k < fila.length; k++) {
     const de = fila[k];
     for (const b of l) {
-      if (b.i === fixo.i || !encobre(de, b)) continue;
+      if (b.i === fixo.i || !encobre(de, b) || (de === fixo && diretos && !diretos(b))) continue;
       b.y = de.y + de.h;
       fila.push(b);
     }
@@ -556,11 +564,31 @@ export function GradeDoRelatorio({
   // linha do arrastado pela do bloco encoberto e, a cada movimento do mouse, alternava entre duas arrumações — os outros
   // blocos pulavam de um lugar para o outro (piscavam).
   const doInicio = useRef<Map<string, { x: number; y: number }> | null>(null);
-  const comecarArrasto = (l: Layout[]) => {
+  // O empurrão com espera (11/12/2026, pedido do Adão: "o objeto arrastado só deve trocar de lugar com o objeto abaixo quando for
+  // arrastado até o topo do objeto 'por baixo'… deve haver um delay de meio segundo antes de realizar a troca"): o bloco encoberto
+  // só desce quando o topo do arrastado chega ao topo dele — vindo de cima, o arrastado na linha do topo dele ou abaixo; vindo de
+  // baixo, nela ou acima; começando na mesma linha, logo — e depois de meio segundo assim. Antes disso, o arrastado passa por cima
+  // dele. `chegouDesde`: desde quando o arrastado está no topo de cada encoberto; o relógio refaz o passo do arrasto quando a espera
+  // acaba (sem o mouse se mover, a grade não chama o onDrag) e redesenha a grade, que mostra o leiaute dela, mudado aqui. Ao
+  // soltar, os encobertos descem todos, sem espera, como antes.
+  const chegouDesde = useRef(new Map<string, number>());
+  const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [, redesenhar] = useState(0);
+  const pararRelogio = () => {
+    if (relogio.current) clearTimeout(relogio.current);
+    relogio.current = null;
+  };
+  useEffect(() => pararRelogio, []);
+  // Onde o mouse estava ao apertar a borda (12/12/2026): sem ele se mover, foi um clique, e nada muda (terminarArrasto).
+  const mouseDoInicio = useRef<{ x: number; y: number } | null>(null);
+  const comecarArrasto = (l: Layout[], _a?: Layout, _n?: Layout, _p?: Layout, e?: MouseEvent) => {
     doInicio.current = new Map(l.map((b) => [b.i, { x: b.x, y: b.y }]));
+    mouseDoInicio.current = e && "clientX" in e ? { x: e.clientX, y: e.clientY } : null;
+    chegouDesde.current.clear();
+    pararRelogio();
     comecar();
   };
-  const aoArrastar = (l: Layout[], _antes: Layout, arrastado: Layout) => {
+  const aoArrastar = (l: Layout[], _antes: Layout | null, arrastado: Layout, aoSoltar = false) => {
     const inicio = doInicio.current;
     // O arrastado está na célula do mouse; o leiaute pode ser uma cópia (o item dele, outro objeto).
     const alvo = l.find((b) => b.i === arrastado.i);
@@ -574,15 +602,55 @@ export function GradeDoRelatorio({
       b.y = p.y;
       b.moved = false;
     }
-    empurrar(l, alvo);
+    pararRelogio();
+    if (aoSoltar) return empurrar(l, alvo);
+    const origem = inicio.get(alvo.i)!;
+    const agora = Date.now();
+    const noTopo = new Set(
+      l
+        .filter((b) => {
+          const p = inicio.get(b.i);
+          if (!p || b === alvo || !encobre(alvo, b)) return false;
+          return p.y > origem.y ? alvo.y >= b.y : p.y < origem.y ? alvo.y <= b.y : true;
+        })
+        .map((b) => b.i),
+    );
+    for (const i of [...chegouDesde.current.keys()]) if (!noTopo.has(i)) chegouDesde.current.delete(i);
+    for (const i of noTopo) if (!chegouDesde.current.has(i)) chegouDesde.current.set(i, agora);
+    empurrar(l, alvo, (b) => noTopo.has(b.i) && agora - chegouDesde.current.get(b.i)! >= ESPERA_DO_EMPURRAO);
+    const faltam = [...chegouDesde.current.values()].map((t) => ESPERA_DO_EMPURRAO - (agora - t)).filter((f) => f > 0);
+    if (faltam.length) {
+      const posicao = { ...arrastado };
+      relogio.current = setTimeout(() => {
+        aoArrastar(l, null, posicao);
+        redesenhar((n) => n + 1);
+      }, Math.min(...faltam));
+    }
   };
   // Ao soltar, a posição final vai aos blocos daqui mesmo (26/10/2026): a grade só avisa a mudança (onLayoutChange) se o
   // leiaute final difere do de antes do arrasto, mas o dela guarda, no lugar, o bloco já na primeira célula a que ele
   // chegou. O bloco solto nessa célula (uma coluna ou uma linha, num espaço vazio) não era salvo e voltava ao lugar quando
   // a grade relia os blocos (ao escolher outro, por exemplo).
-  const terminarArrasto = (l: Layout[], antes: Layout, arrastado: Layout) => {
-    aoArrastar(l, antes, arrastado);
+  const terminarArrasto = (l: Layout[], antes: Layout, arrastado: Layout, _p?: Layout | null, e?: MouseEvent) => {
+    // O clique na borda, sem mover o mouse (12/12/2026, pedido do Adão: "ao clicar na borda azul superior do card RF, ele troca de lugar
+    // com EBITDA, e vice versa"): a grade põe o bloco que passa do pé da página na última linha dentro dela (o mesmo do arrasto, que o
+    // traz de volta), e o de baixo descia — os dois trocavam de lugar a cada clique. Sem o mouse se mover (menos de 4 px), os blocos
+    // ficam onde estavam.
+    const m = mouseDoInicio.current;
+    const clique = !!m && !!e && "clientX" in e && Math.abs(e.clientX - m.x) < 4 && Math.abs(e.clientY - m.y) < 4;
+    if (clique) {
+      pararRelogio();
+      for (const b of l) {
+        const p = doInicio.current?.get(b.i);
+        if (p) {
+          b.x = p.x;
+          b.y = p.y;
+        }
+      }
+    } else aoArrastar(l, antes, arrastado, true);
+    mouseDoInicio.current = null;
     doInicio.current = null;
+    chegouDesde.current.clear();
     terminar();
     aoMudarLeiaute(l);
   };
@@ -734,9 +802,9 @@ export function GradeDoRelatorio({
         style={{ minHeight: alturaDaPagina }}
         onLayoutChange={aoMudarLeiaute}
         onResize={aoRedimensionar}
-        onDragStart={comecarArrasto}
-        onDrag={aoArrastar}
-        onDragStop={terminarArrasto}
+        onDragStart={(l, a, n, p, e) => comecarArrasto(l, a, n, p, e as MouseEvent)}
+        onDrag={(l, antes, arrastado) => aoArrastar(l, antes, arrastado)}
+        onDragStop={(l, a, n, p, e) => terminarArrasto(l, a, n, p, e as MouseEvent)}
         onResizeStart={comecarRedimensionar}
         onResizeStop={terminar}
       >
@@ -905,7 +973,7 @@ export function GradeDoRelatorio({
         <ConfigurarTabelaDialog
           relatorioId={relatorioId}
           titulo={ehProva(doCard) ? "Configurar Tabela PROVA" : "Configurar Tabela Padrão"}
-          inicial={{ visao: doCard.visao, nivel: doCard.nivel, linhas: doCard.linhas, recolhido: doCard.recolhido, colunas: doCard.colunas, prova: doCard.prova }}
+          inicial={{ visao: doCard.visao, nivel: doCard.nivel, linhas: doCard.linhas, recolhido: doCard.recolhido, soAcumulado: doCard.soAcumulado, colunas: doCard.colunas, prova: doCard.prova }}
           onFechar={() => setConfigurando(null)}
           onAplicar={(o) => {
             // Sem as linhas (todas), o campo sai do bloco.

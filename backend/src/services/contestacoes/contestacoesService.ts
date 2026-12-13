@@ -2,6 +2,7 @@ import { getPrismaClient } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import type { DepartamentoAcesso, FormaValidacaoContestacao, OrigemItemMovimento, SituacaoContestacao } from "../../generated/prisma/enums.js";
 import { carregarUsuariosAtivos, type Acesso } from "../acesso/acesso.js";
+import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
 import { departamentoDaLinha, gestaoDoCentro, MENSAGEM_SENSIVEL, podeVerCentro, podeVerMovimentos, podeVerSensiveis, ROTULO_DEPARTAMENTO } from "../acesso/recorteDepartamento.js";
 import { auditar } from "../auditoriaService.js";
 import { classificacaoService } from "../classificacao/classificacaoService.js";
@@ -181,8 +182,9 @@ const LANCAMENTO_SEL = {
   // Os itens do movimento (10/11/2026): o ID do RM e a conta do balancete (o código reduzido).
   idMovimento: true,
   contaResultado: { select: { reduzido: true } },
-  // A redistribuição de gastos (13/11/2026): o movimento redistribuído não se contesta.
+  // A redistribuição de gastos (13/11/2026): o movimento redistribuído não se contesta; nem o reclassificado por item (12/12/2026).
   redistribuicaoId: true,
+  reclassificacaoItemId: true,
 } satisfies Prisma.LancamentoContabilSelect;
 type LancamentoDoMovimento = Prisma.LancamentoContabilGetPayload<{ select: typeof LANCAMENTO_SEL }>;
 
@@ -290,8 +292,8 @@ async function combinacao(l: LancamentoDoMovimento, acesso: Acesso, destino: { c
   if (!l.cliForn) return vazio;
   const prisma = getPrismaClient();
   const outros = await prisma.lancamentoContabil.findMany({
-    // Sem os redistribuídos (13/11/2026), que não se contestam.
-    where: { cliForn: l.cliForn, contaResultadoId: l.contaResultadoId, codigoCentroCusto: l.codigoCentroCusto, competenciaId: { not: l.competenciaId }, redistribuicaoId: null },
+    // Sem os redistribuídos (13/11/2026) e os reclassificados por item (12/12/2026), que não se contestam.
+    where: { cliForn: l.cliForn, contaResultadoId: l.contaResultadoId, codigoCentroCusto: l.codigoCentroCusto, competenciaId: { not: l.competenciaId }, ...SEM_PARTES },
     select: LANCAMENTO_SEL,
     orderBy: [{ competencia: { ano: "asc" } }, { competencia: { mes: "asc" } }, { emissao: "asc" }, { linhaArquivo: "asc" }],
   });
@@ -554,6 +556,11 @@ async function exigirLancamento(id: string) {
   // Como os reflexos dos rateios, o movimento redistribuído (13/11/2026) não se contesta: a redistribuição vale sempre.
   if (l.redistribuicaoId) {
     throw new RegraContestacaoError(409, "O movimento é redistribuído (Cadastros Gerais / Redistribuições de Gastos) e não pode ser contestado.");
+  }
+  // O reclassificado por item (12/12/2026) também não: a correção de uma contestação vai pelos lançamentos manuais, na conta de antes,
+  // e a parte dos itens está na conta de destino.
+  if (l.reclassificacaoItemId) {
+    throw new RegraContestacaoError(409, "O movimento é reclassificado por item (Cadastros Gerais › Contábil › Reclassificações por Item) e não pode ser contestado.");
   }
   return l;
 }

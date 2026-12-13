@@ -74,13 +74,13 @@ export const colaboradoresController = {
     return responder(response, () => quadroService.registrar(anoMes(request), corpo.data, quem(request)), 201);
   },
   excluirMovimentacao: (request: Request, response: Response) => responder(response, () => quadroService.excluirMovimentacao(String(request.params.id), quem(request))),
-  // A Jornada (13/11/2026): as horas extras e as faltas das linhas do quadro realizado.
+  // A Jornada (13/11/2026; por colaborador desde 12/12/2026): a Assiduidade e as Refeições de cada matrícula do mês.
   jornada: (request: Request, response: Response) => responder(response, () => quadroService.jornada(anoMes(request))),
   gravarJornada: (request: Request, response: Response) => {
     const corpo = z
-      .object({ centroCustoId: z.string().min(1).max(100), funcaoId: z.string().min(1).max(100), horasExtras: z.string().trim().max(10), faltas: z.number().finite() })
+      .object({ matricula: z.number().int().positive().max(2_147_483_647), assiduidade: z.boolean(), refeicoes: z.number().int().min(0).max(9999) })
       .safeParse(request.body);
-    if (!corpo.success) return response.status(400).json({ error: "Informe as horas extras (HH:MM) e as faltas (dias)." });
+    if (!corpo.success) return response.status(400).json({ error: "Informe a matrícula, a Assiduidade (Sim ou Não) e as Refeições (um número inteiro, de 0 a 9999)." });
     return responder(response, () => quadroService.gravarJornada(anoMes(request), corpo.data, quem(request)));
   },
   controle: (request: Request, response: Response) => responder(response, () => quadroService.controle(anoMes(request), request.user!.acesso)),

@@ -4,6 +4,7 @@ import { ESTILO, gerarXlsx, type AbaEscrita, type Celula } from "../../lib/xlsxE
 import { ACESSO_TOTAL, type Acesso } from "../acesso/acesso.js";
 import { detalhamentoService } from "./detalhamentoService.js";
 import { documentosService } from "./documentosService.js";
+import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
 
 /**
  * O extrato de um valor da DRE em Excel (24/10/2026, pedido do Adão: o botão Exportar dos modais do extrato e do
@@ -46,7 +47,7 @@ const contaNaDre = (l: { conta: { reduzido: string; descricao: string }; contaAd
  * balancete e o que vale, a contestação e a redistribuição, para um lançamento não levar os movimentos de outro).
  */
 const chaveDoLancamento = (l: Lancamento) =>
-  [l.filial, l.centroOriginal?.codigoRM ?? l.centro?.codigoRM ?? "", l.centro?.codigoRM ?? "", l.conta.reduzido, l.contaAdotada?.reduzido ?? "", l.balde ?? "", l.alocacao ?? "", l.contestacaoId ?? "", l.redistribuido ? "R" : ""].join("|");
+  [l.filial, l.centroOriginal?.codigoRM ?? l.centro?.codigoRM ?? "", l.centro?.codigoRM ?? "", l.conta.reduzido, l.contaAdotada?.reduzido ?? "", l.balde ?? "", l.alocacao ?? "", l.contestacaoId ?? "", l.redistribuido ? "R" : "", l.porItem ? `I${l.linhaParte ?? ""}` : ""].join("|");
 
 const selecaoMovimento = {
   filial: true,
@@ -64,13 +65,16 @@ const selecaoMovimento = {
   contaAdotada: { select: { reduzido: true, descricao: true } },
   contestacaoId: true,
 } satisfies Prisma.LancamentoContabilSelect;
-/** `redistribuido`: a parte de um movimento redistribuído (13/11/2026), com o valor da parte e o centro do destino. */
-type Movimento = Prisma.LancamentoContabilGetPayload<{ select: typeof selecaoMovimento }> & { redistribuido?: boolean };
+/**
+ * `redistribuido`: a parte de um movimento redistribuído (13/11/2026), com o valor da parte e o centro do destino; `porItem`: a de um
+ * reclassificado por item (12/12/2026), com o valor da parte e a linha dela (`linhaParte`).
+ */
+type Movimento = Prisma.LancamentoContabilGetPayload<{ select: typeof selecaoMovimento }> & { redistribuido?: boolean; porItem?: boolean; linhaParte?: string };
 
 const chaveDoMovimento = (m: Movimento) => {
   const adotada = m.contaAdotada && m.contaAdotada.reduzido !== m.contaResultado.reduzido ? m.contaAdotada.reduzido : "";
   const vale = m.centroCusto?.codigoRM ?? m.codigoCentroCusto ?? "";
-  return [m.filial, m.codigoCentroCusto ?? m.centroCusto?.codigoRM ?? "", vale, m.contaResultado.reduzido, adotada, m.balde ?? "", m.alocacao ?? "", m.contestacaoId ?? "", m.redistribuido ? "R" : ""].join("|");
+  return [m.filial, m.codigoCentroCusto ?? m.centroCusto?.codigoRM ?? "", vale, m.contaResultado.reduzido, adotada, m.balde ?? "", m.alocacao ?? "", m.contestacaoId ?? "", m.redistribuido ? "R" : "", m.porItem ? `I${m.linhaParte ?? ""}` : ""].join("|");
 };
 
 /** As partes redistribuídas como movimentos (13/11/2026): o detalhe do movimento, com o valor e o centro da parte. */
@@ -79,6 +83,8 @@ const selecaoParte = {
   balde: true,
   alocacao: true,
   valorMovimento: true,
+  linhaDREId: true,
+  reclassificacaoItemId: true,
   centroCusto: { select: { codigoRM: true, nomeRM: true } },
   lancamentoContabil: {
     select: { codigoCentroCusto: true, nomeCentroCusto: true, emissao: true, cliForn: true, historico: true, idMovimento: true, contaResultado: { select: { reduzido: true, descricao: true } }, contaAdotada: { select: { reduzido: true, descricao: true } } },
@@ -94,24 +100,27 @@ async function movimentosDoBloco(competenciaId: string, ls: Lancamento[]) {
   // reclassificação por fornecedor ficava de fora): a chave do movimento acerta o resto.
   const onde = (l: Lancamento): Prisma.LancamentoContabilWhereInput => ({
     filial: l.filial,
-    redistribuicaoId: null,
+    ...SEM_PARTES,
     contaResultado: { reduzido: l.conta.reduzido },
     AND: [{ OR: [{ codigoCentroCusto: l.centro?.codigoRM ?? null }, { centroCusto: { codigoRM: l.centro?.codigoRM ?? null } }] }, adotada(l)],
     balde: (l.balde ?? null) as never,
     alocacao: (l.alocacao ?? null) as never,
   });
-  // As partes redistribuídas (13/11/2026): pelo centro do destino.
+  // As partes redistribuídas (13/11/2026): pelo centro do destino. As de um reclassificado por item (12/12/2026): pela linha da parte e
+  // pelo centro do movimento (o de obra, sem centro no cadastro, pelo código do balancete).
   const ondeParte = (l: Lancamento): Prisma.LancamentoRedistribuidoWhereInput => ({
     filial: l.filial,
-    centroCusto: { codigoRM: l.centro?.codigoRM ?? null },
+    ...(l.porItem
+      ? { reclassificacaoItemId: { not: null }, linhaDREId: l.linhaParte, OR: [{ centroCusto: { codigoRM: l.centro?.codigoRM ?? null } }, { centroCustoId: null, lancamentoContabil: { codigoCentroCusto: l.centro?.codigoRM ?? null } }] }
+      : { redistribuicaoId: { not: null }, centroCusto: { codigoRM: l.centro?.codigoRM ?? null } }),
     balde: (l.balde ?? null) as never,
     alocacao: l.alocacao as never,
     lancamentoContabil: { contaResultado: { reduzido: l.conta.reduzido }, ...adotada(l) },
   });
   const porChave = new Map<string, Movimento[]>();
   const guardar = (m: Movimento) => porChave.set(chaveDoMovimento(m), [...(porChave.get(chaveDoMovimento(m)) ?? []), m]);
-  const diretos = ls.filter((l) => !l.redistribuido);
-  const redistribuidos = ls.filter((l) => l.redistribuido);
+  const diretos = ls.filter((l) => !l.redistribuido && !l.porItem);
+  const redistribuidos = ls.filter((l) => l.redistribuido || l.porItem);
   for (let k = 0; k < diretos.length; k += 200) {
     const ms = await prisma.lancamentoContabil.findMany({
       where: { competenciaId, OR: diretos.slice(k, k + 200).map(onde) },
@@ -126,7 +135,9 @@ async function movimentosDoBloco(competenciaId: string, ls: Lancamento[]) {
       select: selecaoParte,
       orderBy: [{ lancamentoContabil: { emissao: { sort: "asc", nulls: "first" } } }, { lancamentoContabil: { linhaArquivo: "asc" } }, { id: "asc" }],
     });
-    for (const { lancamentoContabil: l, ...p } of ps) guardar({ ...l, ...p, contestacaoId: null, redistribuido: true });
+    for (const { lancamentoContabil: l, linhaDREId, reclassificacaoItemId, ...p } of ps) {
+      guardar({ ...l, ...p, contestacaoId: null, ...(reclassificacaoItemId ? { porItem: true, linhaParte: linhaDREId } : { redistribuido: true }) });
+    }
   }
   return porChave;
 }

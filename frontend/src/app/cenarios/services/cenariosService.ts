@@ -371,7 +371,16 @@ export type RegrasDoCenario = {
   regras: RegraDoCenario[];
 };
 export type ExtraDoCenario = { ano: number; meses: Array<{ mes: number; rotulo: string }>; editavel: boolean; tabelas: Array<{ unidade: 5 | 6 | 7; nome: string; linhas: LinhaDaPremissa[] }> };
-export type PremissasDaUnidade = { ano: number; unidade: 1 | 2 | 3; nome: string; meses: Array<{ mes: number; rotulo: string }>; editavel: boolean; tabelas: TabelaDePremissas[] };
+export type PremissasDaUnidade = {
+  ano: number;
+  unidade: 1 | 2 | 3;
+  nome: string;
+  meses: Array<{ mes: number; rotulo: string }>;
+  editavel: boolean;
+  /** As linhas de produto ou de obra da unidade, na ordem das tabelas (11/12/2026): o nome e o grupo das premissas dela. */
+  linhas: Array<{ codigo: string; nome: string; grupo: string }>;
+  tabelas: TabelaDePremissas[];
+};
 /**
  * O caminho, o nome e as permissões de cada tipo (14/10/2026: por tela e por aba). `area` é o prefixo das áreas das
  * telas (cenarios_resultados, cenarios_analiticos_premissas.matriz…); `ler` é a leitura do grupo (alguma tela), e

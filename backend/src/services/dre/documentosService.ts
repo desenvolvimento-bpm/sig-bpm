@@ -52,7 +52,8 @@ const ondeDoBalancete = (competenciaId: string, filtro: FiltroDoBalancete) => ({
         ],
       }
     : filtro.semCentro
-      ? { redistribuicaoId: null, centroCustoId: null }
+      ? // Sem centro: sem o do cadastro e sem código no balancete (12/12/2026; o de um centro de obra, com o código, tem o lançamento dele no extrato).
+        { redistribuicaoId: null, centroCustoId: null, codigoCentroCusto: null }
       : {}),
   ...(filtro.filial ? { filial: filtro.filial } : {}),
 });
@@ -87,7 +88,10 @@ export const documentosService = {
           contestacaoId: true,
           linhaDRE: { select: { codigo: true, descricao: true, grupo: true } },
           redistribuicaoId: true,
-          partesRedistribuidas: { select: { valorMovimento: true, percentual: true, centroCusto: { select: { codigoRM: true, nomeRM: true } }, linhaDRE: { select: { codigo: true, grupo: true, grupoSigla: true, atribuicao: true, descricao: true } } } },
+          // A Reclassificação por Item (12/12/2026): o nome da regra; as partes vêm com as da redistribuição.
+          reclassificacaoItemId: true,
+          reclassificacaoItem: { select: { nome: true } },
+          partesRedistribuidas: { select: { valorMovimento: true, percentual: true, reclassificacaoItemId: true, centroCusto: { select: { codigoRM: true, nomeRM: true } }, linhaDRE: { select: { codigo: true, grupo: true, grupoSigla: true, atribuicao: true, descricao: true } } } },
         },
         // Sem emissão primeiro, como no SQLite (23/10/2026).
         orderBy: [{ emissao: { sort: "asc", nulls: "first" } }, { linhaArquivo: "asc" }],
@@ -107,28 +111,39 @@ export const documentosService = {
     // só as com a data perto da emissão dele).
     const doMovimento = (l: { idMovimento: string | null; emissao: Date | null }) => ({ idMovimento: l.idMovimento, emissao: l.emissao, ano, mes });
     const itens = await itensDoMovimentoService.contar(lancamentos.map(doMovimento));
+    // As contas de origem das Reclassificações por Item com destino na linha aberta (12/12/2026): o movimento delas sem parte na linha
+    // aberta ficou inteiro na conta de origem e não está nesta linha.
+    const origensDoDestino = new Set(
+      (await prisma.reclassificacaoItemConta.findMany({ where: { reclassificacaoItem: { linhaDREDestino: { codigo: filtro.linha } } }, select: { linhaDRE: { select: { codigo: true } } } })).map((x) => x.linhaDRE.codigo),
+    );
     return {
       conta: conta ?? { reduzido: filtro.conta, descricao: "" },
       /** O balancete do mês é o detalhado (sem ele, cada linha é a soma da filial, do centro e da conta). */
       detalhado: detalhados > 0,
-      linhas: lancamentos.map((l) => {
+      linhas: lancamentos.flatMap((l) => {
         // A parte do centro pedido, num movimento redistribuído (13/11/2026): o valor e o centro dela.
-        const parte = filtro.centro && l.redistribuicaoId ? (l.partesRedistribuidas.find((p) => p.centroCusto.codigoRM === filtro.centro) ?? null) : null;
+        const parte = filtro.centro && l.redistribuicaoId ? (l.partesRedistribuidas.find((p) => p.centroCusto?.codigoRM === filtro.centro) ?? null) : null;
+        // A parte da linha aberta, num movimento reclassificado por item (12/12/2026): o valor dela. Sem parte na linha da conta dele, o
+        // movimento foi todo para a conta de destino e não está nesta linha.
+        const porItem = l.reclassificacaoItemId ? l.partesRedistribuidas.filter((p) => p.reclassificacaoItemId) : [];
+        const parteDoItem = porItem.find((p) => p.linhaDRE.codigo === filtro.linha) ?? null;
+        if (porItem.length && !parteDoItem && l.linhaDRE?.codigo === filtro.linha) return [];
+        if (!parteDoItem && l.linhaDRE && origensDoDestino.has(l.linhaDRE.codigo)) return [];
         // A linha da DRE em que o movimento está (23/11/2026: a parte vai na conta do destino): a da parte do centro pedido, ou a de
         // uma parte na linha aberta, ou a do movimento.
-        const linhaDoMovimento = parte?.linhaDRE ?? (l.redistribuicaoId ? l.partesRedistribuidas.find((p) => p.linhaDRE.codigo === filtro.linha)?.linhaDRE : undefined) ?? l.linhaDRE;
-        return {
+        const linhaDoMovimento = parte?.linhaDRE ?? parteDoItem?.linhaDRE ?? (l.redistribuicaoId ? l.partesRedistribuidas.find((p) => p.linhaDRE.codigo === filtro.linha)?.linhaDRE : undefined) ?? l.linhaDRE;
+        return [{
         id: l.id,
         filial: l.filial,
-        codigoCentroCusto: parte ? parte.centroCusto.codigoRM : (l.centroCusto?.codigoRM ?? l.codigoCentroCusto),
-        nomeCentroCusto: parte ? parte.centroCusto.nomeRM : (l.centroCusto?.nomeRM ?? l.nomeCentroCusto),
+        codigoCentroCusto: parte?.centroCusto ? parte.centroCusto.codigoRM : (l.centroCusto?.codigoRM ?? l.codigoCentroCusto),
+        nomeCentroCusto: parte?.centroCusto ? parte.centroCusto.nomeRM : (l.centroCusto?.nomeRM ?? l.nomeCentroCusto),
         cliForn: l.cliForn,
         emissao: l.emissao,
         historico: l.historico,
         /** O ID do movimento no RM (a coluna ID do Balancete (Lista)) e quantos itens ele tem nas listas importadas. */
         idMovimento: l.idMovimento,
         itens: itens.get(chaveDoMovimento(doMovimento(l))) ?? 0,
-        valor: (parte ? parte.valorMovimento : l.valorMovimento).toFixed(2),
+        valor: (parte ?? parteDoItem ?? l).valorMovimento.toFixed(2),
         // O centro do balancete, quando o que vale é outro (a contestação), e a conta que vale na DRE, quando é outra.
         centroOriginal: parte
           ? { codigoRM: l.codigoCentroCusto, nome: l.nomeCentroCusto }
@@ -144,11 +159,20 @@ export const documentosService = {
         // A redistribuição de gastos (13/11/2026): os destinos (o centro, a conta da DRE, o percentual e o valor de cada parte). Não se contesta.
         redistribuicao: l.redistribuicaoId
           ? {
-              destinos: l.partesRedistribuidas.map((p) => ({ centro: `${p.centroCusto.codigoRM ?? "sem código"} · ${p.centroCusto.nomeRM}`, conta: [siglaNaTela(p.linhaDRE.grupoSigla), p.linhaDRE.atribuicao, p.linhaDRE.descricao].filter(Boolean).join(" · "), percentual: Number(p.percentual), valor: p.valorMovimento.toFixed(2) })),
+              destinos: l.partesRedistribuidas.map((p) => ({ centro: `${p.centroCusto?.codigoRM ?? "sem código"} · ${p.centroCusto?.nomeRM ?? ""}`, conta: [siglaNaTela(p.linhaDRE.grupoSigla), p.linhaDRE.atribuicao, p.linhaDRE.descricao].filter(Boolean).join(" · "), percentual: Number(p.percentual), valor: p.valorMovimento.toFixed(2) })),
               parte: !!parte,
             }
           : null,
-        };
+        // A Reclassificação por Item (12/12/2026): o nome da regra e as partes (a conta da DRE, o percentual e o valor de cada uma). Não
+        // se contesta.
+        reclassificacaoPorItem: porItem.length
+          ? {
+              nome: l.reclassificacaoItem?.nome ?? "",
+              partes: porItem.map((p) => ({ conta: [siglaNaTela(p.linhaDRE.grupoSigla), p.linhaDRE.atribuicao, p.linhaDRE.descricao].filter(Boolean).join(" · "), percentual: Number(p.percentual), valor: p.valorMovimento.toFixed(2) })),
+              parte: !!parteDoItem,
+            }
+          : null,
+        }];
       }),
     };
   },

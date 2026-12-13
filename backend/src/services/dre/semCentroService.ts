@@ -1,6 +1,7 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { ACESSO_TOTAL, type Acesso } from "../acesso/acesso.js";
+import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
 import { podeVerMovimentos } from "../acesso/recorteDepartamento.js";
 import { ehContaDeCentro } from "../cenarios/centrosCenario.js";
 import type { LinhaEstrutura } from "./apuracaoUnidades.js";
@@ -80,11 +81,19 @@ async function apuracao(competenciaId: string) {
 /** Os lançamentos sem centro do mês, nas linhas que o usuário alcança, agrupados por grupo e linha. */
 async function movimentos(competenciaId: string, linhas: LinhaEstrutura[], acesso: Acesso) {
   const porId = new Map(linhas.filter((l) => deveriaTerCentro(l) && podeVerMovimentos(acesso, l)).map((l) => [l.id, l]));
-  const ls = await getPrismaClient().lancamentoContabil.findMany({
-    // O redistribuído (13/11/2026) não fica sem centro: vai aos centros dos destinos.
-    where: { competenciaId, centroCustoId: null, redistribuicaoId: null, linhaDREId: { in: [...porId.keys()] } },
-    select: { filial: true, linhaDREId: true, valorMovimento: true },
-  });
+  const linhasDREIds = [...porId.keys()];
+  const ls = [
+    ...(await getPrismaClient().lancamentoContabil.findMany({
+      // O redistribuído (13/11/2026) não fica sem centro: vai aos centros dos destinos.
+      where: { competenciaId, centroCustoId: null, ...SEM_PARTES, linhaDREId: { in: linhasDREIds } },
+      select: { filial: true, linhaDREId: true, valorMovimento: true },
+    })),
+    // O reclassificado por item sem centro (12/12/2026) pelas partes, na conta de destino e na dele.
+    ...(await getPrismaClient().lancamentoRedistribuido.findMany({
+      where: { competenciaId, centroCustoId: null, linhaDREId: { in: linhasDREIds } },
+      select: { filial: true, linhaDREId: true, valorMovimento: true },
+    })),
+  ];
   const grupos = new Map<GrupoSemCentro, Map<string, { valor: Decimal; n: number }>>();
   for (const m of ls) {
     const l = porId.get(m.linhaDREId!);

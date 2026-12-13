@@ -12,6 +12,7 @@ import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { Abas } from "@/components/shared/Abas";
 import { CampoBusca } from "@/components/shared/Filtros";
+import { BarraComLupa, ListaNaLupa } from "@/components/shared/ListaNaLupa";
 
 import { lerAnoMes, moeda, moedaInteira } from "../utils/formatacao";
 import { formato } from "@/app/relatorios/services/relatoriosService";
@@ -109,6 +110,7 @@ function TabelaDRE({
   visao,
   titulo,
   aoLadoDoTitulo,
+  antesDoTitulo,
 }: {
   linhas: LinhaDRE[];
   anoMes: string;
@@ -116,6 +118,8 @@ function TabelaDRE({
   titulo: string;
   /** Conteúdo logo depois do título (o botão de informação do centro de custo). */
   aoLadoDoTitulo?: ReactNode;
+  /** Logo antes do título (11/12/2026: a lupa da lista dos centros de custo). */
+  antesDoTitulo?: ReactNode;
 }) {
   // A base teste Custos de Serviços Agrupados (01/12/2026, pedido do Adão): no Consolidado e em Serviços, o CSM e o CSC somados num
   // só departamento, o CS, e as receitas de montagem e complementar nas de serviços (lib/custosDeServicosAgrupados; o Exportar também).
@@ -146,6 +150,7 @@ function TabelaDRE({
       <div className="sticky top-[var(--topo-tabela,0px)] z-10 flex items-center gap-4 border-b border-gray-200 bg-bpm-primary py-3 pl-4">
         {/* Os níveis da planilha (1, 2 e 3 do contorno do Excel), num menu. */}
         <SeletorNivel nivel={niveis.nivelGeral} onEscolher={niveis.escolherNivel} />
+        {antesDoTitulo}
         <h2 className="text-base font-bold tracking-wide text-gray-900 uppercase">{titulo}</h2>
         {aoLadoDoTitulo}
         {/*
@@ -329,7 +334,6 @@ function useCentroEscolhido(anoMes: string, ativo: boolean, escolhido: string | 
 
 function VisaoCentros({ anoMes, centros, onEscolher }: { anoMes: string; centros: ReturnType<typeof useCentroEscolhido>; onEscolher: (chave: string) => void }) {
   const { user } = useAuth();
-  const [busca, setBusca] = useState("");
   const { itens, atual, carregando, erro } = centros;
   const grupo = atual?.grupo ?? null;
   const semCentro = atual?.semCentro ?? null;
@@ -356,58 +360,45 @@ function VisaoCentros({ anoMes, centros, onEscolher }: { anoMes: string; centros
       <SemLancamento oQue="Nenhum centro de custo tem lançamento classificado neste mês." />
     );
   }
-  const t = busca.trim().toLowerCase();
-  const filtrados = itens.filter((i) => !t || i.nome.toLowerCase().includes(t));
   const consulta = semCentro !== null ? doSemCentro : centro;
+  // A lista dos centros na lupa antes do nome, na barra do título da DRE (11/12/2026, pedido do Adão), no lugar da lista à esquerda.
+  const lupa = (
+    <ListaNaLupa
+      itens={itens.map((i) => ({ chave: i.chave, nome: i.nome, negrito: !!i.semCentro }))}
+      escolhido={atual?.chave ?? null}
+      onEscolher={onEscolher}
+      rotulo="Pesquisar centro de custo"
+      placeholder="Centro de Custo…"
+      vazio="Nenhum centro com esse nome."
+    />
+  );
   return (
-    // A lista dos centros, com busca, à esquerda da DRE do centro (E11 do levantamento de layout); sem o total de cada um.
-    <div className="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
-      <div className="rounded-sm border border-gray-200 bg-white lg:sticky lg:top-[calc(var(--topo-tabela,0px)+1rem)]">
-        <div className="border-b border-gray-200 p-2">
-          <CampoBusca rotulo="Buscar centro de custo" valor={busca} onMudar={setBusca} placeholder="Centro de Custo…" largura="w-full" />
-        </div>
-        <ul className="max-h-[60vh] overflow-y-auto py-1" aria-label="Centros de custo">
-          {filtrados.map((i) => (
-            <li key={i.chave}>
-              <button
-                type="button"
-                onClick={() => onEscolher(i.chave)}
-                aria-current={i.chave === atual?.chave ? "true" : undefined}
-                className={`flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm ${i.semCentro ? "font-bold" : ""} ${i.chave === atual?.chave ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
-              >
-                <span className="min-w-0 truncate" title={i.nome}>
-                  {i.nome}
-                </span>
-              </button>
-            </li>
-          ))}
-          {filtrados.length === 0 ? <li className="px-3 py-2 text-sm text-gray-500">Nenhum centro com esse nome.</li> : null}
-        </ul>
-      </div>
-
-      <div className="min-w-0">
-        {consulta.isError ? (
+    <div className="min-w-0">
+      {consulta.isError ? (
+        <div className="space-y-3">
+          <BarraComLupa lupa={lupa} nome={atual?.nome ?? ""} />
           <Erro erro={consulta.error} padrao="Erro ao carregar o centro de custo." />
-        ) : consulta.isPending || !atual ? (
-          <Carregando />
-        ) : semCentro !== null ? (
-          <TabelaDRE key={atual.chave} linhas={doSemCentro.data!.linhas} anoMes={anoMes} visao={{ semCentro }} titulo={atual.nome} />
-        ) : (
-          <>
-            <TabelaDRE
-              key={atual.chave}
-              linhas={linhas}
-              anoMes={anoMes}
-              visao={{ grupo: grupo! }}
-              titulo={grupo ?? ""}
-              aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data?.centros ?? []} />}
-            />
-            {linhas.length === 0 ? (
-              <p className="mt-3 text-sm text-gray-600">Este centro não tem custos nem despesas de mão de obra ou de gastos gerais neste mês.</p>
-            ) : null}
-          </>
-        )}
-      </div>
+        </div>
+      ) : consulta.isPending || !atual ? (
+        <Carregando />
+      ) : semCentro !== null ? (
+        <TabelaDRE key={atual.chave} linhas={doSemCentro.data!.linhas} anoMes={anoMes} visao={{ semCentro }} titulo={atual.nome} antesDoTitulo={lupa} />
+      ) : (
+        <>
+          <TabelaDRE
+            key={atual.chave}
+            linhas={linhas}
+            anoMes={anoMes}
+            visao={{ grupo: grupo! }}
+            titulo={grupo ?? ""}
+            antesDoTitulo={lupa}
+            aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data?.centros ?? []} />}
+          />
+          {linhas.length === 0 ? (
+            <p className="mt-3 text-sm text-gray-600">Este centro não tem custos nem despesas de mão de obra ou de gastos gerais neste mês.</p>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
@@ -582,7 +573,7 @@ export function DREContent() {
               como em Resultados Empresariais. Aparecem para quem lê os Sem Centros de Custo no perfil (menos o recorte por centro de custo).
             </li>
             <li>
-              Em Linhas, escolha a linha na lista à esquerda, por unidade: a tabela mostra a DRE dela no mês, da receita à Margem de Contribuição, com o
+              Em Linhas, escolha a linha pela lupa antes do nome, no rótulo da tabela (a busca e a lista, por unidade): a tabela mostra a DRE dela no mês, da receita à Margem de Contribuição, com o
               % e (só nas linhas Estrutura, Alveolares, Estacas e Montagem) o R$/m³ da unidade dela, como a aba Linhas dos Resultados Empresariais. O
               valor de um item (menos os volumes) abre o Extrato da Linha: os movimentos que o formaram, com o passo de cada um. Nas linhas de Serviços, a Receita Bruta e a Líquida de Serviços abrem, na Vedação e nas complementares, as medições da
               linha na Receita Prévia (o andamento e as receitas de cada uma) e, na Montagem, o saldo: os lançamentos de serviços de montagem, menos os
@@ -665,7 +656,7 @@ export function DREContent() {
               delas. Os menus de níveis e as setas dos grupos funcionam como na DRE. No recorte
               por departamento ou por centro de custo, a aba não aparece.
             </li>
-            <li>Em Centros de Custo, escolha o centro na lista à esquerda; o ícone de informação ao lado do nome mostra o agrupamento e os centros de custo agrupados. A DRE do centro traz só os custos e as despesas de mão de obra, gastos gerais e depreciação.</li>
+            <li>Em Centros de Custo, escolha o centro pela lupa antes do nome, na barra do título da DRE: ela abre a busca e a lista dos centros, por cima da tabela, e escolher um centro fecha a lista; o ícone de informação ao lado do nome mostra o agrupamento e os centros de custo agrupados. A DRE do centro traz só os custos e as despesas de mão de obra, gastos gerais e depreciação.</li>
             <li>Em Obras, escolha a obra na lista à esquerda (o código do centro de custo da obra fica acima do nome; a busca aceita os dois): a DRE da obra traz todos os movimentos lançados no centro de custo dela — receita, impostos, custos, despesas e financeiros —, sem as margens e os resultados calculados. Nas receitas, como na DRE das unidades: as contas de Reconhecimento do CPV ficam de fora (no centro da obra, elas anulam o faturamento, porque a DRE reconhece a receita na produção); a receita prévia de frete da obra sai da Receita Bruta do Pré-Fabricado e vai à de Frete; a complementar sai da de Montagem e vai à Complementar. No extrato dessas linhas, o botão da receita prévia abre a memória de cálculo só com a obra.</li>
             <li>
               “Excluir Competência” apaga a competência com tudo o que é dela (importações, lançamentos, listas, apuração, divergências): só a mais

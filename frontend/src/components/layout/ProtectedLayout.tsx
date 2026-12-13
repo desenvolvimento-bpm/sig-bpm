@@ -12,6 +12,7 @@ import { BarraDeTelas } from "@/components/layout/BarraDeTelas";
 import { EtapasDoMes } from "@/components/layout/EtapasDoMes";
 import { FaixaDaPublicacao } from "@/components/layout/FaixaDaPublicacao";
 import { IntroducaoDoLayout } from "@/components/layout/IntroducaoAoSig";
+import { VoltarAoTopo } from "@/components/layout/VoltarAoTopo";
 import { BarraDoCenario, lerRotaDoCenario } from "@/app/cenarios/components/BarraDoCenario";
 import { BarraDoComparativo, lerRotaDoComparativo } from "@/app/analises-gerenciais/comparativos-resultados/components/BarraDoComparativo";
 import { SituacaoDaCompetenciaDoQuadro, competenciaDoQuadroNaRota } from "@/app/gestao-de-colaboradores/quadro-de-lotacao/components/SituacaoDaCompetenciaDoQuadro";
@@ -73,6 +74,8 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
       <AvisoDeSaida />
       {/* A largura das colunas (13/11/2026), em todas as tabelas fora dos modais, guardada no navegador. */}
       <LargurasDasColunas />
+      {/* O Voltar ao Topo (11/12/2026), em todas as telas: com a tela rolada, o mouse junto à barra de rolagem o mostra. */}
+      <VoltarAoTopo />
       {/* A Introdução ao SIG (21/10/2026), aberta pelo menu do usuário: por cima do menu lateral e da tela. */}
       <IntroducaoDoLayout />
       <AppSidebar />

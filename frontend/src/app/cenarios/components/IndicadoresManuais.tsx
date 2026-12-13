@@ -103,6 +103,8 @@ export function IndicadoresManuais({ id, podeEditar, comReferencia = false }: { 
         destacar={(i, k) => i.digitados[k]}
         dicaDoDestaque="Valor digitado"
         comReferencia={comReferencia}
+        // Na largura útil da tela padrão do SIG, sem rolar para os lados (11/12/2026, pedido do Adão): os filtros só no Indicador, na Sent. e na Und.
+        naTelaPadrao
       />
       {editando ? (
         <EditarIndicadorDialog

@@ -24,15 +24,27 @@ import { botaoPrimario, classeSelect, Erro } from "@/app/cenarios/components/Cen
 import type { VisualizacaoDoPainel } from "@/app/analises-gerenciais/relatorios-executivos/services/relatoriosExecutivosService";
 import { EtiquetaSituacao, ROTULO_SITUACAO } from "@/app/analises-gerenciais/relatorios-executivos/components/EtiquetaSituacao";
 
+import { CampoDaReferencia, type TipoDaReferencia } from "./components/ReferenciaDoPainel";
 import { CampoVisualizacaoDoPainel, RotuloDaVisualizacao } from "./components/VisualizacaoDoPainel";
-import { AUTOMATICA, paineisDeBordoService, ROTULO_DA_VISUALIZACAO, rotuloDaCompetencia, TEXTO_DA_AUTOMATICA, type ListaDePaineis, type ResumoDoPainel } from "./services/paineisDeBordoService";
+import {
+  AUTOMATICA,
+  paineisDeBordoService,
+  ROTULO_DA_VISUALIZACAO,
+  rotuloDaCompetencia,
+  rotuloDaReferencia,
+  TEXTO_DA_AUTOMATICA,
+  type ListaDePaineis,
+  type ResumoDoPainel,
+} from "./services/paineisDeBordoService";
 
 const dataCurta = (iso: string) => new Date(iso).toLocaleDateString("pt-BR");
 const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
 const COLUNAS: Coluna<ResumoDoPainel>[] = [
   { chave: "nome", rotulo: "Painel", classe: "!px-3", valor: (p) => p.nome },
-  // O automático (03/11/2026), na competência que mostra: a última fechada.
+  // A Referência (11/12/2026): o realizado ou o cenário.
+  { chave: "referencia", rotulo: "Referência", classe: "!px-3", valor: rotuloDaReferencia },
+  // O automático (03/11/2026), na competência que mostra: a última fechada. Na Referência num cenário (11/12/2026), o mês dele.
   { chave: "competencia", rotulo: "Competência", classe: "!px-3", tipo: "numero", valor: (p) => p.ano * 100 + p.mes, texto: rotuloDaCompetencia },
   { chave: "visualizacao", rotulo: "Visualização", classe: "!px-3", valor: (p) => ROTULO_DA_VISUALIZACAO[p.visualizacao] },
   // A situação (01/11/2026), como a dos relatórios: o público só aparece para os demais finalizado.
@@ -55,6 +67,8 @@ export function PaineisDeBordoContent() {
   const consulta = useQuery({ queryKey: ["paineis-de-bordo"], queryFn: () => paineisDeBordoService.listar() });
   const tabela = useTabelaFiltravel(consulta.data?.paineis, COLUNAS);
   const competencias = consulta.data?.competencias ?? [];
+  // O Novo Painel precisa de uma competência fechada ou de um cenário da Referência (11/12/2026).
+  const semReferencia = !!consulta.data && !competencias.length && !consulta.data.cenarios.length;
   const abrir = (p: ResumoDoPainel) => router.push(`/analises-gerenciais/paineis-de-bordo/${p.id}`);
   return (
     <div className="space-y-6">
@@ -63,7 +77,7 @@ export function PaineisDeBordoContent() {
         exportar={<ExportarTabela titulo="Painéis e Apresentações" colunas={COLUNAS} linhas={tabela.filtradas} />}
         acoes={
           pode ? (
-            <Button type="button" className={botaoPrimario} disabled={!consulta.data || !competencias.length} title={consulta.data && !competencias.length ? "Nenhuma competência fechada" : undefined} onClick={() => setCriando(true)}>
+            <Button type="button" className={botaoPrimario} disabled={!consulta.data || semReferencia} title={semReferencia ? "Nenhuma competência fechada nem cenário público congelado" : undefined} onClick={() => setCriando(true)}>
               <Plus className="size-4" />
               Novo Painel
             </Button>
@@ -72,8 +86,9 @@ export function PaineisDeBordoContent() {
         comoUsar={
           <ul>
             <li>
-              Cada linha é um painel de bordo: o nome, a competência (nos painéis com a competência automática, a última fechada, com “Automática”
-              embaixo), a visualização, a situação e quem o criou. Clique na linha para abrir o painel.
+              Cada linha é um painel de bordo: o nome, a referência (Realizado ou o cenário), a competência (nos painéis com a competência
+              automática, a última fechada, com “Automática” embaixo; na referência num cenário, o mês escolhido dele), a visualização, a situação
+              e quem o criou. Clique na linha para abrir o painel.
             </li>
             <li>
               A Visualização é a dos cenários: Privado (só quem criou o painel, os editores convidados e os Administradores o veem; os demais não o veem na lista) ou Público
@@ -85,11 +100,16 @@ export function PaineisDeBordoContent() {
             </li>
             {pode ? (
               <li>
-                “Novo Painel” cria um painel: o Nome, a Competência (uma das fechadas, e vários painéis podem ser do mesmo mês; ou Automática: o painel
-                mostra sempre a última competência fechada, e a que fechar depois entra sozinha ao abrir o painel) e a Visualização. Em Copiar
+                “Novo Painel” cria um painel: o Nome, a Referência e a Visualização. Na Referência, Realizado mostra o campo Competência (uma das
+                fechadas, e vários painéis podem ser do mesmo mês; ou Automática: o painel mostra sempre a última competência fechada, e a que fechar
+                depois entra sozinha ao abrir o painel); Cenários mostra a Lista de Cenários — os públicos com a versão congelada, sintéticos e
+                analíticos, com o ano, o tipo e a marcação; clique na linha para escolher — e o Mês dele (de início, dezembro): os cards e as tabelas
+                trazem os valores do cenário no lugar do realizado, com o mês escolhido no Atual e o acumulado de janeiro até ele, e a descrição
+                do cenário (Orçado, Vendido, Forecast ou Anterior, pela marcação; sem marcação, o nome e a versão) no lugar do “Realizado”. As
+                comparações continuam as das Configurações do painel (Comparativos). Em Copiar
                 de, escolha um painel de onde vêm as abas (os cards, com os dados da competência nova, as imagens, as anotações e as Imagens de Fundo) e as
                 comparações das Configurações, ou Nenhum, para começar vazio; sem “Manter Imagens e Anotações”, só os cards e as Imagens de Fundo vêm do
-                painel escolhido. O nome, a competência e a visualização mudam depois, nas Configurações do painel.
+                painel escolhido. O nome, a referência, a competência e a visualização mudam depois, nas Configurações do painel.
               </li>
             ) : null}
             <li>Use os filtros nos rótulos das colunas.</li>
@@ -98,10 +118,10 @@ export function PaineisDeBordoContent() {
         sobre={
           <p>
             Painéis e Apresentações reúne painéis com fins variados, feitos a partir dos Relatórios Executivos, com as mesmas ferramentas: cada um tem o nome, a
-            visualização (Privado ou Público) e a competência, e uma tela, Painel de Bordo, com uma ou mais abas, onde entram os cards do Painel de Bordo e
+            visualização (Privado ou Público) e a referência — o realizado de uma competência ou um cenário —, e uma tela, Painel de Bordo, com uma ou mais abas, onde entram os cards do Painel de Bordo e
             dos Indicadores, as tabelas de Resultados, as anotações, os textos, o sumário, as imagens e os vídeos; o painel se apresenta em tela inteira e
-            se exporta em PDF. Os cards trazem só as competências fechadas, até a do painel (na competência automática, até a última fechada). Quem cria o painel o monta e o finaliza; o Público só
-            aparece para os demais depois de finalizado.
+            se exporta em PDF. No realizado, os cards trazem só as competências fechadas, até a do painel (na competência automática, até a última fechada); num
+            cenário, os meses dele até o escolhido. Quem cria o painel o monta e o finaliza; o Público só aparece para os demais depois de finalizado.
           </p>
         }
       />
@@ -127,6 +147,16 @@ export function PaineisDeBordoContent() {
                     Compartilhado
                   </span>
                 ) : null}
+              </td>
+              <td className="px-3 py-2 text-sm">
+                {p.referencia ? (
+                  <>
+                    {p.referencia.nome}
+                    <div className="text-xs text-gray-500">{p.referencia.rotulo} no lugar do Realizado</div>
+                  </>
+                ) : (
+                  "Realizado"
+                )}
               </td>
               <td className="px-3 py-2 text-sm whitespace-nowrap">
                 {p.rotuloMes}
@@ -155,7 +185,8 @@ export function PaineisDeBordoContent() {
 /**
  * O modal Novo Painel (31/10/2026): o nome, a competência (uma das fechadas; de início, a mais recente; ou, desde 03/11/2026,
  * a Automática: a última fechada, sempre), a visualização (de início, Público, como nos cenários) e o painel de onde copiar
- * as abas (de início, nenhum).
+ * as abas (de início, nenhum). Desde 11/12/2026 (pedido do Adão), a Referência: Realizado (a competência) ou Cenários (a Lista de
+ * Cenários e o Mês, de início dezembro; CampoDaReferencia).
  */
 function NovoPainelDialog({ dados, onFechar }: { dados: ListaDePaineis; onFechar: () => void }) {
   const router = useRouter();
@@ -165,11 +196,22 @@ function NovoPainelDialog({ dados, onFechar }: { dados: ListaDePaineis; onFechar
   const automatica = competencia === AUTOMATICA;
   const [ano, mes] = competencia.split("|").map(Number);
   const [visualizacao, setVisualizacao] = useState<VisualizacaoDoPainel>("PUBLICO");
+  // A Referência (11/12/2026): de início, o realizado (sem competência fechada, os cenários).
+  const [tipo, setTipo] = useState<TipoDaReferencia>(dados.competencias.length ? "REALIZADO" : "CENARIOS");
+  const [cenarioId, setCenarioId] = useState<string | null>(null);
+  const [mesDoCenario, setMesDoCenario] = useState(12);
+  const noCenario = tipo === "CENARIOS";
   const [copiarDe, setCopiarDe] = useState("");
   const [manter, setManter] = useState(true);
   const criar = useMutation({
     mutationFn: () =>
-      paineisDeBordoService.criar({ nome: nome.trim(), visualizacao, ...(automatica ? { automatica: true as const } : { ano, mes }), copiarDe: copiarDe || null, manterImagensEAnotacoes: manter }),
+      paineisDeBordoService.criar({
+        nome: nome.trim(),
+        visualizacao,
+        ...(noCenario ? { cenarioReferenciaId: cenarioId!, mes: mesDoCenario } : automatica ? { automatica: true as const } : { ano, mes }),
+        copiarDe: copiarDe || null,
+        manterImagensEAnotacoes: manter,
+      }),
     onSuccess: (p) => {
       queryClient.invalidateQueries({ queryKey: ["paineis-de-bordo"] });
       toast.success(`Painel ${p.nome} criado.`);
@@ -178,12 +220,12 @@ function NovoPainelDialog({ dados, onFechar }: { dados: ListaDePaineis; onFechar
   });
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
-      <DialogContent avisoAoSair className="rounded-sm sm:max-w-lg">
+      <DialogContent avisoAoSair className="rounded-sm sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Novo Painel de Bordo</DialogTitle>
           <DialogDescription>
             Um painel com a tela Painel de Bordo, que você (e o Administrador) edita e finaliza; ele começa Em Elaboração, e o Público só aparece para os
-            demais depois de finalizado. O nome, a competência e a visualização mudam depois, nas Configurações, onde você também convida outros
+            demais depois de finalizado. O nome, a referência e a visualização mudam depois, nas Configurações, onde você também convida outros
             usuários para editá-lo (Compartilhar).
           </DialogDescription>
         </DialogHeader>
@@ -191,18 +233,29 @@ function NovoPainelDialog({ dados, onFechar }: { dados: ListaDePaineis; onFechar
           <Label htmlFor="novo-painel-nome">Nome</Label>
           <Input id="novo-painel-nome" autoFocus value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Produção da Matriz" className="rounded-sm" />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="novo-painel-competencia">Competência</Label>
-          <select id="novo-painel-competencia" value={competencia} onChange={(e) => setCompetencia(e.target.value)} className={classeSelect}>
-            {dados.competencias[0] ? <option value={AUTOMATICA}>Automática (a última fechada: {dados.competencias[0].rotulo})</option> : null}
-            {dados.competencias.map((c) => (
-              <option key={`${c.ano}|${c.mes}`} value={`${c.ano}|${c.mes}`}>
-                {c.rotulo}
-              </option>
-            ))}
-          </select>
-          {automatica ? <p className="text-xs text-gray-500">{TEXTO_DA_AUTOMATICA}</p> : null}
-        </div>
+        <CampoDaReferencia
+          tipo={tipo}
+          onTipo={setTipo}
+          competencia={
+            <div className="space-y-1.5">
+              <Label htmlFor="novo-painel-competencia">Competência</Label>
+              <select id="novo-painel-competencia" value={competencia} onChange={(e) => setCompetencia(e.target.value)} className={classeSelect}>
+                {dados.competencias[0] ? <option value={AUTOMATICA}>Automática (a última fechada: {dados.competencias[0].rotulo})</option> : null}
+                {dados.competencias.map((c) => (
+                  <option key={`${c.ano}|${c.mes}`} value={`${c.ano}|${c.mes}`}>
+                    {c.rotulo}
+                  </option>
+                ))}
+              </select>
+              {automatica ? <p className="text-xs text-gray-500">{TEXTO_DA_AUTOMATICA}</p> : !dados.competencias.length ? <p className="text-xs text-gray-500">Nenhuma competência fechada.</p> : null}
+            </div>
+          }
+          cenarios={dados.cenarios}
+          cenarioId={cenarioId}
+          onCenario={(c) => setCenarioId(c.id)}
+          mes={mesDoCenario}
+          onMes={setMesDoCenario}
+        />
         <CampoVisualizacaoDoPainel valor={visualizacao} onMudar={setVisualizacao} />
         <div className="space-y-1.5">
           <Label htmlFor="novo-painel-copiar">Copiar de</Label>
@@ -233,7 +286,7 @@ function NovoPainelDialog({ dados, onFechar }: { dados: ListaDePaineis; onFechar
           <Button type="button" variant="outline" className="rounded-sm" onClick={onFechar}>
             Cancelar
           </Button>
-          <Button type="button" className={botaoPrimario} disabled={!nome.trim() || !competencia || criar.isPending} onClick={() => criar.mutate()}>
+          <Button type="button" className={botaoPrimario} disabled={!nome.trim() || (noCenario ? !cenarioId : !competencia) || criar.isPending} onClick={() => criar.mutate()}>
             {criar.isPending ? "Criando…" : "Criar Painel"}
           </Button>
         </DialogFooter>

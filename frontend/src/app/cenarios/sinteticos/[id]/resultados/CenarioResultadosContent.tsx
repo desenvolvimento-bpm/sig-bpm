@@ -20,7 +20,7 @@ import { plural } from "@/lib/texto";
 
 import { PainelDeLinhas, TabelaResultados } from "@/app/relatorios/resultados/ResultadosContent";
 import { InfoAgrupamento } from "@/app/competencias/[anoMes]/dre/components/InfoAgrupamento";
-import { CampoBusca } from "@/components/shared/Filtros";
+import { BarraComLupa, ListaNaLupa } from "@/components/shared/ListaNaLupa";
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 import { useRotulosDosValores, useTipoGrafico } from "@/app/relatorios/components/GraficoRealizadoOrcado";
 
@@ -96,11 +96,10 @@ function Visao({ id, visao, nome, analitico }: { id: string; visao: number; nome
 
 /**
  * A aba Centros de Custo dos Resultados de um cenário analítico (19/11/2026, pedido do Adão: como a de Resultados
- * Empresariais): a lista dos grupos de centros com valor à esquerda, com a busca, e a DRE do escolhido (as contas, as
+ * Empresariais): a lista dos grupos de centros com valor (desde 11/12/2026, na lupa antes do nome, no rótulo da tabela), com a busca, e a DRE do escolhido (as contas, as
  * atribuições e o total do grupo, mês a mês, sobre as bases do Consolidado do cenário).
  */
 function VisaoCentros({ id, escolhido, onEscolher }: { id: string; escolhido: string | null; onEscolher: (g: string) => void }) {
-  const [busca, setBusca] = useState("");
   const grupos = useQuery({ queryKey: ["cenarios", id, "resultados", "centros"], queryFn: () => cenariosService.centrosDosResultados(id) });
   const lista = grupos.data?.grupos ?? [];
   const grupo = (escolhido && lista.some((g) => g.grupo === escolhido) ? escolhido : lista[0]?.grupo) ?? null;
@@ -114,36 +113,26 @@ function VisaoCentros({ id, escolhido, onEscolher }: { id: string; escolhido: st
   }
   if (grupos.isPending) return <Carregando />;
   if (lista.length === 0) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhum centro de custo com valor no cenário.</p>;
-  const t = busca.trim().toLowerCase();
-  const filtrados = lista.filter((g) => !t || g.grupo.toLowerCase().includes(t));
+  // A lista dos grupos na lupa antes do nome, no rótulo da tabela (11/12/2026, pedido do Adão), no lugar da lista à esquerda.
+  const lupa = (
+    <ListaNaLupa
+      itens={lista.map((g) => ({ chave: g.grupo, nome: g.grupo }))}
+      escolhido={grupo}
+      onEscolher={onEscolher}
+      rotulo="Pesquisar centro de custo"
+      placeholder="Centro de Custo…"
+      vazio="Nenhum centro com esse nome."
+    />
+  );
   return (
-    <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-      <div className="rounded-sm border border-gray-200 bg-white">
-        <div className="border-b border-gray-200 p-2">
-          <CampoBusca rotulo="Buscar centro de custo" valor={busca} onMudar={setBusca} placeholder="Centro de Custo…" largura="w-full" />
-        </div>
-        <ul className="max-h-[60vh] overflow-y-auto py-1" aria-label="Centros de custo">
-          {filtrados.map((g) => (
-            <li key={g.grupo}>
-              <button
-                type="button"
-                onClick={() => onEscolher(g.grupo)}
-                aria-current={g.grupo === grupo ? "true" : undefined}
-                className={`flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm ${g.grupo === grupo ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
-              >
-                <span className="min-w-0 truncate" title={g.grupo}>
-                  {g.grupo}
-                </span>
-              </button>
-            </li>
-          ))}
-          {filtrados.length === 0 ? <li className="px-3 py-2 text-sm text-gray-500">Nenhum centro com esse nome.</li> : null}
-        </ul>
-      </div>
+    <div>
       <div className="min-w-0">
         {centro.isError ? (
-          <div className="rounded-sm border border-red-200 bg-red-50 p-4">
-            <p className="text-sm text-red-700">{mensagemDeErro(centro.error, "Erro ao carregar o centro de custo.")}</p>
+          <div className="space-y-3">
+            <BarraComLupa lupa={lupa} nome={grupo ?? ""} />
+            <div className="rounded-sm border border-red-200 bg-red-50 p-4">
+              <p className="text-sm text-red-700">{mensagemDeErro(centro.error, "Erro ao carregar o centro de custo.")}</p>
+            </div>
           </div>
         ) : centro.isPending || !centro.data ? (
           <Carregando />
@@ -167,6 +156,7 @@ function VisaoCentros({ id, escolhido, onEscolher }: { id: string; escolhido: st
               doCenario
               // Sem as colunas R$/m³ (27/11/2026, pedido do Adão), como o Consolidado.
               semUnitario
+              antesDoTitulo={lupa}
               aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data.centros} periodo="no cenário" />}
               acaoDaLinha={(l) => (!l.volume && l.tipo === "ITEM" ? <BotaoContasDoBalancete id={id} linha={l.codigo} descricao={l.descricao} /> : null)}
             />
@@ -425,8 +415,8 @@ export function CenarioResultadosContent() {
             ) : null}
             {analitico ? (
               <li>
-                Na aba Centros de Custo, como em Resultados Empresariais: a lista dos grupos de centros com valor no cenário à esquerda (busque pelo nome)
-                e, ao lado, a DRE do escolhido, mês a mês — as contas do grupo com valor (as da aba Centros de Custo das Premissas, com os Benefícios
+                Na aba Centros de Custo, como em Resultados Empresariais: a lista dos grupos de centros com valor no cenário na lupa antes do nome, no
+                rótulo da tabela (busque pelo nome), e a DRE do escolhido, mês a mês — as contas do grupo com valor (as da aba Centros de Custo das Premissas, com os Benefícios
                 Adicionais na conta Encargos e Benefícios, como na DRE; com a DRE calculada com os reajustes, a caixa Aplicar ao Recalcular, com eles, e os
                 totais batem com o Consolidado), o subtotal de cada atribuição e o total de cada grupo da DRE, com o % sobre
                 as bases do Consolidado do cenário (sem o R$/m³). O ícone ao lado do nome do grupo mostra os centros dele. São os valores antes da parte dos rateios
@@ -449,8 +439,8 @@ export function CenarioResultadosContent() {
             ) : null}
             {analitico ? (
               <li>
-                Na aba Linhas, como em Resultados Empresariais: as linhas de produto e de obra à esquerda, por unidade (as das unidades que o seu
-                perfil lê), e, ao lado, a DRE da escolhida mês a mês, da receita à Margem de Contribuição, com o % sobre a receita da linha e, nas
+                Na aba Linhas, como em Resultados Empresariais: as linhas de produto e de obra na lupa antes do nome, por unidade (as das unidades que o
+                seu perfil lê), e a DRE da escolhida mês a mês, da receita à Margem de Contribuição, com o % sobre a receita da linha e, nas
                 linhas que o têm, o R$/m³. É a DRE gravada de cada unidade dividida entre as linhas dela: o que as Premissas dão a cada linha (os
                 volumes, as receitas, os custos variáveis, as despesas variáveis de venda e as comissões) fica nela; os grupos de centros de custo
                 vão às linhas pela Regra de Rateio do grupo (Configurações / Centros de Custo e Regras de Rateio), sem ela pela regra da conta e,

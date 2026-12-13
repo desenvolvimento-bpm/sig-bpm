@@ -94,8 +94,8 @@ export function PremissasContent() {
             <li>Escolha o exercício e o mês até onde ver; só as competências fechadas aparecem (os meses abertos ou em conferência ficam de fora).</li>
             <li>Troque entre as abas Rateios por Linha e Créditos e Estornos.</li>
             <li>
-              Em Rateios por Linha, a lista à esquerda traz as linhas de produto e de obra, por unidade (Matriz, Filial e Serviços); à direita, a DRE da
-              escolhida só com o que ela divide entre as obras: os custos de produção, de serviços e as despesas variáveis de venda que não foram
+              Em Rateios por Linha, a lupa antes do nome, no rótulo da tabela, traz as linhas de produto e de obra, por unidade (Matriz, Filial e
+              Serviços), com a busca; a tabela mostra a DRE da escolhida só com o que ela divide entre as obras: os custos de produção, de serviços e as despesas variáveis de venda que não foram
               direto a uma obra pela tarefa dos centros de obra — os lançamentos dos centros de custo operacionais (os do Quadro de Lotação), os sem
               centro de custo e os sem tarefa —, com os volumes da linha (a base do rateio) no alto. O % é sobre a mesma base da aba Linhas de
               Resultados Empresariais (a receita líquida da linha), e o R$/m³ aparece nas linhas Estrutura, Alveolares, Estacas e Montagem, no mês de

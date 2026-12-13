@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { DestaqueFlutuante, useDestaqueFlutuante } from "@/components/shared/DestaqueFlutuante";
 import { type ColunaExportavel, ExportarTabela } from "@/components/shared/ExportarTabela";
+import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ import { cenariosService, type DadosDoInvestimento, type InvestimentoDoCenario, 
 import { botaoPrimario, classeSelect, Erro } from "./CenarioDialog";
 import { lerNumero } from "./EdicaoDialogs";
 import { FUNDO_CALCULADO, TabelaEditavel } from "./TabelaPremissas";
+import type { Coluna } from "@/lib/filtrosDeTabela";
 import { plural } from "@/lib/texto";
 
 const Carregando = () => <div className="h-64 animate-pulse rounded-sm bg-gray-100" />;
@@ -26,27 +28,8 @@ const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julh
 const reais = (v: number | null) => (v === null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 const paraCampo = (v: number | null | undefined) => (v === null || v === undefined ? "" : v.toLocaleString("pt-BR", { maximumFractionDigits: 2 }));
 const NOME_DA_UNIDADE: Record<number, string> = { 1: "Matriz", 2: "Filial", 3: "Serviços", 4: "Despesas" };
-/**
- * As colunas da lista dos investimentos, com a largura de cada uma (16/11/2026: os rótulos presos ao rolar a página, como nas
- * demais tabelas, numa tabela à parte com as mesmas larguras); a partir do Início, à direita. Desde 07/12/2026 (pedido do Adão), o
- * Centro de Custo logo depois do Departamento, e a Conta depois dele.
- */
-const COLUNAS_DA_LISTA: Array<{ rotulo: string; largura: number; direita?: boolean }> = [
-  { rotulo: "Nome de Referência", largura: 200 },
-  { rotulo: "Unidade", largura: 140 },
-  { rotulo: "Departamento", largura: 150 },
-  { rotulo: "Centro de Custo", largura: 220 },
-  { rotulo: "Conta", largura: 260 },
-  { rotulo: "Descrição", largura: 280 },
-  { rotulo: "Condição de Pagamento", largura: 240 },
-  { rotulo: "Início", largura: 110, direita: true },
-  { rotulo: "Valor Total", largura: 150, direita: true },
-  { rotulo: "Valor Pós Uso", largura: 150, direita: true },
-  { rotulo: "Vida Útil", largura: 110, direita: true },
-  { rotulo: "Depreciação Mensal", largura: 160, direita: true },
-  // Quem incluiu (19/11/2026, pedido do Adão: com recorte, cada um altera e exclui só os seus).
-  { rotulo: "Incluído Por", largura: 180 },
-];
+/** A vida útil na lista: "1 mês", "60 meses". */
+const mesesDeVida = (n: number) => `${n} ${plural(n, "mês", "meses")}`;
 /** O autor de um investimento na lista (os de antes do registro, sem ele). */
 const autorDoInvestimento = (i: InvestimentoDoCenario) => i.incluidoPor ?? "—";
 
@@ -72,6 +55,31 @@ const rotuloDaConta = (contas: Dados["contasDosInvestimentos"], unidade: number,
   const rotulo = contas.find((c) => c.unidade === unidade)?.rotulo ?? "";
   return unidade === 4 && rotulo ? `${rotulo} (${siglaDaContaDeDespesas(departamento)})` : rotulo;
 };
+
+/**
+ * As colunas da lista dos investimentos, com a largura de cada uma (16/11/2026: os rótulos presos ao rolar a página, como nas demais
+ * tabelas, numa tabela à parte com as mesmas larguras); a partir do Início, à direita. Desde 11/12/2026 (pedido do Adão), os filtros
+ * padrão nos rótulos e, na lista, só o Nome de Referência, o Centro de Custo, a Conta, o Início, os valores, a Vida Útil, a Depreciação
+ * Mensal e o Incluído por: a Unidade, o Departamento, a Descrição e a Condição de Pagamento ficam no modal, no Exportar e na planilha
+ * das premissas. As larguras somam os 1.599 px úteis de uma tela de 1920 px com o menu aberto (a tela padrão do SIG), sem rolar para
+ * os lados: o Centro de Custo, a Conta e o Incluído por inteiros, e o Nome de Referência com o resto (o nome inteiro na dica).
+ */
+function colunasDaLista(contas: Dados["contasDosInvestimentos"], comCaixas: boolean): Array<Coluna<InvestimentoDoCenario> & { largura: number }> {
+  return [
+    // As caixas de marcar (com a edição), sem filtro; a do rótulo marca todos os da lista.
+    ...(comCaixas ? [{ chave: "marcar", rotulo: "", semFiltro: true, classe: "!px-3", largura: 40 }] : []),
+    { chave: "nome", rotulo: "Nome de Referência", valor: (i) => i.nomeReferencia, largura: comCaixas ? 207 : 247 },
+    { chave: "centro", rotulo: "Centro de Custo", valor: (i) => i.centroCusto, largura: 238 },
+    { chave: "conta", rotulo: "Conta", valor: (i) => rotuloDaConta(contas, i.unidade, i.departamento), largura: 298 },
+    { chave: "inicio", rotulo: "Início", tipo: "data", valor: (i) => i.inicio, texto: (i) => MESES[i.inicio - 1], alinhamento: "direita", largura: 90 },
+    { chave: "valorTotal", rotulo: "Valor Total", tipo: "numero", valor: (i) => i.valorTotal, texto: (i) => reais(i.valorTotal), alinhamento: "direita", largura: 130 },
+    { chave: "valorPosUso", rotulo: "Valor Pós Uso", tipo: "numero", valor: (i) => i.valorPosUso, texto: (i) => reais(i.valorPosUso), alinhamento: "direita", largura: 136 },
+    { chave: "vidaUtil", rotulo: "Vida Útil", tipo: "numero", valor: (i) => i.vidaUtil, texto: (i) => mesesDeVida(i.vidaUtil), alinhamento: "direita", largura: 104 },
+    { chave: "depreciacao", rotulo: "Depreciação Mensal", tipo: "numero", valor: (i) => i.depreciacaoMensal, texto: (i) => reais(i.depreciacaoMensal), alinhamento: "direita", largura: 174 },
+    // Quem incluiu (19/11/2026, pedido do Adão: com recorte, cada um altera e exclui só os seus).
+    { chave: "incluidoPor", rotulo: "Incluído por", valor: (i) => i.incluidoPor, largura: 182 },
+  ];
+}
 
 /** Os grupos da DRE dos Centros de Custo de cada departamento de Despesas (07/12/2026); o Extra-Operacional não tem centros. */
 const GRUPOS_DO_DEPARTAMENTO: Record<DepartamentoDoInvestimento, string[]> = { LOGISTICA: ["DL"], TECNICO: ["DT"], COMERCIAL: ["DC"], ADMINISTRATIVO: ["DA"], EXTRA_OPERACIONAL: [] };
@@ -132,8 +140,9 @@ function ExcluirInvestimentosDialog({ id, investimentos, onFechar }: { id: strin
 /**
  * A aba Investimentos das premissas de um cenário analítico (13/10/2026): em cima, a Depreciação Base de cada unidade
  * mês a mês (digitada, com a replicação e o reajuste das premissas), com a depreciação dos investimentos e a total; embaixo,
- * a lista dos investimentos (Novo Investimento; clicar numa linha edita ou exclui), com a condição de pagamento e a
- * depreciação mensal (19/10/2026: sem o Ganho Previsto, a Receita Bruta Prevista e o ROI). As
+ * a lista dos investimentos (Novo Investimento; clicar numa linha edita ou exclui), com a depreciação mensal (19/10/2026: sem o
+ * Ganho Previsto, a Receita Bruta Prevista e o ROI; 11/12/2026: com os filtros nos rótulos e, como a Depreciação, na largura útil da
+ * tela padrão — a Unidade, o Departamento, a Descrição e a Condição de Pagamento só no modal e no Exportar). As
  * caixas da lista (15/10/2026) marcam os investimentos, e "Excluir Selecionados" exclui os marcados de uma vez. Cada
  * investimento tem o Nome de Referência, único no cenário, que o identifica na planilha das premissas.
  */
@@ -144,10 +153,14 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
   const [excluindo, setExcluindo] = useState(false);
   // O destaque da lista flutua sobre ela ao rolar (16/11/2026), como o da Depreciação.
   const { refOriginal, refArea, refFlutuante, flutuar, rotulos } = useDestaqueFlutuante(!!consulta.data);
+  const pode = editavel && !!consulta.data?.editavel;
+  // Os filtros padrão nos rótulos da lista (11/12/2026, pedido do Adão), com a ordem e o Exportar da lista filtrada.
+  const contas = consulta.data?.contasDosInvestimentos;
+  const colunas = useMemo(() => colunasDaLista(contas ?? [], pode), [contas, pode]);
+  const tabela = useTabelaFiltravel(consulta.data?.investimentos, colunas);
   if (consulta.isError) return <Erro erro={mensagemDeErro(consulta.error, "Erro ao carregar os investimentos.")} />;
   if (consulta.isPending) return <Carregando />;
   const dados = consulta.data;
-  const pode = editavel && dados.editavel;
   const colunasDosInvestimentos: ColunaExportavel<InvestimentoDoCenario>[] = [
     { chave: "nome", rotulo: "Nome de Referência", valor: (i) => i.nomeReferencia },
     { chave: "unidade", rotulo: "Unidade", valor: (i) => NOME_DA_UNIDADE[i.unidade] },
@@ -161,10 +174,11 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
     { chave: "valorPosUso", rotulo: "Valor Pós Uso", tipo: "numero", moeda: true, valor: (i) => Number(i.valorPosUso), texto: (i) => reais(i.valorPosUso) },
     { chave: "vidaUtil", rotulo: "Vida Útil (meses)", tipo: "numero", valor: (i) => i.vidaUtil },
     { chave: "depreciacao", rotulo: "Depreciação Mensal", tipo: "numero", moeda: true, valor: (i) => Number(i.depreciacaoMensal), texto: (i) => reais(i.depreciacaoMensal) },
-    { chave: "incluidoPor", rotulo: "Incluído Por", valor: (i) => autorDoInvestimento(i) },
+    { chave: "incluidoPor", rotulo: "Incluído por", valor: (i) => autorDoInvestimento(i) },
   ];
   // Os que o usuário altera e exclui (19/11/2026): com recorte, só os que ele incluiu; os outros ficam sem a caixa e sem a edição.
-  const alteraveis = dados.investimentos.filter((i) => i.podeAlterar);
+  // Com os filtros (11/12/2026), só os que eles deixam à mostra: o Excluir Selecionados não leva um marcado que o filtro escondeu.
+  const alteraveis = tabela.filtradas.filter((i) => i.podeAlterar);
   // Só os marcados que ainda estão na lista (e que ele altera).
   const selecionados = alteraveis.filter((i) => marcados.has(i.id));
   const todos = alteraveis.length > 0 && selecionados.length === alteraveis.length;
@@ -205,8 +219,9 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
             </Button>
           </>
         ) : null}
-        {/* O Exportar (30/10/2026): a lista dos investimentos. */}
-        <ExportarTabela titulo="Cenário · Investimentos" colunas={colunasDosInvestimentos} linhas={dados.investimentos} />
+        {/* O Exportar (30/10/2026): a lista dos investimentos, com os filtros e a ordem dela e todas as colunas (11/12/2026: também a
+            Unidade, o Departamento, a Descrição e a Condição de Pagamento, que saíram da lista). */}
+        <ExportarTabela titulo="Cenário · Investimentos" colunas={colunasDosInvestimentos} linhas={tabela.filtradas} />
       </div>
     </div>
   );
@@ -225,6 +240,8 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
           item={["conta", "contas"]}
           cabecalho="CONTA"
           titulosFortes
+          // Na largura útil da tela padrão do SIG, sem rolar para os lados (11/12/2026, pedido do Adão).
+          naTelaPadrao
           aoGravar={(alteracoes, origem) => cenariosService.gravarMensais(id, "BASE", alteracoes, origem)}
           mensagem={(n) => `${n} ${plural(n, "valor", "valores")} da depreciação base ${plural(n, "gravado", "gravados")}; a DRE fica pendente de recálculo (Resultados / Recalcular).`}
         />
@@ -234,40 +251,34 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
         <div ref={refArea}>
           <DestaqueFlutuante refFlutuante={refFlutuante} flutuar={flutuar} rotulos={rotulos}>{destaqueDaLista}</DestaqueFlutuante>
           <TabelaLarga
-            larguras={[...(pode ? [40] : []), ...COLUNAS_DA_LISTA.map((c) => c.largura)]}
-            cabecalho={
-              <tr className="border-b border-gray-300">
-                {pode ? (
-                  <th className="px-3 py-2">
-                    <input
-                      type="checkbox"
-                      aria-label="Marcar todos os investimentos"
-                      className="accent-black"
-                      checked={todos}
-                      disabled={!alteraveis.length}
-                      ref={(el) => {
-                        if (el) el.indeterminate = selecionados.length > 0 && !todos;
-                      }}
-                      onChange={() => marcar(alteraveis.map((i) => i.id), !todos)}
-                    />
-                  </th>
-                ) : null}
-                {COLUNAS_DA_LISTA.map((c) => (
-                  <th key={c.rotulo} className={`px-3 py-2 text-xs font-bold ${c.direita ? "text-right" : "text-left"}`}>
-                    {c.rotulo}
-                  </th>
-                ))}
-              </tr>
-            }
+            larguras={colunas.map((c) => c.largura)}
+            cabecalho={tabela.linhaDoCabecalhoCom({
+              // A caixa do rótulo marca e desmarca todos os da lista (com os filtros) que o usuário altera.
+              marcar: (
+                <input
+                  type="checkbox"
+                  aria-label="Marcar todos os investimentos"
+                  className="accent-black"
+                  checked={todos}
+                  disabled={!alteraveis.length}
+                  ref={(el) => {
+                    if (el) el.indeterminate = selecionados.length > 0 && !todos;
+                  }}
+                  onChange={() => marcar(alteraveis.map((i) => i.id), !todos)}
+                />
+              ),
+            })}
             corpo={
               dados.investimentos.length === 0 ? (
                 <tr>
-                  <td colSpan={COLUNAS_DA_LISTA.length + (pode ? 1 : 0)} className="px-3 py-6 text-center text-gray-500">
+                  <td colSpan={colunas.length} className="px-3 py-6 text-center text-gray-500">
                     Nenhum investimento no cenário.
                   </td>
                 </tr>
+              ) : tabela.visiveis.length === 0 ? (
+                <SemResultado colunas={colunas.length} onLimpar={tabela.limpar} />
               ) : (
-                dados.investimentos.map((i) => {
+                tabela.visiveis.map((i) => {
                   // Com recorte, só os que ele incluiu se editam (19/11/2026); os outros, só na lista.
                   const edita = pode && i.podeAlterar;
                   return (
@@ -299,18 +310,14 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
                       <td className="truncate px-3 py-1.5 font-medium whitespace-nowrap text-gray-900" title={i.nomeReferencia}>
                         {i.nomeReferencia}
                       </td>
-                      <td className="truncate px-3 py-1.5 whitespace-nowrap">{NOME_DA_UNIDADE[i.unidade]}</td>
-                      <td className="truncate px-3 py-1.5 whitespace-nowrap">{departamentoDoInvestimento(i)}</td>
                       <td className="truncate px-3 py-1.5 whitespace-nowrap" title={i.centroCusto ?? undefined}>
                         {i.centroCusto ?? "—"}
                       </td>
                       <td className="truncate px-3 py-1.5 whitespace-nowrap">{rotuloDaConta(dados.contasDosInvestimentos, i.unidade, i.departamento)}</td>
-                      <td className="px-3 py-1.5 text-gray-900">{i.descricao}</td>
-                      <td className="px-3 py-1.5 text-gray-600">{i.condicaoPagamento ?? "—"}</td>
                       <td className="px-3 py-1.5 text-right whitespace-nowrap">{MESES[i.inicio - 1]}</td>
                       <td className="px-3 py-1.5 text-right whitespace-nowrap">{reais(i.valorTotal)}</td>
                       <td className="px-3 py-1.5 text-right whitespace-nowrap">{reais(i.valorPosUso)}</td>
-                      <td className="px-3 py-1.5 text-right whitespace-nowrap">{i.vidaUtil} meses</td>
+                      <td className="px-3 py-1.5 text-right whitespace-nowrap">{mesesDeVida(i.vidaUtil)}</td>
                       {/* A Depreciação Mensal, calculada pelo SIG, no amarelo claro (27/11/2026, pedido do Adão). */}
                       <td className={`${FUNDO_CALCULADO} px-3 py-1.5 text-right font-bold whitespace-nowrap`}>{reais(i.depreciacaoMensal)}</td>
                       <td className="truncate px-3 py-1.5 whitespace-nowrap text-gray-600" title={i.incluidoPor ?? undefined}>
@@ -562,6 +569,8 @@ export function ExtraDoCenario({ id, editavel }: { id: string; editavel: boolean
           editavel={editavel && dados.editavel}
           item={["conta", "contas"]}
           cabecalho="CONTA"
+          // Na largura útil da tela padrão do SIG, sem rolar para os lados, como a Depreciação (11/12/2026, pedido do Adão).
+          naTelaPadrao
           aoGravar={(alteracoes, origem) => cenariosService.gravarMensais(id, "EXTRA", alteracoes, origem)}
           mensagem={(n) => `${n} ${plural(n, "valor", "valores")} do extra-operacional ${plural(n, "gravado", "gravados")}; a DRE fica pendente de recálculo (Resultados / Recalcular).`}
         />

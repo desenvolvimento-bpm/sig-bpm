@@ -45,7 +45,10 @@ const selecao = {
   linhaDRE: { select: { codigo: true, descricao: true, grupo: true, grupoSigla: true, atribuicaoSigla: true } },
   // A redistribuição de gastos (13/11/2026): os destinos, para a etiqueta no lugar do Contestar.
   redistribuicaoId: true,
-  partesRedistribuidas: { select: { valorMovimento: true, percentual: true, centroCusto: { select: { codigoRM: true, nomeRM: true } }, linhaDRE: { select: { grupoSigla: true, atribuicao: true, descricao: true } } } },
+  // A Reclassificação por Item (12/12/2026): o nome da regra e as partes, para a etiqueta no lugar do Contestar.
+  reclassificacaoItemId: true,
+  reclassificacaoItem: { select: { nome: true } },
+  partesRedistribuidas: { select: { valorMovimento: true, percentual: true, reclassificacaoItemId: true, centroCusto: { select: { codigoRM: true, nomeRM: true } }, linhaDRE: { select: { grupoSigla: true, atribuicao: true, descricao: true } } } },
 } satisfies Prisma.LancamentoContabilSelect;
 type Movimento = Prisma.LancamentoContabilGetPayload<{ select: typeof selecao }>;
 
@@ -183,7 +186,13 @@ export const pesquisaDosResultados = {
           contestacaoAplicada: aplicada ? { numero: aplicada.numero, centro: !!aplicada.centroNovoId, conta: !!aplicada.contaNovaId } : null,
           contestacao: situacoes.get(m.id) ?? null,
           redistribuicao: m.redistribuicaoId
-            ? { destinos: m.partesRedistribuidas.map((p) => ({ centro: `${p.centroCusto.codigoRM ?? "sem código"} · ${p.centroCusto.nomeRM}`, conta: [siglaNaTela(p.linhaDRE.grupoSigla), p.linhaDRE.atribuicao, p.linhaDRE.descricao].filter(Boolean).join(" · "), percentual: Number(p.percentual), valor: p.valorMovimento.toFixed(2) })) }
+            ? { destinos: m.partesRedistribuidas.map((p) => ({ centro: `${p.centroCusto?.codigoRM ?? "sem código"} · ${p.centroCusto?.nomeRM ?? ""}`, conta: [siglaNaTela(p.linhaDRE.grupoSigla), p.linhaDRE.atribuicao, p.linhaDRE.descricao].filter(Boolean).join(" · "), percentual: Number(p.percentual), valor: p.valorMovimento.toFixed(2) })) }
+            : null,
+          reclassificacaoPorItem: m.reclassificacaoItemId
+            ? {
+                nome: m.reclassificacaoItem?.nome ?? "",
+                partes: m.partesRedistribuidas.filter((p) => p.reclassificacaoItemId).map((p) => ({ conta: [siglaNaTela(p.linhaDRE.grupoSigla), p.linhaDRE.atribuicao, p.linhaDRE.descricao].filter(Boolean).join(" · "), percentual: Number(p.percentual), valor: p.valorMovimento.toFixed(2) })),
+              }
             : null,
         };
       }),

@@ -1,6 +1,12 @@
 import { api } from "@/lib/api";
 
-import { servicoDosSlides, type Situacao, type VisualizacaoDoPainel } from "@/app/analises-gerenciais/relatorios-executivos/services/relatoriosExecutivosService";
+import {
+  servicoDosSlides,
+  type CenarioDaReferencia,
+  type ReferenciaDoPainel,
+  type Situacao,
+  type VisualizacaoDoPainel,
+} from "@/app/analises-gerenciais/relatorios-executivos/services/relatoriosExecutivosService";
 
 /**
  * Painéis e Apresentações (31/10/2026, Análises Gerenciais; pedido do Adão): painéis com fins variados, feitos a partir dos
@@ -20,6 +26,8 @@ export type ResumoDoPainel = {
   rotuloMes: string;
   /** A competência automática (03/11/2026): o painel mostra sempre a última competência fechada. */
   automatica: boolean;
+  /** A Referência (11/12/2026): o cenário no lugar do realizado (o mês dele em `mes`); nula, o realizado. */
+  referencia: ReferenciaDoPainel | null;
   criadoPor: string;
   criadoEm: string;
   atualizadoEm: string;
@@ -34,6 +42,8 @@ export type ListaDePaineis = {
   paineis: ResumoDoPainel[];
   /** As competências fechadas, a mais recente primeiro (o Novo Painel). */
   competencias: Array<{ ano: number; mes: number; rotulo: string }>;
+  /** Os cenários da Referência em Cenários (11/12/2026): os públicos com a versão congelada. */
+  cenarios: CenarioDaReferencia[];
 };
 
 /**
@@ -52,8 +62,15 @@ export type Compartilhamento = {
 /** O nome de cada visualização. */
 export const ROTULO_DA_VISUALIZACAO: Record<VisualizacaoDoPainel, string> = { PRIVADO: "Privado", PUBLICO: "Público" };
 
-/** A competência do painel na lista e na barra (03/11/2026): o mês ou, no automático, “Automática · Outubro/2026”. */
-export const rotuloDaCompetencia = (p: { rotuloMes: string; automatica?: boolean }) => (p.automatica ? `Automática · ${p.rotuloMes}` : p.rotuloMes);
+/**
+ * A competência do painel na lista e na barra (03/11/2026): o mês ou, no automático, “Automática · Outubro/2026”; na Referência num cenário
+ * (11/12/2026), o rótulo dele e o mês escolhido (“Forecast · Dezembro/2027”).
+ */
+export const rotuloDaCompetencia = (p: { rotuloMes: string; automatica?: boolean; referencia?: ReferenciaDoPainel | null }) =>
+  p.referencia ? `${p.referencia.rotulo} · ${p.rotuloMes}` : p.automatica ? `Automática · ${p.rotuloMes}` : p.rotuloMes;
+
+/** A Referência do painel em texto (11/12/2026): o realizado ou o cenário (o nome com a versão). */
+export const rotuloDaReferencia = (p: { referencia?: ReferenciaDoPainel | null }) => (p.referencia ? p.referencia.nome : "Realizado");
 
 /** O valor da competência automática nas listas de escolha (o Novo Painel e as Configurações). */
 export const AUTOMATICA = "automatica";
@@ -72,7 +89,12 @@ export const paineisDeBordoService = {
    * cards e as Imagens de Fundo).
    */
   criar: async (
-    dados: { nome: string; visualizacao: VisualizacaoDoPainel; copiarDe: string | null; manterImagensEAnotacoes: boolean } & ({ ano: number; mes: number } | { automatica: true }),
+    dados: { nome: string; visualizacao: VisualizacaoDoPainel; copiarDe: string | null; manterImagensEAnotacoes: boolean } & (
+      | { ano: number; mes: number }
+      | { automatica: true }
+      // A Referência em Cenários (11/12/2026): o cenário e o mês dele.
+      | { cenarioReferenciaId: string; mes: number }
+    ),
   ) =>
     (await api.post<{ data: { id: string; nome: string } }>(base, dados)).data.data,
   compartilhamento: async (id: string) => (await api.get<{ data: Compartilhamento }>(`${base}/${id}/compartilhamento`)).data.data,

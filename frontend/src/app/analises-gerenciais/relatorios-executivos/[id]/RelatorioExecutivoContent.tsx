@@ -687,7 +687,8 @@ function Editor({
   });
   return (
     // O nome do comparado (22/10/2026: o cenário das Configurações) no "vs." dos cards e na legenda, na tela, na apresentação e no PDF.
-    <RotulosDoGrafico.Provider value={{ realizado: "Realizado", orcado: dados.data?.indicadores.rotuloComparado ?? "Orçado" }}>
+    // A Referência do painel num cenário (11/12/2026): a descrição dele (Orçado, Vendido, Forecast, Anterior…) no lugar do "Realizado".
+    <RotulosDoGrafico.Provider value={{ realizado: dados.data?.referencia?.rotulo ?? "Realizado", orcado: dados.data?.indicadores.rotuloComparado ?? "Orçado" }}>
     {/* A largura da área (a da grade, menos as margens de fora), para a altura da foto nova. */}
     <div ref={area} className="space-y-6">
       {barra(relatorio, chave, (c) => setAberta({ chave: c, pagina: null }))}
@@ -1414,8 +1415,8 @@ export function ItensDoComoUsar() {
       </li>
       <li>
         Tabela Padrão abre o modal Adicionar Tabela Padrão: a tabela de Resultados de uma aba (Consolidado, Matriz, Filial, Serviços, Despesas, Extra-Operacional, RN ou Leben), até o mês do {d}, como na
-        tela Resultados, com o orçado e a variação. Escolha o Modo (Totais, Atribuições ou Contas, como os níveis da tela), os Meses Anteriores (Recolhidos: só o mês do {d} e os totais;
-        Expandidos: de janeiro ao mês do {d}), as Colunas (Valores Unitários, o R$/m³, que o Consolidado, Despesas, Extra-Operacional, RN e Leben não têm; Diferença; Atingimento; e Eficiência: marcadas,
+        tela Resultados, com o orçado e a variação. Escolha o Modo (Totais, Atribuições ou Contas, como os níveis da tela), os Meses e Acumulado (Apenas Acumulado: nenhum mês, só os totais do exercício;
+        Recolhidos: só o mês do {d} e os totais; Expandidos: de janeiro ao mês do {d}), as Colunas (Valores Unitários, o R$/m³, que o Consolidado, Despesas, Extra-Operacional, RN e Leben não têm; Diferença; Atingimento; e Eficiência: marcadas,
         entram; de início, todas) e os Totais e Contas que entram (de início, todos; marcar um total marca as linhas dele). A tabela inteira cabe no bloco: ela
         se reduz na proporção (aumente o bloco para lê-la maior; menos linhas, como em Totais, ficam maiores). A engrenagem do menu da edição muda as opções. Na apresentação, como os
         cards, ela se destaca sob o mouse e se amplia ao clicar.
@@ -1481,8 +1482,9 @@ export function ItensDoComoUsar() {
         Como no Canva: clique num bloco para escolhê-lo (o contorno tracejado, com o mouse sobre um bloco, mostra qual o clique escolhe). O escolhido fica destacado
         em azul, com os quadrados de ancoragem nos cantos e no meio dos lados: arraste um quadrado para redimensionar (até um tamanho mínimo, para as
         informações não se amontoarem; a imagem e os vídeos só pelos cantos, na proporção deles). Clique e segure na borda destacada para mover o bloco.
-        Ao mover ou redimensionar, a grade aparece no fundo, bem clara, e o bloco se encaixa nela; o bloco arrastado sobre outro o empurra e, se você
-        continua arrastando e sai de cima dele, o empurrado volta ao lugar. Um clique fora dos blocos ou o Esc soltam o escolhido; o Delete (fora de um
+        Ao mover ou redimensionar, a grade aparece no fundo, bem clara, e o bloco se encaixa nela. O bloco arrastado passa por cima dos outros:
+        ele só empurra um bloco (que desce para logo abaixo dele) quando o topo dele chega ao topo do outro e fica ali por meio segundo; se você
+        continua arrastando e sai de cima dele, o empurrado volta ao lugar. Ao soltar, os blocos que ele encobre descem para logo abaixo dele. Um clique fora dos blocos ou o Esc soltam o escolhido; o Delete (fora de um
         texto) o exclui. Num vídeo, o primeiro clique o escolhe; depois, o player responde. O bloco adicionado ou colado já fica escolhido.
       </li>
       <li>

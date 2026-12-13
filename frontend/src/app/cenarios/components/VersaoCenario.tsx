@@ -52,31 +52,39 @@ export function BotoesDeVersao({ cenario }: { cenario: Cenario }) {
     },
   });
   const mutacao = dialogo === "congelar" ? congelar : dialogo === "reabrir" ? reabrir : revisar;
+  // O modal abre sem o erro da tentativa anterior (11/12/2026, pedido do Adão: depois de resolver as Verificações, o Congelar Versão
+  // ainda mostrava "Há N verificações pendentes", o erro guardado da tentativa de antes).
+  const abrirDialogo = (acao: Acao | null) => {
+    congelar.reset();
+    reabrir.reset();
+    revisar.reset();
+    setDialogo(acao);
+  };
   return (
     <div className="flex flex-wrap items-center gap-2">
       {/* Congelada, a versão se reabre; aberta, se congela (13/10/2026). */}
       {congelada ? (
         <span title={`${versao} congelada em ${dataHora(cenario.versaoSalvaEm!)}${cenario.versaoSalvaPor ? ` por ${cenario.versaoSalvaPor}` : ""}`}>
-          <Button type="button" className={botaoPrimario} onClick={() => setDialogo("reabrir")}>
+          <Button type="button" className={botaoPrimario} onClick={() => abrirDialogo("reabrir")}>
             <LockOpen className="size-4" />
             Reabrir Versão
           </Button>
         </span>
       ) : (
-        <Button type="button" className={botaoPrimario} onClick={() => setDialogo("congelar")}>
+        <Button type="button" className={botaoPrimario} onClick={() => abrirDialogo("congelar")}>
           <Lock className="size-4" />
           Congelar Versão
         </Button>
       )}
       <span title={congelada ? undefined : `Congele a ${versao} antes de criar uma revisão`}>
-        <Button type="button" className={botaoPrimario} disabled={!congelada} onClick={() => setDialogo("revisao")}>
+        <Button type="button" className={botaoPrimario} disabled={!congelada} onClick={() => abrirDialogo("revisao")}>
           <CopyPlus className="size-4" />
           Criar Revisão
         </Button>
       </span>
 
       {dialogo ? (
-        <Dialog open onOpenChange={(o) => (!o ? setDialogo(null) : undefined)}>
+        <Dialog open onOpenChange={(o) => (!o ? abrirDialogo(null) : undefined)}>
           <DialogContent className="rounded-sm sm:max-w-md">
             <DialogHeader>
               <DialogTitle>{TITULO[dialogo]}</DialogTitle>
@@ -115,7 +123,7 @@ export function BotoesDeVersao({ cenario }: { cenario: Cenario }) {
             </DialogHeader>
             <Erro erro={mutacao.isError ? mensagemDeErro(mutacao.error, `Não foi possível ${TITULO[dialogo].toLowerCase()}.`) : null} />
             <DialogFooter>
-              <Button type="button" variant="outline" className="rounded-sm" onClick={() => setDialogo(null)}>
+              <Button type="button" variant="outline" className="rounded-sm" onClick={() => abrirDialogo(null)}>
                 Cancelar
               </Button>
               <Button type="button" className={botaoPrimario} disabled={mutacao.isPending} onClick={() => mutacao.mutate()}>

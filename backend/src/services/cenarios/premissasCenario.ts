@@ -343,7 +343,8 @@ const pistas = (l: LinhaDoCadastro) => l.medida === PISTAS;
 const comExpedicao = (l: LinhaDoCadastro) => l.unidade !== 3 && (l.medida === "m³" || pistas(l));
 /** A unidade dos valores da linha: o m³ nas de pistas; a da linha nas demais. */
 const undDoValor = (l: LinhaDoCadastro) => (pistas(l) ? "m³" : l.medida);
-const nomeDaLinha = (l: LinhaDoCadastro) => `${l.nome} (${l.medida})`;
+/** O nome da linha de produto ou de obra nas tabelas (o subtítulo; desde 11/12/2026, o grupo da tela agrupada por linha). */
+export const nomeDaLinha = (l: LinhaDoCadastro) => `${l.nome} (${l.medida})`;
 /** O destino dos rateios de uma linha: a unidade dela (em Serviços, a Montagem ou a Complementar, pela natureza). */
 const destinoDaLinha = (l: LinhaDoCadastro) => (l.unidade === 1 ? "MATRIZ" : l.unidade === 2 ? "FILIAL" : LINHAS_DE_MONTAGEM.has(l.codigo) ? "MONTAGEM" : "COMPLEMENTAR");
 
@@ -429,6 +430,28 @@ const RESULTADOS: Array<[string, string]> = [
 ];
 const resultadoDaConta = (codigo: string) =>
   codigo.startsWith("ROB.") ? "RESULTADO:ROB" : codigo.startsWith("ROL.") ? "RESULTADO:ROL" : codigo.startsWith("DVV.") ? "RESULTADO:DVV" : /\.MP\./.test(codigo) ? "RESULTADO:MP" : /\.MOT\./.test(codigo) ? "RESULTADO:MOT" : /\.GGV\./.test(codigo) ? "RESULTADO:GGV" : /\.E\./.test(codigo) ? "RESULTADO:E" : null;
+
+/**
+ * O Resultado das Premissas de cada linha de produto ou de obra (11/12/2026, pedido do Adão: a tela agrupa as premissas por linha),
+ * em R$: as contas que a linha leva para a DRE (`porLinha`, de calcularTabela), pelos mesmos prefixos do resultado da tabela — as
+ * linhas somadas dão o dele. Só a tela as mostra (as chaves "RESULTADO:ROB:<linha>"…, na seção RESULTADO DAS PREMISSAS, com a linha
+ * no grupo); o Exportar Premissas e as Verificações seguem com linhasDaTabela.
+ */
+export function resultadosDasLinhas(linhas: LinhaDoCadastro[], unidade: UnidadePremissa, porLinha: Map<string, Map<string, number[]>>) {
+  const r: LinhaPremissa[] = [];
+  const valores = new Map<string, number[]>();
+  for (const l of linhas.filter((x) => x.unidade === unidade)) {
+    for (const [chave, rotulo] of RESULTADOS) {
+      r.push({ chave: `${chave}:${l.codigo}`, secao: "RESULTADO DAS PREMISSAS", grupo: nomeDaLinha(l), rotulo, und: "R$", tipo: "CALCULO", casas: 2 });
+      valores.set(`${chave}:${l.codigo}`, Array<number>(12).fill(0));
+    }
+    for (const [codigo, lista] of porLinha.get(l.codigo) ?? []) {
+      const res = resultadoDaConta(codigo);
+      if (res) lista.forEach((v, k) => (valores.get(`${res}:${l.codigo}`)![k] += v));
+    }
+  }
+  return { linhas: r, valores };
+}
 
 /** Lê uma premissa gravada (o mês 0 é a Média de Referência); sem valor gravado, undefined. */
 export type Leitor = (chave: string, mes: number) => number | undefined;

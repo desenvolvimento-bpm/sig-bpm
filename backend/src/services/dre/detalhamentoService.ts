@@ -11,6 +11,7 @@ import { plural } from "../../utils/plural.js";
 import { deveriaTerCentro, ehGrupoSemCentro, grupoSemCentro, nomeDoGrupoSemCentro, veSemCentros } from "./semCentroService.js";
 import { nomeDaUnidade, nomeDoBalde } from "../cadastros/nomesDasUnidades.js";
 import { codigosDeOrigem, descricaoAgrupada } from "../relatorios/custosDeServicosAgrupados.js";
+import { PARTES_POR_ITEM, pelasPartesPorItem, SEM_PARTES } from "../classificacao/partesDoMovimento.js";
 
 /**
  * Detalhamento de um valor da DRE até os lançamentos de origem (Passo 20).
@@ -68,6 +69,12 @@ type LancamentoDetalhe = {
   /** A parte de um movimento redistribuído (13/11/2026, Redistribuições de Gastos): o centro é o do destino; o original, o do movimento. */
   redistribuido?: boolean;
   /**
+   * A parte de um movimento reclassificado por item (12/12/2026, Reclassificações por Item): a dos itens dos produtos da regra, na conta
+   * de destino, ou a do resto, na conta dele; `linhaParte`, a linha da DRE da parte (a exportação acha a parte por ela).
+   */
+  porItem?: boolean;
+  linhaParte?: string;
+  /**
    * No extrato de uma linha agrupada (07/12/2026, os Custos de Serviços agrupados): a linha de origem do lançamento, que o Balancete e o
    * Contestar dele usam. A tela não a mostra.
    */
@@ -101,8 +108,10 @@ const selecaoContabil = {
   contaAdotada: { select: { reduzido: true, descricao: true } },
   contestacaoId: true,
   redistribuicaoId: true,
+  reclassificacaoItemId: true,
 } satisfies Prisma.LancamentoContabilSelect;
-type Contabil = Prisma.LancamentoContabilGetPayload<{ select: typeof selecaoContabil }>;
+/** `linhaParte`: a linha da DRE de uma parte (12/12/2026). */
+type Contabil = Prisma.LancamentoContabilGetPayload<{ select: typeof selecaoContabil }> & { linhaParte?: string };
 
 /**
  * As partes redistribuídas (13/11/2026) como lançamentos do extrato: o valor da parte, no centro, no rateio e na alocação do
@@ -115,13 +124,16 @@ const selecaoParte = {
   alocacao: true,
   valorMovimento: true,
   redistribuicaoId: true,
+  reclassificacaoItemId: true,
+  linhaDREId: true,
   centroCusto: { select: { codigoRM: true, nomeRM: true } },
   lancamentoContabil: { select: { codigoCentroCusto: true, nomeCentroCusto: true, contaResultado: { select: { reduzido: true, descricao: true } }, contaAdotada: { select: { reduzido: true, descricao: true } } } },
 } satisfies Prisma.LancamentoRedistribuidoSelect;
 async function partesComoLancamentos(where: Prisma.LancamentoRedistribuidoWhereInput): Promise<Contabil[]> {
   const ps = await getPrismaClient().lancamentoRedistribuido.findMany({ where, select: selecaoParte });
-  return ps.map(({ lancamentoContabil: l, ...p }) => ({
+  return ps.map(({ lancamentoContabil: l, linhaDREId, ...p }) => ({
     ...p,
+    linhaParte: linhaDREId,
     codigoCentroCusto: l.codigoCentroCusto,
     nomeCentroCusto: l.nomeCentroCusto,
     contaResultado: l.contaResultado,
@@ -149,6 +161,8 @@ function paraDetalhe(l: Contabil, multiplicador: Decimal): LancamentoDetalhe {
     centroOriginal: l.centroCusto && l.codigoCentroCusto && l.centroCusto.codigoRM !== l.codigoCentroCusto ? { codigoRM: l.codigoCentroCusto, nome: l.nomeCentroCusto } : null,
     contestacaoId: l.contestacaoId,
     ...(l.redistribuicaoId ? { redistribuido: true } : {}),
+    ...(l.reclassificacaoItemId ? { porItem: true } : {}),
+    ...(l.linhaParte ? { linhaParte: l.linhaParte } : {}),
   };
 }
 
@@ -164,7 +178,7 @@ function agrupar(ls: Contabil[]): Contabil[] {
   const grupos = new Map<string, Contabil>();
   for (const l of ls) {
     // O movimento contestado fica à parte (27/10/2026): o ícone mostra o original e a contestação dele.
-    const k = [l.filial, l.codigoCentroCusto ?? "", l.centroCusto?.codigoRM ?? "", l.contaResultado.reduzido, l.contaAdotada?.reduzido ?? "", l.balde ?? "", l.alocacao ?? "", l.contestacaoId ?? "", l.redistribuicaoId ?? ""].join("|");
+    const k = [l.filial, l.codigoCentroCusto ?? "", l.centroCusto?.codigoRM ?? "", l.contaResultado.reduzido, l.contaAdotada?.reduzido ?? "", l.balde ?? "", l.alocacao ?? "", l.contestacaoId ?? "", l.redistribuicaoId ?? "", l.reclassificacaoItemId ?? "", l.linhaParte ?? ""].join("|");
     const g = grupos.get(k);
     if (g) g.valorMovimento = g.valorMovimento.plus(l.valorMovimento);
     else grupos.set(k, { ...l });
@@ -235,7 +249,7 @@ async function blocosDaUnidade(competenciaId: string, unidade: number, c: Compos
     if (f.pares) filtrosDasPartes.push({ OR: f.pares.map((p) => ({ balde: p.balde as never, ...(p.filial !== undefined ? { filial: p.filial } : {}) })) });
     const ls = [
       ...(await prisma.lancamentoContabil.findMany({
-        where: { competenciaId, redistribuicaoId: null, linhaDREId: f.linhaId, ...(f.filial !== undefined ? { filial: f.filial } : {}), AND: filtros },
+        where: { competenciaId, ...SEM_PARTES, linhaDREId: f.linhaId, ...(f.filial !== undefined ? { filial: f.filial } : {}), AND: filtros },
         select: selecaoContabil,
         orderBy: { linhaArquivo: "asc" },
       })),
@@ -284,7 +298,7 @@ async function blocosDaUnidade(competenciaId: string, unidade: number, c: Compos
     }
     const ls = [
       ...(await prisma.lancamentoContabil.findMany({
-        where: { competenciaId, redistribuicaoId: null, linhaDREId: r.linhaId, alocacao: "RATEIO", balde: r.chave as never },
+        where: { competenciaId, ...SEM_PARTES, linhaDREId: r.linhaId, alocacao: "RATEIO", balde: r.chave as never },
         select: selecaoContabil,
         orderBy: { linhaArquivo: "asc" },
       })),
@@ -376,6 +390,7 @@ const chaveDoLancamento = (l: LancamentoDetalhe) =>
     l.alocacao ?? "",
     l.contestacaoId ?? "",
     l.redistribuido ? "R" : "",
+    l.porItem ? `I${l.linhaParte ?? ""}` : "",
     l.alocacao === "MANUAL" ? l.id : "",
   ].join("|");
 
@@ -542,10 +557,12 @@ async function detalharLinha(ano: number, mes: number, codigo: string, visao: Vi
     if (!veSemCentros(acesso)) throw new RegraDREError(403, "Os movimentos sem centro de custo não são do seu recorte.");
     titulo = `Sem Centro de Custo · ${nomeDoGrupoSemCentro(visao.semCentro)}`;
     regra = "Lançamentos contábeis sem centro de custo do cadastro, nas contas de mão de obra e de gastos gerais, antes do rateio";
+    // O reclassificado por item sem centro (12/12/2026) pelas partes, na linha de cada uma.
     const ls = deveriaTerCentro(linha)
-      ? (await prisma.lancamentoContabil.findMany({ where: { competenciaId: c.id, linhaDREId: linha.id, centroCustoId: null, redistribuicaoId: null }, select: selecaoContabil, orderBy: { linhaArquivo: "asc" } })).filter(
-          (l) => grupoSemCentro(linha.codigo, l.filial) === visao.semCentro,
-        )
+      ? [
+          ...(await prisma.lancamentoContabil.findMany({ where: { competenciaId: c.id, linhaDREId: linha.id, centroCustoId: null, ...SEM_PARTES }, select: selecaoContabil, orderBy: { linhaArquivo: "asc" } })),
+          ...(await partesComoLancamentos({ competenciaId: c.id, linhaDREId: linha.id, centroCustoId: null })),
+        ].filter((l) => grupoSemCentro(linha.codigo, l.filial) === visao.semCentro)
       : [];
     if (ls.length > 0) {
       valor = somar(ls.map((l) => l.valorMovimento));
@@ -566,7 +583,14 @@ async function detalharLinha(ano: number, mes: number, codigo: string, visao: Vi
     if (!CENTRO_DE_OBRA.test(visao.obra)) throw new RegraDREError(400, `${visao.obra} não é um centro de custo de obra (1.98 ou 1.99).`);
     const [todos, previas] = await Promise.all([
       // Pelo centro que vale (13/11/2026): sem os movimentos que saíram da obra.
-      prisma.lancamentoContabil.findMany({ where: { competenciaId: c.id, linhaDREId: linha.id, ...ondeOCentroVale(visao.obra) }, select: selecaoContabil, orderBy: { linhaArquivo: "asc" } }),
+      // O reclassificado por item (12/12/2026) pelas partes: a da linha, no centro da obra.
+      prisma.lancamentoContabil
+        .findMany({
+          where: { competenciaId: c.id, AND: [ondeOCentroVale(visao.obra), { OR: [{ linhaDREId: linha.id }, { partesRedistribuidas: { some: { linhaDREId: linha.id, reclassificacaoItemId: { not: null } } } }] }] },
+          select: { ...selecaoContabil, linhaDREId: true, partesRedistribuidas: PARTES_POR_ITEM.partesRedistribuidas },
+          orderBy: { linhaArquivo: "asc" },
+        })
+        .then((ms) => pelasPartesPorItem(ms).filter((m) => m.linhaDREId === linha.id)),
       previasDaObra(c.id, visao.obra),
     ]);
     const ls = todos.filter((l) => !foraDaObra(linha.codigo, l.contaAdotada ?? l.contaResultado));
@@ -622,7 +646,7 @@ async function detalharLinha(ano: number, mes: number, codigo: string, visao: Vi
       prisma.resultadoApurado.findMany({ where: { competenciaId: c.id, linhaDREId: linha.id, centroCustoId: { in: ids } }, select: { valor: true, composicao: true } }),
       // Os redistribuídos (13/11/2026) pelas partes, nos centros dos destinos.
       Promise.all([
-        prisma.lancamentoContabil.findMany({ where: { competenciaId: c.id, redistribuicaoId: null, linhaDREId: linha.id, centroCustoId: { in: ids } }, select: selecaoContabil, orderBy: { linhaArquivo: "asc" } }),
+        prisma.lancamentoContabil.findMany({ where: { competenciaId: c.id, ...SEM_PARTES, linhaDREId: linha.id, centroCustoId: { in: ids } }, select: selecaoContabil, orderBy: { linhaArquivo: "asc" } }),
         partesComoLancamentos({ competenciaId: c.id, linhaDREId: linha.id, centroCustoId: { in: ids } }),
       ]).then(([diretos, partes]) => [...diretos, ...partes]),
     ]);

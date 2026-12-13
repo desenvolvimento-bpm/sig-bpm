@@ -98,7 +98,10 @@ function alvoDe(tabela: HTMLTableElement, pathname: string): Alvo | null {
     }
   }
   const assinatura = rotulos.map((c) => (c.textContent ?? "").replace(/[\d\s]+/g, "").slice(0, 24)).join("¦");
-  return { tabela, rotulos, alvos: porCol ? cols : rotulos, gemea, chave: `${PREFIXO}${rotaDaTela(pathname)}|${assinatura}` };
+  // O grupo das larguras (11/12/2026, pedido do Adão): a tabela dentro de [data-larguras] guarda as dela à parte das outras com os mesmos
+  // rótulos na tela — a Depreciação da aba Investimentos, montada na largura da tela padrão, e o Extra-Operacional, das Premissas.
+  const grupo = tabela.closest<HTMLElement>("[data-larguras]")?.dataset.larguras;
+  return { tabela, rotulos, alvos: porCol ? cols : rotulos, gemea, chave: `${PREFIXO}${rotaDaTela(pathname)}|${grupo ? `${grupo}|` : ""}${assinatura}` };
 }
 
 function lerPreferencia(chave: string): number[] | null {

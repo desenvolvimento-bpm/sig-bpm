@@ -126,7 +126,15 @@ function fundoDoIndicador(i: Indicador, orcado: EstiloNosIndicadores | null) {
 type ComparadoNosIndicadores = { marcacao: MarcacaoComparavel; rotulo: string; cenario: string; estilo: EstiloNosIndicadores };
 
 /** As larguras das colunas fixas (Indicador, Sent., Und.) e das de valor. */
-const LARGURA = { indicador: 400, sentido: 84, unidade: 100, mes: 112, acumulado: 124, orcado: 148 };
+const LARGURA = { indicador: 400, sentido: 84, unidade: 100, mes: 112, acumulado: 124, referencia: 124, orcado: 148 };
+/**
+ * Na tela padrão (11/12/2026, pedido do Adão: a aba Indicadores Manuais das Premissas dos analíticos cabe, sem rolar para os lados, nos
+ * 1.599 px úteis de uma tela de 1920 px com o menu aberto): as colunas de valor sem o botão do filtro e com 8 px de cada lado, pelos
+ * valores mais largos medidos na base teste; o Indicador fica com o resto (`LARGURA_UTIL`). A Sent. continua com 84 px (a Und. fica
+ * presa logo depois dela).
+ */
+const LARGURA_NA_TELA_PADRAO = { sentido: 84, unidade: 80, mes: 76, acumulado: 82, referencia: 96, orcado: 116 };
+const LARGURA_UTIL = 1599;
 
 /**
  * As colunas, com os filtros e a ordem nos rótulos, como nas demais tabelas.
@@ -267,6 +275,12 @@ type Props<T extends Indicador> = {
    * dele) e os acumulados; a escolha é a mesma das tabelas de Resultados, guardada neste navegador.
    */
   comBotaoDosMeses?: boolean;
+  /**
+   * Na largura útil da tela padrão do SIG, sem rolar para os lados (11/12/2026, pedido do Adão: a aba Indicadores Manuais das Premissas
+   * dos analíticos): os filtros só no Indicador, na Sent. e na Und.; as colunas de valor sem o botão do filtro, com 8 px de cada lado
+   * (LARGURA_NA_TELA_PADRAO), e o Indicador com o resto.
+   */
+  naTelaPadrao?: boolean;
 };
 
 /**
@@ -290,6 +304,7 @@ export function TabelaIndicadores<T extends Indicador>({
   lupa,
   onCelula,
   comBotaoDosMeses = false,
+  naTelaPadrao = false,
 }: Props<T>) {
   // Os meses anteriores recolhidos (19/11/2026), com o botão: só o último mês fica, antes dos acumulados.
   const [mesesRecolhidos, alternarMeses] = useMesesRecolhidos();
@@ -297,15 +312,21 @@ export function TabelaIndicadores<T extends Indicador>({
   const colunas = useMemo(() => {
     const indices = soUltimoMes || recolhe ? [meses.length - 1] : meses.map((_, k) => k);
     const doComparado = comparado ? { rotulo: "Comparado Acum." } : null;
-    return montarColunas<T>(meses, indices, !soUltimoMes, (!!comOrcado || !!comparado) && !soUltimoMes, doComparado, !!comReferencia, rotuloDoOrcado, comparados);
-  }, [meses, soUltimoMes, recolhe, comOrcado, comparado, comReferencia, rotuloDoOrcado, comparados]);
+    const todas = montarColunas<T>(meses, indices, !soUltimoMes, (!!comOrcado || !!comparado) && !soUltimoMes, doComparado, !!comReferencia, rotuloDoOrcado, comparados);
+    // Na tela padrão (11/12/2026), as colunas de valor (depois das três presas) sem o filtro e com 8 px de cada lado.
+    return naTelaPadrao ? todas.map((c, k) => (k < 3 ? c : { ...c, semFiltro: true, classe: `${c.classe ?? ""} !px-2`.trim() })) : todas;
+  }, [meses, soUltimoMes, recolhe, comOrcado, comparado, comReferencia, rotuloDoOrcado, comparados, naTelaPadrao]);
   // O grupo escolhido na lista antes do rótulo Indicador (13/10/2026); um grupo que a tabela não tem vale Todos.
   const [grupoEscolhido, setGrupo] = useState(TODOS_OS_GRUPOS);
   const grupos = useMemo(() => [...new Set(indicadores.map((i) => i.grupo))], [indicadores]);
   const grupo = grupos.includes(grupoEscolhido) ? grupoEscolhido : TODOS_OS_GRUPOS;
   const doGrupo = useMemo(() => (grupo === TODOS_OS_GRUPOS ? indicadores : indicadores.filter((i) => i.grupo === grupo)), [indicadores, grupo]);
   const tabela = useTabelaFiltravel(doGrupo, colunas);
-  const larguras = [LARGURA.indicador, LARGURA.sentido, LARGURA.unidade, ...colunas.slice(3).map((c) => (c.chave.startsWith("orcado:") ? LARGURA.orcado : c.chave === "acumulado" || c.chave === "referencia" ? LARGURA.acumulado : LARGURA.mes))];
+  const L = naTelaPadrao ? LARGURA_NA_TELA_PADRAO : LARGURA;
+  const dosValores = colunas.slice(3).map((c) => (c.chave.startsWith("orcado:") ? L.orcado : c.chave === "acumulado" ? L.acumulado : c.chave === "referencia" ? L.referencia : L.mes));
+  // Na tela padrão, o Indicador fica com o que sobra dos 1.599 px (ao menos 200 px).
+  const larguraDoIndicador = naTelaPadrao ? Math.max(200, LARGURA_UTIL - L.sentido - L.unidade - dosValores.reduce((s, w) => s + w, 0)) : LARGURA.indicador;
+  const larguras = [larguraDoIndicador, L.sentido, L.unidade, ...dosValores];
   // O estilo de uma coluna do orçado: o do Orçado ou, na Comparação PROVA, o do cenário dela; null nas do realizado.
   const estiloDa = (chave: string): EstiloNosIndicadores | null => {
     if (!chave.startsWith("orcado:")) return null;
@@ -343,7 +364,7 @@ export function TabelaIndicadores<T extends Indicador>({
   const colgroup = (
     <colgroup>
       {/* A coluna Indicador sem largura: fica com o que sobra quando a tabela é mais estreita que a área. */}
-      <col style={{ minWidth: LARGURA.indicador }} />
+      <col style={{ minWidth: larguraDoIndicador }} />
       {larguras.slice(1).map((w, k) => (
         <col key={k} style={{ width: w }} />
       ))}
@@ -356,7 +377,8 @@ export function TabelaIndicadores<T extends Indicador>({
         presos logo abaixo do título da tela, as três primeiras colunas à esquerda, e a barra de rolagem lateral no pé
         da janela. Os rótulos e o corpo são duas tabelas com as mesmas colunas; os rótulos acompanham o corpo.
       */}
-      <div ref={moldura} className="rounded-sm border border-gray-200 bg-white [--largura-indicador:400px]">
+      {/* Na tela padrão (11/12/2026), as larguras arrastadas pelo usuário ficam guardadas à parte (LargurasDasColunas). */}
+      <div ref={moldura} className="rounded-sm border border-gray-200 bg-white [--largura-indicador:400px]" data-larguras={naTelaPadrao ? "tela-padrao" : undefined}>
         <div ref={topo} className="sticky top-[var(--topo-tabela,0px)] z-30 overflow-hidden">
           <table className="tabela-sig table-fixed border-collapse text-sm [--topo-tabela:0px]" style={{ width: total, minWidth: "100%" }}>
             {colgroup}
@@ -448,7 +470,7 @@ export function TabelaIndicadores<T extends Indicador>({
                         return (
                           <td
                             key={c.chave}
-                            className={`px-4 py-1.5 text-right whitespace-nowrap ${tom} ${c.chave === "acumulado" ? "border-l border-gray-300" : ""} ${fundo} ${aoPassar} ${editavel ? "cursor-pointer hover:bg-gray-100" : ""}`}
+                            className={`${naTelaPadrao ? "px-2" : "px-4"} py-1.5 text-right whitespace-nowrap ${tom} ${c.chave === "acumulado" ? "border-l border-gray-300" : ""} ${fundo} ${aoPassar} ${editavel ? "cursor-pointer hover:bg-gray-100" : ""}`}
                             title={editavel ? (emDestaque ? `${dicaDoDestaque}; clique para editar` : i.meses[meses.findIndex((m) => m.mes === mes + 1)] === null ? "Em branco; clique para editar" : "Editar o valor") : emDestaque ? dicaDoDestaque : undefined}
                             onClick={
                               editavel

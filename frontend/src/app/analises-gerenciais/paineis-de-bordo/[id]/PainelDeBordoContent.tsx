@@ -30,7 +30,13 @@ export function PainelDeBordoContent() {
         sobre={(painel) => (
           <>
             <p>
-              O painel de bordo {painel.nome}, de {painel.automatica ? `${painel.rotuloMes} (a competência automática: a última fechada)` : painel.rotuloMes}: na tela Painel de Bordo, as abas (as páginas) com os cards do Painel de Bordo e dos
+              O painel de bordo {painel.nome}, de{" "}
+              {painel.referencia
+                ? `${painel.referencia.nome} até ${painel.rotuloMes} (a referência num cenário: os valores dele no lugar do realizado, com “${painel.referencia.rotulo}” nos cards)`
+                : painel.automatica
+                  ? `${painel.rotuloMes} (a competência automática: a última fechada)`
+                  : painel.rotuloMes}
+              {": "}na tela Painel de Bordo, as abas (as páginas) com os cards do Painel de Bordo e dos
               Indicadores de Resultados Empresariais, as tabelas de Resultados, as anotações dos pontos positivos, negativos e de atenção, os textos, o
               sumário, as imagens, os vídeos e as imagens de fundo, que se apresentam em tela inteira e se exportam em PDF, como os Relatórios Executivos.
               Criado por {painel.criadoPor}.
@@ -48,8 +54,8 @@ function ComoUsarDoPainel() {
   return (
     <ul>
       <li>
-        A barra do topo mostra o nome do painel e a competência (na automática, “Automática” e a última competência fechada; clique neles para ir a
-        outro painel), as Configurações e a tela Painel de Bordo (com o
+        A barra do topo mostra o nome do painel e a competência (na automática, “Automática” e a última competência fechada; na referência num
+        cenário, a descrição dele e o mês escolhido; clique neles para ir a outro painel), as Configurações e a tela Painel de Bordo (com o
         check verde quando o painel está finalizado; a dica dele mostra quem o finalizou e quando) e, à direita, a situação (Em Elaboração ou
         Finalizado) e a visualização: Privado (só quem criou o painel, os editores convidados e os Administradores o veem) ou Público (todos os que leem Painéis e Apresentações o
         veem, depois de finalizado). Quem criou o painel, os editores convidados (Configurações / Geral / Compartilhar) e o Administrador o
@@ -59,8 +65,11 @@ function ComoUsarDoPainel() {
         Configurações, antes do Painel de Bordo, é preliminar à apresentação: não tem páginas, não conta nos slides e não entra na tela inteira nem no PDF.
         Ela tem duas abas, com os grupos em destaques. Na aba Geral, que quem criou o painel, o Administrador e, com o painel em elaboração, os editores
         convidados mudam: em Painel, o Nome (o da barra
-        do topo e o dos slides), a Competência (uma das fechadas: os cards e as tabelas trazem as competências fechadas até ela; vários painéis podem ser
-        do mesmo mês) e a Visualização (Privado ou Público). Na Competência, “Automática” faz o painel mostrar sempre a última competência fechada:
+        do topo e o dos slides), a Referência e a Visualização (Privado ou Público). Na Referência, Realizado mostra a Competência (uma das fechadas:
+        os cards e as tabelas trazem as competências fechadas até ela; vários painéis podem ser do mesmo mês); Cenários mostra a Lista de Cenários (os
+        públicos com a versão congelada; o escolhido continua nela mesmo sem estar) e o Mês: os cards e as tabelas trazem os valores do cenário até
+        o mês, com a descrição dele (Orçado, Vendido, Forecast ou Anterior; sem marcação, o nome e a versão) no lugar do “Realizado”, e as
+        comparações continuam as da aba Comparativos. A escolha do cenário, do mês e da competência se salva na hora; trocar só a opção, não. Na Competência, “Automática” faz o painel mostrar sempre a última competência fechada:
         quando outra fechar, ela entra sozinha ao abrir ou recarregar o painel, e, se a última for reaberta, vale a anterior até ela fechar de novo.
         Atenção: as anotações e os textos livres não mudam com a competência — reveja-os quando ela mudar. Ainda no Geral, em Compartilhar, estão os usuários que editam o painel com quem o criou — “Convidar” abre a lista
         dos usuários com a permissão de editar Painéis e Apresentações (com a busca; marque os que quiser), e “Remover”, em cada um, tira o usuário dos

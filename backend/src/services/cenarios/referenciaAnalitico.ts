@@ -8,6 +8,7 @@ import { contasDoGrupo, ehContaDeCentro, gruposDoCadastro, type GrupoDoCenario }
 import { CONTAS_DEPRECIACAO, contasExtra, UNIDADES_EXTRA, VENDA_BASE, VENDA_EXTRA } from "./investimentosCenario.js";
 import { centroPadrao, grupoDoCentroRM, type MovimentacaoForaDoPadrao } from "./realocacoesCenario.js";
 import { redistribuirMovimentos, type RegraDoCenario } from "./redistribuicoesDoCenario.js";
+import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
 import {
   C,
   CONTAS_PELA_EXPEDICAO,
@@ -234,9 +235,10 @@ export async function referenciaDoRealizado(
     }),
     // Os lançamentos das contas de centros (14/10/2026): os que não caem num grupo do cenário são as movimentações fora
     // dos padrões, que o usuário realoca.
-    // Com as redistribuições do cenário (20/11/2026), também os redistribuídos pelos Cadastros Gerais (o movimento inteiro).
+    // Com as redistribuições do cenário (20/11/2026), também os redistribuídos pelos Cadastros Gerais (o movimento inteiro). Sem elas,
+    // os redistribuídos e os reclassificados por item (12/12/2026) vêm pelas partes (abaixo).
     prisma.lancamentoContabil.findMany({
-      where: { ...naComp, ...(redistribuicoes ? {} : { redistribuicaoId: null }), OR: [".MOD.", ".MOI.", ".GGD.", ".GGI.", ".GGC."].map((a) => ({ linhaDRE: { codigo: { contains: a } } })) },
+      where: { ...naComp, ...(redistribuicoes ? {} : SEM_PARTES), OR: [".MOD.", ".MOI.", ".GGD.", ".GGI.", ".GGC."].map((a) => ({ linhaDRE: { codigo: { contains: a } } })) },
       orderBy: [{ competencia: { mes: "asc" } }, { linhaArquivo: "asc" }],
       select: {
         competenciaId: true,
@@ -246,6 +248,9 @@ export async function referenciaDoRealizado(
         nomeCentroCusto: true,
         centroCustoId: true,
         redistribuicaoId: true,
+        // As partes do reclassificado por item (12/12/2026), que valem no lugar dele também com as redistribuições do cenário.
+        reclassificacaoItemId: true,
+        partesRedistribuidas: { where: { reclassificacaoItemId: { not: null } }, select: { linhaDREId: true, valorMovimento: true, linhaDRE: { select: { codigo: true, tipo: true, grupoSigla: true } } } },
         cliForn: true,
         linhaDREId: true,
         linhaDRE: { select: { codigo: true, tipo: true, grupoSigla: true } },
@@ -637,9 +642,10 @@ export async function referenciaDoRealizado(
       filial: true,
       valorMovimento: true,
       centroCustoId: true,
+      redistribuicaoId: true,
       linhaDRE: { select: { codigo: true, tipo: true } },
       centroCusto: { select: { codigoRM: true, nomeRM: true } },
-      lancamentoContabil: { select: { contaResultado: { select: { reduzido: true, descricao: true } } } },
+      lancamentoContabil: { select: { codigoCentroCusto: true, nomeCentroCusto: true, contaResultado: { select: { reduzido: true, descricao: true } } } },
     },
   });
   // Cada lançamento das contas dos centros, com o grupo do cenário em que cai (nulo: fora do cenário).
@@ -654,10 +660,11 @@ export async function referenciaDoRealizado(
     contaResultado: { reduzido: string; descricao: string };
     grupo: string | null;
   };
+  // A parte de um reclassificado por item (12/12/2026) fica no centro dele (sem centro no cadastro, o de obra: o código do balancete).
   const dasPartes = partesGravadas.map(({ lancamentoContabil, ...p }) => ({
     ...p,
-    codigoCentroCusto: p.centroCusto.codigoRM,
-    nomeCentroCusto: p.centroCusto.nomeRM,
+    codigoCentroCusto: p.centroCusto ? p.centroCusto.codigoRM : lancamentoContabil.codigoCentroCusto,
+    nomeCentroCusto: p.centroCusto ? p.centroCusto.nomeRM : lancamentoContabil.nomeCentroCusto,
     contaResultado: lancamentoContabil.contaResultado,
     grupo: grupoDoCentro(p.centroCustoId),
   }));
@@ -669,12 +676,18 @@ export async function referenciaDoRealizado(
     // destinos e o movimento redistribuído volta ao centro dele; depois, as regras do cenário dividem os movimentos entre os
     // centros da cópia. O ajuste vai sobre os valores apurados dos centros (acima), conta a conta e mês a mês.
     const contaDeCentro = (l: { linhaDRE: { codigo: string; tipo: string } | null }) => !!l.linhaDRE && l.linhaDRE.tipo === "ITEM" && ehContaDeCentro(l.linhaDRE.codigo);
-    for (const p of dasPartes) if (contaDeCentro(p)) noGrupo(p.grupo, p.linhaDRE.codigo, p.competenciaId, -Number(p.valorMovimento));
+    // Só as das redistribuições (12/12/2026): as partes dos reclassificados por item ficam nos centros deles, e o movimento vai às
+    // regras do cenário pelas partes (abaixo).
+    for (const p of dasPartes) if (p.redistribuicaoId && contaDeCentro(p)) noGrupo(p.grupo, p.linhaDRE.codigo, p.competenciaId, -Number(p.valorMovimento));
     for (const l of lancamentosDiretos) if (l.redistribuicaoId && contaDeCentro(l)) noGrupo(grupoDoCentro(l.centroCustoId), l.linhaDRE!.codigo, l.competenciaId, Number(l.valorMovimento));
     const grupoDaCopia = new Map(grupos.flatMap((g) => g.centros.map((c) => [c.id, g.grupo] as const)));
     const doMes = (competenciaId: string) => new Date(Date.UTC(ano, (mesDe.get(competenciaId) ?? 1) - 1, 1));
+    // O reclassificado por item (12/12/2026) vai às regras do cenário pelas partes: a conta da DRE e o valor de cada uma.
+    const pelasPartes = lancamentosDiretos.flatMap((l) =>
+      l.reclassificacaoItemId && l.partesRedistribuidas.length ? l.partesRedistribuidas.map((p) => ({ ...l, linhaDREId: p.linhaDREId, linhaDRE: p.linhaDRE, valorMovimento: p.valorMovimento })) : [l],
+    );
     const { mantidos, redistribuidos } = redistribuirMovimentos(
-      lancamentosDiretos.map((l) => ({ ...l, grupoSigla: l.linhaDRE?.grupoSigla ?? null })),
+      pelasPartes.map((l) => ({ ...l, grupoSigla: l.linhaDRE?.grupoSigla ?? null })),
       redistribuicoes,
       (l) => doMes(l.competenciaId),
     );

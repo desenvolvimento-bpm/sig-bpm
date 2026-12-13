@@ -421,6 +421,9 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
           // com ela passaram a ler a tela Contábil (migração 20261208180000).
           { codigo: "reclassificacoes_conta", nome: "Reclassificações por Conta" },
           { codigo: "reclassificacoes_fornecedor", nome: "Reclassificações por Fornecedor" },
+          // As Reclassificações por Item (12/12/2026, pedido do Adão), depois das por Fornecedor: os perfis com a aba Reclassificações por
+          // Fornecedor a herdaram, com a mesma ação (migração 20261212210000).
+          { codigo: "reclassificacoes_item", nome: "Reclassificações por Item" },
         ],
       },
       {

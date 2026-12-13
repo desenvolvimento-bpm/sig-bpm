@@ -69,8 +69,10 @@ import {
   linhasDaTabela,
   linhasDasPremissas,
   linhasDoCadastro,
+  nomeDaLinha as nomeDaLinhaDasPremissas,
   NOME_DA_UNIDADE,
   NOME_DA_VENDA,
+  resultadosDasLinhas,
   UNIDADES_PREMISSAS,
   VENDAS_DA_UNIDADE,
   type UnidadePremissa,
@@ -2922,16 +2924,21 @@ export const cenariosService = {
       nome: NOME_DA_UNIDADE[unidade],
       meses: Array.from({ length: 12 }, (_, k) => ({ mes: k + 1, rotulo: rotuloMes(c.ano, k + 1) })),
       editavel: !c.marcacao && !c.versaoSalvaEm,
+      // As linhas de produto ou de obra da unidade, na ordem das tabelas (11/12/2026, pedido do Adão: a tela agrupa as premissas por
+      // linha): o nome e o grupo das premissas dela.
+      linhas: linhas.filter((l) => l.unidade === unidade).map((l) => ({ codigo: l.codigo, nome: l.nome, grupo: nomeDaLinhaDasPremissas(l) })),
       tabelas: VENDAS_DA_UNIDADE[unidade].map((venda) => {
         const daVenda = new Map(gravadas.filter((p) => p.venda === venda).map((p) => [`${p.chave}|${p.mes}`, Number(p.valor)]));
-        const { valores, referencia } = calcularTabela(est, linhas, unidade, c.ano, (chave, mes) => daVenda.get(`${chave}|${mes}`));
+        const { valores, referencia, porLinha } = calcularTabela(est, linhas, unidade, c.ano, (chave, mes) => daVenda.get(`${chave}|${mes}`));
+        // O Resultado das Premissas de cada linha (11/12/2026), depois das linhas da tabela.
+        const dasLinhas = resultadosDasLinhas(linhas, unidade, porLinha);
         return {
           venda,
           titulo: NOME_DA_VENDA[venda],
-          linhas: estrutura.map((l) => ({
+          linhas: [...estrutura, ...dasLinhas.linhas].map((l) => ({
             ...l,
             referencia: referencia.get(l.chave) ?? null,
-            valores: valores.get(l.chave) ?? Array(12).fill(null),
+            valores: valores.get(l.chave) ?? dasLinhas.valores.get(l.chave) ?? Array(12).fill(null),
             // Os meses com a premissa gravada (os demais valem o padrão: os dias úteis do calendário, ou zero).
             gravados: Array.from({ length: 12 }, (_, k) => daVenda.has(`${l.chave}|${k + 1}`)),
           })),

@@ -123,16 +123,19 @@ export type LinhaDoRealizado = {
   cenario: number | null;
 };
 type DaCompetencia = { competencia: { ano: number; mes: number; status: StatusCompetenciaQuadro } };
-/** Uma linha da aba Jornada (13/11/2026): o centro e a função do quadro realizado, com as horas extras (minutos) e as faltas (dias). */
+/**
+ * Uma linha da aba Jornada (13/11/2026; por colaborador desde 12/12/2026): o colaborador do mês pela matrícula (o do quadro do fim
+ * do mês ou o desligado nele, com `desligadoEm`), com a Assiduidade (nula, sem informar) e as Refeições.
+ */
 export type LinhaDaJornada = {
-  centroCustoId: string;
-  funcaoId: string;
+  matricula: number | null;
   departamento: string | null;
-  centroCusto: string;
-  funcao: string;
-  colaboradores: number;
-  horasExtrasMinutos: number;
-  faltasDias: number;
+  centroCusto: string | null;
+  funcao: string | null;
+  /** A data da Demissão (aaaa-mm-dd) do desligado no mês; nula nos do quadro do fim do mês. */
+  desligadoEm: string | null;
+  assiduidade: boolean | null;
+  refeicoes: number;
   atualizadoPorNome: string | null;
   atualizadoEm: string | null;
 };
@@ -206,7 +209,7 @@ export const quadroService = {
   decidir: (id: string, aprovar: boolean, justificativa: string | null) => api.post(`${base}/quadro/movimentacoes/${id}/decisao`, { aprovar, justificativa }),
   // A Jornada (13/11/2026).
   jornada: (anoMes: string) => dados(api.get<{ data: DaCompetencia & { linhas: LinhaDaJornada[] } }>(`${base}/quadro/competencias/${anoMes}/jornada`)),
-  gravarJornada: (anoMes: string, v: { centroCustoId: string; funcaoId: string; horasExtras: string; faltas: number }) => api.put(`${base}/quadro/competencias/${anoMes}/jornada`, v),
+  gravarJornada: (anoMes: string, v: { matricula: number; assiduidade: boolean; refeicoes: number }) => api.put(`${base}/quadro/competencias/${anoMes}/jornada`, v),
   realizado: (anoMes: string, comparacao: MarcacaoComparavel | null) =>
     dados(
       api.get<{

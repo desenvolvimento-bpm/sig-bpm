@@ -1,6 +1,7 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { ACESSO_TOTAL, type Acesso } from "../acesso/acesso.js";
+import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
 import { podeVerLinhaNoCentro, podeVerMovimentos, podeVerSensiveis } from "../acesso/recorteDepartamento.js";
 import { auditar } from "../auditoriaService.js";
 import { codigoQueVale, ehCentroDeObra } from "../classificacao/centrosObra.js";
@@ -121,13 +122,14 @@ async function fontesDoMes(competenciaId: string): Promise<Fonte[]> {
   const prisma = getPrismaClient();
   const [diretos, partes, manuais] = await Promise.all([
     prisma.lancamentoContabil.findMany({
-      where: { competenciaId, redistribuicaoId: null, linhaDREId: { not: null } },
+      where: { competenciaId, ...SEM_PARTES, linhaDREId: { not: null } },
       select: { linhaDREId: true, balde: true, filial: true, alocacao: true, valorMovimento: true, centroCustoId: true, codigoCentroCusto: true, centroCusto: { select: { codigoRM: true } }, contaResultado: { select: { reduzido: true } } },
     }),
-    // Os redistribuídos (13/11/2026) pelas partes: o centro (e o código dele) de cada destino.
+    // Os redistribuídos (13/11/2026) pelas partes: o centro (e o código dele) de cada destino; os reclassificados por item (12/12/2026),
+    // pelas partes na conta de destino e na dele, no centro do movimento (o de obra, sem centro no cadastro, pelo código dele).
     prisma.lancamentoRedistribuido.findMany({
       where: { competenciaId },
-      select: { linhaDREId: true, balde: true, filial: true, alocacao: true, valorMovimento: true, centroCustoId: true, centroCusto: { select: { codigoRM: true } }, lancamentoContabil: { select: { codigoCentroCusto: true, contaResultado: { select: { reduzido: true } } } } },
+      select: { linhaDREId: true, balde: true, filial: true, alocacao: true, valorMovimento: true, centroCustoId: true, centroCusto: { select: { codigoRM: true } }, lancamentoContabil: { select: { codigoCentroCusto: true, centroCustoId: true, centroCusto: { select: { codigoRM: true } }, contaResultado: { select: { reduzido: true } } } } },
     }),
     prisma.lancamentoManual.findMany({
       where: { competenciaId, linhaDREId: { not: null } },
@@ -153,7 +155,12 @@ async function fontesDoMes(competenciaId: string): Promise<Fonte[]> {
   };
   const contabeis = [
     ...diretos.map(({ centroCusto, ...l }) => ({ ...l, codigoDaObra: codigoQueVale({ ...l, centroCusto }) })),
-    ...partes.map(({ centroCusto, lancamentoContabil, ...p }) => ({ ...p, codigoCentroCusto: lancamentoContabil.codigoCentroCusto, codigoDaObra: centroCusto.codigoRM, contaResultado: lancamentoContabil.contaResultado })),
+    ...partes.map(({ centroCusto, lancamentoContabil, ...p }) => ({
+      ...p,
+      codigoCentroCusto: lancamentoContabil.codigoCentroCusto,
+      codigoDaObra: centroCusto ? centroCusto.codigoRM : codigoQueVale(lancamentoContabil),
+      contaResultado: lancamentoContabil.contaResultado,
+    })),
   ];
   for (const l of contabeis) {
     somar(

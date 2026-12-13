@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { Abas } from "@/components/shared/Abas";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
-import { CampoBusca } from "@/components/shared/Filtros";
+import { BarraComLupa, ListaNaLupa } from "@/components/shared/ListaNaLupa";
 import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
 import { useAbaLembrada } from "@/hooks/useAbaLembrada";
 import { useNomesDasUnidades } from "@/hooks/useNomesDasUnidades";
@@ -169,11 +169,10 @@ function AvisoSemADimensao({ nomes, oQue }: { nomes: string[]; oQue: string }) {
 }
 
 /**
- * A aba Centros de Custo, como nos Resultados Empresariais: a lista à esquerda e a DRE do escolhido, sem os extratos, com as comparações
+ * A aba Centros de Custo, como nos Resultados Empresariais: a lista (desde 11/12/2026, na lupa antes do nome) e a DRE do escolhido, sem os extratos, com as comparações
  * no mesmo grupo (08/12/2026, pedido do Adão: as regras das outras abas). Os agrupadores S/ Centro de Custo, só do realizado, ficam sem elas.
  */
 function VisaoCentros({ id, ate, escolhido, onEscolher, umaSo }: { id: string; ate: number; escolhido: string | null; onEscolher: (g: string) => void; umaSo: boolean }) {
-  const [busca, setBusca] = useState("");
   const { lista, itens, atual } = useCentroEscolhido(id, ate, true, escolhido);
   const grupo = atual?.grupo ?? null;
   const semCentro = atual?.semCentro ?? null;
@@ -182,44 +181,34 @@ function VisaoCentros({ id, ate, escolhido, onEscolher, umaSo }: { id: string; a
   if (lista.isError) return <Erro erro={lista.error} padrao="Erro ao carregar os centros de custo." />;
   if (lista.isPending) return <Carregando />;
   if (itens.length === 0) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhum centro de custo com valor no período.</p>;
-  const t = busca.trim().toLowerCase();
-  const filtrados = itens.filter((i) => !t || i.nome.toLowerCase().includes(t));
   const consulta = semCentro !== null ? doSemCentro : centro;
   const reajustado = semCentro === null && !!(centro.data as (Resultados & { reajustado?: boolean }) | undefined)?.reajustado;
+  // A lista dos centros na lupa antes do nome, no rótulo da tabela (11/12/2026, pedido do Adão), no lugar da lista à esquerda.
+  const lupa = (
+    <ListaNaLupa
+      itens={itens.map((i) => ({ chave: i.chave, nome: i.nome, negrito: !!i.semCentro }))}
+      escolhido={atual?.chave ?? null}
+      onEscolher={onEscolher}
+      rotulo="Pesquisar centro de custo"
+      placeholder="Centro de Custo…"
+      vazio="Nenhum centro com esse nome."
+    />
+  );
   return (
-    <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-      <div className="rounded-sm border border-gray-200 bg-white">
-        <div className="border-b border-gray-200 p-2">
-          <CampoBusca rotulo="Buscar centro de custo" valor={busca} onMudar={setBusca} placeholder="Centro de Custo…" largura="w-full" />
-        </div>
-        <ul className="max-h-[60vh] overflow-y-auto py-1" aria-label="Centros de custo">
-          {filtrados.map((i) => (
-            <li key={i.chave}>
-              <button
-                type="button"
-                onClick={() => onEscolher(i.chave)}
-                aria-current={i.chave === atual?.chave ? "true" : undefined}
-                className={`flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm ${i.semCentro ? "font-bold" : ""} ${i.chave === atual?.chave ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
-              >
-                <span className="min-w-0 truncate" title={i.nome}>
-                  {i.nome}
-                </span>
-              </button>
-            </li>
-          ))}
-          {filtrados.length === 0 ? <li className="px-3 py-2 text-sm text-gray-500">Nenhum centro com esse nome.</li> : null}
-        </ul>
-      </div>
+    <div>
       <div className="min-w-0 space-y-3">
         {reajustado ? <Aviso>Os valores do grupo estão com os reajustes aplicados na DRE do cenário, como os totais do Consolidado dele.</Aviso> : null}
         {consulta.isError ? (
-          <Erro erro={consulta.error} padrao="Erro ao carregar o centro de custo." />
+          <>
+            <BarraComLupa lupa={lupa} nome={atual?.nome ?? ""} />
+            <Erro erro={consulta.error} padrao="Erro ao carregar o centro de custo." />
+          </>
         ) : consulta.isPending || !consulta.data || !atual ? (
           <Carregando />
         ) : semCentro !== null ? (
           <>
             <Aviso>Os agrupadores S/ Centro de Custo são só do realizado: as comparações não têm lançamentos sem centro de custo, e a tabela fica sem elas.</Aviso>
-            <TabelaResultados key={atual.chave} dados={doSemCentro.data!} titulo={atual.nome} visao={{ semCentro }} nomeVisao={atual.nome} consultas={false} recolheTodosOsMeses />
+            <TabelaResultados key={atual.chave} dados={doSemCentro.data!} titulo={atual.nome} visao={{ semCentro }} nomeVisao={atual.nome} consultas={false} recolheTodosOsMeses antesDoTitulo={lupa} />
           </>
         ) : (
           <>
@@ -232,6 +221,7 @@ function VisaoCentros({ id, ate, escolhido, onEscolher, umaSo }: { id: string; a
               visao={{ grupo: grupo! }}
               nomeVisao={grupo ?? ""}
               consultas={false}
+              antesDoTitulo={lupa}
               aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data!.centros ?? []} periodo="no período" />}
               comparados={comparadosDaAba({ comparacoes: centro.data!.comparacoes ?? [] })}
               {...opcoesDaTabela(umaSo)}
@@ -367,8 +357,8 @@ export function ComparativoResultadosContent() {
             </li>
             <li>
               Escolha a visão nas abas: Consolidado e cada unidade e, com a referência no realizado ou num cenário analítico, Departamentos,
-              Centros de Custo (com a lista dos centros à esquerda; no realizado, começando pelos agrupadores S/ CENTRO DE CUSTO) e Linhas (com
-              a lista das linhas à esquerda, por unidade). Um cenário sintético não tem centros de custo nem linhas. Em Departamentos e em
+              Centros de Custo (com a lista dos centros na lupa antes do nome, no rótulo da tabela; no realizado, começando pelos agrupadores S/
+              CENTRO DE CUSTO) e Linhas (com a lista das linhas na lupa, por unidade). Um cenário sintético não tem centros de custo nem linhas. Em Departamentos e em
               Centros de Custo, os grupos de centros são os da referência, e os de cada comparação entram no grupo com os mesmos centros de custo,
               pelo Código RM (num cenário analítico, a DRE do grupo nele; no realizado, a do grupo nas competências fechadas); em Linhas, cada
               comparação traz a mesma linha (no cenário analítico, a DRE da linha nele; no realizado, a gravada na etapa Linhas), com o % sobre a

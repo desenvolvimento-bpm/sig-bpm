@@ -194,6 +194,15 @@ export function TabelaLancamentos({ lancamentos, multiplica, onDocumentos }: { l
                       origem={l.contestacao?.conta ? { tipo: "contestacao", numero: l.contestacao.numero } : { tipo: "reclassificacao" }}
                     />
                   ) : null}
+                  {/* A parte de um movimento reclassificado por item (12/12/2026). */}
+                  {l.porItem ? (
+                    <span
+                      className="ml-1.5 inline-flex items-center rounded-sm border border-violet-300 bg-violet-50 px-1 py-px align-middle text-[10px] font-medium whitespace-nowrap text-violet-800"
+                      title="Parte de movimentos reclassificados por item (Cadastros Gerais › Contábil › Reclassificações por Item): na conta de destino, a dos itens dos produtos da regra; na conta de origem, o resto do movimento."
+                    >
+                      Por Item
+                    </span>
+                  ) : null}
                   {l.descricao ? <div className="text-gray-500">{l.descricao}</div> : null}
                 </td>
                 <td className="px-4 py-1.5 text-gray-600">{l.balde ?? "—"}</td>

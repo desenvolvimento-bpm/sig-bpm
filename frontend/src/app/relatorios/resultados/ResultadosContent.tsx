@@ -11,7 +11,7 @@ import { plural } from "@/lib/texto";
 import { useAbaLembrada } from "@/hooks/useAbaLembrada";
 import { Abas } from "@/components/shared/Abas";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
-import { CampoBusca } from "@/components/shared/Filtros";
+import { BarraComLupa, ListaNaLupa } from "@/components/shared/ListaNaLupa";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
@@ -166,6 +166,7 @@ export function TabelaResultados({
   visao,
   nomeVisao,
   aoLadoDoTitulo,
+  antesDoTitulo,
   consultas = true,
   edicao,
   doCenario = false,
@@ -189,6 +190,8 @@ export function TabelaResultados({
   nomeVisao: string;
   /** Conteúdo logo depois do título (o botão de informação do centro de custo), como na DRE. */
   aoLadoDoTitulo?: ReactNode;
+  /** Logo antes do título (11/12/2026: a lupa da lista dos centros de custo ou das linhas), fora da imagem e da tabela fixa. */
+  antesDoTitulo?: ReactNode;
   consultas?: boolean;
   /** O modo de edição (os cenários). */
   edicao?: EdicaoDaTabela;
@@ -443,6 +446,11 @@ export function TabelaResultados({
                     ) : null}
                   </span>
                 )}
+                {antesDoTitulo && !estatico ? (
+                  <span data-fora-da-imagem className="flex shrink-0 items-center">
+                    {antesDoTitulo}
+                  </span>
+                ) : null}
                 <span className="truncate text-sm font-bold tracking-wide whitespace-nowrap text-gray-900 uppercase" title={titulo}>
                   {titulo}
                 </span>
@@ -645,7 +653,7 @@ export function TabelaResultados({
   );
 }
 
-/** Os centros de custo: a lista dos agrupamentos à esquerda, como na DRE, e a tabela do escolhido. */
+/** Os centros de custo: a lista dos agrupamentos (desde 11/12/2026, na lupa antes do nome), como na DRE, e a tabela do escolhido. */
 const chaveCentros = (ano: number, ate: number) => ["relatorios", "resultados", ano, ate, "centros"];
 
 /**
@@ -703,7 +711,6 @@ function VisaoCentros({
   comparaCom: MarcacaoComparavel;
   prova: CenarioDoProva[] | null;
 }) {
-  const [busca, setBusca] = useState("");
   const { itens, atual, carregando, erro } = useCentroEscolhido(ano, ate, true, escolhido);
   const grupo = atual?.grupo ?? null;
   const semCentro = atual?.semCentro ?? null;
@@ -722,61 +729,50 @@ function VisaoCentros({
   if (erro) return <Erro erro={erro} padrao="Erro ao carregar os centros de custo." />;
   if (carregando) return <Carregando />;
   if (itens.length === 0) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhum centro de custo com valor no período.</p>;
-  const t = busca.trim().toLowerCase();
-  const filtrados = itens.filter((i) => !t || i.nome.toLowerCase().includes(t));
   const consulta = semCentro !== null ? doSemCentro : centro;
+  // A lista dos centros na lupa antes do nome, no rótulo da tabela (11/12/2026, pedido do Adão), no lugar da lista à esquerda.
+  const lupa = (
+    <ListaNaLupa
+      itens={itens.map((i) => ({ chave: i.chave, nome: i.nome, negrito: !!i.semCentro }))}
+      escolhido={atual?.chave ?? null}
+      onEscolher={onEscolher}
+      rotulo="Pesquisar centro de custo"
+      placeholder="Centro de Custo…"
+      vazio="Nenhum centro com esse nome."
+    />
+  );
   return (
-    <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-      <div className="rounded-sm border border-gray-200 bg-white">
-        <div className="border-b border-gray-200 p-2">
-          <CampoBusca rotulo="Buscar centro de custo" valor={busca} onMudar={setBusca} placeholder="Centro de Custo…" largura="w-full" />
-        </div>
-        <ul className="max-h-[60vh] overflow-y-auto py-1" aria-label="Centros de custo">
-          {filtrados.map((i) => (
-            <li key={i.chave}>
-              <button
-                type="button"
-                onClick={() => onEscolher(i.chave)}
-                aria-current={i.chave === atual?.chave ? "true" : undefined}
-                className={`flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm ${i.semCentro ? "font-bold" : ""} ${i.chave === atual?.chave ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
-              >
-                <span className="min-w-0 truncate" title={i.nome}>
-                  {i.nome}
-                </span>
-              </button>
-            </li>
-          ))}
-          {filtrados.length === 0 ? <li className="px-3 py-2 text-sm text-gray-500">Nenhum centro com esse nome.</li> : null}
-        </ul>
-      </div>
-      <div className="min-w-0">
-        {consulta.isError ? (
+    <div className="min-w-0">
+      {consulta.isError ? (
+        <div className="space-y-3">
+          <BarraComLupa lupa={lupa} nome={atual?.nome ?? ""} />
           <Erro erro={consulta.error} padrao="Erro ao carregar o centro de custo." />
-        ) : consulta.isPending || !consulta.data || !atual ? (
-          <Carregando />
-        ) : semCentro !== null ? (
-          <div className="space-y-3">
-            {/* Os agrupadores S/ Centro de Custo são só do realizado (08/12/2026): sem a comparação, com o aviso. */}
-            <AvisoDaComparacao>
-              Os agrupadores S/ Centro de Custo são só do realizado: os cenários não têm lançamentos sem centro de custo, e a tabela fica sem a comparação.
-            </AvisoDaComparacao>
-            <TabelaResultados key={atual.chave} dados={doSemCentro.data!} titulo={atual.nome} visao={{ semCentro }} nomeVisao={atual.nome} />
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <AvisoSemADimensao dados={centro.data!} dimensao="centros" />
-            <TabelaResultados
-              key={atual.chave}
-              dados={centro.data!}
-              titulo={grupo ?? ""}
-              visao={{ grupo: grupo! }}
-              nomeVisao={grupo ?? ""}
-              aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data!.centros ?? []} periodo="no período" />}
-              {...comparacaoDaTela(centro.data!, prova)}
-            />
-          </div>
-        )}
-      </div>
+        </div>
+      ) : consulta.isPending || !consulta.data || !atual ? (
+        <Carregando />
+      ) : semCentro !== null ? (
+        <div className="space-y-3">
+          {/* Os agrupadores S/ Centro de Custo são só do realizado (08/12/2026): sem a comparação, com o aviso. */}
+          <AvisoDaComparacao>
+            Os agrupadores S/ Centro de Custo são só do realizado: os cenários não têm lançamentos sem centro de custo, e a tabela fica sem a comparação.
+          </AvisoDaComparacao>
+          <TabelaResultados key={atual.chave} dados={doSemCentro.data!} titulo={atual.nome} visao={{ semCentro }} nomeVisao={atual.nome} antesDoTitulo={lupa} />
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <AvisoSemADimensao dados={centro.data!} dimensao="centros" />
+          <TabelaResultados
+            key={atual.chave}
+            dados={centro.data!}
+            titulo={grupo ?? ""}
+            visao={{ grupo: grupo! }}
+            nomeVisao={grupo ?? ""}
+            antesDoTitulo={lupa}
+            aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data!.centros ?? []} periodo="no período" />}
+            {...comparacaoDaTela(centro.data!, prova)}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -800,7 +796,7 @@ export function AvisoSemLinhas({ semLinhas }: { semLinhas: string[] }) {
 }
 
 /**
- * As linhas de produto e de obra (26/10/2026): a lista à esquerda, por unidade, e a DRE da escolhida, da receita à Margem de Contribuição
+ * As linhas de produto e de obra (26/10/2026): a lista por unidade (desde 11/12/2026, na lupa antes do nome) e a DRE da escolhida, da receita à Margem de Contribuição
  * (a aba Linhas). Os valores são os gravados na etapa Linhas da apuração de cada competência fechada.
  */
 function VisaoLinhas({
@@ -840,7 +836,7 @@ function VisaoLinhas({
 }
 
 /**
- * A lista das linhas à esquerda, por unidade, e a DRE da escolhida: a aba Linhas dos Resultados Empresariais, com um mês só (`soOMes`,
+ * A lista das linhas por unidade (desde 11/12/2026, na lupa antes do nome, no rótulo da tabela) e a DRE da escolhida: a aba Linhas dos Resultados Empresariais, com um mês só (`soOMes`,
  * sem as colunas do exercício) a aba Linhas da tela Resultados do Fechamento Mensal, com `rateios`, a aba Rateios por Linha das
  * Premissas do Realizado por Obra (o extrato pelo `buscarExtrato` dela) e, com `aoAbrirValor` (07/12/2026), a aba Linhas dos Resultados
  * dos cenários analíticos (sem lançamentos, os valores abrem a Composição do Valor dela).
@@ -897,37 +893,27 @@ export function PainelDeLinhas({
   const recebido = comRateioSemTarefa && linha.data ? (linha.data.rateioSemTarefa ?? 0) : 0;
   const semExtrato = comRateioSemTarefa && linha.data ? (linha.data.mesesSemExtrato ?? []) : [];
   const abreExtrato = comExtrato && (!rateios || !!buscarExtrato);
+  // A lista das linhas, por unidade, na lupa antes do nome, no rótulo da tabela (11/12/2026, pedido do Adão), no lugar da lista à esquerda.
+  const lupa = (
+    <ListaNaLupa
+      itens={unidades.flatMap((u) =>
+        linhas.filter((l) => l.unidade === u).map((l) => ({ chave: l.id, nome: l.nome, grupo: l.nomeUnidade, detalhe: l.ativo ? undefined : "Inativa", textoDaBusca: l.nomeUnidade })),
+      )}
+      escolhido={id}
+      onEscolher={onEscolher}
+      rotulo="Pesquisar linha"
+      placeholder="Linha ou unidade…"
+      vazio="Nenhuma linha com esse nome."
+    />
+  );
   return (
-      <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-        <div className="rounded-sm border border-gray-200 bg-white">
-          <ul className="max-h-[60vh] overflow-y-auto py-1" aria-label="Linhas">
-            {unidades.map((u) => (
-              <Fragment key={u}>
-                <li className="px-3 pt-2 pb-1 text-xs font-bold tracking-wide text-gray-500 uppercase">{linhas.find((l) => l.unidade === u)?.nomeUnidade}</li>
-                {linhas
-                  .filter((l) => l.unidade === u)
-                  .map((l) => (
-                    <li key={l.id}>
-                      <button
-                        type="button"
-                        onClick={() => onEscolher(l.id)}
-                        aria-current={l.id === id ? "true" : undefined}
-                        className={`flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm ${l.id === id ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
-                      >
-                        <span className="min-w-0 truncate" title={l.nome}>
-                          {l.nome}
-                        </span>
-                        {l.ativo ? null : <span className={`shrink-0 text-xs ${l.id === id ? "text-white/70" : "text-gray-500"}`}>Inativa</span>}
-                      </button>
-                    </li>
-                  ))}
-              </Fragment>
-            ))}
-          </ul>
-        </div>
+      <div>
         <div className="min-w-0">
           {linha.isError ? (
-            <Erro erro={linha.error} padrao="Erro ao carregar a linha." />
+            <div className="space-y-3">
+              <BarraComLupa lupa={lupa} nome={escolhidaAgora ? `${escolhidaAgora.nome} · ${escolhidaAgora.nomeUnidade}` : ""} />
+              <Erro erro={linha.error} padrao="Erro ao carregar a linha." />
+            </div>
           ) : linha.isPending || !escolhidaAgora ? (
             <Carregando />
           ) : (
@@ -952,6 +938,7 @@ export function PainelDeLinhas({
                 titulo={`${escolhidaAgora.nome} · ${escolhidaAgora.nomeUnidade}`}
                 visao={{ unidade: escolhidaAgora.unidade }}
                 nomeVisao={escolhidaAgora.nome}
+                antesDoTitulo={lupa}
                 consultas={false}
                 soOMes={soOMes}
                 aoAbrirMes={aoAbrirValor ?? (abreExtrato ? (l, m) => setExtrato({ linha: l, mes: m }) : undefined)}
@@ -1167,7 +1154,7 @@ export function ResultadosContent() {
         comoUsar={
           <ul>
             <li>Escolha o exercício e o mês até onde ver; só as competências fechadas aparecem (os meses abertos ou em conferência ficam de fora).</li>
-            <li>Escolha a visão nas abas: Consolidado, cada unidade, Departamentos, Centros de Custo (com a lista dos centros à esquerda) ou Linhas (com a lista das linhas à esquerda, por unidade). As obras estão no Realizado por Obra, e as premissas delas (os rateios de cada linha e os créditos e estornos de impostos), na tela Premissas dele; os Custos Operacionais, no Painel de Bordo (aba Custos Operacionais). Todas as abas aparecem para quem lê a tela; o recorte do seu perfil (os departamentos, os centros de custo e as informações sensíveis, em Controle de Usuários / Perfis) vale nos extratos das movimentações.</li>
+            <li>Escolha a visão nas abas: Consolidado, cada unidade, Departamentos, Centros de Custo ou Linhas (o centro ou a linha se escolhe pela lupa antes do nome, no rótulo da tabela: a busca e a lista, as linhas por unidade). As obras estão no Realizado por Obra, e as premissas delas (os rateios de cada linha e os créditos e estornos de impostos), na tela Premissas dele; os Custos Operacionais, no Painel de Bordo (aba Custos Operacionais). Todas as abas aparecem para quem lê a tela; o recorte do seu perfil (os departamentos, os centros de custo e as informações sensíveis, em Controle de Usuários / Perfis) vale nos extratos das movimentações.</li>
             <li>
               Em Departamentos, a DRE do Consolidado, com os mesmos totais, mas, de Custo de Produto Vendido até Despesas Administrativas, cada
               departamento com centros de custo (Custos de Produção, Montagem, Complementares, Logística, Técnicas, Comerciais e Administrativas) mostra

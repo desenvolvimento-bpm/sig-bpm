@@ -54,14 +54,6 @@ const mesAno = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${
 const dataBR = (d: Date) => d.toISOString().slice(0, 10).split("-").reverse().join("/");
 const ordem = (c: { ano: number; mes: number }) => c.ano * 12 + c.mes;
 
-/** As horas extras da Jornada (13/11/2026): "12:30" → 750 minutos; null fora do formato HH:MM (até 9999 horas). */
-export function minutosDeHHMM(t: string): number | null {
-  const m = /^(\d{1,4}):([0-5]\d)$/.exec(t.trim());
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-}
-/** 750 minutos → "12:30". */
-export const hhmm = (minutos: number) => `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
-
 /**
  * O tempo de empresa em meses completos (09/12/2026, pedido do Adão: o dos desligados, gravado no registro): os meses entre a
  * admissão e a saída, menos um quando o dia da saída é anterior ao da admissão (02/03/2020 → 01/03/2021: 11 meses). As datas em
@@ -803,83 +795,95 @@ export const quadroService = {
 
   // ------------------------------------------------------------------------------------------------------- a jornada
   /**
-   * A aba Jornada (13/11/2026, pedido do Adão): as linhas do quadro realizado do fim do mês — o centro de custo e a função
-   * (os tipos juntos) —, com as horas extras realizadas (em minutos; a tela mostra HH:MM)
-   * e as faltas aferidas (em dias) digitadas; a linha que tem a jornada e saiu do quadro continua. Sem o recorte (só a aba
-   * Aprovações tem).
+   * A aba Jornada (13/11/2026, pedido do Adão; por colaborador desde 12/12/2026): uma linha por colaborador do mês, pela matrícula,
+   * com a Assiduidade (Sim ou Não) e as Refeições digitadas. Os colaboradores são os do Quadro de Lotação vigente no fim da
+   * competência e os desligados nela (pela Demissão aprovada, com o centro de custo e o cargo dela). O do Lançamento Inicial sem
+   * matrícula aparece sem ela e não se edita; a matrícula com jornada gravada que saiu da lista continua, sem o centro e o cargo.
+   * Sem o recorte (só a aba Aprovações tem).
    */
   async jornada(anoMes: string) {
     const db = getPrismaClient();
     const c = await competencia(db, anoMes);
-    const { quadros } = await quadrosRealizadosPorLinha(db);
-    const q = quadros.find((x) => ordem(x) === ordem(c));
-    const colaboradores = new Map<string, number>();
-    for (const [k, n] of q?.final ?? new Map<string, number>()) {
-      const [centroId, , funcaoId] = k.split("|");
-      if (n <= 0 || !centroId || !funcaoId) continue;
-      colaboradores.set(`${centroId}|${funcaoId}`, (colaboradores.get(`${centroId}|${funcaoId}`) ?? 0) + n);
+    const [vigentes, desligamentos, jornadas] = await Promise.all([
+      vigentesAte(db, c.ano, c.mes),
+      db.colaboradorMovimentacao.findMany({
+        where: { competenciaId: c.id, status: "APROVADA", matricula: { not: null }, tipoMovimentacao: { natureza: "DEMISSAO" } },
+        select: { matricula: true, data: true, centroCustoId: true, funcaoId: true },
+        orderBy: [{ data: "asc" }, { registradaEm: "asc" }],
+      }),
+      db.colaboradorJornada.findMany({ where: { competenciaId: c.id } }),
+    ]);
+    type ColaboradorDaJornada = { matricula: number | null; centroCustoId: string | null; funcaoId: string | null; desligadoEm: string | null };
+    const colaboradores: ColaboradorDaJornada[] = vigentes.map((v) => ({ matricula: v.matricula, centroCustoId: v.centroCustoId, funcaoId: v.funcaoId, desligadoEm: null }));
+    const presentes = new Set(vigentes.flatMap((v) => (v.matricula === null ? [] : [v.matricula])));
+    // Os desligados no mês, fora do quadro do fim dele: a última Demissão de cada matrícula.
+    const desligados = new Map<number, ColaboradorDaJornada>();
+    for (const m of desligamentos) {
+      if (m.matricula === null || presentes.has(m.matricula)) continue;
+      desligados.set(m.matricula, { matricula: m.matricula, centroCustoId: m.centroCustoId, funcaoId: m.funcaoId, desligadoEm: m.data.toISOString().slice(0, 10) });
     }
-    const jornadas = await db.colaboradorJornada.findMany({ where: { competenciaId: c.id } });
-    const daJornada = new Map(jornadas.map((j) => [`${j.centroCustoId}|${j.funcaoId}`, j]));
-    const chaves = [...new Set([...colaboradores.keys(), ...daJornada.keys()])];
+    colaboradores.push(...desligados.values());
+    for (const k of desligados.keys()) presentes.add(k);
+    // A jornada gravada de uma matrícula que saiu da lista (uma movimentação excluída depois) continua, sem o centro e o cargo.
+    for (const j of jornadas) if (!presentes.has(j.matricula)) colaboradores.push({ matricula: j.matricula, centroCustoId: null, funcaoId: null, desligadoEm: null });
+    const idsDosCentros = [...new Set(colaboradores.flatMap((x) => (x.centroCustoId ? [x.centroCustoId] : [])))];
+    const idsDosCargos = [...new Set(colaboradores.flatMap((x) => (x.funcaoId ? [x.funcaoId] : [])))];
     const [centros, funcoes] = await Promise.all([
-      db.centroCusto.findMany({ where: { id: { in: [...new Set(chaves.map((k) => k.split("|")[0]))] } }, select: { id: true, codigoRM: true, nomeRM: true, departamento: true } }),
-      db.colaboradorFuncao.findMany({ where: { id: { in: [...new Set(chaves.map((k) => k.split("|")[1]))] } }, select: { id: true, nome: true } }),
+      db.centroCusto.findMany({ where: { id: { in: idsDosCentros } }, select: { id: true, codigoRM: true, nomeRM: true, departamento: true } }),
+      db.colaboradorFuncao.findMany({ where: { id: { in: idsDosCargos } }, select: { id: true, nome: true } }),
     ]);
     const centroDe = new Map(centros.map((x) => [x.id, x]));
-    const funcaoDe = new Map(funcoes.map((x) => [x.id, x]));
-    const linhas = chaves.flatMap((k) => {
-      const [centroCustoId, funcaoId] = k.split("|");
-      const ct = centroDe.get(centroCustoId);
-      const f = funcaoDe.get(funcaoId);
-      if (!ct || !f) return [];
-      const j = daJornada.get(k);
-      return [
-        {
-          centroCustoId,
-          funcaoId,
-          departamento: ct.departamento,
-          centroCusto: centroRotulo(ct),
-          funcao: f.nome,
-          colaboradores: colaboradores.get(k) ?? 0,
-          horasExtrasMinutos: j?.horasExtrasMinutos ?? 0,
-          faltasDias: j ? Number(j.faltasDias) : 0,
-          atualizadoPorNome: j?.atualizadoPorNome ?? null,
-          atualizadoEm: j?.atualizadoEm.toISOString() ?? null,
-        },
-      ];
+    const funcaoDe = new Map(funcoes.map((x) => [x.id, x.nome]));
+    const daJornada = new Map(jornadas.map((j) => [j.matricula, j]));
+    const linhas = colaboradores.map((x) => {
+      const ct = x.centroCustoId ? centroDe.get(x.centroCustoId) : undefined;
+      const j = x.matricula !== null ? daJornada.get(x.matricula) : undefined;
+      return {
+        matricula: x.matricula,
+        departamento: ct?.departamento ?? null,
+        centroCusto: ct ? centroRotulo(ct) : null,
+        funcao: x.funcaoId ? (funcaoDe.get(x.funcaoId) ?? null) : null,
+        desligadoEm: x.desligadoEm,
+        assiduidade: j?.assiduidade ?? null,
+        refeicoes: j?.refeicoes ?? 0,
+        atualizadoPorNome: j?.atualizadoPorNome ?? null,
+        atualizadoEm: j?.atualizadoEm.toISOString() ?? null,
+      };
     });
+    // Os vazios por último (o "~" não serve: no pt-BR, os símbolos vêm antes das letras).
+    const texto = (x: string | null, y: string | null) => (x === null ? (y === null ? 0 : 1) : y === null ? -1 : x.localeCompare(y, "pt-BR"));
     linhas.sort(
       (a, b) =>
-        (a.departamento ?? "~").localeCompare(b.departamento ?? "~", "pt-BR") || a.centroCusto.localeCompare(b.centroCusto, "pt-BR") || a.funcao.localeCompare(b.funcao, "pt-BR"),
+        texto(a.departamento, b.departamento) ||
+        texto(a.centroCusto, b.centroCusto) ||
+        texto(a.funcao, b.funcao) ||
+        (a.matricula ?? Number.MAX_SAFE_INTEGER) - (b.matricula ?? Number.MAX_SAFE_INTEGER),
     );
     return { competencia: { ano: c.ano, mes: c.mes, status: c.status }, linhas };
   },
 
-  /** Grava as horas extras (HH:MM) e as faltas (dias) de uma linha da Jornada, na competência aberta. */
-  async gravarJornada(anoMes: string, v: { centroCustoId: string; funcaoId: string; horasExtras: string; faltas: number }, quem: Quem) {
+  /** Grava a Assiduidade (Sim ou Não) e as Refeições (inteiro) de um colaborador da Jornada, pela matrícula, na competência aberta. */
+  async gravarJornada(anoMes: string, v: { matricula: number; assiduidade: boolean; refeicoes: number }, quem: Quem) {
     const db = getPrismaClient();
     const c = await competencia(db, anoMes);
     exigirAberta(c);
-    const minutos = minutosDeHHMM(v.horasExtras);
-    if (minutos === null) throw new QuadroError(400, "As horas extras vão no formato HH:MM (por exemplo, 12:30).");
-    if (!Number.isFinite(v.faltas) || v.faltas < 0 || v.faltas > 9999) throw new QuadroError(400, "As faltas vão em dias, a partir de zero (meio dia: 0,5).");
-    const faltas = Math.round(v.faltas * 100) / 100;
-    const linha = (await this.jornada(anoMes)).linhas.find((l) => l.centroCustoId === v.centroCustoId && l.funcaoId === v.funcaoId);
-    if (!linha) throw new QuadroError(404, "A linha não está no quadro realizado da competência.");
-    const chave = { competenciaId: c.id, centroCustoId: v.centroCustoId, funcaoId: v.funcaoId };
-    const dados = { horasExtrasMinutos: minutos, faltasDias: faltas, atualizadoPorNome: quem.nome };
-    await db.colaboradorJornada.upsert({ where: { competenciaId_centroCustoId_funcaoId: chave }, create: { ...chave, ...dados }, update: dados });
+    if (typeof v.assiduidade !== "boolean") throw new QuadroError(400, "Escolha a assiduidade: Sim ou Não.");
+    if (!Number.isInteger(v.refeicoes) || v.refeicoes < 0 || v.refeicoes > 9999) throw new QuadroError(400, "As refeições vão num número inteiro, de 0 a 9999.");
+    const linha = (await this.jornada(anoMes)).linhas.find((l) => l.matricula === v.matricula);
+    if (!linha) throw new QuadroError(404, `A matrícula ${v.matricula} não está na jornada de ${mesAno(c.ano, c.mes)}.`);
+    const chave = { competenciaId: c.id, matricula: v.matricula };
+    const dados = { assiduidade: v.assiduidade, refeicoes: v.refeicoes, atualizadoPorNome: quem.nome };
+    await db.colaboradorJornada.upsert({ where: { competenciaId_matricula: chave }, create: { ...chave, ...dados }, update: dados });
     await auditar({
       usuarioId: quem.id,
       acao: "ALTERACAO",
       entidade: "colaborador_jornada",
-      entidadeId: `${c.id}|${v.centroCustoId}|${v.funcaoId}`,
-      antes: { horasExtras: hhmm(linha.horasExtrasMinutos), faltas: linha.faltasDias },
-      depois: { horasExtras: hhmm(minutos), faltas },
-      metadados: { competencia: mesAno(c.ano, c.mes), centroCusto: linha.centroCusto, funcao: linha.funcao },
+      entidadeId: `${c.id}|${v.matricula}`,
+      antes: { assiduidade: linha.assiduidade, refeicoes: linha.refeicoes },
+      depois: { assiduidade: v.assiduidade, refeicoes: v.refeicoes },
+      metadados: { competencia: mesAno(c.ano, c.mes), matricula: v.matricula, centroCusto: linha.centroCusto, funcao: linha.funcao },
     });
-    return { ...linha, horasExtrasMinutos: minutos, faltasDias: faltas };
+    return { ...linha, assiduidade: v.assiduidade, refeicoes: v.refeicoes };
   },
 
   // O Painel de Bordo (09/12/2026, com os filtros e a aba Operação): painelDoQuadro.ts.

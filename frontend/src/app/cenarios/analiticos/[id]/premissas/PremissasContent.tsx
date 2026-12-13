@@ -44,8 +44,8 @@ const ABAS = [
 ];
 
 /**
- * A tela Premissas de um cenário analítico (13/10/2026): as tabelas de cada unidade (Matriz e Filial, Global e
- * Mercantil; Serviços, só Global), de onde a DRE do cenário se calcula.
+ * A tela Premissas de um cenário analítico (13/10/2026): as tabelas de cada unidade (desde 11/12/2026, uma por linha: na Matriz e
+ * na Filial, cada linha na Global e na Mercantil; em Serviços, só a Global), de onde a DRE do cenário se calcula.
  */
 export function PremissasContent() {
   const { id } = useParams<{ id: string }>();
@@ -116,9 +116,10 @@ export function PremissasContent() {
         comoUsar={
           <ul>
             <li>
-              Escolha a unidade nas abas: Matriz e Filial têm uma tabela para a venda Global e outra, embaixo, para a Mercantil; Serviços, só a Global. O
-              nome de cada tabela (Matriz · Global, Matriz · Mercantil…) fica no destaque acima dela. Aparecem só as abas que o seu perfil lê (Controle de
-              Usuários / Perfis).
+              Escolha a unidade nas abas: cada linha de produto ou de obra tem a sua tabela. Na Matriz e na Filial, cada linha vem dividida nas
+              vendas Global e Mercantil, uma tabela para cada (ESTRUTURA (GLOBAL), ESTRUTURA (MERCANTIL)…); em Serviços, só a Global (MONTAGEM,
+              VEDAÇÃO…). O nome da linha (e da venda) fica no destaque acima da tabela, com os botões dela; no fim, a tabela do Total da unidade
+              (TOTAL DA MATRIZ…). Aparecem só as abas que o seu perfil lê (Controle de Usuários / Perfis).
             </li>
             <li>
               À direita do título, antes dos botões, a situação do salvamento, como nos Relatórios Executivos: cada alteração (o modal de um valor, o
@@ -131,10 +132,14 @@ export function PremissasContent() {
               destaque que flutua é o da tabela cujos rótulos estão presos.
             </li>
             <li>
-              Depois dos doze meses, as colunas Total e Média (menos nas abas Indicadores Manuais e Rateios): nos valores e nas quantidades (R$, m³, kg,
-              pistas, dias…), o Total é a soma dos doze meses e a Média, o Total ÷ 12; nos colaboradores, os dois são a média do ano (a soma ÷ 12); nas
-              taxas e nos percentuais (R$/m³, kg/m³, m³/dia, %…), os dois são a média dos meses com valor. O mês em branco não conta. As duas colunas
-              acompanham cada gravação e não vão para o Exportar Premissas.
+              Depois dos doze meses, as colunas Total e Média (nas abas Matriz, Filial e Serviços, só o Total; nas abas Indicadores Manuais e Rateios,
+              nenhuma): nos valores e nas quantidades (R$, m³, kg, pistas, dias…), o Total é a soma dos doze meses e a Média, o Total ÷ 12; nos
+              colaboradores, os dois são a média do ano (a soma ÷ 12); nas taxas e nos percentuais (R$/m³, kg/m³, m³/dia, %…), os dois são a média dos
+              meses com valor. O mês em branco não conta. As duas colunas acompanham cada gravação e não vão para o Exportar Premissas.
+            </li>
+            <li>
+              As tabelas de todas as abas cabem na largura da tela padrão do SIG (1920 px, com o menu aberto), sem rolar para os lados: as colunas
+              dos valores são mais estreitas, e as descrições mais longas quebram em duas linhas.
             </li>
             <li>
               Com o Acesso às Informações Por Recorte (Configurações / Cenário), quem tem recorte no perfil vê só o seu recorte: o Gestor, as abas e
@@ -180,8 +185,9 @@ export function PremissasContent() {
               Centros de Custo.
             </li>
             <li>
-              Na aba Centros de Custo, escolha o grupo de centros da Controladoria na lista à esquerda (com a busca e o total do exercício; os centros de
-              estoque e de investimento não entram; ela começa na altura dos rótulos da tabela) e digite, à direita, na tabela Premissas do grupo (o Quadro de Lotação — os Colaboradores Aprendizes,
+              Na aba Centros de Custo, escolha o grupo de centros da Controladoria pela lupa antes do nome do grupo, no destaque da tabela: ela abre a
+              busca (pelo nome do grupo ou pelo código e pelo nome dos centros) e a lista dos grupos, com o total do exercício (os centros de estoque e
+              de investimento não entram); escolher um grupo fecha a lista. Digite na tabela Premissas do grupo (o Quadro de Lotação — os Colaboradores Aprendizes,
               Estagiários, CLT e PJ, o Total de Colaboradores, a soma, e os Salários dos Aprendizes, dos Estagiários, CLT e PJ — vem da aba Quadro de
               Lotação e não se digita): os Encargos e Benefícios (os percentuais de Previdência Social (INSS), Fundo de
               Garantia: Aprendiz (FGTS), Fundo de Garantia: CLT (FGTS), Férias (+1/3) e Décimo Terceiro — em cinza, o padrão, 29%, 2%, 8%, 11,11% e
@@ -217,9 +223,13 @@ export function PremissasContent() {
               serviços em Serviços e o patrimônio em Despesas, cada unidade com o título no amarelo mais forte das linhas de resultado das DREs), com
               a depreciação dos investimentos e a total; embaixo, a lista dos investimentos.
               Cada uma tem o título e a descrição num card de destaque, com as funções dela à direita (na Depreciação, os valores marcados, “Marcar Todos
-              os Meses”, “Reajustar Marcados” e “Replicar Referências”; nos Investimentos, os botões da lista e “Exportar”, que leva a lista em Excel ou PDF).
+              os Meses”, “Reajustar Marcados” e “Replicar Referências”; nos Investimentos, os botões da lista e “Exportar”, que leva a lista em Excel ou PDF,
+              com os filtros e a ordem dela e todos os campos de cada investimento). A lista mostra o Nome de Referência (os nomes longos terminam em
+              reticências, com o nome inteiro ao passar o mouse), o Centro de Custo, a Conta, o Início, o Valor Total, o Valor Pós Uso, a Vida Útil, a
+              Depreciação Mensal e o Incluído por; a Unidade, o Departamento, a Descrição e a Condição de Pagamento ficam no modal do investimento, no
+              Exportar e na planilha das premissas. O botão no rótulo de cada coluna ordena a lista e filtra os valores dela, como no Excel.
               {podeEditar
-                ? " Clique em “Novo Investimento” para incluir um, ou numa linha da lista para editá-lo ou excluí-lo; para excluir vários, marque as caixas da lista (a do rótulo marca todos) e clique em “Excluir Selecionados”. A coluna Incluído Por diz quem incluiu cada um: o Administrador, quem criou o cenário e quem não tem recorte no perfil alteram e excluem todos; quem tem recorte, só os que incluiu (os outros ficam sem a caixa e não abrem; os incluídos antes do registro de quem inclui, sem autor, só os primeiros alteram), também no Importar Valores."
+                ? " Clique em “Novo Investimento” para incluir um, ou numa linha da lista para editá-lo ou excluí-lo; para excluir vários, marque as caixas da lista (a do rótulo marca todos os que estão à mostra com os filtros) e clique em “Excluir Selecionados”. A coluna Incluído por diz quem incluiu cada um: o Administrador, quem criou o cenário e quem não tem recorte no perfil alteram e excluem todos; quem tem recorte, só os que incluiu (os outros ficam sem a caixa e não abrem; os incluídos antes do registro de quem inclui, sem autor, só os primeiros alteram), também no Importar Valores."
                 : null} Cada investimento
               tem o Nome de Referência (único no cenário; identifica o investimento na planilha), a unidade, o Departamento (o da unidade na Matriz e na Filial, Produção, e em Serviços, Serviços; em Despesas, escolhido: Logística, Técnico, Comercial, Administrativo ou Extra-Operacional; sem ele, é dos cinco), o Centro de Custo (um grupo de centros do cenário, os da aba Centros de Custo: no modal, só os do Departamento — os de produção na Matriz e na Filial, os de serviços em Serviços e, em Despesas, os do Departamento escolhido; em branco, sem centro: nos Resultados, nas abas Centros de Custo e Departamentos, a depreciação do investimento entra nesse grupo; sem ele, a das Despesas Administrativas se reparte pelos grupos com a Depreciação Base, e a do maquinário e a da Logística, do Técnico e do Comercial ficam fora deles; alterar só o Centro de Custo, o nome, a descrição ou a condição de pagamento não deixa a DRE pendente de recálculo), a conta (a de depreciação da unidade; em Despesas, a Depreciação do Patrimônio do Departamento — Logística, Técnico e Comercial nas Despesas de Logística, Técnicas e Comerciais; Administrativo, Extra-Operacional ou sem Departamento, nas Despesas Administrativas —, e trocar o Departamento que muda a conta deixa a DRE pendente de recálculo), a descrição, a condição de pagamento (texto livre), o mês de início, o valor total, o
               valor pós uso e a vida útil em meses; a lista mostra a depreciação mensal, calculada pelo SIG, no amarelo claro.
@@ -240,7 +250,9 @@ export function PremissasContent() {
                 : ""}
               . Os quadros de lotação não
               se digitam: saem do Total de Colaboradores dos grupos de centros de custo. As faixas com os nomes dos grupos (Comercial, Administrativo,
-              Metas Estratégicas (GME)…) ficam no amarelo das linhas de resultado das DREs (ROL, CPV, MB…).
+              Metas Estratégicas (GME)…) ficam no amarelo das linhas de resultado das DREs (ROL, CPV, MB…). Os filtros ficam nos rótulos Indicador,
+              Sent. e Und.; as colunas dos valores (a Média de Ref., os meses, o Acumulado e o Comparado Acum.) não têm o filtro, para a tabela caber na
+              tela.
             </li>
             <li>
               Na aba Rateios, a última, a base de cada mês (das demais abas) e o percentual de cada destino: Produção pelo m³ produzido (abas Matriz e
@@ -328,7 +340,7 @@ export function PremissasContent() {
               Benefícios (os da linha no mês, que se digitam: com outro valor, ele fica digitado no lugar dos Benefícios Padrão aplicados; igual, eles
               ficam e seguem os colaboradores), o Custo no Ano em fórmula
               e linhas em branco para as novas; com a referência, depois do Centro de Custo, os colaboradores da linha no QL Realizado da competência
-              mais recente da Gestão de Colaboradores (referência realizada) ou no último mês do Quadro de Lotação do outro cenário (não se importam); ela leva as linhas dos centros dos departamentos marcados. A aba Investimentos traz todos os investimentos do cenário (qualquer departamento), na ordem da tela (Unidade, Departamento, Centro de Custo e Conta),
+              mais recente da Gestão de Colaboradores (referência realizada) ou no último mês do Quadro de Lotação do outro cenário (não se importam); ela leva as linhas dos centros dos departamentos marcados. A aba Investimentos traz todos os investimentos do cenário (qualquer departamento), com as colunas Unidade, Departamento, Centro de Custo e Conta, nessa ordem,
               com a Unidade, o Departamento e a Conta em listas suspensas, o Centro de Custo pelo nome do grupo (um da aba Centros de Custo; o arquivo sem a coluna
               mantém o do cenário), a Condição de Pagamento e a Depreciação Mensal em fórmula, e linhas em branco para os novos; no Importar Valores, ela substitui os seus investimentos (os
               que você incluiu): os seus que não estão nela saem do cenário, os outros entram ou são atualizados pelo Nome de Referência, e os de outros
@@ -381,8 +393,25 @@ export function PremissasContent() {
               Alterações) registra a gravação com a simulação, o id dela, o ano e quando ela foi salva e calculada na Ferramenta.
             </li>
             <li>
-              Cada tabela traz, mês a mês: a Jornada (os dias úteis, já calculados pelo calendário — segunda a sexta, menos os feriados nacionais), a
-              Demanda Diária de cada linha (na
+              Nas abas Matriz, Filial e Serviços, a tabela de cada linha (e venda) traz as seções dela, nesta ordem: Jornada, Produção e Serviços,
+              Receita Operacional, Custos de Produção (em Serviços, Custos de Serviços), Despesas Variáveis de Venda e o Resultado das Premissas
+              da linha (em R$, o que a linha leva para a DRE). A Jornada é da unidade e venda: a mesma em todas as linhas dela (em Serviços, em
+              todas as linhas), e alterá-la (ou reajustá-la) na tabela de uma linha a altera em todas. A tabela do Total da unidade, no fim, traz
+              só o Resultado das Premissas da unidade, a soma de todas as linhas e vendas, e não se edita.
+            </li>
+            <li>
+              Nos Custos de Produção (em Serviços, Custos de Serviços), as contas ficam em subgrupos, pela atribuição delas: Mão de Obra
+              Terceirizada, Matérias Primas, Gastos Gerais Variáveis e Estoque. A linha de cada subgrupo traz o subtotal, e o título da Receita
+              Operacional, dos Custos e das Despesas Variáveis de Venda traz o total, mês a mês e na Média de Ref.: a soma das linhas em R$ por
+              unidade da linha (R$/m³, R$/m², R$/dia, R$/%…) — sem os percentuais (os Impostos Operacionais e as Comissões, em %/ROB) e, na Receita
+              Operacional, sem a Receita Líquida Média (o total dela é o da receita bruta por unidade). A caixa de um subgrupo marca as premissas
+              dele. O Resultado das Premissas traz a Receita Operacional Bruta, a Receita Operacional Líquida, os Custos de Produção (em Serviços,
+              de Serviços: as Matérias Primas, a Mão de Obra Terceirizada, os Gastos Gerais Variáveis e o Estoque somados) e as Despesas Variáveis
+              de Venda, em R$.
+            </li>
+            <li>
+              Cada linha traz, mês a mês: a Jornada (os dias úteis, já calculados pelo calendário — segunda a sexta, menos os feriados nacionais), a
+              Demanda Diária (na
               unidade de medida dela; nas linhas de m³ e pistas, as pistas por dia e o volume por pista; em Outros, em Serviços, e nas Estacas, na
               Filial, as linhas por percentual, o Volume no Mês em %, digitado ou importado: o percentual das obras planejadas alocado no mês, sem
               relação com a Jornada), na Matriz e na Filial a Expedição Diária (em m³ por dia, separada da produção: a base do frete e do estoque; as
@@ -394,21 +423,23 @@ export function PremissasContent() {
             </li>
             <li>
               Os títulos das seções (Jornada, Produção e Serviços, Receita Operacional, Custos de Produção — em Serviços, Custos de Serviços —,
-              Despesas Variáveis de Venda e Resultado das Premissas) ficam no amarelo mais forte das linhas de resultado das DREs. Os cálculos ficam no amarelo claro das atribuições das
+              Despesas Variáveis de Venda e Resultado das Premissas) ficam no amarelo mais forte das linhas de resultado das DREs. Os cálculos
+              ficam no amarelo claro das atribuições das
               DREs (calculados pelo SIG, não digitados nem importados; também nas outras abas) e não
               se editam: o volume do mês (a demanda × os dias úteis; nas linhas por percentual, o Volume no Mês é a premissa e se edita), a Expedição no Mês (a Expedição Diária
               × os dias úteis; sem ela digitada, igual à produção, mas sem frete no mês) e o Volume de Estoque no Mês (a produção menos a expedição), a armadura e a metalurgia do mês (o
               volume × o kg por unidade), a Receita Líquida Média, a conta das comissões (a soma das Receitas Brutas Médias × as Comissões) e, no fim, o
-              Resultado das Premissas em R$ (o que a tabela leva para a DRE).
+              Resultado das Premissas em R$ (o da linha e o da unidade: o que as premissas levam para a DRE).
             </li>
             <li>
-              Nas tabelas das abas Matriz, Filial e Serviços, o botão de seta antes do rótulo PREMISSAS mostra a tabela até os Totais (só a Jornada
-              e o Resultado das Premissas), as Linhas (também as outras seções, com as linhas de produto e de obra recolhidas: cada uma só com os
-              volumes do mês — o Volume no Mês, as Pistas no Mês, a Expedição no Mês, o Volume de Estoque no Mês, a armadura e a metalurgia do mês e
-              os Acompanhamentos no Mês) ou os Unitários (tudo aberto: também as demandas e as expedições diárias, os kg por unidade, as receitas, os
-              impostos, os custos e as despesas por unidade e os percentuais); o navegador guarda o nível escolhido, e cada tabela (Global e
-              Mercantil) tem o seu botão. A seta de cada seção recolhe e expande a seção; a de cada linha de produto ou de obra, os unitários dela.
-              A caixa de uma seção ou de uma linha marca também as premissas recolhidas.
+              Nas tabelas das abas Matriz, Filial e Serviços, o botão de seta antes do rótulo PREMISSAS (o de qualquer tabela: vale para todas as
+              tabelas da aba) mostra as tabelas até os Totais (só a Jornada e o Resultado das Premissas), os Volumes (também as outras seções, só
+              com os volumes do mês — o Volume no Mês, as Pistas no Mês, a Expedição no Mês, o Volume de Estoque no Mês, a armadura e a metalurgia
+              do mês e os Acompanhamentos no Mês —; as seções sem eles ficam recolhidas) ou os Unitários (tudo aberto: também as demandas e as
+              expedições diárias, os kg por unidade, as receitas, os impostos, os custos e as despesas por unidade e os percentuais); o navegador
+              guarda o nível escolhido. A seta de cada seção, também a do Resultado das Premissas, abre a seção inteira (com os unitários) e, aberta,
+              a recolhe. A caixa de uma seção marca as premissas dela, também as recolhidas; os botões do destaque (os valores marcados, “Marcar
+              Todos os Meses”, “Reajustar Marcados” e “Replicar Referências”) valem só para a tabela dele.
             </li>
             <li>
               Na aba Centros de Custo, o botão ao lado do nome de cada conta abre as Contas do Balancete: as contas do RM que caem nela (as que têm essa Linha
@@ -581,11 +612,8 @@ export function PremissasContent() {
       ) : consulta.isPending ? (
         <div className="h-64 animate-pulse rounded-sm bg-gray-100" />
       ) : (
-        <div className="space-y-8">
-          {consulta.data.tabelas.map((t) => (
-            <TabelaPremissas key={`${aba}-${t.venda}`} id={id} dados={consulta.data} tabela={t} editavel={podeEditar} />
-          ))}
-        </div>
+        // Uma tabela por linha e venda, e a do Total da unidade (11/12/2026, pedidos do Adão).
+        <TabelaPremissas key={aba} id={id} dados={consulta.data} editavel={podeEditar} />
       )}
     </div>
   );

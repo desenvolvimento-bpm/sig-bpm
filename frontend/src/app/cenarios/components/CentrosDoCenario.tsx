@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import { CampoBusca } from "@/components/shared/Filtros";
+import { BarraComLupa, ListaNaLupa } from "@/components/shared/ListaNaLupa";
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 
@@ -30,11 +30,11 @@ const reais = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 
  * e as Remunerações CLT e PJ vêm sempre da aba Quadro de Lotação (sem linhas do grupo lá, zero) e não se digitam — a única
  * exceção é a mão de obra das médias (22/11/2026: o Replicar Médias as leva direto, com os Encargos; o `calculada` do servidor
  * continua). Sem o aviso das linhas do grupo (12/11/2026, pedido do Adão; a explicação fica no Como Usar). O destaque do grupo (16/11/2026, pedido do
- * Adão) fica acima da lista e da tabela, a partir da esquerda da lista, e a lista começa na altura dos rótulos da tabela; ao
- * rolar, a cópia dele flutua sobre a tabela.
+ * Adão) fica acima da tabela; ao rolar, a cópia dele flutua sobre a tabela. Desde 11/12/2026 (pedido do Adão), a lista dos grupos não
+ * fica mais à esquerda da tabela: a lupa antes do nome do grupo, no destaque, abre a busca e a lista sobre o destaque e a tabela, que
+ * ocupa a largura da tela padrão do SIG sem rolar para os lados.
  */
 export function CentrosDoCenario({ id, editavel, grupoInicial = null }: { id: string; editavel: boolean; /** O grupo que a aba abre (o da verificação clicada). */ grupoInicial?: string | null }) {
-  const [busca, setBusca] = useState("");
   const [escolhido, setEscolhido] = useState<string | null>(grupoInicial);
   const lista = useQuery({ queryKey: ["cenarios", id, "centros"], queryFn: () => cenariosService.centros(id) });
   const grupos = [...(lista.data?.grupos ?? [])].sort((a, b) => a.grupo.localeCompare(b.grupo, "pt-BR"));
@@ -44,44 +44,36 @@ export function CentrosDoCenario({ id, editavel, grupoInicial = null }: { id: st
   if (lista.isError) return <Erro erro={mensagemDeErro(lista.error, "Erro ao carregar os centros de custo.")} />;
   if (lista.isPending) return <Carregando />;
   const dados = lista.data;
-  const t = busca.trim().toLowerCase();
-  const filtrados = grupos.filter((g) => !t || `${g.grupo} ${g.centros.map((c) => `${c.codigo ?? ""} ${c.nome}`).join(" ")}`.toLowerCase().includes(t));
   const doGrupo = contas.data;
   const linhasDoGrupo = doGrupo ? linhasDoCentro(doGrupo) : [];
-  const listaDosCentros = (
-    <div className="rounded-sm border border-gray-200 bg-white">
-      <div className="border-b border-gray-200 p-2">
-        <CampoBusca rotulo="Buscar centro de custo" valor={busca} onMudar={setBusca} placeholder="Centro de Custo ou código…" largura="w-full" />
-      </div>
-      <ul className="max-h-[70vh] overflow-y-auto py-1" aria-label="Centros de custo">
-        {filtrados.map((g) => (
-          <li key={g.grupo}>
-            <button
-              type="button"
-              onClick={() => setEscolhido(g.grupo)}
-              aria-current={g.grupo === grupo ? "true" : undefined}
-              title={`${g.grupo} · ${g.destino}${g.baldes.length > 1 ? " · centros com destinos diferentes na DRE" : ""}`}
-              className={`flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm ${g.grupo === grupo ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
-            >
-              <span className="min-w-0 truncate">
-                {g.grupo}
-                {g.baldes.length > 1 ? <span className={g.grupo === grupo ? "text-yellow-300" : "text-red-700"}> *</span> : null}
-              </span>
-              {g.total ? <span className={`shrink-0 text-xs ${g.grupo === grupo ? "text-white/80" : "text-gray-500"}`}>{reais(g.total)}</span> : null}
-            </button>
-          </li>
-        ))}
-        {filtrados.length === 0 ? <li className="px-3 py-2 text-sm text-gray-500">Nenhum centro com esse nome.</li> : null}
-      </ul>
+  // A lupa dos grupos antes do nome do grupo (11/12/2026, pedido do Adão: "Mova a pesquisa dos centros de custo para um botão Lupa antes do
+  // nome do centro de custo, na barra de ações"): a busca (o nome do grupo, o código e o nome dos centros) e a lista, com o total do
+  // exercício e o asterisco dos grupos com destinos diferentes na DRE.
+  const lupa = (
+    <ListaNaLupa
+      itens={grupos.map((g) => ({
+        chave: g.grupo,
+        nome: g.grupo,
+        detalhe: g.total ? reais(g.total) : undefined,
+        alerta: g.baldes.length > 1,
+        dica: `${g.grupo} · ${g.destino}${g.baldes.length > 1 ? " · centros com destinos diferentes na DRE" : ""}`,
+        textoDaBusca: g.centros.map((c) => `${c.codigo ?? ""} ${c.nome}`).join(" "),
+      }))}
+      escolhido={grupo}
+      onEscolher={setEscolhido}
+      rotulo="Pesquisar centro de custo"
+      placeholder="Centro de Custo ou código…"
+      vazio="Nenhum centro com esse nome."
+    />
+  );
+  // Sem a tabela (o erro do grupo, a carga), a lupa fica numa barra própria, para trocar de grupo.
+  const semATabela = (conteudo: React.ReactNode) => (
+    <div className="space-y-3">
+      <BarraComLupa lupa={lupa} nome={grupo ?? "Centros de Custo"} />
+      {conteudo}
     </div>
   );
-  // A lista à esquerda e, ao lado, a tabela do grupo: as duas começam na mesma altura (a dos rótulos da tabela).
-  const grade = (aoLado: ReactNode) => (
-    <div className="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
-      {listaDosCentros}
-      <div className={`min-w-0 ${contas.isPlaceholderData ? "opacity-60" : ""}`}>{aoLado}</div>
-    </div>
-  );
+  if (!grupos.length) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhum centro de custo no seu recorte.</p>;
   return (
     <div className="space-y-3">
       {doGrupo && doGrupo.grupo.baldes.length > 1 ? (
@@ -93,26 +85,27 @@ export function CentrosDoCenario({ id, editavel, grupoInicial = null }: { id: st
       ) : null}
       {/* 20/10/2026: sem o Exportar do grupo (repetia o Exportar Premissas, ao lado do título da tela). */}
       {contas.isError ? (
-        grade(<Erro erro={mensagemDeErro(contas.error, "Erro ao carregar o centro de custo.")} />)
+        semATabela(<Erro erro={mensagemDeErro(contas.error, "Erro ao carregar o centro de custo.")} />)
       ) : !doGrupo ? (
-        <>
-          <div className="h-14 animate-pulse rounded-sm bg-gray-100" />
-          {grade(<Carregando />)}
-        </>
+        semATabela(<Carregando />)
       ) : (
         <TabelaEditavel
           chave={doGrupo.grupo.grupo}
           titulo={doGrupo.grupo.grupo}
           subtitulo={`${doGrupo.grupo.centros.map((c) => c.codigo ?? c.nome).join(", ")} · Regra de Rateio ${doGrupo.grupo.regra ?? "—"} · Vai para: ${doGrupo.grupo.destino}`}
           tituloNoDestaque
-          // O destaque do grupo (o nome, os centros, o balde e para onde vai o valor e, à direita, a marcação e os botões) acima
-          // da lista e da tabela, a partir da esquerda da lista (16/11/2026, pedido do Adão).
+          // A lupa dos grupos antes do nome do grupo, no destaque (11/12/2026, pedido do Adão): no lugar da lista à esquerda da tabela.
+          antesDoTitulo={lupa}
+          // O destaque do grupo (o nome, os centros, o balde e para onde vai o valor e, à direita, a marcação e os botões) acima da
+          // tabela; ao trocar de grupo, a tabela do anterior fica esmaecida até o novo chegar.
           envolver={({ destaque, tabela }) => (
             <div className="space-y-3">
               {destaque}
-              {grade(tabela)}
+              <div className={contas.isPlaceholderData ? "opacity-60" : ""}>{tabela}</div>
             </div>
           )}
+          // Na largura útil da tela padrão do SIG, sem rolar para os lados (11/12/2026, pedido do Adão).
+          naTelaPadrao="centros"
           meses={dados.meses}
           linhas={linhasDoGrupo}
           editavel={editavel && dados.editavel}
@@ -329,35 +322,39 @@ export function RateiosDoCenario({ id }: { id: string }) {
   const meses = consulta.data.meses;
   // Sem o título e a explicação acima da tabela (11/11/2026, pedido do Adão: as bases estão no Como Usar da tela), sem a Média de
   // Referência e sem o Total e a Média (19/11/2026); os rótulos presos ao rolar, abaixo do título da tela.
+  // Na largura útil da tela padrão do SIG, sem rolar para os lados (11/12/2026, pedido do Adão): as larguras somam 1.599 px, com 12 px
+  // de cada lado nas colunas de texto e 8 px nos meses; as larguras arrastadas pelo usuário ficam guardadas à parte (data-larguras).
   return (
-    <TabelaLarga
-      larguras={[170, 210, 110, 90, ...meses.map(() => 100)]}
-      cabecalho={tabela.linhaDoCabecalho}
-      corpo={
-        tabela.visiveis.length === 0 ? (
-          <SemResultado colunas={colunas.length} onLimpar={tabela.limpar} />
-        ) : (
-          tabela.visiveis.map((r) => (
-            // As bases e os percentuais são todos calculados pelo SIG (das premissas e das Regras de Rateio): no amarelo claro (27/11/2026, pedido do Adão).
-            <tr key={r.id} className={`border-t border-gray-100 ${FUNDO_CALCULADO}`}>
-              <td className="truncate px-4 py-1.5 whitespace-nowrap text-gray-900" title={r.chave}>
-                {r.chave}
-              </td>
-              <td className="truncate px-4 py-1.5 whitespace-nowrap" title={r.destino}>
-                {r.destino}
-              </td>
-              <td className="truncate px-4 py-1.5 whitespace-nowrap">{r.linha}</td>
-              <td className="truncate px-4 py-1.5 whitespace-nowrap text-gray-600">{r.und}</td>
-              {r.valores.map((v, m) => (
-                <td key={m} className="px-4 py-1.5 text-right whitespace-nowrap">
-                  {numeroDoRateio(v)}
+    <div data-larguras="tela-padrao">
+      <TabelaLarga
+        larguras={[185, 165, 95, 74, ...meses.map(() => 90)]}
+        cabecalho={tabela.linhaDoCabecalho}
+        corpo={
+          tabela.visiveis.length === 0 ? (
+            <SemResultado colunas={colunas.length} onLimpar={tabela.limpar} />
+          ) : (
+            tabela.visiveis.map((r) => (
+              // As bases e os percentuais são todos calculados pelo SIG (das premissas e das Regras de Rateio): no amarelo claro (27/11/2026, pedido do Adão).
+              <tr key={r.id} className={`border-t border-gray-100 ${FUNDO_CALCULADO}`}>
+                <td className="truncate px-3 py-1.5 whitespace-nowrap text-gray-900" title={r.chave}>
+                  {r.chave}
                 </td>
-              ))}
-            </tr>
-          ))
-        )
-      }
-    />
+                <td className="truncate px-3 py-1.5 whitespace-nowrap" title={r.destino}>
+                  {r.destino}
+                </td>
+                <td className="truncate px-3 py-1.5 whitespace-nowrap">{r.linha}</td>
+                <td className="truncate px-3 py-1.5 whitespace-nowrap text-gray-600">{r.und}</td>
+                {r.valores.map((v, m) => (
+                  <td key={m} className="px-2 py-1.5 text-right whitespace-nowrap">
+                    {numeroDoRateio(v)}
+                  </td>
+                ))}
+              </tr>
+            ))
+          )
+        }
+      />
+    </div>
   );
 }
 
@@ -369,12 +366,21 @@ const numeroDoRateio = (v: number) => (Number.isFinite(v) ? v.toLocaleString("pt
 /** As colunas da tabela dos rateios, com os filtros e a ordenação nos rótulos. */
 function colunasDosRateios(meses: Array<{ mes: number; rotulo: string }>): Coluna<LinhaDoRateio>[] {
   return [
-    { chave: "chave", rotulo: "Chave", valor: (r) => r.chave },
-    { chave: "destino", rotulo: "Destino", valor: (r) => r.destino },
-    { chave: "linha", rotulo: "Linha", valor: (r) => r.linha },
-    { chave: "und", rotulo: "Und.", valor: (r) => r.und },
+    // Os rótulos com o espaço das células (11/12/2026: 12 px nos textos e 8 px nos meses, para a tabela caber na tela padrão).
+    { chave: "chave", rotulo: "Chave", valor: (r) => r.chave, classe: "!px-3" },
+    { chave: "destino", rotulo: "Destino", valor: (r) => r.destino, classe: "!px-3" },
+    { chave: "linha", rotulo: "Linha", valor: (r) => r.linha, classe: "!px-3" },
+    { chave: "und", rotulo: "Und.", valor: (r) => r.und, classe: "!px-3" },
     ...meses.map(
-      (m, k): Coluna<LinhaDoRateio> => ({ chave: `m${m.mes}`, rotulo: m.rotulo, tipo: "numero", alinhamento: "direita", valor: (r) => r.valores[k], texto: (r) => numeroDoRateio(r.valores[k]) }),
+      (m, k): Coluna<LinhaDoRateio> => ({
+        chave: `m${m.mes}`,
+        rotulo: m.rotulo,
+        tipo: "numero",
+        alinhamento: "direita",
+        valor: (r) => r.valores[k],
+        texto: (r) => numeroDoRateio(r.valores[k]),
+        classe: "!px-2",
+      }),
     ),
   ];
 }
