@@ -104,24 +104,35 @@ export async function participacoesNaDepreciacao(db: Db, cenarioId: string, doCe
   );
 }
 
-export type InvestimentoDoGrupo = Investimento & { centroCusto: string | null };
+export type InvestimentoDoGrupo = Investimento & { centroCusto: string | null; nomeReferencia?: string };
+
+/**
+ * Uma parte da depreciação de um grupo (13/12/2026, a Composição do Valor das abas Departamentos e Centros de Custo dos Resultados): a de
+ * um investimento com o Centro de Custo no grupo ou a parte do grupo no resto da Depreciação do Patrimônio, na unidade e na conta dela.
+ */
+export type ParteDaDepreciacao = { grupo: string; unidade: number; conta: string; origem: string; investimento: boolean; valores: number[] };
 
 const zeros = () => Array<number>(12).fill(0);
+const pctDaParticipacao = (p: number) => `${(p * 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 
 /**
  * A depreciação de cada grupo, por conta, nos doze meses (07/12/2026): a dos investimentos com Centro de Custo no grupo dele (a
  * depreciação do investimento × a DRE gravada da conta na unidade ÷ a calculada) e o resto da Depreciação do Patrimônio do
  * Consolidado pela participação. `gravados`: "visão|conta" → a DRE gravada (a visão 0 é o Consolidado; as outras, as unidades);
  * `calculados`: "unidade|conta" → a depreciação base e a dos investimentos, sem os reajustes (calcularInvestimentosEExtra); o
- * Centro de Custo fora de `grupos` conta como sem centro. Grupo → conta → os doze meses.
+ * Centro de Custo fora de `grupos` conta como sem centro. Grupo → conta → os doze meses. `partes` (13/12/2026): recebe cada parte (a de cada
+ * investimento e a da participação), para a Composição do Valor.
  */
-export function repartirDepreciacao(entrada: {
-  gravados: Map<string, number[]>;
-  calculados: Map<string, number[]>;
-  investimentos: InvestimentoDoGrupo[];
-  grupos: Set<string>;
-  participacoes: Map<string, number>;
-}) {
+export function repartirDepreciacao(
+  entrada: {
+    gravados: Map<string, number[]>;
+    calculados: Map<string, number[]>;
+    investimentos: InvestimentoDoGrupo[];
+    grupos: Set<string>;
+    participacoes: Map<string, number>;
+  },
+  partes?: ParteDaDepreciacao[],
+) {
   const r = new Map<string, Map<string, number[]>>();
   const somar = (grupo: string, conta: string, lista: number[]) => {
     if (lista.every((v) => Math.abs(v) < 0.00005)) return;
@@ -139,14 +150,18 @@ export function repartirDepreciacao(entrada: {
     const calculado = entrada.calculados.get(chave) ?? zeros();
     const parte = depreciacaoNosMeses(i).map((v, m) => (Math.abs(calculado[m]) >= 0.005 ? (v * gravado[m]) / calculado[m] : 0));
     somar(i.centroCusto, i.conta, parte);
+    partes?.push({ grupo: i.centroCusto, unidade: i.unidade, conta: i.conta, origem: `Investimento: ${i.nomeReferencia ?? "Sem Nome"}`, investimento: true, valores: parte });
     if (i.conta === CONTA_DO_PATRIMONIO) parte.forEach((v, m) => (comCentro[m] += v));
   }
   const patrimonio = entrada.gravados.get(`0|${CONTA_DO_PATRIMONIO}`) ?? zeros();
   for (const [grupo, lista] of repartir(
     patrimonio.map((v, m) => v - comCentro[m]),
     entrada.participacoes,
-  ))
+  )) {
     somar(grupo, CONTA_DO_PATRIMONIO, lista);
+    const p = entrada.participacoes.get(grupo) ?? 0;
+    partes?.push({ grupo, unidade: 4, conta: CONTA_DO_PATRIMONIO, origem: `Participação na Depreciação do Patrimônio (${pctDaParticipacao(p)})`, investimento: false, valores: lista });
+  }
   return r;
 }
 
@@ -154,7 +169,7 @@ export function repartirDepreciacao(entrada: {
  * A depreciação de cada grupo do cenário nos doze meses, por conta (repartirDepreciacao): a dos investimentos com Centro de Custo
  * no grupo dele e o resto da Depreciação do Patrimônio do Consolidado pela participação do grupo. Só os grupos com alguma parte.
  */
-export async function depreciacaoDosGrupos(db: Db = getPrismaClient(), cenarioId: string) {
+export async function depreciacaoDosGrupos(db: Db = getPrismaClient(), cenarioId: string, partes?: ParteDaDepreciacao[]) {
   // Também as dos departamentos de Despesas (08/12/2026): a DL, a DT e a DC.
   const contas = [...new Set(CONTAS_DA_DEPRECIACAO.map((c) => c.conta))];
   const grupos = await gruposDoCenario(cenarioId, db);
@@ -168,7 +183,10 @@ export async function depreciacaoDosGrupos(db: Db = getPrismaClient(), cenarioId
       where: { cenarioId, venda: { in: [VENDA_BASE, VENDA_EXTRA] }, mes: { gte: 1, lte: 12 }, chave: { in: CONTAS_DEPRECIACAO.map((c) => `${c.unidade}|${c.conta}`) } },
       select: { unidade: true, venda: true, chave: true, mes: true, valor: true },
     }),
-    db.cenarioInvestimento.findMany({ where: { cenarioId }, select: { unidade: true, conta: true, inicio: true, valorTotal: true, valorPosUso: true, vidaUtil: true, centroCusto: true } }),
+    db.cenarioInvestimento.findMany({
+      where: { cenarioId },
+      select: { unidade: true, conta: true, inicio: true, valorTotal: true, valorPosUso: true, vidaUtil: true, centroCusto: true, nomeReferencia: true },
+    }),
   ]);
   const porVisao = new Map<string, number[]>();
   for (const x of gravados) {
@@ -178,13 +196,16 @@ export async function depreciacaoDosGrupos(db: Db = getPrismaClient(), cenarioId
     porVisao.set(chave, lista);
   }
   const dosInvestimentos = investimentos.map((i) => ({ ...i, valorTotal: Number(i.valorTotal), valorPosUso: Number(i.valorPosUso) }));
-  return repartirDepreciacao({
-    gravados: porVisao,
-    calculados: calcularInvestimentosEExtra(premissas, dosInvestimentos),
-    investimentos: dosInvestimentos,
-    grupos: new Set(grupos.map((g) => g.grupo)),
-    participacoes,
-  });
+  return repartirDepreciacao(
+    {
+      gravados: porVisao,
+      calculados: calcularInvestimentosEExtra(premissas, dosInvestimentos),
+      investimentos: dosInvestimentos,
+      grupos: new Set(grupos.map((g) => g.grupo)),
+      participacoes,
+    },
+    partes,
+  );
 }
 
 /**

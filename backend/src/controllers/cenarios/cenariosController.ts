@@ -294,6 +294,35 @@ export const cenariosController = {
     return responder(response, () => cenariosService.composicaoDaLinha(c, String(request.params.linhaId), q.data.mes, q.data.codigo, unidadesDasLinhas(request, response), usuario(request)));
   },
 
+  /**
+   * A Composição do Valor nas demais abas dos Resultados (13/12/2026): ?visao= (0 a 7, departamentos ou centros), ?mes=1..12, ?codigo= (o item
+   * ou o total da DRE) e, na linha de um grupo de centros da aba Departamentos e na aba Centros de Custo, ?grupo=.
+   */
+  composicaoDoValor(request: Request, response: Response) {
+    const c = id(request, response);
+    if (!c) return;
+    const q = z
+      .object({
+        visao: z.union([z.enum(["departamentos", "centros"]), z.coerce.number().int().min(0).max(7)]),
+        mes: z.coerce.number().int().min(1).max(12),
+        codigo: z.string().trim().min(1).max(200),
+        grupo: z.string().trim().min(1).max(200).optional(),
+      })
+      .safeParse(request.query);
+    if (!q.success) return response.status(400).json({ error: "Informe a visão, o mês (1 a 12) e a linha da DRE." });
+    if (q.data.visao === "centros" && !q.data.grupo) return response.status(400).json({ error: "Informe o grupo de centros de custo." });
+    return responder(response, () => cenariosService.composicaoDoValor(c, q.data, usuario(request)));
+  },
+
+  /** As Regras de Rateio do cenário num mês (13/12/2026): o botão Regras de Rateio da Composição do Valor; ?mes=1..12. */
+  regrasDeRateioDoMes(request: Request, response: Response) {
+    const c = id(request, response);
+    if (!c) return;
+    const q = z.object({ mes: z.coerce.number().int().min(1).max(12) }).safeParse(request.query);
+    if (!q.success) return response.status(400).json({ error: "Informe o mês (1 a 12)." });
+    return responder(response, () => cenariosService.regrasDeRateioDoMes(c, q.data.mes, usuario(request)));
+  },
+
   /** A aba Departamentos dos Resultados (23/11/2026): o Consolidado com os departamentos abertos pelos grupos de centros. */
   departamentosDosResultados(request: Request, response: Response) {
     const c = id(request, response);

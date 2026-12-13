@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { LinhaResultado, MesRelatorio } from "@/app/relatorios/services/relatoriosService";
 import { useParams } from "next/navigation";
@@ -27,7 +27,7 @@ import { useRotulosDosValores, useTipoGrafico } from "@/app/relatorios/component
 import { AvisoMarcado, estaTravado } from "../../../components/AvisoMarcado";
 import { EdicaoDRE } from "../../../components/EdicaoDRE";
 import { AvisoRateiosSemBase } from "../../../components/CentrosDoCenario";
-import { ComposicaoDaLinhaDialog } from "../../../components/ComposicaoDaLinhaDialog";
+import { ComposicaoDaLinhaDialog, ComposicaoDoValorDialog } from "../../../components/ComposicaoDaLinhaDialog";
 import { BotaoContasDoBalancete } from "../../../components/ContasDoBalancete";
 import { cenariosService, type Cenario } from "../../../services/cenariosService";
 import { botaoPrimario } from "../../../components/CenarioDialog";
@@ -52,8 +52,20 @@ const VISOES = [
 
 const Carregando = () => <div className="h-64 animate-pulse rounded-sm bg-gray-100" />;
 
+/**
+ * As linhas que abrem a Composição do Valor nos analíticos (13/12/2026, pedido do Adão: "Inclua nas demais abas de Resultados"): todas,
+ * menos os volumes (o servidor manda as linhas sem a lupa dos lançamentos, que o cenário não tem).
+ */
+const comComposicao = <D extends { linhas: LinhaResultado[] }>(d: D): D => ({ ...d, linhas: d.linhas.map((l) => ({ ...l, podeDetalhar: !l.volume })) });
+
+/** O valor aberto na Composição do Valor: a linha da tabela e o mês. */
+type ValorAberto = { linha: LinhaResultado; mes: MesRelatorio };
+
 function Visao({ id, visao, nome, analitico }: { id: string; visao: number; nome: string; analitico: boolean }) {
   const consulta = useQuery({ queryKey: ["cenarios", id, "resultados", visao], queryFn: () => cenariosService.resultados(id, visao) });
+  // Nos analíticos (13/12/2026), o valor de um mês abre a Composição do Valor, como na aba Linhas.
+  const [composicao, setComposicao] = useState<ValorAberto | null>(null);
+  const dados = useMemo(() => (analitico && consulta.data ? comComposicao(consulta.data) : consulta.data), [analitico, consulta.data]);
   if (consulta.isError) {
     return (
       <div className="rounded-sm border border-red-200 bg-red-50 p-4">
@@ -61,8 +73,8 @@ function Visao({ id, visao, nome, analitico }: { id: string; visao: number; nome
       </div>
     );
   }
-  if (consulta.isPending) return <Carregando />;
-  if (consulta.data.linhas.every((l) => l.tipo === "SECAO")) {
+  if (consulta.isPending || !dados) return <Carregando />;
+  if (dados.linhas.every((l) => l.tipo === "SECAO")) {
     return (
       <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">
         {analitico
@@ -72,24 +84,44 @@ function Visao({ id, visao, nome, analitico }: { id: string; visao: number; nome
     );
   }
   return (
-    <TabelaResultados
-      key={visao}
-      dados={consulta.data}
-      titulo={`Resultados · ${nome}`}
-      visao={visao === 0 ? { consolidado: true } : { unidade: visao }}
-      nomeVisao={nome}
-      consultas={false}
-      doCenario
-      // O Consolidado sem as colunas R$/m³ (27/11/2026, pedido do Adão), como os Centros de Custo.
-      semUnitario={visao === 0}
-      // Nos analíticos (13/11/2026), as Contas do Balancete de cada conta (as linhas de item e os Impostos Operacionais, sem os volumes).
-      acaoDaLinha={
-        analitico
-          ? (l) =>
-              !l.volume && (l.tipo === "ITEM" || ehAConta(l, "Impostos Operacionais")) ? <BotaoContasDoBalancete id={id} linha={l.codigo} descricao={l.descricao} /> : null
-          : undefined
-      }
-    />
+    <>
+      <TabelaResultados
+        key={visao}
+        dados={dados}
+        titulo={`Resultados · ${nome}`}
+        visao={visao === 0 ? { consolidado: true } : { unidade: visao }}
+        nomeVisao={nome}
+        consultas={false}
+        doCenario
+        // O Consolidado sem as colunas R$/m³ (27/11/2026, pedido do Adão), como os Centros de Custo.
+        semUnitario={visao === 0}
+        // Nos analíticos (13/11/2026), as Contas do Balancete de cada conta (as linhas de item e os Impostos Operacionais, sem os volumes).
+        acaoDaLinha={
+          analitico
+            ? (l) =>
+                !l.volume && (l.tipo === "ITEM" || ehAConta(l, "Impostos Operacionais")) ? <BotaoContasDoBalancete id={id} linha={l.codigo} descricao={l.descricao} /> : null
+            : undefined
+        }
+        aoAbrirMes={analitico ? (l, m) => setComposicao({ linha: l, mes: m }) : undefined}
+        rotuloDoValor={analitico ? "Composição" : undefined}
+      />
+      {composicao ? (
+        <ComposicaoDoValorDialog
+          id={id}
+          chave={["cenarios", id, "resultados", "composicao", visao, composicao.linha.codigo]}
+          buscar={(mes) => cenariosService.composicaoDoValor(id, { visao, mes, codigo: composicao.linha.codigo })}
+          tipo={visao === 0 ? "CONSOLIDADO" : "UNIDADE"}
+          nome={nome}
+          descricao={composicao.linha.descricao}
+          onde={`na aba ${nome} dos Resultados do cenário`}
+          mes={composicao.mes.mes}
+          rotuloDoMes={composicao.mes.rotulo}
+          meses={dados.meses}
+          abreNoMes={(i) => !!composicao.linha.meses[i]?.valor}
+          onFechar={() => setComposicao(null)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -104,6 +136,9 @@ function VisaoCentros({ id, escolhido, onEscolher }: { id: string; escolhido: st
   const lista = grupos.data?.grupos ?? [];
   const grupo = (escolhido && lista.some((g) => g.grupo === escolhido) ? escolhido : lista[0]?.grupo) ?? null;
   const centro = useQuery({ queryKey: ["cenarios", id, "resultados", "centros", grupo], queryFn: () => cenariosService.resultadosDoCentro(id, grupo!), enabled: grupo !== null });
+  // A Composição do Valor (13/12/2026): o valor de um mês de uma conta do grupo abre os destinos dele na DRE do cenário.
+  const [composicao, setComposicao] = useState<ValorAberto & { grupo: string } | null>(null);
+  const dadosDoCentro = useMemo(() => (centro.data ? comComposicao(centro.data) : undefined), [centro.data]);
   if (grupos.isError) {
     return (
       <div className="rounded-sm border border-red-200 bg-red-50 p-4">
@@ -134,7 +169,7 @@ function VisaoCentros({ id, escolhido, onEscolher }: { id: string; escolhido: st
               <p className="text-sm text-red-700">{mensagemDeErro(centro.error, "Erro ao carregar o centro de custo.")}</p>
             </div>
           </div>
-        ) : centro.isPending || !centro.data ? (
+        ) : centro.isPending || !centro.data || !dadosDoCentro ? (
           <Carregando />
         ) : (
           <div className="space-y-3">
@@ -148,7 +183,7 @@ function VisaoCentros({ id, escolhido, onEscolher }: { id: string; escolhido: st
             ) : null}
             <TabelaResultados
               key={grupo ?? ""}
-              dados={centro.data}
+              dados={dadosDoCentro}
               titulo={grupo ?? ""}
               visao={{ grupo: grupo! }}
               nomeVisao={grupo ?? ""}
@@ -159,7 +194,25 @@ function VisaoCentros({ id, escolhido, onEscolher }: { id: string; escolhido: st
               antesDoTitulo={lupa}
               aoLadoDoTitulo={<InfoAgrupamento grupo={grupo ?? ""} centros={centro.data.centros} periodo="no cenário" />}
               acaoDaLinha={(l) => (!l.volume && l.tipo === "ITEM" ? <BotaoContasDoBalancete id={id} linha={l.codigo} descricao={l.descricao} /> : null)}
+              aoAbrirMes={(l, m) => grupo && setComposicao({ linha: l, mes: m, grupo })}
+              rotuloDoValor="Composição"
             />
+            {composicao ? (
+              <ComposicaoDoValorDialog
+                id={id}
+                chave={["cenarios", id, "resultados", "composicao", "centros", composicao.grupo, composicao.linha.codigo]}
+                buscar={(mes) => cenariosService.composicaoDoValor(id, { visao: "centros", mes, codigo: composicao.linha.codigo, grupo: composicao.grupo })}
+                tipo="CENTRO"
+                nome={composicao.grupo}
+                descricao={composicao.linha.descricao}
+                onde={`na aba Centros de Custo dos Resultados do cenário (${composicao.grupo})`}
+                mes={composicao.mes.mes}
+                rotuloDoMes={composicao.mes.rotulo}
+                meses={dadosDoCentro.meses}
+                abreNoMes={(i) => !!composicao.linha.meses[i]?.valor}
+                onFechar={() => setComposicao(null)}
+              />
+            ) : null}
           </div>
         )}
       </div>
@@ -175,6 +228,9 @@ function VisaoCentros({ id, escolhido, onEscolher }: { id: string; escolhido: st
  */
 function VisaoDepartamentos({ id }: { id: string }) {
   const consulta = useQuery({ queryKey: ["cenarios", id, "resultados", "departamentos"], queryFn: () => cenariosService.departamentosDosResultados(id) });
+  // A Composição do Valor (13/12/2026): na linha de um grupo de centros, as partes dele no departamento; nas demais, as do Consolidado.
+  const [composicao, setComposicao] = useState<ValorAberto | null>(null);
+  const dados = useMemo(() => (consulta.data ? comComposicao(consulta.data) : undefined), [consulta.data]);
   if (consulta.isError) {
     return (
       <div className="rounded-sm border border-red-200 bg-red-50 p-4">
@@ -182,10 +238,12 @@ function VisaoDepartamentos({ id }: { id: string }) {
       </div>
     );
   }
-  if (consulta.isPending) return <Carregando />;
-  if (consulta.data.linhas.every((l) => l.tipo === "SECAO")) {
+  if (consulta.isPending || !dados) return <Carregando />;
+  if (dados.linhas.every((l) => l.tipo === "SECAO")) {
     return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">O cenário ainda não tem a DRE: ela é calculada a partir das premissas do cenário.</p>;
   }
+  // A linha de um grupo de centros (CPP.CENTRO.X; o CS agrupado, CS.CENTRO.X): o grupo é a descrição, e o departamento, a sigla do código.
+  const grupoDa = (l: LinhaResultado) => (l.centro ? l.descricao : undefined);
   return (
     <div className="space-y-3">
       {/* No destaque padrão (02/12/2026, pedido do Adão), com a borda esquerda amarelo-ouro. */}
@@ -195,7 +253,7 @@ function VisaoDepartamentos({ id }: { id: string }) {
         </p>
       ) : null}
       <TabelaResultados
-        dados={consulta.data}
+        dados={dados}
         titulo="Resultados · Departamentos"
         visao={{ consolidado: true }}
         nomeVisao="Departamentos"
@@ -205,7 +263,25 @@ function VisaoDepartamentos({ id }: { id: string }) {
         acaoDaLinha={(l) =>
           !l.volume && !l.centro && (l.tipo === "ITEM" || ehAConta(l, "Impostos Operacionais")) ? <BotaoContasDoBalancete id={id} linha={l.codigo} descricao={l.descricao} /> : null
         }
+        aoAbrirMes={(l, m) => setComposicao({ linha: l, mes: m })}
+        rotuloDoValor="Composição"
       />
+      {composicao ? (
+        <ComposicaoDoValorDialog
+          id={id}
+          chave={["cenarios", id, "resultados", "composicao", "departamentos", composicao.linha.codigo, grupoDa(composicao.linha) ?? ""]}
+          buscar={(mes) => cenariosService.composicaoDoValor(id, { visao: "departamentos", mes, codigo: composicao.linha.codigo, grupo: grupoDa(composicao.linha) })}
+          tipo={grupoDa(composicao.linha) ? "DEPARTAMENTO" : "CONSOLIDADO"}
+          nome={grupoDa(composicao.linha) ? `Departamentos · ${composicao.linha.codigo.split(".")[0]}` : "Departamentos"}
+          descricao={composicao.linha.descricao}
+          onde="na aba Departamentos dos Resultados do cenário"
+          mes={composicao.mes.mes}
+          rotuloDoMes={composicao.mes.rotulo}
+          meses={dados.meses}
+          abreNoMes={(i) => !!composicao.linha.meses[i]?.valor}
+          onFechar={() => setComposicao(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -268,6 +344,9 @@ function VisaoLinhas({ id, escolhida, onEscolher }: { id: string; escolhida: str
           nomeDaLinha={escolhidaAgora.nome}
           mes={composicao.mes.mes}
           rotuloDoMes={composicao.mes.rotulo}
+          // Os meses da tabela (13/12/2026): o rodapé do modal abre o anterior e o seguinte com valor na linha da DRE.
+          meses={d?.meses ?? [composicao.mes]}
+          abreNoMes={(i) => !!composicao.linha.meses[i]?.valor}
           codigo={composicao.linha.codigo}
           descricao={composicao.linha.descricao}
           onFechar={() => setComposicao(null)}
@@ -387,6 +466,23 @@ export function CenarioResultadosContent() {
                 situação.
               </li>
             ) : null}
+            {analitico ? (
+              <li>
+                Em todas as abas, clique no valor de um mês (num item ou num total; os volumes, não) para abrir a Composição do Valor: as partes
+                que o formaram, separadas como nos extratos do realizado — as Alocações Diretas, as Alocações Indiretas (uma por rateio: Projeto,
+                Produção, Metalurgia, Armadura e Acompanhamento, com o percentual do destino no mês) e o Ajuste à DRE Gravada (os reajustes e as
+                alterações ainda sem Recalcular) —, cada uma com o total. No Consolidado e nas unidades, as partes da DRE do cenário: as premissas
+                de cada linha e da unidade, os grupos de centros de custo (pelo balde e pelos rateios), a depreciação dos investimentos e as
+                tabelas da Depreciação Base e do Extra-Operacional; no Consolidado, com a unidade de cada parte. Na aba Departamentos, a linha de
+                um grupo de centros mostra o valor dele em cada unidade e conta do departamento, com a depreciação do grupo e os reajustes da DRE;
+                as demais linhas, as partes do Consolidado. Na aba Centros de Custo, o valor de uma conta do grupo mostra para onde ele vai: o
+                destino (a unidade e, em Serviços, a Montagem ou a Complementar) com o rateio e o percentual, a depreciação, os reajustes e o que
+                o rateio não leva a nenhuma unidade (Fora da DRE, em destaque). Os grupos de centros de custo fora do recorte do seu perfil entram
+                somados, sem o nome. No rodapé do modal, “Regras de Rateio” mostra as regras do cenário no mês (em cada chave, os destinos com o
+                percentual e a base das Premissas e os grupos de centros que a usam; e os rateios diretos); no centro, o mês anterior e o
+                seguinte (os com valor na linha); o “Exportar” baixa a tabela em Excel, com a Alocação de cada parte.
+              </li>
+            ) : null}
             <li>
               Escolha a visão nas abas: Consolidado ou cada unidade e, depois delas, {analitico ? "Departamentos, Centros de Custo e Linhas" : "Indicadores Manuais"} (as que o seu perfil lê). Os
               Custos Operacionais ficam no Painel de Bordo (aba Precificação).
@@ -445,10 +541,11 @@ export function CenarioResultadosContent() {
                 volumes, as receitas, os custos variáveis, as despesas variáveis de venda e as comissões) fica nela; os grupos de centros de custo
                 vão às linhas pela Regra de Rateio do grupo (Configurações / Centros de Custo e Regras de Rateio), sem ela pela regra da conta e,
                 sem nenhuma, pelo volume da unidade (o m³ produzido na Matriz e na Filial, os dias de acompanhamento em Serviços); a depreciação de
-                cada investimento com Centro de Custo, pela regra do grupo dele. Clique num valor (num item ou num total; os volumes, não) para
-                abrir a Composição do Valor: as partes que o formaram, com o passo (Premissa da Linha, Regra do Centro de Custo, Regra da Conta,
-                Receita das Linhas, Volume da Unidade ou Ajuste à DRE Gravada), a origem (o grupo de centros de custo, o investimento ou as
-                Premissas) e a regra ou a base que dividiu o valor entre as linhas; o “Exportar” do modal baixa a tabela em Excel. Com um cenário
+                cada investimento com Centro de Custo, pela regra do grupo dele. Na Composição do Valor da aba (as seções e o rodapé, como nas
+                outras abas), cada parte traz também o passo que a dividiu entre as linhas (Premissa da Linha, Regra do Centro de Custo, Regra da
+                Conta, Receita das Linhas, Volume da Unidade ou Ajuste à DRE Gravada), a origem (o grupo de centros de custo, o investimento ou as
+                Premissas) e a regra ou a base da divisão; nas Alocações Diretas, as premissas da linha, os grupos de centros de custo com rateio
+                direto e a depreciação dos investimentos (inteira na unidade do investimento). Com um cenário
                 comparado analítico, a linha traz o comparativo, como nas outras abas (o total da mesma linha no comparado, a Diferença, o
                 Atingimento e a Eficiência), com as linhas do comparado divididas do mesmo jeito; um comparado sintético não tem linhas, e a aba
                 fica sem o comparativo, com o aviso. Um destaque com a borda esquerda vermelha avisa quando parte da DRE da unidade não foi a

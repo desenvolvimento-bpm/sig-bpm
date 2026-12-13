@@ -11,7 +11,7 @@ import { caminhoDoArquivo, diretorioUploads } from "../importacoes/arquivosImpor
 import { INDICADORES_DAS_LISTAS } from "../relatorios/catalogoIndicadores.js";
 import { carregarNomesDoSistema, nomesAntigos } from "../relatorios/indicadoresDoSistema.js";
 import { basesDoConsolidado, COD } from "../relatorios/basesResultados.js";
-import { basesDosServicos } from "../relatorios/custosDeServicosAgrupados.js";
+import { basesDosServicos, codigosDeOrigem, descricaoAgrupada } from "../relatorios/custosDeServicosAgrupados.js";
 import { codigosDaUnidade, codigosDaVisao, estrutura, montar } from "../relatorios/resultadosService.js";
 import { montarDepartamentos } from "../relatorios/departamentosDaDRE.js";
 import { estrutura as estruturaDRE } from "../dre/dreService.js";
@@ -79,6 +79,8 @@ import {
   type Venda,
 } from "./premissasCenario.js";
 import { contasDoGrupo, gruposDoCenario, RATEIOS, rateiosSemBase, type GrupoDoCenario } from "./centrosCenario.js";
+import { CHAVES_DE_RATEIO, NOME_DA_CHAVE } from "../volumes/rateiosService.js";
+import { descreverVigencia, valeNoMes } from "../volumes/vigenciasRateio.js";
 import { apagarValoresDoGrupo, copiarCadastros, renomearValoresDoGrupo, trazerNovosDosCadastros } from "./cadastrosDoCenario.js";
 import { gruposQueLigam, juntarPelaLigacao, ligarGrupos } from "./ligacaoDosGrupos.js";
 import { juntarMediasDoGrupo, noGrupoDoCenario } from "./mediasDosGrupos.js";
@@ -213,6 +215,7 @@ import { comTotais, DO_RESULTADO, escopo, estruturaDaDRE, itensDoTotal } from ".
 import { linhasDoNegocio, type LinhaDoNegocio } from "../resultadosLinha/basesDasLinhas.js";
 import { nomeDaUnidade as nomeDaUnidadeDoCadastro } from "../cadastros/nomesDasUnidades.js";
 import { linhasDoCenario, ROTULO_DO_PASSO } from "./linhasDoCenario.js";
+import { nomeDoDestino, ORDEM_DOS_PASSOS, partesDaDREDoCenario, partesDoGrupo, ROTULO_DO_PASSO_DA_DRE, type ParteDaDRE } from "./composicaoDaDRE.js";
 
 /** Uma linha do cadastro na aba Linhas dos Resultados (07/12/2026), como na de Resultados Empresariais. */
 const descricaoDaLinhaDoNegocio = (l: LinhaDoNegocio) => ({ id: l.id, codigo: l.codigo, nome: l.nome, unidade: l.unidade, nomeUnidade: nomeDaUnidadeDoCadastro(l.unidade), ativo: l.ativo });
@@ -690,6 +693,56 @@ function dreDaLinhaNaDivisao(
 export async function dreDaLinhaNoCenario(cenarioId: string, linhaId: string, unidade: number, ate: number, divisao?: ReturnType<typeof linhasDoCenario>) {
   const [est, d] = await Promise.all([estruturaDaDRE(), divisao ?? linhasDoCenario(cenarioId)]);
   return dreDaLinhaNaDivisao(d, linhaId, unidade, est, escopo(est, DO_RESULTADO), ate);
+}
+
+/**
+ * Os itens de uma linha da tabela, com o sinal de cada um (itensDoTotal), para a Composição do Valor: numa linha agrupada (o CS e as receitas
+ * de serviços: custosDeServicosAgrupados.ts), os das linhas de origem somados; a descrição como a tabela a mostra (nula: a linha não existe).
+ */
+function itensDaLinhaDaTabela(codigo: string, porCodigo: Parameters<typeof itensDoTotal>[1]) {
+  const origens = codigosDeOrigem(codigo) ?? [codigo];
+  const itens = new Map<string, number>();
+  for (const o of origens) for (const [item, f] of itensDoTotal(o, porCodigo)) itens.set(item, (itens.get(item) ?? 0) + f);
+  const daOrigem = origens.map((o) => porCodigo.get(o)).find((l) => !!l);
+  return { origens, itens, descricao: daOrigem ? descricaoAgrupada(codigo, daOrigem.descricao) : null };
+}
+
+/** Os grupos de centros fora do recorte do perfil na Composição do Valor (13/12/2026): somados, sem o nome. */
+const GRUPOS_FORA_DO_RECORTE = "Outros Centros de Custo (fora do seu recorte)";
+
+/** O destino de uma parte de um grupo de centros: a unidade (em Serviços, a Montagem ou a Complementar); fora da DRE, nenhuma. */
+const nomeDoDestinoDaParte = (p: Pick<ParteDaDRE, "unidade" | "conta">) => (p.unidade === 0 ? "Nenhuma Unidade" : nomeDoDestino(p.unidade, p.conta));
+
+type ParteParaJuntar = { conta: string; unidade: string | null; passo: string; rotuloDoPasso: string; origem: string; regra: string | null; valor: number; alocacao: string };
+
+/**
+ * As linhas da Composição do Valor: as partes iguais (o mesmo item, unidade, passo, origem, regra e alocação) somadas, na ordem dos passos e
+ * do maior valor, e o total, somado antes de arredondar cada parte (o arredondamento por parte deixaria centavos de diferença).
+ */
+function juntarPartes(partes: ParteParaJuntar[], porCodigo: Map<string, { descricao: string }>, ordem: string[]) {
+  const juntas = new Map<string, ParteParaJuntar>();
+  for (const x of partes) {
+    const k = [x.conta, x.unidade ?? "", x.passo, x.origem, x.regra ?? "", x.alocacao].join("|");
+    const antes = juntas.get(k);
+    if (antes) antes.valor += x.valor;
+    else juntas.set(k, { ...x });
+  }
+  const total = [...juntas.values()].reduce((t, x) => t + x.valor, 0);
+  const linhas = [...juntas.values()]
+    .filter((x) => Math.abs(x.valor) >= 0.005)
+    .map((x) => ({
+      item: porCodigo.get(x.conta)?.descricao ?? x.conta,
+      codigoDoItem: x.conta,
+      unidade: x.unidade,
+      passo: x.passo,
+      rotuloDoPasso: x.rotuloDoPasso,
+      origem: x.origem,
+      regra: x.regra,
+      valor: Math.round(x.valor * 100) / 100,
+      alocacao: x.alocacao,
+    }))
+    .sort((a, b) => ordem.indexOf(a.passo) - ordem.indexOf(b.passo) || Math.abs(b.valor) - Math.abs(a.valor));
+  return { linhas, total: Math.round(total * 100) / 100 };
 }
 
 /**
@@ -3124,47 +3177,134 @@ export const cenariosService = {
     const doCadastro = (await linhasDoNegocio()).find((l) => l.id === linhaId && unidades.includes(l.unidade));
     if (!doCadastro) throw new CenarioError(404, "A linha não existe ou não é de uma unidade que o seu perfil lê.");
     if (!Number.isInteger(mes) || mes < 1 || mes > 12) throw new CenarioError(400, "Mês inválido.");
-    const [est, divisao] = await Promise.all([estruturaDaDRE(), linhasDoCenario(id, undefined, true)]);
+    const [est, divisao, grupos] = await Promise.all([estruturaDaDRE(), linhasDoCenario(id, undefined, true), gruposDoCenario(id)]);
     const porCodigo = new Map(est.map((l) => [l.codigo, l]));
-    const alvo = porCodigo.get(codigo);
-    if (!alvo) throw new CenarioError(404, "A linha da DRE não existe.");
-    const fatores = itensDoTotal(codigo, porCodigo);
-    // As partes iguais (o mesmo item, passo, origem e regra) somadas.
-    const juntas = new Map<string, { item: string; codigoDoItem: string; passo: string; rotuloDoPasso: string; origem: string; regra: string | null; valor: number }>();
-    for (const x of divisao.composicao) {
-      const fator = fatores.get(x.conta);
-      if (x.linhaId !== linhaId || x.mes !== mes - 1 || !fator) continue;
-      const k = [x.conta, x.passo, x.origem, x.regra ?? ""].join("|");
-      const antes = juntas.get(k);
-      if (antes) antes.valor += x.valor * fator;
-      else
-        juntas.set(k, {
-          item: porCodigo.get(x.conta)?.descricao ?? x.conta,
-          codigoDoItem: x.conta,
-          passo: x.passo,
-          rotuloDoPasso: ROTULO_DO_PASSO[x.passo],
-          origem: x.origem,
-          regra: x.regra,
-          valor: x.valor * fator,
-        });
-    }
-    const ordem = Object.keys(ROTULO_DO_PASSO);
-    // O total das partes antes de arredondar cada uma (o arredondamento por parte deixaria centavos de diferença).
-    const total = [...juntas.values()].reduce((t, x) => t + x.valor, 0);
-    const linhas = [...juntas.values()]
-      .filter((x) => Math.abs(x.valor) >= 0.005)
-      .map((x) => ({ ...x, valor: Math.round(x.valor * 100) / 100 }))
-      .sort((a, b) => ordem.indexOf(a.passo) - ordem.indexOf(b.passo) || Math.abs(b.valor) - Math.abs(a.valor));
+    // Os itens da linha da tabela, com o sinal de cada um; numa linha agrupada (o CS e as receitas de serviços), os das linhas de origem.
+    const alvo = itensDaLinhaDaTabela(codigo, porCodigo);
+    if (!alvo.descricao) throw new CenarioError(404, "A linha da DRE não existe.");
+    // Os grupos de centros fora do recorte do perfil (13/12/2026) entram somados, sem o nome, como nas abas Departamentos e Centros de Custo.
+    const visiveis = new Set(gruposDoRecorte(recorteDoPerfil(usuario), grupos).map((g) => g.grupo));
+    const partes = divisao.composicao.flatMap((x) => {
+      const fator = alvo.itens.get(x.conta);
+      if (x.linhaId !== linhaId || x.mes !== mes - 1 || !fator) return [];
+      const fora = !!x.grupo && !visiveis.has(x.grupo);
+      return [{ conta: x.conta, unidade: null, passo: x.passo, rotuloDoPasso: ROTULO_DO_PASSO[x.passo], origem: fora ? GRUPOS_FORA_DO_RECORTE : x.origem, regra: x.regra, valor: x.valor * fator, alocacao: x.alocacao }];
+    });
+    const { linhas, total } = juntarPartes(partes, porCodigo, Object.keys(ROTULO_DO_PASSO));
     // O valor da célula como a tabela o mostra: cada item arredondado nos centavos, com o sinal dele no total.
     const contas = divisao.valores.get(linhaId) ?? new Map<string, number[]>();
-    const celula = [...fatores].reduce((t, [conta, f]) => t + Math.round((contas.get(conta)?.[mes - 1] ?? 0) * 100) / 100 * f, 0);
+    const celula = [...alvo.itens].reduce((t, [conta, f]) => t + Math.round((contas.get(conta)?.[mes - 1] ?? 0) * 100) / 100 * f, 0);
     return {
+      tipo: "LINHA" as const,
+      nome: doCadastro.nome,
       linha: descricaoDaLinhaDoNegocio(doCadastro),
+      unidade: doCadastro.unidade,
+      porUnidade: false,
+      rotuloDaOrigem: "Origem",
       competencia: rotuloMes(c.ano, mes),
       codigo,
       descricao: alvo.descricao,
       linhas,
-      total: Math.round(total * 100) / 100,
+      total,
+      valor: Math.round(celula * 100) / 100,
+    };
+  },
+
+  /**
+   * A Composição do Valor nas demais abas dos Resultados dos analíticos (13/12/2026, pedido do Adão: "Inclua nas demais abas de Resultados";
+   * composicaoDaDRE.ts), num mês e numa linha da tabela (um item ou um total, pelos itens dele com o sinal; uma linha agrupada, pelas de
+   * origem):
+   *
+   * - `visao` de 0 a 7 (o Consolidado e as unidades) e as linhas do Consolidado da aba Departamentos: as partes da DRE de cada unidade (as
+   *   premissas, os grupos de centros, os investimentos, as premissas mensais e o acerto com a DRE gravada); no Consolidado, as de todas,
+   *   com a unidade de cada uma; em Despesas, no Extra-Operacional, no RN e na Leben, a Receita Operacional Líquida do topo é a do Consolidado;
+   * - a linha de um grupo de centros na aba Departamentos (`grupo`): as partes dele nas contas do departamento (o código da linha diz qual:
+   *   CPP.CENTRO.X; o CS agrupado, o CSM e o CSC), em cada unidade e conta de destino, com o reajuste e a depreciação;
+   * - a aba Centros de Custo (`grupo`): as partes das contas do grupo na linha, pelo destino de cada uma (a unidade e o percentual do rateio),
+   *   com o reajuste, a depreciação e o que fica fora da DRE.
+   *
+   * Os grupos de centros fora do recorte do perfil (recorteDoPerfil, como as abas Departamentos e Centros de Custo) entram somados, sem o nome;
+   * a linha de um grupo fora dele não abre.
+   */
+  async composicaoDoValor(id: string, pedido: { visao: number | "departamentos" | "centros"; mes: number; codigo: string; grupo?: string | null }, usuario: Usuario = SISTEMA) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirAnalitico(c);
+    const { mes, codigo } = pedido;
+    if (!Number.isInteger(mes) || mes < 1 || mes > 12) throw new CenarioError(400, "Mês inválido.");
+    const est = await estruturaDaDRE();
+    const porCodigo = new Map(est.map((l) => [l.codigo, l]));
+    const alvo = itensDaLinhaDaTabela(codigo, porCodigo);
+    // A linha de um grupo na aba Departamentos tem um código só dela (CPP.CENTRO.X: montarDepartamentos), fora da Estrutura da DRE.
+    const grupoNoDepartamento = pedido.visao === "departamentos" && !!pedido.grupo;
+    if (!alvo.descricao && !grupoNoDepartamento) throw new CenarioError(404, "A linha da DRE não existe.");
+    const recorte = recorteDoPerfil(usuario);
+    const k = mes - 1;
+    const base = { competencia: rotuloMes(c.ano, mes), codigo, descricao: alvo.descricao ?? pedido.grupo ?? codigo };
+    const ordem = ORDEM_DOS_PASSOS as string[];
+    const daParte = (p: ParteDaDRE, valor: number, campos: { unidade?: string | null; origem?: string; regra?: string | null; conta?: string } = {}) => ({
+      conta: campos.conta ?? p.conta,
+      unidade: campos.unidade ?? null,
+      passo: p.passo,
+      rotuloDoPasso: ROTULO_DO_PASSO_DA_DRE[p.passo],
+      origem: campos.origem ?? p.origem,
+      regra: campos.regra === undefined ? p.regra : campos.regra,
+      valor,
+      alocacao: p.alocacao,
+    });
+
+    if (pedido.visao === "centros" || (pedido.visao === "departamentos" && pedido.grupo)) {
+      const g = (await gruposDoCenario(id)).find((x) => x.grupo === pedido.grupo);
+      if (!g) throw new CenarioError(404, "Grupo de centros de custo não encontrado.");
+      if (!veGrupo(recorte, g)) throw new CenarioError(403, "Fora do seu recorte: o seu perfil só vê os centros de custo dos seus departamentos ou os seus centros de custo.");
+      const doMes = (await partesDoGrupo(id, g)).filter((p) => p.mes === k);
+      if (pedido.visao === "centros") {
+        // As contas do grupo na linha (a conta de origem de cada parte), pelo destino: a unidade, o rateio e o percentual.
+        const partes = doMes.flatMap((p) => {
+          const f = alvo.itens.get(p.contaDoGrupo ?? p.conta);
+          if (!f) return [];
+          const destino = p.passo === "FORA" ? "Nenhuma Unidade" : nomeDoDestinoDaParte(p);
+          const regra = p.passo === "INVESTIMENTO" || p.passo === "DEPRECIACAO" ? p.origem : p.regra;
+          return [daParte(p, p.valor * f, { origem: destino, regra, conta: p.contaDoGrupo ?? p.conta })];
+        });
+        const { linhas, total } = juntarPartes(partes, porCodigo, ordem);
+        return { tipo: "CENTRO" as const, nome: g.grupo, unidade: null, porUnidade: false, rotuloDaOrigem: "Destino", ...base, linhas, total, valor: total };
+      }
+      // A linha do grupo num departamento: as partes nas contas dele (o CS agrupado: o CSM e o CSC), na unidade e na conta de destino.
+      const departamento = codigo.split(".")[0];
+      const departamentos = departamento === "CS" ? ["CSM", "CSC"] : [departamento];
+      const partes = doMes
+        .filter((p) => p.passo !== "FORA" && departamentos.includes(p.conta.split(".")[0]))
+        .map((p) => daParte(p, p.valor, { unidade: nomeDoDestinoDaParte(p) }));
+      const { linhas, total } = juntarPartes(partes, porCodigo, ordem);
+      return { tipo: "DEPARTAMENTO" as const, nome: g.grupo, unidade: null, porUnidade: true, rotuloDaOrigem: "Origem", ...base, linhas, total, valor: total };
+    }
+
+    const visao = pedido.visao === "departamentos" ? 0 : pedido.visao;
+    if (!Number.isInteger(visao) || visao < 0 || visao > 7) throw new CenarioError(400, "Visão inválida.");
+    // No Consolidado (e na Receita Operacional Líquida do topo de Despesas, do Extra-Operacional, do RN e da Leben), todas as unidades.
+    const consolidado = visao === 0 || (visao >= 4 && alvo.origens.includes(COD.RO));
+    const unidades = consolidado ? [1, 2, 3, 4, 5, 6, 7] : [visao];
+    const d = await partesDaDREDoCenario(id);
+    const visiveis = new Set(gruposDoRecorte(recorte, d.grupos).map((g) => g.grupo));
+    const partes = d.partes.flatMap((p) => {
+      const f = alvo.itens.get(p.conta);
+      if (p.mes !== k || !f || !unidades.includes(p.unidade)) return [];
+      const fora = !!p.grupo && !visiveis.has(p.grupo);
+      return [daParte(p, p.valor * f, { unidade: consolidado ? nomeDaUnidadeDoCadastro(p.unidade) : null, ...(fora ? { origem: GRUPOS_FORA_DO_RECORTE, regra: null } : {}) })];
+    });
+    const { linhas, total } = juntarPartes(partes, porCodigo, ordem);
+    // O valor da célula: o da DRE gravada na visão (a linha agrupada, a soma das de origem).
+    const daCelula = d.gravado.get(consolidado ? 0 : visao);
+    const celula = alvo.origens.reduce((t, o) => t + (daCelula?.get(o)?.[k] ?? 0), 0);
+    return {
+      tipo: consolidado ? ("CONSOLIDADO" as const) : ("UNIDADE" as const),
+      nome: consolidado ? "Consolidado" : nomeDaUnidadeDoCadastro(visao),
+      unidade: consolidado ? null : visao,
+      porUnidade: consolidado,
+      rotuloDaOrigem: "Origem",
+      ...base,
+      linhas,
+      total,
       valor: Math.round(celula * 100) / 100,
     };
   },
@@ -4186,6 +4326,48 @@ export const cenariosService = {
         bases: bases.get(`${r.chave}|${r.destino}`) ?? Array<number>(12).fill(0),
         percentuais: percentuais.map((p) => p.get(`${r.chave}|${r.destino}`) ?? 0),
       })),
+    };
+  },
+
+  /**
+   * As Regras de Rateio do cenário num mês (13/12/2026, pedido do Adão: o botão Regras de Rateio da Composição do Valor, "com os rateios do
+   * cenário para o mês em análise"), como as do extrato do realizado: em cada chave (Projeto, Produção, Metalurgia, Armadura e
+   * Acompanhamento), se a divisão é pelo volume das Premissas ou por percentuais fixos (as Regras de Rateio do cenário vigentes no mês), a
+   * vigência, os destinos com a base e o percentual do mês (os da aba Rateios das Premissas) e os grupos de centros com o rateio; e os
+   * baldes diretos, com os grupos deles. No recorte do usuário, como a aba Rateios.
+   */
+  async regrasDeRateioDoMes(id: string, mes: number, usuario: Usuario = SISTEMA) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirAnalitico(c);
+    if (!Number.isInteger(mes) || mes < 1 || mes > 12) throw new CenarioError(400, "Mês inválido.");
+    const [doCenario, regras, grupos] = await Promise.all([this.rateios(id, usuario), regrasDeRateioDoCenario(getPrismaClient(), c.id), gruposDoCenario(id)]);
+    const visiveis = gruposDoRecorte(recorteDoCenario(c, usuario), grupos);
+    const k = mes - 1;
+    const ehChave = (b: string | null) => !!b && (CHAVES_DE_RATEIO as readonly string[]).includes(b);
+    const nomesDosGrupos = (f: (g: (typeof visiveis)[number]) => boolean) => visiveis.filter(f).map((g) => g.grupo).sort((a, b) => a.localeCompare(b, "pt-BR"));
+    const diretos = new Map<string, string[]>();
+    for (const g of visiveis) if (g.balde && !ehChave(g.balde)) diretos.set(g.balde, [...(diretos.get(g.balde) ?? []), g.grupo]);
+    return {
+      ano: c.ano,
+      mes,
+      rotuloMes: rotuloMes(c.ano, mes),
+      chaves: CHAVES_DE_RATEIO.map((chave) => {
+        const vigentes = regras.filter((r) => r.chave === chave && valeNoMes({ inicio: r.vigenciaInicio, fim: r.vigenciaFim }, c.ano, mes));
+        return {
+          chave,
+          nome: NOME_DA_CHAVE[chave],
+          fixo: vigentes.some((r) => r.percentualFixo !== null),
+          vigencias: [...new Set(vigentes.map((r) => descreverVigencia({ inicio: r.vigenciaInicio, fim: r.vigenciaFim })))],
+          grupos: nomesDosGrupos((g) => g.balde === chave),
+          destinos: vigentes.length
+            ? doCenario.rateios
+                .filter((r) => r.chave === chave)
+                .map((r) => ({ destino: r.destino, rotulo: r.rotulo, base: r.base, quantidade: r.bases[k] ?? 0, percentual: r.percentuais[k] ?? 0 }))
+                .filter((d) => d.percentual || d.quantidade || vigentes.some((r) => r.destino === d.destino))
+            : [],
+        };
+      }),
+      diretos: [...diretos].map(([balde, nomes]) => ({ balde, grupos: nomes.sort((a, b) => a.localeCompare(b, "pt-BR")) })).sort((a, b) => b.grupos.length - a.grupos.length),
     };
   },
 

@@ -161,6 +161,30 @@ describe("A aba Linhas dos Resultados dos analíticos (07/12/2026)", () => {
     assert.equal(dividirNasLinhas(base()).composicao.length, 0);
   });
 
+  it("a alocação de cada parte (13/12/2026): as premissas e os grupos diretos, DIRETA; o grupo de um rateio, a chave dele; o acerto, AJUSTE", () => {
+    const fixo = regra({ id: "r1", nome: "Fixo 25/75", tipo: "FIXO", fixo: [{ unidade: 1, percentual: 1, linhas: new Map([["A", 0.25], ["B", 0.75]]) }] });
+    const r = dividirNasLinhas(
+      base({
+        diretos: new Map([["A", new Map([[MO, doze(100)]])]]),
+        partes: [
+          { unidade: 1, conta: MO, valores: doze(1000), regra: "Fixo 25/75", origem: "Centro de Custo: Armadura", rateio: "ARMADURA" },
+          { unidade: 1, conta: MO, valores: doze(400), regra: null, origem: "Centro de Custo: Pátio" },
+        ],
+        regras: [fixo],
+        dre: new Map([[1, new Map([[MO, doze(1575)]])]]),
+      }),
+      true,
+    );
+    const daA = r.composicao.filter((x) => x.linhaId === "A" && x.conta === MO && x.mes === 0);
+    const de = (origem: string) => daA.filter((x) => x.origem === origem).map((x) => x.alocacao);
+    assert.deepEqual(de("Premissas da Linha"), ["DIRETA"]);
+    assert.deepEqual(de("Centro de Custo: Armadura"), ["ARMADURA"]);
+    assert.deepEqual(de("Centro de Custo: Pátio"), ["DIRETA"]);
+    assert.deepEqual([...new Set(daA.filter((x) => x.passo === "AJUSTE").map((x) => x.alocacao))], ["AJUSTE"]);
+    // A soma das seções é a célula.
+    assert.equal(Math.round(daA.reduce((s, x) => s + x.valor, 0) * 100) / 100, valor(r, "A", MO));
+  });
+
   it("a aba Linhas está no catálogo da tela Resultados dos analíticos (não nos sintéticos)", () => {
     assert.equal(chaveValida("cenarios_analiticos_resultados.linhas"), true);
     assert.equal(chaveValida("cenarios_resultados.linhas"), false);
