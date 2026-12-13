@@ -1060,6 +1060,22 @@ async function rateioDoCenario(db: Tx, cenarioId: string, ano: number, est: Linh
 }
 
 /**
+ * O rateio do cenário e o fator do reajuste da DRE gravada (13/12/2026, a Composição do Valor das abas Departamentos e Centros de Custo
+ * dos Resultados): com a DRE calculada com os reajustes (reajustesCalculados), o fator de cada conta de destino numa unidade e num mês;
+ * sem eles, 1 — como centrosNaDREDoCenario.
+ */
+export async function rateioEReajusteDoCenario(db: Tx, cenarioId: string) {
+  const cenario = await db.cenario.findUniqueOrThrow({
+    where: { id: cenarioId },
+    select: { ano: true, indicesDosReajustes: true, aplicacaoDosReajustes: true, reajustesCalculados: true },
+  });
+  const est = await estrutura();
+  const fatores = cenario.reajustesCalculados ? await fatoresDoCenario(db, { id: cenarioId, ...cenario }, est) : new Map<string, number[]>();
+  const { percentuais, fator } = await rateioDoCenario(db, cenarioId, cenario.ano, est, fatores);
+  return { percentuais, fator, reajustado: fatores.size > 0 };
+}
+
+/**
  * Os grupos de centros de custo na DRE do cenário (23/11/2026, pedido do Adão: a aba Departamentos dos Resultados): como no
  * calcularAnalitico, os valores gravados de cada grupo (os doze meses, com o Quadro de Lotação e os encargos do último cálculo) vão
  * às unidades pelo rateio (alocarCentros: a unidade e a conta de destino — a parte da Complementar, na equivalente da CSC; a da

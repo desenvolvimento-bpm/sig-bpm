@@ -48,6 +48,10 @@ cenariosRoutes.get("/:id/resultados/centros", autenticacao, tela("resultados", "
 cenariosRoutes.get("/:id/resultados/linhas", autenticacao, tela("resultados", "ler", "linhas"), asyncHandler(c.linhasDosResultados));
 cenariosRoutes.get("/:id/resultados/linhas/:linhaId", autenticacao, tela("resultados", "ler", "linhas"), asyncHandler(c.linhaDosResultados));
 cenariosRoutes.get("/:id/resultados/linhas/:linhaId/composicao", autenticacao, tela("resultados", "ler", "linhas"), asyncHandler(c.composicaoDaLinha));
+// A Composição do Valor nas demais abas dos Resultados (13/12/2026): a permissão da aba (a visão, departamentos ou centros).
+cenariosRoutes.get("/:id/resultados/composicao", autenticacao, tela("resultados", "ler", (r: Request) => abaDaVisao(r.query.visao ?? 0)), asyncHandler(c.composicaoDoValor));
+// As Regras de Rateio do cenário num mês (13/12/2026): o botão do modal Composição do Valor, em todas as abas dos Resultados.
+cenariosRoutes.get("/:id/resultados/rateios", autenticacao, tela("resultados", "ler"), asyncHandler(c.regrasDeRateioDoMes));
 cenariosRoutes.get("/:id/resultados/centro", autenticacao, tela("resultados", "ler", "centros"), asyncHandler(c.resultadosDoCentro));
 // Os indicadores: a aba Indicadores do Painel de Bordo (o controlador deixa só as abas permitidas) ou a aba Indicadores
 // Manuais (a da tela Resultados, nos sintéticos; a das Premissas, nos analíticos).

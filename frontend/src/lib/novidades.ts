@@ -31,6 +31,21 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 13/12/2026, versão 1.19.0, pedidos do Adão de 13/12: a Composição do Valor em seções, com as Regras de Rateio e os meses, em todas as
+  // abas dos Resultados dos analíticos.
+  {
+    publicada: "2026-12-13T11:30",
+    versao: "1.19.0",
+    processo: "Cenários Analíticos",
+    tela: "Resultados",
+    rota: "/cenarios/analiticos/0/resultados",
+    itens: [
+      "O clique no valor de um mês abre a Composição do Valor em todas as abas: no Consolidado e nas unidades, as premissas de cada linha, os grupos de centros de custo, os investimentos e as tabelas da Depreciação Base e do Extra-Operacional (no Consolidado, com a unidade de cada parte); na aba Departamentos, a linha de um grupo de centros mostra o valor dele em cada unidade e conta do departamento; na aba Centros de Custo, para onde vai o valor de cada conta do grupo (o destino, o rateio e o percentual).",
+      "A Composição do Valor separa as partes como os extratos do realizado: as Alocações Diretas, uma Alocações Indiretas por rateio (Projeto, Produção, Metalurgia, Armadura e Acompanhamento, com o percentual do destino no mês) e o Ajuste à DRE Gravada (os reajustes e as alterações ainda sem Recalcular), cada uma com o total.",
+      "No rodapé da Composição do Valor: o botão Regras de Rateio, com as regras do cenário no mês (em cada chave, os destinos com o percentual e a base das Premissas e os grupos de centros que a usam; e os rateios diretos), o mês anterior e o seguinte, sem fechar o modal, e o Exportar, com a Alocação de cada parte.",
+      "Na aba Linhas, as linhas dos Custos de Serviços (CS) e das receitas de serviços de uma linha de Serviços abrem a Composição do Valor, que antes dava erro.",
+    ],
+  },
   // 13/12/2026, versão 1.18.0, pedidos do Adão de 11 e 12/12: as Premissas por linha e na largura da tela, as listas na lupa, o Voltar ao
   // Topo, o arraste com espera, as Tabelas com Apenas Acumulado, a Referência dos Painéis, a Jornada por colaborador e as Reclassificações
   // por Item.

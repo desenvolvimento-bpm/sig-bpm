@@ -402,14 +402,52 @@ export type ParteDaReferencia =
 /** O Acesso às Informações de um cenário analítico (12/11/2026). */
 export type AcessoInformacoes = "GERAL" | "POR_RECORTE";
 /** A composição de um valor da aba Linhas dos Resultados (07/12/2026): as partes que formaram o valor de um item (ou de um total) num mês. */
-export type ComposicaoDaLinha = {
-  linha: { id: string; codigo: string; nome: string; unidade: number; nomeUnidade: string; ativo: boolean };
+/**
+ * A Composição do Valor de um valor dos Resultados dos analíticos (07/12/2026 na aba Linhas; 13/12/2026, pedido do Adão, nas demais abas):
+ * `tipo` diz de onde (a aba Linhas, uma unidade, o Consolidado — também as linhas dele na aba Departamentos —, a linha de um grupo de centros
+ * na aba Departamentos ou uma conta de um grupo na aba Centros de Custo); `unidade`, a unidade das partes (o percentual do rateio no texto
+ * das seções), nula quando há várias; `porUnidade`, a coluna Unidade; `rotuloDaOrigem`, o rótulo da coluna da origem (na aba Centros de
+ * Custo, o Destino).
+ */
+export type ComposicaoDoValor = {
+  tipo: "LINHA" | "UNIDADE" | "CONSOLIDADO" | "DEPARTAMENTO" | "CENTRO";
+  nome: string;
+  unidade: number | null;
+  porUnidade: boolean;
+  rotuloDaOrigem: string;
   competencia: string;
   codigo: string;
   descricao: string;
-  linhas: Array<{ item: string; codigoDoItem: string; passo: string; rotuloDoPasso: string; origem: string; regra: string | null; valor: number }>;
+  /**
+   * As partes, com a alocação (13/12/2026): "DIRETA" (as premissas e as partes que chegam direto à unidade), a chave do rateio pelo qual a
+   * parte chegou à unidade (PRODUCAO, PROJETO, METALURGIA, ARMADURA, ACOMPANHAMENTO) ou "AJUSTE" (o acerto com a DRE gravada; nos grupos,
+   * os reajustes). `unidade`: o nome dela, com `porUnidade`.
+   */
+  linhas: Array<{ item: string; codigoDoItem: string; unidade: string | null; passo: string; rotuloDoPasso: string; origem: string; regra: string | null; valor: number; alocacao: string }>;
   total: number;
   valor: number;
+};
+export type ComposicaoDaLinha = ComposicaoDoValor & { linha: { id: string; codigo: string; nome: string; unidade: number; nomeUnidade: string; ativo: boolean } };
+/** O pedido da Composição do Valor nas demais abas: a visão (0 a 7, departamentos ou centros), o mês, a linha da tabela e o grupo de centros. */
+export type PedidoDaComposicao = { visao: number | "departamentos" | "centros"; mes: number; codigo: string; grupo?: string };
+/**
+ * As Regras de Rateio do cenário num mês (13/12/2026, o botão Regras de Rateio da Composição do Valor): em cada chave, se a divisão é pelo
+ * volume das Premissas ou por percentuais fixos, a vigência, os grupos de centros com o rateio e os destinos com a base e o percentual
+ * (fração) do mês; e os baldes diretos, com os grupos deles.
+ */
+export type RegrasDeRateioDoCenario = {
+  ano: number;
+  mes: number;
+  rotuloMes: string;
+  chaves: Array<{
+    chave: string;
+    nome: string;
+    fixo: boolean;
+    vigencias: string[];
+    grupos: string[];
+    destinos: Array<{ destino: string; rotulo: string; base: string; quantidade: number; percentual: number }>;
+  }>;
+  diretos: Array<{ balde: string; grupos: string[] }>;
 };
 export type RecorteDoCenario = { departamentos: string[]; porCentro: boolean; abas: string[] };
 /** Os nomes dos departamentos das premissas (as chaves do Exportar Premissas). */
@@ -831,6 +869,11 @@ export const cenariosService = {
   /** A composição de um valor da aba Linhas (07/12/2026): as partes, com o passo, a origem e a regra de cada uma. */
   composicaoDaLinha: async (id: string, linhaId: string, mes: number, codigo: string) =>
     (await api.get<{ data: ComposicaoDaLinha }>(`/proxy/cenarios/${id}/resultados/linhas/${linhaId}/composicao`, { params: { mes, codigo } })).data.data,
+  /** A Composição do Valor nas demais abas dos Resultados (13/12/2026). */
+  composicaoDoValor: async (id: string, p: PedidoDaComposicao) =>
+    (await api.get<{ data: ComposicaoDoValor }>(`/proxy/cenarios/${id}/resultados/composicao`, { params: p })).data.data,
+  /** As Regras de Rateio do cenário num mês (13/12/2026): o botão do modal Composição do Valor. */
+  regrasDeRateioDoMes: async (id: string, mes: number) => (await api.get<{ data: RegrasDeRateioDoCenario }>(`/proxy/cenarios/${id}/resultados/rateios`, { params: { mes } })).data.data,
   departamentosDosResultados: async (id: string) =>
     (
       await api.get<{ data: Resultados & { comparadoSemCentros: { nome: string; ano: number } | null; reajustado: boolean } }>(

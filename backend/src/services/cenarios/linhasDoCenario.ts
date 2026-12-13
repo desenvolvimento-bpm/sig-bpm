@@ -6,6 +6,7 @@ import { pesosDaBase, type Base, type ItemDaReceita, type Volume } from "../resu
 import { NATUREZA_DA_RECEITA } from "../resultadosLinha/resultadosLinhaService.js";
 import { pesosDaRegra, regraNoMes, type RegraCarregada } from "../rateios/regrasDeRateio.js";
 import { percentuaisPelasRegras } from "../volumes/vigenciaDosRateios.js";
+import { CHAVES_DE_RATEIO } from "../volumes/rateiosService.js";
 import type { CodigoTotais } from "../volumes/totaisOperacao.js";
 import { alocarCentros, gruposDoCenario } from "./centrosCenario.js";
 import { calcularInvestimentosEExtra, depreciacaoNosMeses } from "./investimentosCenario.js";
@@ -46,7 +47,20 @@ const prefixo = (codigo: string) => codigo.split(".")[0];
  * Uma parte de valor a dividir entre as linhas de uma unidade, com a regra que vale para ela (a do grupo ou a do investimento) e a origem
  * (o texto da composição: o grupo de centros, o investimento ou as premissas da depreciação base e do extra-operacional).
  */
-export type ParteDaUnidade = { unidade: number; conta: string; valores: number[]; regra: string | null; origem: string };
+export type ParteDaUnidade = {
+  unidade: number;
+  conta: string;
+  valores: number[];
+  regra: string | null;
+  origem: string;
+  /**
+   * A chave de rateio pela qual a parte chegou à unidade (13/12/2026, pedido do Adão: as Alocações Indiretas da composição, uma por
+   * rateio): o balde do grupo de centros quando é uma chave (Produção, Projeto, Metalurgia, Armadura, Acompanhamento); sem ela, direta.
+   */
+  rateio?: string | null;
+  /** O grupo de centros da parte (13/12/2026: a composição mostra só os do recorte do perfil; os demais, somados). */
+  grupo?: string | null;
+};
 export type EntradaDasLinhas = {
   ano: number;
   /** As linhas do cadastro de cada unidade com linhas (o id do cadastro e a unidade). */
@@ -77,8 +91,15 @@ export const ROTULO_DO_PASSO: Record<PassoDaLinha, string> = {
   SEM_LINHA: "Sem Linha",
   AJUSTE: "Ajuste à DRE Gravada",
 };
-/** Uma parte de um valor de uma linha (mes de 0 a 11): o passo, a origem, a regra ou a base que dividiu e o valor. */
-export type ParteDaComposicao = { linhaId: string; conta: string; mes: number; passo: PassoDaLinha; origem: string; regra: string | null; valor: number };
+/**
+ * Uma parte de um valor de uma linha (mes de 0 a 11): o passo, a origem, a regra ou a base que dividiu, o valor e a alocação (13/12/2026):
+ * "DIRETA" (as premissas da linha e as partes que chegam direto à unidade), a chave do rateio pelo qual a parte chegou à unidade
+ * (PRODUCAO, PROJETO, METALURGIA, ARMADURA, ACOMPANHAMENTO) ou "AJUSTE" (o acerto com a DRE gravada).
+ */
+export type ParteDaComposicao = { linhaId: string; conta: string; mes: number; passo: PassoDaLinha; origem: string; regra: string | null; valor: number; alocacao: string; grupo?: string | null };
+
+/** A chave de rateio de um balde de grupo de centros; nula nos baldes diretos (Matriz, Filial, Unidade, Obras, Complementar…). */
+export const rateioDoBalde = (balde: string | null | undefined) => (balde && (CHAVES_DE_RATEIO as readonly string[]).includes(balde) ? balde : null);
 export type DivisaoNasLinhas = {
   /** linhaId (ou "SEM_LINHA|u") → conta → doze meses. */
   valores: Map<string, Map<string, number[]>>;
@@ -153,20 +174,20 @@ export function dividirNasLinhas(e: EntradaDasLinhas, comComposicao = false): Di
       for (let m = 0; m < 12; m++) {
         const naLinha = new Map<string, number>();
         const doMes: ParteDaComposicao[] = [];
-        const registrar = (linhaId: string, valor: number, passo: PassoDaLinha, origem: string, regra: string | null) => {
+        const registrar = (linhaId: string, valor: number, passo: PassoDaLinha, origem: string, regra: string | null, alocacao: string, grupo: string | null = null) => {
           naLinha.set(linhaId, (naLinha.get(linhaId) ?? 0) + valor);
-          if (comComposicao) doMes.push({ linhaId, conta, mes: m, passo, origem, regra, valor });
+          if (comComposicao) doMes.push({ linhaId, conta, mes: m, passo, origem, regra, valor, alocacao, grupo });
         };
-        const espalhar = (r: Pesos, valor: number, origem: string) => {
+        const espalhar = (r: Pesos, valor: number, origem: string, alocacao: string, grupo: string | null = null) => {
           const soma = r.pesos ? [...r.pesos.values()].reduce((s, v) => s + v, 0) : 0;
-          if (!r.pesos || !(soma > 0)) return registrar(semLinha(u), valor, "SEM_LINHA", origem, null);
-          for (const [l, p] of r.pesos) registrar(l, (valor * p) / soma, r.passo, origem, r.regra);
+          if (!r.pesos || !(soma > 0)) return registrar(semLinha(u), valor, "SEM_LINHA", origem, null, alocacao, grupo);
+          for (const [l, p] of r.pesos) registrar(l, (valor * p) / soma, r.passo, origem, r.regra, alocacao, grupo);
         };
         for (const l of linhasDaUnidade) {
           const v = e.diretos.get(l)?.get(conta)?.[m] ?? 0;
-          if (v) registrar(l, v, "PREMISSA", "Premissas da Linha", null);
+          if (v) registrar(l, v, "PREMISSA", "Premissas da Linha", null, "DIRETA");
         }
-        for (const p of partes) if (p.valores[m]) espalhar(pesosDosPassos(p.regra, u, conta, m), p.valores[m], p.origem);
+        for (const p of partes) if (p.valores[m]) espalhar(pesosDosPassos(p.regra, u, conta, m), p.valores[m], p.origem, p.rateio ?? "DIRETA", p.grupo ?? null);
         const calculado = [...naLinha.values()].reduce((s, v) => s + v, 0);
         const V = gravado[m] ?? 0;
         const diferenca = V - calculado;
@@ -175,8 +196,8 @@ export function dividirNasLinhas(e: EntradaDasLinhas, comComposicao = false): Di
         if (Math.abs(diferenca) >= 0.005) {
           const razao = Math.abs(calculado) >= 1 ? V / calculado : NaN;
           if (razao > 0.5 && razao < 2) {
-            for (const [l, v] of [...naLinha]) registrar(l, v * (razao - 1), "AJUSTE", "Reajustes e alterações ainda sem Recalcular", `Proporcional (× ${razao.toFixed(4).replace(".", ",")})`);
-          } else espalhar(pesosDosPassos(null, u, conta, m), diferenca, "Diferença para a DRE gravada (alterações ainda sem Recalcular)");
+            for (const [l, v] of [...naLinha]) registrar(l, v * (razao - 1), "AJUSTE", "Reajustes e alterações ainda sem Recalcular", `Proporcional (× ${razao.toFixed(4).replace(".", ",")})`, "AJUSTE");
+          } else espalhar(pesosDosPassos(null, u, conta, m), diferenca, "Diferença para a DRE gravada (alterações ainda sem Recalcular)", "AJUSTE");
         }
         for (const [l, v] of naLinha) somar(l, conta, m, v);
         composicao.push(...doMes);
@@ -271,10 +292,13 @@ export async function linhasDoCenario(cenarioId: string, db: Tx | ReturnType<typ
     if (!valores) continue;
     for (const [k, lista] of alocarCentros(est, [g], valores, percentuais)) {
       const u = Number(k.slice(0, k.indexOf("|")));
-      if (u >= 1 && u <= 3) partes.push({ unidade: u, conta: k.slice(k.indexOf("|") + 1), valores: lista, regra: g.regra, origem: `Centro de Custo: ${g.grupo}` });
+      if (u >= 1 && u <= 3)
+        partes.push({ unidade: u, conta: k.slice(k.indexOf("|") + 1), valores: lista, regra: g.regra, origem: `Centro de Custo: ${g.grupo}`, rateio: rateioDoBalde(g.balde), grupo: g.grupo });
     }
   }
-  // A depreciação dos investimentos (com o Centro de Custo, pela regra do grupo dele) e a depreciação base e o extra-operacional.
+  // A depreciação dos investimentos (com o Centro de Custo, pela regra do grupo dele) e a depreciação base e o extra-operacional. A
+  // depreciação de um investimento vai inteira à unidade dele (a do investimento, nas Premissas): uma alocação direta, qualquer que seja o
+  // rateio do grupo do Centro de Custo (13/12/2026).
   const regraDoGrupo = new Map(grupos.map((g) => [g.grupo.toUpperCase(), g.regra]));
   const comNumeros = investimentos.map((i) => ({ ...i, valorTotal: Number(i.valorTotal), valorPosUso: Number(i.valorPosUso) }));
   const outros = calcularInvestimentosEExtra(gravadas, comNumeros);
@@ -290,6 +314,7 @@ export async function linhasDoCenario(cenarioId: string, db: Tx | ReturnType<typ
       valores: lista,
       regra: i.centroCusto ? (regraDoGrupo.get(i.centroCusto.toUpperCase()) ?? null) : null,
       origem: `Investimento: ${i.nomeReferencia}${i.centroCusto ? ` (${i.centroCusto})` : ""}`,
+      rateio: null,
     });
   }
   for (const [k, lista] of outros) {
