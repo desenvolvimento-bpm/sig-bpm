@@ -1,6 +1,7 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { ESTILO, type AbaEscrita, type Celula } from "../../lib/xlsxEscrita.js";
+import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
 import { siglaNaTela } from "../../lib/siglaNaTela.js";
 import { ACESSO_TOTAL, type Acesso } from "../acesso/acesso.js";
 import { linhaSensivel, podeVerCentro, podeVerLinhaNoCentro, podeVerMovimentos, podeVerSensiveis } from "../acesso/recorteDepartamento.js";
@@ -111,9 +112,10 @@ export async function detalhesDosResultados(ano: number, ate: number, acesso: Ac
   async function doMes(competenciaId: string) {
     const ja = movimentos.get(competenciaId);
     if (ja) return ja;
-    // Os redistribuídos (13/11/2026) pelas partes: o valor e o centro de cada destino, com o detalhe do movimento.
+    // Os redistribuídos (13/11/2026) pelas partes: o valor e o centro de cada destino, com o detalhe do movimento; os reclassificados por
+    // item (12/12/2026), pelas partes na conta de destino e na dele (no centro do movimento).
     const [diretos, partes] = await Promise.all([
-      prisma.lancamentoContabil.findMany({ where: { competenciaId, redistribuicaoId: null }, select: selecao, orderBy: [{ linhaArquivo: "asc" }, { id: "asc" }] }),
+      prisma.lancamentoContabil.findMany({ where: { competenciaId, ...SEM_PARTES }, select: selecao, orderBy: [{ linhaArquivo: "asc" }, { id: "asc" }] }),
       prisma.lancamentoRedistribuido.findMany({
         where: { competenciaId },
         select: {

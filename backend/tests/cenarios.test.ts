@@ -8,7 +8,7 @@ import { gerarXlsx } from "../src/lib/xlsxEscrita.js";
 import { classificar, rotuloDoComparado } from "../src/services/cenarios/indicadoresDoCenario.js";
 import { acharAba, lerAbaDRE, lerAbaMetas } from "../src/services/cenarios/leituraCenario.js";
 import { diasUteis, pascoa } from "../src/services/cenarios/calendario.js";
-import { C, calcularPremissas, calcularTabela, converterPremissasDeAntes, linhasDaTabela, linhasDasPremissas, porPercentual } from "../src/services/cenarios/premissasCenario.js";
+import { C, calcularPremissas, calcularTabela, converterPremissasDeAntes, linhasDaTabela, linhasDasPremissas, porPercentual, resultadosDasLinhas } from "../src/services/cenarios/premissasCenario.js";
 import { alocarCentros, contasDoGrupo, percentuaisDasBases, rateiosSemBase } from "../src/services/cenarios/centrosCenario.js";
 import { dividirPelaAlocacao, dividirPorLinhas, linhaDaTarefa, mediaDoPeriodo, mediaNoPeriodo, vendaDaObra, divisorDoFrete } from "../src/services/cenarios/referenciaAnalitico.js";
 import { quadroDoGrupo, quadrosDeLotacao } from "../src/services/cenarios/lotacaoCenario.js";
@@ -496,6 +496,40 @@ describe("premissas dos cenários analíticos (13/10/2026)", () => {
     assert.equal(o.dre.get(C.RBC)![0], 6000);
     assert.equal(o.dre.get("CSC.MP.MATERIAIS")![0], 1500);
     assert.equal(o.valores.get("VOLUME_ACOMPANHAMENTO:OUTROS")![0], 20);
+  });
+
+  it("o Resultado das Premissas de cada linha (11/12/2026): as contas da linha pelos prefixos; as linhas somam o resultado da tabela", () => {
+    const p: Record<string, number> = {
+      "DEMANDA:ALVEOLARES": 4,
+      "M3_PISTA:ALVEOLARES": 17.5,
+      [`RB:ALVEOLARES:${C.RBPF}`]: 900,
+      "IMPOSTOS:ALVEOLARES": 10,
+      "CUSTO:ALVEOLARES:CPP.MP.CIMENTO": 300,
+      "VOLUME:ESTACAS": 12.5,
+      [`RB:ESTACAS:${C.RBPF}`]: 1000,
+      "CUSTO:ESTACAS:CPP.MP.CIMENTO": 200,
+      "CUSTO:ESTACAS:DVV.GGV.FRETE_E_DESCARGA": 30,
+    };
+    const linhas = [ALVEOLARES, ESTACAS];
+    const t = calcularTabela(EST, linhas, 2, 2026, (chave, mes) => (mes === 0 ? undefined : chave === "DIAS_UTEIS" ? 10 : p[chave]));
+    const r = resultadosDasLinhas(linhas, 2, t.porLinha);
+    // Sete linhas (Receita Bruta a Despesas Variáveis de Venda) por linha de produto, na seção RESULTADO DAS PREMISSAS, com a linha no grupo.
+    assert.equal(r.linhas.length, 14);
+    assert.deepEqual(
+      r.linhas.filter((l) => l.grupo === "Estacas (%)").map((l) => l.chave),
+      ["ROB", "ROL", "MP", "MOT", "GGV", "E", "DVV"].map((x) => `RESULTADO:${x}:ESTACAS`),
+    );
+    assert.ok(r.linhas.every((l) => l.secao === "RESULTADO DAS PREMISSAS" && l.tipo === "CALCULO" && l.und === "R$"));
+    // Alveolares: 700 m³ em janeiro × 900 de receita e × 300 de cimento; Estacas: 12,5% × 1000, × 200 e × 30 de frete.
+    assert.equal(r.valores.get("RESULTADO:ROB:ALVEOLARES")![0], 630_000);
+    assert.equal(r.valores.get("RESULTADO:ROL:ALVEOLARES")![0], 567_000);
+    assert.equal(Math.round(r.valores.get("RESULTADO:MP:ALVEOLARES")![0]), 210_000);
+    assert.equal(r.valores.get("RESULTADO:ROB:ESTACAS")![0], 12_500);
+    assert.equal(r.valores.get("RESULTADO:DVV:ESTACAS")![0], 375);
+    // As linhas somam o resultado da tabela, em todas as contas e meses.
+    for (const x of ["ROB", "ROL", "MP", "MOT", "GGV", "E", "DVV"])
+      for (let k = 0; k < 12; k++)
+        assert.ok(Math.abs(t.valores.get(`RESULTADO:${x}`)![k]! - r.valores.get(`RESULTADO:${x}:ALVEOLARES`)![k] - r.valores.get(`RESULTADO:${x}:ESTACAS`)![k]) < 1e-6, `${x} ${k + 1}`);
   });
 
   it("linhas por percentual (10/12/2026): o cenário com as premissas de antes se calcula como antes; convertido, o mesmo R$ em todas as contas", () => {

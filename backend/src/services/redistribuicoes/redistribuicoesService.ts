@@ -322,13 +322,14 @@ export const redistribuicoesService = {
           },
         },
       }),
-      prisma.lancamentoRedistribuido.groupBy({ by: ["redistribuicaoId", "competenciaId"], _count: { _all: true } }),
+      // Só as partes das redistribuições (12/12/2026: as das Reclassificações por Item não têm redistribuição).
+      prisma.lancamentoRedistribuido.groupBy({ by: ["redistribuicaoId", "competenciaId"], where: { redistribuicaoId: { not: null } }, _count: { _all: true } }),
     ]);
     const competencias = new Map((await prisma.competencia.findMany({ select: { id: true, ano: true, mes: true } })).map((c) => [c.id, c]));
     const usadas = new Map<string, string[]>();
     for (const u of usos) {
       const c = competencias.get(u.competenciaId);
-      if (c) usadas.set(u.redistribuicaoId, [...(usadas.get(u.redistribuicaoId) ?? []), rotulo(c.ano, c.mes)]);
+      if (c && u.redistribuicaoId) usadas.set(u.redistribuicaoId, [...(usadas.get(u.redistribuicaoId) ?? []), rotulo(c.ano, c.mes)]);
     }
     return rs.map((r) => ({
       id: r.id,

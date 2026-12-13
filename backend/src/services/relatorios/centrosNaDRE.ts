@@ -1,5 +1,6 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import type { Acesso } from "../acesso/acesso.js";
+import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
 import { podeVerCentro, podeVerLinhaNoCentro } from "../acesso/recorteDepartamento.js";
 import { apurarUnidades, type LinhaEstrutura } from "../dre/apuracaoUnidades.js";
 import { estrutura, grupoDoCentro } from "../dre/dreService.js";
@@ -39,8 +40,9 @@ async function centrosDoMes(competenciaId: string, apuradaEm: Date | null, linha
   const selecao = { filial: true, centroCustoId: true, linhaDREId: true, balde: true, alocacao: true, valorMovimento: true } as const;
   // Os redistribuídos (13/11/2026) pelas partes, nos centros dos destinos, como na apuração.
   const [diretos, partes, volumes, totais] = await Promise.all([
-    prisma.lancamentoContabil.findMany({ where: { competenciaId, redistribuicaoId: null, centroCustoId: { not: null } }, select: selecao }),
-    prisma.lancamentoRedistribuido.findMany({ where: { competenciaId }, select: selecao }),
+    prisma.lancamentoContabil.findMany({ where: { competenciaId, ...SEM_PARTES, centroCustoId: { not: null } }, select: selecao }),
+    // As partes com centro (12/12/2026: a de um movimento de centro de obra reclassificado por item não tem).
+    prisma.lancamentoRedistribuido.findMany({ where: { competenciaId, centroCustoId: { not: null } }, select: selecao }),
     prisma.volumeOperacional.findMany({ where: { competenciaId }, select: { percentual: true, regraRateio: { select: { chave: true, destino: true } } } }),
     totaisDaCompetencia(competenciaId),
   ]);

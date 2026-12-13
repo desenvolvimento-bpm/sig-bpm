@@ -7,9 +7,11 @@ import type { MarcacaoCenario, VisualizacaoPainel } from "../../generated/prisma
 import { auditar, auditoriaEmSequencia } from "../auditoriaService.js";
 import { carregarUsuariosAtivos, CODIGO_ADMINISTRADOR } from "../acesso/acesso.js";
 import { cenarioMarcado } from "../cenarios/indicadoresDoCenario.js";
+import { cenariosParaEscolha, recusaDoNaoCongelado } from "../cenarios/cenariosCongelados.js";
 import {
   arquivosDaPagina,
   arquivosDosSlides,
+  cenarioDeReferencia,
   comparacoesDas,
   competenciasFechadas,
   conferirVersao,
@@ -147,10 +149,15 @@ async function competenciaDoPainel(p: Painel) {
  * As comparações do painel na competência que ele mostra: no automático (03/11/2026), a Comparação Padrão pela marcação,
  * que acompanha o cenário que a tiver (na virada do ano, o do exercício novo).
  */
-export function comparacoesDoPainel(p: Pick<Painel, "competenciaAutomatica" | "cenarioComparadoId" | "comparacaoPadrao" | "comparacaoProva">, c: Competencia): ComparacoesDoDocumento {
+export function comparacoesDoPainel(
+  p: Pick<Painel, "competenciaAutomatica" | "cenarioComparadoId" | "comparacaoPadrao" | "comparacaoProva"> & Partial<Pick<Painel, "cenarioReferenciaId">>,
+  c: Competencia,
+): ComparacoesDoDocumento {
+  // A Referência num cenário (11/12/2026): os cards e as tabelas com os valores dele.
+  const referencia = { cenarioReferenciaId: p.cenarioReferenciaId ?? null };
   return p.competenciaAutomatica
-    ? { ano: c.ano, mes: c.mes, cenarioComparadoId: null, comparacaoPadrao: p.comparacaoPadrao, comparacaoProva: p.comparacaoProva }
-    : { ano: c.ano, mes: c.mes, cenarioComparadoId: p.cenarioComparadoId, comparacaoProva: p.comparacaoProva };
+    ? { ano: c.ano, mes: c.mes, cenarioComparadoId: null, comparacaoPadrao: p.comparacaoPadrao, comparacaoProva: p.comparacaoProva, ...referencia }
+    : { ano: c.ano, mes: c.mes, cenarioComparadoId: p.cenarioComparadoId, comparacaoProva: p.comparacaoProva, ...referencia };
 }
 
 const documentoDoPainel = async (p: Painel) => comparacoesDoPainel(p, await competenciaDoPainel(p));
@@ -181,6 +188,40 @@ async function ultimaFechada() {
   return ultima;
 }
 
+/**
+ * Os cenários da Referência (11/12/2026, pedido do Adão: a Referência em Cenários, com os públicos e congelados): os cenários públicos
+ * com a versão congelada, sintéticos e analíticos, de qualquer exercício (o mais recente primeiro), com o ano, o tipo e a marcação;
+ * e o já escolhido (`atual`), mesmo sem estar (cenariosCongelados.ts).
+ */
+async function cenariosDaReferencia(atual: string | null = null) {
+  const todos = await getPrismaClient().cenario.findMany({
+    where: { visualizacao: "PUBLICA" },
+    orderBy: [{ ano: "desc" }, { nome: "asc" }, { versao: "desc" }],
+    select: { id: true, nome: true, versao: true, ano: true, tipo: true, marcacao: true, versaoSalvaEm: true },
+  });
+  return cenariosParaEscolha(todos, [atual]).map(({ versaoSalvaEm, ...c }) => ({ ...c, congelado: versaoSalvaEm !== null }));
+}
+
+/**
+ * O cenário escolhido para a Referência (11/12/2026): público e congelado (o já escolhido, `atual`, mesmo sem estar), e o mês (1 a 12;
+ * sem ele, `mesPadrao`). Devolve o id, o exercício e o mês do painel.
+ */
+async function referenciaValida(id: string, mes: number | undefined, mesPadrao: number, atual: string | null) {
+  const c = await getPrismaClient().cenario.findUnique({ where: { id }, select: { id: true, nome: true, versao: true, ano: true, visualizacao: true, versaoSalvaEm: true } });
+  if (!c || c.visualizacao !== "PUBLICA") throw new SlidesError(400, "Escolha um dos cenários públicos da lista.");
+  const recusa = id === atual ? null : recusaDoNaoCongelado(c);
+  if (recusa) throw new SlidesError(400, recusa);
+  const m = mes ?? mesPadrao;
+  if (!Number.isInteger(m) || m < 1 || m > 12) throw new SlidesError(400, "Escolha o mês do cenário (janeiro a dezembro).");
+  return { cenarioReferenciaId: c.id, ano: c.ano, mes: m };
+}
+
+/** A Referência do painel nas respostas (11/12/2026): o cenário (o nome com a versão e o rótulo dos cards); nula, o realizado. */
+async function referenciaDoPainel(p: Pick<Painel, "cenarioReferenciaId">) {
+  if (!p.cenarioReferenciaId) return null;
+  return cenarioDeReferencia(p.cenarioReferenciaId).catch(() => ({ cenarioId: p.cenarioReferenciaId!, nome: "Cenário excluído", ano: 0, marcacao: null, rotulo: "Cenário" }));
+}
+
 const nomeValido = (nome: string) => {
   const n = nome.trim();
   if (!n) throw new SlidesError(400, "Dê um nome ao painel.");
@@ -193,10 +234,12 @@ export const paineisDeBordoService = {
    * quem o criou; e as competências fechadas (o Novo Painel). O automático (03/11/2026) vem com a competência que mostra.
    */
   async listar(usuario: UsuarioDosSlides) {
-    const [paineis, competencias] = await Promise.all([
+    const [paineis, competencias, cenarios] = await Promise.all([
       getPrismaClient().painelDeBordo.findMany({ where: visiveis(usuario), omit: { paginas: true }, include: COM_EDITORES }),
       competenciasFechadas(),
+      cenariosDaReferencia(),
     ]);
+    const referencias = new Map(await Promise.all(paineis.filter((p) => p.cenarioReferenciaId).map(async (p) => [p.id, await referenciaDoPainel(p)] as const)));
     const comCompetencia = paineis
       .map((p) => ({ p, c: competenciaEfetiva(p, competencias) }))
       .sort((x, y) => y.c.ano - x.c.ano || y.c.mes - x.c.mes || x.p.nome.localeCompare(y.p.nome, "pt-BR"));
@@ -210,6 +253,8 @@ export const paineisDeBordoService = {
         mes: c.mes,
         rotuloMes: rotuloMes(c.ano, c.mes),
         automatica: p.competenciaAutomatica,
+        // A Referência (11/12/2026): o cenário; nula, o realizado.
+        referencia: referencias.get(p.id) ?? null,
         criadoPor: p.criadoPorNome,
         criadoEm: p.criadoEm,
         atualizadoEm: p.atualizadoEm,
@@ -219,6 +264,8 @@ export const paineisDeBordoService = {
         podeAlterar: alteraPainel(p, usuario),
       })),
       competencias,
+      // Os cenários da Referência em Cenários do Novo Painel (11/12/2026).
+      cenarios,
     };
   },
 
@@ -229,14 +276,26 @@ export const paineisDeBordoService = {
    * Configurações; sem "Manter Imagens e Anotações", como no Importar de dos relatórios.
    */
   async criar(
-    dados: { nome: string; visualizacao: VisualizacaoPainel; ano?: number; mes?: number; automatica?: boolean; copiarDe?: string | null; manterImagensEAnotacoes?: boolean },
+    dados: {
+      nome: string;
+      visualizacao: VisualizacaoPainel;
+      ano?: number;
+      mes?: number;
+      automatica?: boolean;
+      /** A Referência em Cenários (11/12/2026): o cenário, com o `mes` (sem ele, dezembro). */
+      cenarioReferenciaId?: string | null;
+      copiarDe?: string | null;
+      manterImagensEAnotacoes?: boolean;
+    },
     usuario: UsuarioDosSlides,
   ) {
     if (!usuario.edita) throw new SlidesError(403, "Seu perfil não cria painéis.");
     const nome = nomeValido(dados.nome);
-    const automatica = !!dados.automatica;
+    const referencia = dados.cenarioReferenciaId ? await referenciaValida(dados.cenarioReferenciaId, dados.mes, 12, null) : null;
+    const automatica = !referencia && !!dados.automatica;
     let competencia: Competencia;
-    if (automatica) competencia = await ultimaFechada();
+    if (referencia) competencia = { ano: referencia.ano, mes: referencia.mes };
+    else if (automatica) competencia = await ultimaFechada();
     else {
       if (dados.ano === undefined || dados.mes === undefined) throw new SlidesError(400, "Escolha a competência do painel.");
       await exigirFechada(dados.ano, dados.mes);
@@ -260,6 +319,7 @@ export const paineisDeBordoService = {
         ano: competencia.ano,
         mes: competencia.mes,
         competenciaAutomatica: automatica,
+        cenarioReferenciaId: referencia?.cenarioReferenciaId ?? null,
         paginas: paginas as Prisma.InputJsonValue,
         paginasPor: origem ? usuario.nome : null,
         criadoPorId: usuario.id,
@@ -276,7 +336,14 @@ export const paineisDeBordoService = {
       acao: "CRIACAO",
       entidade: "painel_de_bordo",
       entidadeId: p.id,
-      metadados: { nome, mes: mesDaAuditoria(p), visualizacao: VISUALIZACOES_DO_PAINEL[p.visualizacao], copiadoDe: origem?.nome ?? null, imagensEAnotacoes: origem ? manter : null },
+      metadados: {
+        nome,
+        mes: mesDaAuditoria(p),
+        referencia: (await referenciaDoPainel(p))?.nome ?? "Realizado",
+        visualizacao: VISUALIZACOES_DO_PAINEL[p.visualizacao],
+        copiadoDe: origem?.nome ?? null,
+        imagensEAnotacoes: origem ? manter : null,
+      },
     });
     return { id: p.id, nome };
   },
@@ -298,6 +365,8 @@ export const paineisDeBordoService = {
       mes: c.mes,
       rotuloMes: rotuloMes(c.ano, c.mes),
       automatica: p.competenciaAutomatica,
+      // A Referência (11/12/2026): o cenário; nula, o realizado.
+      referencia: await referenciaDoPainel(p),
       situacao: p.situacao,
       criadoPor: p.criadoPorNome,
       criadoEm: p.criadoEm,
@@ -343,7 +412,7 @@ export const paineisDeBordoService = {
     const p = await doPainel(id, usuario);
     const fechadas = await competenciasFechadas();
     const c = competenciaEfetiva(p, fechadas);
-    const comparacoes = await comparacoesDas(comparacoesDoPainel(p, c));
+    const [comparacoes, referencia, cenariosDaRef] = await Promise.all([comparacoesDas(comparacoesDoPainel(p, c)), referenciaDoPainel(p), cenariosDaReferencia(p.cenarioReferenciaId)]);
     const competencias =
       p.competenciaAutomatica || fechadas.some((x) => x.ano === p.ano && x.mes === p.mes) ? fechadas : [{ ano: p.ano, mes: p.mes, rotulo: `${rotuloMes(p.ano, p.mes)} (reaberta)` }, ...fechadas];
     // Os Comparativos, quem edita o painel (os editores convidados também); o Geral, o dono e, com o painel em elaboração,
@@ -354,6 +423,9 @@ export const paineisDeBordoService = {
       visualizacao: p.visualizacao,
       mes: c.mes,
       automatica: p.competenciaAutomatica,
+      // A Referência (11/12/2026): o cenário escolhido (com o mês em `mes`) e os cenários da lista.
+      referencia,
+      cenariosDaReferencia: cenariosDaRef,
       // A última fechada: a da opção Automática.
       ultimaFechada: fechadas[0]?.rotulo ?? null,
       competencias,
@@ -371,17 +443,34 @@ export const paineisDeBordoService = {
    */
   async gravarConfiguracoes(
     id: string,
-    dados: { nome?: string; visualizacao?: VisualizacaoPainel; ano?: number; mes?: number; automatica?: boolean; cenarioComparadoId?: string | null; comparacaoProva?: MarcacaoCenario[] },
+    dados: {
+      nome?: string;
+      visualizacao?: VisualizacaoPainel;
+      ano?: number;
+      mes?: number;
+      automatica?: boolean;
+      /** A Referência em Cenários (11/12/2026): o cenário (com o `mes`); o `mes` sozinho muda o mês do cenário escolhido. */
+      cenarioReferenciaId?: string | null;
+      cenarioComparadoId?: string | null;
+      comparacaoProva?: MarcacaoCenario[];
+    },
     usuario: UsuarioDosSlides,
   ) {
     const p = await painelAlteravel(id, usuario);
-    if ((dados.nome !== undefined || dados.visualizacao !== undefined || dados.ano !== undefined || dados.automatica !== undefined) && !alteraGeral(p, usuario)) {
-      throw recusaDoGeral(p, usuario, "muda o nome, a competência e a visualização dele");
+    if ((dados.nome !== undefined || dados.visualizacao !== undefined || dados.ano !== undefined || dados.mes !== undefined || dados.automatica !== undefined || dados.cenarioReferenciaId !== undefined) && !alteraGeral(p, usuario)) {
+      throw recusaDoGeral(p, usuario, "muda o nome, a referência, a competência e a visualização dele");
     }
-    const fixa = dados.ano !== undefined && dados.mes !== undefined ? { ano: dados.ano, mes: dados.mes } : null;
-    if (fixa && (p.competenciaAutomatica || fixa.ano !== p.ano || fixa.mes !== p.mes)) await exigirFechada(fixa.ano, fixa.mes);
-    const ficaAutomatica = !fixa && !!dados.automatica && !p.competenciaAutomatica;
-    const automatica = fixa ? false : p.competenciaAutomatica || ficaAutomatica;
+    // A Referência num cenário (11/12/2026): o escolhido (com o mês; sem ele, o de antes, ou dezembro) ou, sozinho, o mês do cenário
+    // escolhido. A competência fixa ou a automática voltam ao realizado.
+    const referencia = dados.cenarioReferenciaId
+      ? await referenciaValida(dados.cenarioReferenciaId, dados.mes, p.cenarioReferenciaId ? p.mes : 12, p.cenarioReferenciaId)
+      : p.cenarioReferenciaId && dados.mes !== undefined && dados.ano === undefined && !dados.automatica
+        ? await referenciaValida(p.cenarioReferenciaId, dados.mes, p.mes, p.cenarioReferenciaId)
+        : null;
+    const fixa = !referencia && dados.ano !== undefined && dados.mes !== undefined ? { ano: dados.ano, mes: dados.mes } : null;
+    if (fixa && (p.competenciaAutomatica || !!p.cenarioReferenciaId || fixa.ano !== p.ano || fixa.mes !== p.mes)) await exigirFechada(fixa.ano, fixa.mes);
+    const ficaAutomatica = !fixa && !referencia && !!dados.automatica && (!p.competenciaAutomatica || !!p.cenarioReferenciaId);
+    const automatica = fixa || referencia ? false : p.competenciaAutomatica || ficaAutomatica;
     // A competência guardada do automático: a última fechada de quando ele ficou automático.
     const ultima = ficaAutomatica ? await ultimaFechada() : null;
     // As escolhas em uso no painel se regravam mesmo com o cenário não congelado (08/12/2026).
@@ -400,8 +489,9 @@ export const paineisDeBordoService = {
     const muda = {
       ...(dados.nome !== undefined ? { nome: nomeValido(dados.nome) } : {}),
       ...(dados.visualizacao !== undefined ? { visualizacao: dados.visualizacao } : {}),
-      ...(fixa ? { ...fixa, competenciaAutomatica: false } : {}),
-      ...(ultima ? { ano: ultima.ano, mes: ultima.mes, competenciaAutomatica: true } : {}),
+      ...(fixa ? { ...fixa, competenciaAutomatica: false, cenarioReferenciaId: null } : {}),
+      ...(ultima ? { ano: ultima.ano, mes: ultima.mes, competenciaAutomatica: true, cenarioReferenciaId: null } : {}),
+      ...(referencia ? { ...referencia, competenciaAutomatica: false } : {}),
       ...(comparacoes.comparacaoProva ? { comparacaoProva: comparacoes.comparacaoProva } : {}),
       ...padrao,
     };

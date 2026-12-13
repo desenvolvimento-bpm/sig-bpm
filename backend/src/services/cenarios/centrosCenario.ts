@@ -110,8 +110,9 @@ const ORDEM_DOS_CENTROS = [{ nomeControladoria: { sort: "asc", nulls: "first" } 
 async function lancamentosPorFilial(db: Pick<Prisma.TransactionClient, "lancamentoContabil" | "lancamentoRedistribuido">) {
   const [diretos, partes] = await Promise.all([
     db.lancamentoContabil.groupBy({ by: ["centroCustoId", "filial"], _count: { _all: true }, where: { centroCustoId: { not: null }, redistribuicaoId: null } }),
-    // Os redistribuídos (13/11/2026) contam nos centros dos destinos.
-    db.lancamentoRedistribuido.groupBy({ by: ["centroCustoId", "filial"], _count: { _all: true } }),
+    // Os redistribuídos (13/11/2026) contam nos centros dos destinos (só as partes das redistribuições: o reclassificado por item, de
+    // 12/12/2026, fica no centro dele e já conta acima).
+    db.lancamentoRedistribuido.groupBy({ by: ["centroCustoId", "filial"], _count: { _all: true }, where: { redistribuicaoId: { not: null } } }),
   ]);
   return [...diretos, ...partes].map((f) => ({ centroCustoId: f.centroCustoId!, filial: f.filial, n: f._count._all }));
 }

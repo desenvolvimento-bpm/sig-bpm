@@ -24,7 +24,7 @@ export function BarraDoPainel({ painel, chave, onMudar }: { painel: Relatorio; c
   const router = useRouter();
   const lista = useQuery({ queryKey: ["paineis-de-bordo"], queryFn: () => paineisDeBordoService.listar() });
   const telas = [
-    { chave: CONFIGURACOES, nome: "Configurações", dica: "Configurações do painel (o nome, a competência, a visualização, o compartilhamento e os comparativos)", finalizado: null },
+    { chave: CONFIGURACOES, nome: "Configurações", dica: "Configurações do painel (o nome, a referência, a visualização, o compartilhamento e os comparativos)", finalizado: null },
     ...painel.abas.map((a) => ({ chave: a.chave, nome: a.nome, dica: a.nome, finalizado: a.situacao === "FINALIZADO" ? a : null })),
   ];
   const privado = painel.visualizacao === "PRIVADO";

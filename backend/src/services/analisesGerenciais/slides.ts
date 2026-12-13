@@ -9,11 +9,11 @@ import { Transform } from "node:stream";
 import { getPrismaClient } from "../../config/prisma.js";
 import type { MarcacaoCenario } from "../../generated/prisma/enums.js";
 import { diretorioUploads } from "../importacoes/arquivosImportados.js";
-import { indicadoresService } from "../relatorios/indicadoresService.js";
+import { indicadoresService, posicaoDosIndicadores } from "../relatorios/indicadoresService.js";
 
 import { resultadosService } from "../relatorios/resultadosService.js";
 import { ACESSO_TOTAL } from "../acesso/acesso.js";
-import { cenarioDaComparacao, cenarioMarcado, rotuloDaComparacao, type Comparacao } from "../cenarios/indicadoresDoCenario.js";
+import { calcularCenario, cenarioDaComparacao, cenarioMarcado, rotuloDaComparacao, type Comparacao } from "../cenarios/indicadoresDoCenario.js";
 import { cenariosParaEscolha, marcadosParaEscolha, recusaDoNaoCongelado } from "../cenarios/cenariosCongelados.js";
 import { orcamentoDoExercicio } from "../relatorios/orcamento.js";
 
@@ -91,7 +91,7 @@ export type BlocoDoRelatorio = { id: string; x: number; y: number; w: number; h:
    * códigos; sem elas, todas), o nível (1 Totais, 2 Atribuições, 3 Contas), os meses anteriores recolhidos ou não e as
    * colunas opcionais (30/10/2026: o R$/m³, a Diferença, o Atingimento e a Eficiência; sem elas, todas).
    */
-  | { tipo: "TABELA"; visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7; nivel: 1 | 2 | 3; linhas?: string[]; recolhido?: boolean; colunas?: { unitario: boolean; diferenca: boolean; atingimento: boolean; eficiencia: boolean }; /** A Tabela PROVA (31/10/2026): os cenários da Comparação PROVA lado a lado, no lugar do comparado; sem ela, a Tabela Padrão. */ prova?: true | MarcacaoCenario[] }
+  | { tipo: "TABELA"; visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7; nivel: 1 | 2 | 3; linhas?: string[]; recolhido?: boolean; /** Apenas o Acumulado (12/12/2026): nenhum mês, só os totais. */ soAcumulado?: boolean; colunas?: { unitario: boolean; diferenca: boolean; atingimento: boolean; eficiencia: boolean }; /** A Tabela PROVA (31/10/2026): os cenários da Comparação PROVA lado a lado, no lugar do comparado; sem ela, a Tabela Padrão. */ prova?: true | MarcacaoCenario[] }
 );
 
 /** Os ajustes de uma imagem (21/10/2026): brilho e saturação em % (100 = como veio), matiz em graus, desfoque em px e transparência em %; sem um deles, o padrão. */
@@ -299,7 +299,18 @@ export async function pastaDaOrigem(processo: ProcessoDosSlides, id: string, usu
  * As comparações de um documento (as Configurações): o cenário da Comparação Padrão e as marcações da Comparação PROVA. No
  * painel de bordo com a competência automática (03/11/2026), a Comparação Padrão é uma marcação (`comparacaoPadrao`).
  */
-export type ComparacoesDoDocumento = { ano: number; mes: number; cenarioComparadoId: string | null; comparacaoPadrao?: MarcacaoCenario | null; comparacaoProva: MarcacaoCenario[] };
+export type ComparacoesDoDocumento = {
+  ano: number;
+  mes: number;
+  cenarioComparadoId: string | null;
+  comparacaoPadrao?: MarcacaoCenario | null;
+  comparacaoProva: MarcacaoCenario[];
+  /**
+   * A Referência (11/12/2026, os Painéis e Apresentações): um cenário no lugar do realizado, até o `mes` (o exercício dele é o `ano`);
+   * sem ela, o realizado das competências fechadas.
+   */
+  cenarioReferenciaId?: string | null;
+};
 
 /**
  * O cenário de comparação (22/10/2026; desde 31/10/2026, a Comparação Padrão): o escolhido nas Configurações; sem ele (ou
@@ -330,9 +341,18 @@ export async function dadosDosCards(r: ComparacoesDoDocumento) {
   // Os cenários dos cards PROVA: os da Comparação PROVA (31/10/2026) que têm cenário marcado, na ordem do PROVA; buscados
   // junto com o realizado (o painel e os indicadores os esperam só no fim).
   const prova = Promise.all(provaDo(r).map(async (m) => [m, await orcamentoDoExercicio(m)] as const)).then((l) => l.filter(([, o]) => o.cenario));
-  const [indicadores, comparado, cenarios] = await Promise.all([indicadoresService.listar(r.ano, r.mes, true, c, prova), cenarioDaComparacao(c), prova]);
+  // Com a Referência num cenário (11/12/2026, os Painéis e Apresentações), os valores dele no lugar do realizado.
+  const [indicadores, comparado, cenarios, referencia] = await Promise.all([
+    r.cenarioReferenciaId ? indicadoresDaReferencia(r.cenarioReferenciaId, r.mes, c, prova) : indicadoresService.listar(r.ano, r.mes, true, c, prova),
+    cenarioDaComparacao(c),
+    prova,
+    r.cenarioReferenciaId ? cenarioDeReferencia(r.cenarioReferenciaId) : null,
+  ]);
   return {
     indicadores,
+    // O nome da referência nos cards (o lugar do "Realizado"): a descrição do cenário (Orçado, Vendido, Forecast, Anterior; sem
+    // marcação, o nome e a versão); nula, o realizado.
+    referencia,
     prova: {
       cenarios: cenarios.map(([m, o]) => ({ marcacao: m, rotulo: rotuloDaComparacao(m), cenario: o.cenario!.nome })),
       // A marcação do cenário de comparação: nos slides com cards PROVA, os cards padrão ficam na cor dela (nula: sem marcação).
@@ -347,7 +367,67 @@ export async function dadosDosCards(r: ComparacoesDoDocumento) {
  * o orçado dos cenários da Comparação PROVA (31/10/2026), para a Tabela PROVA.
  */
 export async function resultadosDaTabela(r: ComparacoesDoDocumento, visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7) {
-  return resultadosService.unidade(r.ano, visao, r.mes, ACESSO_TOTAL, true, await comparacaoDo(r), provaDo(r));
+  // Com a Referência num cenário (11/12/2026), a DRE dele no lugar do realizado.
+  const [tabela, referencia] = await Promise.all([
+    resultadosService.unidade(r.ano, visao, r.mes, ACESSO_TOTAL, true, await comparacaoDo(r), provaDo(r), r.cenarioReferenciaId ?? undefined),
+    r.cenarioReferenciaId ? cenarioDeReferencia(r.cenarioReferenciaId) : null,
+  ]);
+  return { ...tabela, referencia };
+}
+
+const MESES_CURTOS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+
+/**
+ * O cenário da Referência (11/12/2026, pedido do Adão: os Painéis e Apresentações com a Referência em Cenários): o nome, com a
+ * versão, e o rótulo que ocupa o lugar do "Realizado" nos cards e nas tabelas — a descrição da marcação dele (Orçado, Vendido,
+ * Forecast, Anterior), como nos rótulos do comparado; sem marcação, o nome e a versão.
+ */
+export async function cenarioDeReferencia(id: string) {
+  const c = await getPrismaClient().cenario.findUnique({ where: { id }, select: { id: true, nome: true, versao: true, ano: true, marcacao: true } });
+  if (!c) throw new SlidesError(404, "O cenário da Referência do painel não existe mais: escolha outro nas Configurações / Geral.");
+  const nome = `${c.nome} VER${String(c.versao).padStart(2, "0")}`;
+  return { cenarioId: c.id, nome, ano: c.ano, marcacao: c.marcacao, rotulo: rotuloDaComparacao({ cenarioId: c.id }, { nome, marcacao: c.marcacao }) };
+}
+
+/**
+ * Os indicadores com um cenário como referência (11/12/2026), no formato de indicadoresService.listar, para os mesmos cards: os
+ * valores do cálculo do cenário (os da tela Painel de Bordo dele, como na referência dos Comparativos de Resultados), de janeiro até
+ * `ate` (todos os meses com valor), e o acumulado até ele; o orçado, o do cenário da Comparação Padrão, e o PROVA, o dos cenários da
+ * Comparação PROVA, como no realizado. Sem o valor no cenário, o mês fica sem valor.
+ */
+async function indicadoresDaReferencia(cenarioId: string, ate: number, comparaCom: Comparacao, prova: Promise<Array<readonly [MarcacaoCenario, Awaited<ReturnType<typeof orcamentoDoExercicio>>]>>) {
+  const [calculo, posicao, orcamento, doProva, cenario] = await Promise.all([calcularCenario(cenarioId), posicaoDosIndicadores(), orcamentoDoExercicio(comparaCom), prova, cenarioDeReferencia(cenarioId)]);
+  const meses = Array.from({ length: ate }, (_, k) => k + 1);
+  return {
+    ano: cenario.ano,
+    ate,
+    cenarioOrcado: orcamento.cenario?.nome ?? null,
+    rotuloComparado: rotuloDaComparacao(comparaCom, orcamento.cenario),
+    meses: meses.map((mes) => ({ mes, rotulo: `${MESES_CURTOS[mes - 1]}/${String(cenario.ano).slice(2)}`, apurado: true })),
+    indicadores: calculo.indicadores.map((i) => ({
+      id: i.indicador.id ?? null,
+      grupo: i.indicador.grupo,
+      tipo: i.indicador.tipo ?? null,
+      ...posicao(i.indicador),
+      numero: i.indicador.numero,
+      nome: i.indicador.nome,
+      sentido: i.indicador.sentido,
+      unidade: i.indicador.unidade,
+      metodologia: i.indicador.metodologia,
+      acumulado: i.indicador.acumulado,
+      meses: i.partes.slice(0, ate).map((x) => x?.valor ?? null),
+      apurados: meses.map(() => false),
+      total: calculo.acumulado(i, ate),
+      percentual: i.indicador.percentual
+        ? { casas: i.indicador.percentual.casas, meses: i.partes.slice(0, ate).map((x) => x?.pct?.valor ?? null), total: i.indicador.percentual.acumular(i.partes.slice(0, ate)) }
+        : null,
+      orcado: meses.map((m) => orcamento.porMes[m - 1].get(i.indicador.nome) ?? 0),
+      totalOrcado: orcamento.acumulado(i.indicador, ate),
+      ...(doProva.length
+        ? { prova: Object.fromEntries(doProva.map(([marcacao, o]) => [marcacao, { orcado: meses.map((m) => o.porMes[m - 1].get(i.indicador.nome) ?? 0), totalOrcado: o.acumulado(i.indicador, ate) }])) }
+        : {}),
+    })),
+  };
 }
 
 /**

@@ -131,6 +131,8 @@ export type Bloco = Posicao &
         nivel: 1 | 2 | 3;
         linhas?: string[];
         recolhido?: boolean;
+        /** Apenas o Acumulado (12/12/2026, pedido do Adão): nenhum mês, só os totais do exercício (com `recolhido`). */
+        soAcumulado?: boolean;
         colunas?: ColunasDaTabela;
         /** A Tabela PROVA (31/10/2026): os cenários da Comparação PROVA lado a lado, no lugar do comparado; sem ela, a Tabela Padrão. */
         prova?: true | MarcacaoComparavel[];
@@ -231,7 +233,17 @@ export type Relatorio = {
   podeAlterar?: boolean;
   /** A competência automática do painel (03/11/2026): ele mostra a última fechada (a do `rotuloMes`). */
   automatica?: boolean;
+  /** A Referência do painel (11/12/2026): o cenário no lugar do realizado (o `rotuloMes` é o mês escolhido dele); nula, o realizado. */
+  referencia?: ReferenciaDoPainel | null;
 };
+/**
+ * O cenário da Referência de um painel (11/12/2026, pedido do Adão: a Referência em Cenários dos Painéis e Apresentações): o nome com
+ * a versão, o exercício, a marcação e o rótulo que ocupa o lugar do "Realizado" (Orçado, Vendido, Forecast, Anterior; sem marcação, o
+ * nome e a versão).
+ */
+export type ReferenciaDoPainel = { cenarioId: string; nome: string; ano: number; marcacao: MarcacaoCenario | null; rotulo: string };
+/** Um cenário da lista da Referência (11/12/2026): os públicos congelados e o já escolhido. */
+export type CenarioDaReferencia = { id: string; nome: string; versao: number; ano: number; tipo: string; marcacao: MarcacaoCenario | null; congelado: boolean };
 /**
  * Os cenários dos cards PROVA (31/10/2026): os marcados que existem, na ordem do PROVA (Forecast, Orçado, Vendido e
  * Anterior), com o nome do cenário; e a marcação do cenário de comparação (a cor dos cards padrão nos slides com cards
@@ -242,7 +254,12 @@ export type ProvaDoRelatorio = { cenarios: Array<{ marcacao: MarcacaoComparavel;
  * Os dados dos cards: os indicadores até o mês do documento e os cenários da Comparação PROVA. Os cards do antigo Painel de Bordo
  * são cards de indicador (07/12/2026, a Reformulação dos Indicadores): o painel não vem.
  */
-export type DadosDoRelatorio = { indicadores: Indicadores; prova: ProvaDoRelatorio };
+export type DadosDoRelatorio = {
+  indicadores: Indicadores;
+  prova: ProvaDoRelatorio;
+  /** A Referência do painel num cenário (11/12/2026): o rótulo dele ocupa o lugar do "Realizado"; nula (ou sem ela), o realizado. */
+  referencia?: ReferenciaDoPainel | null;
+};
 /**
  * As Configurações do relatório (22/10/2026): a Comparação Padrão — o cenário de comparação (nulo: o marcado como Orçamento
  * Empresarial, `marcado`) —, desde 31/10/2026 a Comparação PROVA (as marcações; vazia, todas), os cenários públicos com
@@ -274,6 +291,9 @@ export type ConfiguracoesDoRelatorio = {
   /** A última competência fechada (a da opção Automática); nula: nenhuma. */
   ultimaFechada?: string | null;
   competencias?: Array<{ ano: number; mes: number; rotulo: string }>;
+  /** A Referência do painel (11/12/2026): o cenário escolhido (o mês dele em `mes`; nula, o realizado) e os cenários da lista. */
+  referencia?: ReferenciaDoPainel | null;
+  cenariosDaReferencia?: CenarioDaReferencia[];
   criadoPor?: string;
 };
 /** A visualização de um painel de bordo (31/10/2026), como a dos cenários: Privado (só quem o criou e o Administrador) ou Público. */
@@ -289,7 +309,10 @@ export type MudancaDasConfiguracoes =
   | { nome: string }
   | { visualizacao: VisualizacaoDoPainel }
   | { ano: number; mes: number }
-  | { automatica: true };
+  | { automatica: true }
+  // A Referência em Cenários (11/12/2026): o cenário (com o mês ou sem ele) ou, sozinho, o mês do cenário escolhido.
+  | { cenarioReferenciaId: string; mes?: number }
+  | { mes: number };
 
 /** Os processos com slides (31/10/2026): a rota da API e a pasta dos arquivos de cada um. */
 export type RotaDosSlides = "relatorios-executivos" | "paineis-de-bordo";

@@ -1,5 +1,6 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { calcularPercentuais } from "./percentuaisRateio.js";
+import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
 import { LINHAS_TOTAIS, type CodigoTotais } from "./totaisOperacao.js";
 import { descreverVigencia } from "./vigenciasRateio.js";
 import { totaisDaCompetencia } from "./volumesService.js";
@@ -110,7 +111,7 @@ export const rateiosService = {
     // Os redistribuídos (13/11/2026) pelas partes, na chave do centro de cada destino.
     const foraDaChave = { NOT: { AND: [{ balde: "ACOMPANHAMENTO" as const }, { linhaDRE: { grupoSigla: { in: ["RFC", "RFNC", "DFC", "DFNC"] } } }] } };
     const [deRateio, partesDeRateio] = await Promise.all([
-      prisma.lancamentoContabil.groupBy({ by: ["balde"], where: { competenciaId: c.id, redistribuicaoId: null, alocacao: "RATEIO", ...foraDaChave }, _sum: { valorMovimento: true } }),
+      prisma.lancamentoContabil.groupBy({ by: ["balde"], where: { competenciaId: c.id, ...SEM_PARTES, alocacao: "RATEIO", ...foraDaChave }, _sum: { valorMovimento: true } }),
       prisma.lancamentoRedistribuido.groupBy({ by: ["balde"], where: { competenciaId: c.id, alocacao: "RATEIO", ...foraDaChave }, _sum: { valorMovimento: true } }),
     ]);
     const lancadoNaChave = new Map<string, number>();

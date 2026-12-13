@@ -31,7 +31,17 @@ export function ContasDaDREDialog({
   escolhidas,
   onEscolher,
   onFechar,
+  descricao,
+  rotuloDoFiltro: rotuloProprio,
+  foraDoFiltro,
 }: {
+  /**
+   * Os textos de quem usa a lista fora das Redistribuições de Gastos (12/12/2026, as Reclassificações por Item): a descrição do topo, o
+   * rótulo da caixa do filtro e a dica das contas de fora dele.
+   */
+  descricao?: string;
+  rotuloDoFiltro?: string;
+  foraDoFiltro?: string;
   contas: ContaDaRedistribuicao[];
   unidades: Array<{ codigo: number; nome: string }>;
   /** As contas dos departamentos marcados (nulo: Todos). */
@@ -97,15 +107,15 @@ export function ContasDaDREDialog({
   const filtro = [nomesDosDepartamentos.join(", "), nomesDasUnidades.join(", ")].filter(Boolean).join(" · ");
   const doDep = nomesDosDepartamentos.length > 1 ? "dos Departamentos" : "do Departamento";
   const daUni = nomesDasUnidades.length > 1 ? "das Unidades" : "da Unidade";
-  const rotuloDoFiltro = nomesDosDepartamentos.length && nomesDasUnidades.length ? `Só as ${doDep} e ${daUni}` : nomesDosDepartamentos.length ? `Só as ${doDep}` : `Só as ${daUni}`;
+  const rotuloDoFiltro = rotuloProprio ?? (nomesDosDepartamentos.length && nomesDasUnidades.length ? `Só as ${doDep} e ${daUni}` : nomesDosDepartamentos.length ? `Só as ${doDep}` : `Só as ${daUni}`);
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent className="flex max-h-[90vh] w-[min(72rem,calc(100%_-_2rem))] max-w-none flex-col overflow-hidden rounded-sm sm:max-w-none">
         <DialogHeader>
           <DialogTitle>Contas da DRE</DialogTitle>
           <DialogDescription>
-            Marque as contas (a caixa ou a linha; a caixa do rótulo marca todas as da tabela) e clique em “Incluir Marcadas”. São as linhas de item
-            ativas da Estrutura da DRE; os fornecedores da redistribuição são os que têm movimentos em qualquer das contas escolhidas.
+            {descricao ??
+              "Marque as contas (a caixa ou a linha; a caixa do rótulo marca todas as da tabela) e clique em “Incluir Marcadas”. São as linhas de item ativas da Estrutura da DRE; os fornecedores da redistribuição são os que têm movimentos em qualquer das contas escolhidas."}
           </DialogDescription>
         </DialogHeader>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
@@ -159,7 +169,7 @@ export function ContasDaDREDialog({
                           ? "Esta conta já está entre as escolhidas"
                           : pode
                             ? "Marcar ou desmarcar esta conta"
-                            : `Fora ${nomesDosDepartamentos.length > 1 ? "dos departamentos" : "do departamento"} ${nomesDosDepartamentos.join(", ")}: marque o departamento dela (ou Todos) para usar esta conta`
+                            : (foraDoFiltro ?? `Fora ${nomesDosDepartamentos.length > 1 ? "dos departamentos" : "do departamento"} ${nomesDosDepartamentos.join(", ")}: marque o departamento dela (ou Todos) para usar esta conta`)
                       }
                       className={`border-b border-gray-100 align-top ${pode ? "cursor-pointer hover:bg-gray-100 focus:bg-gray-100 focus:outline-none" : "text-gray-400"}`}
                     >

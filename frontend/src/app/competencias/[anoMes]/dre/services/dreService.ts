@@ -1,3 +1,4 @@
+import type { ReclassificacaoPorItemDoMovimento } from "@/components/shared/EtiquetaReclassificacaoPorItem";
 import type { RedistribuicaoDoMovimento } from "@/components/shared/EtiquetaRedistribuicao";
 import { api } from "@/lib/api";
 
@@ -81,6 +82,12 @@ export type LancamentoDetalhe = {
   centroOriginal?: { codigoRM: string | null; nome: string | null } | null;
   /** A parte de um movimento redistribuído (13/11/2026): o centro é o do destino; o original, o do movimento. */
   redistribuido?: boolean;
+  /**
+   * A parte de um movimento reclassificado por item (12/12/2026): a dos itens dos produtos da regra, na conta de destino, ou a do resto,
+   * na conta do movimento. `linhaParte` (a linha da DRE da parte) serve à exportação; a tela não a mostra.
+   */
+  porItem?: boolean;
+  linhaParte?: string;
   /** A contestação aplicada no lançamento: o número e o que ela mudou (o centro, a conta). */
   contestacao?: { numero: number; centro: boolean; conta: boolean } | null;
   /**
@@ -121,6 +128,8 @@ export type MovimentoDoBalancete = {
   rateioDe: { linha: string; grupo: string } | null;
   /** A redistribuição de gastos (13/11/2026): os destinos; o movimento redistribuído não se contesta. */
   redistribuicao?: RedistribuicaoDoMovimento | null;
+  /** A Reclassificação por Item (12/12/2026): o nome da regra e as partes; o movimento reclassificado por item não se contesta. */
+  reclassificacaoPorItem?: ReclassificacaoPorItemDoMovimento | null;
 };
 /** Os itens de um movimento (10/11/2026): os das requisições e os das notas fiscais com o ID dele (o IDENTIFICADOR das listas). */
 export type ItemDaRequisicao = {

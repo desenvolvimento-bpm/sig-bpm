@@ -304,6 +304,32 @@ export function redistribuicaoDoMovimento<R extends RegraDeRedistribuicao<unknow
 }
 
 /**
+ * Uma Reclassificação por Item, como a classificação a usa (12/12/2026): já filtrada pela vigência da competência. As Contas da DRE
+ * de origem, a de destino e os códigos dos produtos marcados (sem espaços nas pontas).
+ */
+export type RegraPorItem = { id: string; linhasOrigem: Set<string>; linhaDestinoId: string; produtos: Set<string> };
+
+/** A Reclassificação por Item de um movimento (12/12/2026), ou nula: a primeira com a conta da DRE dele (a que vale) entre as de origem. */
+export function reclassificacaoPorItemDoMovimento<R extends RegraPorItem>(linhaDREId: string | null, regras: R[]): R | null {
+  if (!linhaDREId) return null;
+  return regras.find((r) => r.linhasOrigem.has(linhaDREId)) ?? null;
+}
+
+/** Um item de requisição ou de nota fiscal de um movimento, para a Reclassificação por Item. */
+export type ItemDoMovimento = { codigoProduto: string | null; valor: number };
+
+/**
+ * A fração do movimento que vai à Conta da DRE de destino (12/12/2026): a soma dos itens dos produtos da regra ÷ a soma de todos os
+ * itens do movimento (no centro e na conta dele), de 0 a 1. Sem itens, ou com a soma não positiva, nada vai (0).
+ */
+export function fracaoDosItens(itens: ItemDoMovimento[], produtos: Set<string>) {
+  const total = itens.reduce((s, i) => s + i.valor, 0);
+  const doGrupo = itens.reduce((s, i) => s + (i.codigoProduto && produtos.has(i.codigoProduto.trim()) ? i.valor : 0), 0);
+  if (!(total > 0) || !(doGrupo > 0)) return 0;
+  return Math.min(1, doGrupo / total);
+}
+
+/**
  * O valor de um movimento dividido pelos percentuais (0 a 1, somando 1), em centavos (13/11/2026): cada parte arredondada
  * a duas casas e a última com o que falta, para as partes somarem exatamente o valor.
  */

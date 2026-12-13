@@ -18,6 +18,7 @@ import type { MudancaDasConfiguracoes } from "@/app/analises-gerenciais/relatori
 
 import { AUTOMATICA, TEXTO_DA_AUTOMATICA } from "../services/paineisDeBordoService";
 import { CompartilharPainel } from "./CompartilharPainel";
+import { CampoDaReferencia, type TipoDaReferencia } from "./ReferenciaDoPainel";
 import { CampoVisualizacaoDoPainel } from "./VisualizacaoDoPainel";
 
 /** O destaque das Configurações dos cenários (01/11/2026, pedido do Adão): a faixa amarelo-ouro à esquerda. */
@@ -62,7 +63,9 @@ export function ConfiguracoesDoPainel({ painelId, excluir }: { painelId: string;
  * — só mais um campo, entre as fechadas (vários painéis por competência), ou, desde 03/11/2026, a Automática (a última
  * fechada, sempre; com o aviso de que os textos não mudam com ela). Cada mudança se salva na hora; quem criou o painel (ou o
  * Administrador) muda e, com o painel em elaboração, também os editores convidados (03/11/2026). O Excluir Painel (`excluir`)
- * fica no canto de baixo, à direita, do grupo (03/11/2026, pedido do Adão; antes, embaixo do Compartilhar).
+ * fica no canto de baixo, à direita, do grupo (03/11/2026, pedido do Adão; antes, embaixo do Compartilhar). Desde 11/12/2026 (pedido do
+ * Adão), a Referência, como no Novo Painel: Realizado (a competência) ou Cenários (a Lista de Cenários e o Mês); a escolha do cenário,
+ * do mês dele e da competência se salva; a troca só da opção, não (sem um cenário ou uma competência escolhidos, fica como estava).
  */
 function GeralDoPainel({ painelId, excluir }: { painelId: string; excluir: React.ReactNode }) {
   const queryClient = useQueryClient();
@@ -72,6 +75,9 @@ function GeralDoPainel({ painelId, excluir }: { painelId: string; excluir: React
   // O nome em edição; undefined: o gravado.
   const [nome, setNome] = useState<string | undefined>(undefined);
   const [salvoEm, setSalvoEm] = useState<Date | null>(null);
+  // A opção da Referência em edição (11/12/2026); null: a gravada. E o mês do cenário antes de escolhê-lo.
+  const [tipoEmEdicao, setTipoEmEdicao] = useState<TipoDaReferencia | null>(null);
+  const [mesAntes, setMesAntes] = useState(12);
   const gravar = useMutation({
     mutationFn: (m: MudancaDasConfiguracoes) => servico.gravarConfiguracoes(painelId, m),
     onError: () => setNome(undefined),
@@ -81,11 +87,12 @@ function GeralDoPainel({ painelId, excluir }: { painelId: string; excluir: React
       queryClient.invalidateQueries({ queryKey: [rota, "relatorio", painelId] });
       queryClient.invalidateQueries({ queryKey: [rota], exact: true });
       // Os cards e as tabelas mudam de mês (e, na automática, de comparação).
-      if ("ano" in m || "automatica" in m) {
+      if ("ano" in m || "automatica" in m || "mes" in m || "cenarioReferenciaId" in m) {
         queryClient.invalidateQueries({ queryKey: [rota, "dados", painelId] });
         queryClient.invalidateQueries({ queryKey: [rota, "resultados", painelId] });
       }
       setNome(undefined);
+      setTipoEmEdicao(null);
       setSalvoEm(new Date());
       toast.success(
         "nome" in m
@@ -94,7 +101,11 @@ function GeralDoPainel({ painelId, excluir }: { painelId: string; excluir: React
             ? "Visualização do painel salva."
             : "automatica" in m
               ? "Competência automática salva: o painel mostra sempre a última competência fechada."
-              : "Competência do painel salva: os cards e as tabelas vão até ela.",
+              : "cenarioReferenciaId" in m
+                ? "Referência do painel salva: os cards e as tabelas trazem os valores do cenário."
+                : "ano" in m
+                  ? "Competência do painel salva: os cards e as tabelas vão até ela."
+                  : "Mês do cenário salvo: os cards e as tabelas vão até ele.",
       );
     },
   });
@@ -103,6 +114,7 @@ function GeralDoPainel({ painelId, excluir }: { painelId: string; excluir: React
   const c = consulta.data;
   const pode = !!c.podeEditarGeral;
   const travado = !pode || gravar.isPending;
+  const tipo: TipoDaReferencia = tipoEmEdicao ?? (c.referencia ? "CENARIOS" : "REALIZADO");
   const gravarNome = () => {
     const n = (nome ?? c.nome ?? "").trim();
     if (nome === undefined || n === c.nome) return setNome(undefined);
@@ -117,8 +129,9 @@ function GeralDoPainel({ painelId, excluir }: { painelId: string; excluir: React
       <div>
         <h2 className="text-base font-bold text-gray-900">Painel</h2>
         <p className="mt-1 text-sm text-gray-600">
-          O nome do painel (o da barra do topo e o dos slides), a visualização e a competência: os cards e as tabelas trazem as competências fechadas até ela
-          (na Automática, até a última fechada).
+          O nome do painel (o da barra do topo e o dos slides), a referência e a visualização. No Realizado, os cards e as tabelas trazem as competências
+          fechadas até a escolhida (na Automática, até a última fechada); num cenário, os valores dele até o mês escolhido, com a descrição dele no lugar
+          do “Realizado”.
           Criado por {c.criadoPor}.
         </p>
       </div>
@@ -139,28 +152,46 @@ function GeralDoPainel({ painelId, excluir }: { painelId: string; excluir: React
             className="rounded-sm disabled:bg-gray-50 disabled:text-gray-700 disabled:opacity-100"
           />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="competencia-do-painel">Competência</Label>
-          <select
-            id="competencia-do-painel"
-            value={c.automatica ? AUTOMATICA : `${c.ano}|${c.mes}`}
-            disabled={travado}
-            onChange={(e) => {
-              if (e.target.value === AUTOMATICA) return gravar.mutate({ automatica: true });
-              const [ano, mes] = e.target.value.split("|").map(Number);
-              gravar.mutate({ ano, mes });
-            }}
-            className={classeSelect}
-          >
-            {c.ultimaFechada ? <option value={AUTOMATICA}>Automática (a última fechada: {c.ultimaFechada})</option> : null}
-            {(c.competencias ?? []).map((x) => (
-              <option key={`${x.ano}|${x.mes}`} value={`${x.ano}|${x.mes}`}>
-                {x.rotulo}
-              </option>
-            ))}
-          </select>
-        </div>
       </div>
+      <CampoDaReferencia
+        tipo={tipo}
+        onTipo={(t) => setTipoEmEdicao(t === (c.referencia ? "CENARIOS" : "REALIZADO") ? null : t)}
+        competencia={
+          <div className="space-y-1.5 sm:max-w-[calc(50%-0.5rem)]">
+            <Label htmlFor="competencia-do-painel">Competência</Label>
+            <select
+              id="competencia-do-painel"
+              value={c.referencia ? "" : c.automatica ? AUTOMATICA : `${c.ano}|${c.mes}`}
+              disabled={travado}
+              onChange={(e) => {
+                if (e.target.value === AUTOMATICA) return gravar.mutate({ automatica: true });
+                const [ano, mes] = e.target.value.split("|").map(Number);
+                gravar.mutate({ ano, mes });
+              }}
+              className={classeSelect}
+            >
+              {/* Na referência num cenário (11/12/2026), a escolha da competência volta ao realizado. */}
+              {c.referencia ? (
+                <option value="" disabled>
+                  Escolha a competência
+                </option>
+              ) : null}
+              {c.ultimaFechada ? <option value={AUTOMATICA}>Automática (a última fechada: {c.ultimaFechada})</option> : null}
+              {(c.competencias ?? []).map((x) => (
+                <option key={`${x.ano}|${x.mes}`} value={`${x.ano}|${x.mes}`}>
+                  {x.rotulo}
+                </option>
+              ))}
+            </select>
+          </div>
+        }
+        cenarios={c.cenariosDaReferencia ?? []}
+        cenarioId={c.referencia?.cenarioId ?? null}
+        onCenario={(x) => (x.id !== c.referencia?.cenarioId ? gravar.mutate({ cenarioReferenciaId: x.id, ...(c.referencia ? {} : { mes: mesAntes }) }) : undefined)}
+        mes={c.referencia ? (c.mes ?? 12) : mesAntes}
+        onMes={(m) => (c.referencia ? gravar.mutate({ mes: m }) : setMesAntes(m))}
+        desabilitado={travado}
+      />
       {/* O aviso da competência automática (03/11/2026): os números mudam sozinhos; os textos, não. */}
       {c.automatica ? <p className="rounded-sm border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">{TEXTO_DA_AUTOMATICA}</p> : null}
       <CampoVisualizacaoDoPainel valor={c.visualizacao ?? "PRIVADO"} onMudar={(v) => (v !== c.visualizacao ? gravar.mutate({ visualizacao: v }) : undefined)} emLinhas desabilitado={travado} />
@@ -173,7 +204,7 @@ function GeralDoPainel({ painelId, excluir }: { painelId: string; excluir: React
           </p>
         ) : (
           <p className="min-w-0 flex-1 text-sm text-gray-600">
-            Quem criou o painel ({c.criadoPor}), o Administrador e, com o painel em elaboração, os editores convidados mudam o nome, a competência e a
+            Quem criou o painel ({c.criadoPor}), o Administrador e, com o painel em elaboração, os editores convidados mudam o nome, a referência e a
             visualização.
           </p>
         )}

@@ -527,8 +527,6 @@ model CentroCusto {
   movimentacoesQuadroAnteriores ColaboradorMovimentacao[] @relation("CentroAnteriorDaMovimentacao")
   /// As cópias do centro nos cenários analíticos (20/11/2026, Cadastros por cenário).
   centrosDosCenarios         CenarioCentroCusto[] @relation("CentroDoCenario")
-  /// A Jornada do Quadro de Lotação (13/11/2026): as horas extras e as faltas das linhas deste centro.
-  jornadasQuadro             ColaboradorJornada[]
   /// Os destinos das redistribuições de gastos e as partes redistribuídas a este centro (13/11/2026).
   destinosRedistribuicao     RedistribuicaoDestino[]
   partesRedistribuidas       LancamentoRedistribuido[]
@@ -646,6 +644,9 @@ model LinhaDRE {
   /// Os destinos das redistribuições (23/11/2026: a conta de cada centro de Redistribuir Para), nos Cadastros Gerais e nos cenários.
   destinosDasRedistribuicoes           RedistribuicaoDestino[]
   destinosDasRedistribuicoesDosCenarios CenarioRedistribuicaoDestino[]
+  /// As Reclassificações por Item (12/12/2026) com esta conta da DRE de origem e as com ela de destino.
+  reclassificacoesItemOrigem  ReclassificacaoItemConta[] @relation("ReclassificacaoItemOrigem")
+  reclassificacoesItemDestino ReclassificacaoItem[]      @relation("ReclassificacaoItemDestino")
 }
 
 /// LISTA-DE: LinhaDRE.unidadesAplicaveis (seria `String[]` no PostgreSQL)
@@ -1249,6 +1250,10 @@ model LancamentoContabil {
   /// A redistribuição de gastos aplicada (13/11/2026; derivada, como os demais): o movimento vale dividido entre os centros
   /// da regra (as partes em `lancamentos_redistribuidos`), no lugar do centro dele, e não se contesta. Nulo sem redistribuição.
   redistribuicaoId String?          @map("redistribuicao_id")
+  /// A Reclassificação por Item aplicada (12/12/2026; derivada, como os demais): o movimento vale dividido entre a Conta da DRE de
+  /// destino (a parte dos itens dos produtos da regra) e a conta dele (o resto), as partes em `lancamentos_redistribuidos`, no
+  /// mesmo centro. Nula sem ela. O movimento redistribuído não se reclassifica por item (a redistribuição vale por cima).
+  reclassificacaoItemId String?     @map("reclassificacao_item_id")
 
   criadoEm DateTime @default(now()) @map("criado_em")
 
@@ -1263,7 +1268,8 @@ model LancamentoContabil {
   /// O item nos movimentos das contestações (30/10/2026: o contestado e os das anteriores e posteriores).
   movimentosContestados ContestacaoMovimento[]
   redistribuicao RedistribuicaoGasto? @relation(fields: [redistribuicaoId], references: [id], onDelete: SetNull)
-  /// As partes do movimento redistribuído (13/11/2026).
+  reclassificacaoItem ReclassificacaoItem? @relation(fields: [reclassificacaoItemId], references: [id], onDelete: SetNull)
+  /// As partes do movimento redistribuído (13/11/2026) ou reclassificado por item (12/12/2026).
   partesRedistribuidas LancamentoRedistribuido[]
 
   @@index([competenciaId, validacao])
@@ -2139,6 +2145,54 @@ model ReclassificacaoFornecedor {
   @@map("reclassificacoes_fornecedor")
 }
 
+/// Reclassificação por item (12/12/2026, pedido do Adão; Cadastros Gerais › Contábil › Reclassificações por Item): nos movimentos das
+/// Contas da DRE de origem, a parte dos itens dos produtos marcados vai à Conta da DRE de destino, nas competências da vigência. Os
+/// itens de um movimento são os das Requisições (Lista) e das Notas Fiscais (Lista) com o ID dele (a data perto da emissão), no
+/// centro de custo e na conta do balancete do RM e na filial dele. A classificação divide o movimento (as partes em
+/// `lancamentos_redistribuidos`) na proporção dos itens: o destino leva o valor do movimento × (os itens dos produtos ÷ todos os
+/// itens); o resto fica na conta dele. O centro, a filial, o rateio e a alocação não mudam. As contas de origem e a de destino são
+/// do mesmo grupo da DRE (o mesmo departamento). A Redistribuição de Gastos vale por cima: o movimento redistribuído não se
+/// reclassifica por item.
+model ReclassificacaoItem {
+  id                String    @id @default(uuid())
+  nome              String
+  /// LISTA: os códigos dos produtos marcados (o CODIGO_PRODUTO das listas), sem espaços nas pontas. Só os marcados: um produto
+  /// novo não entra sem ser incluído.
+  produtos          String[]  @default([])
+  /// A Conta da DRE de destino: uma linha ITEM da Estrutura da DRE.
+  linhaDREDestinoId String    @map("linha_dre_destino_id")
+  /// A vigência por mês: do mês do início (dia 1º) ao mês do fim (dia 1º; nulo = sem fim).
+  vigenciaInicio    DateTime  @map("vigencia_inicio")
+  vigenciaFim       DateTime? @map("vigencia_fim")
+  motivo            String?
+  ordem             Int       @default(0)
+  ativo             Boolean   @default(true)
+  criadoEm          DateTime  @default(now()) @map("criado_em")
+  atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
+
+  linhaDREDestino LinhaDRE @relation("ReclassificacaoItemDestino", fields: [linhaDREDestinoId], references: [id], onDelete: Restrict)
+  /// As Contas da DRE de origem: linhas ITEM do grupo da DRE da de destino.
+  contas          ReclassificacaoItemConta[]
+  lancamentos     LancamentoContabil[]
+  partes          LancamentoRedistribuido[]
+
+  @@map("reclassificacoes_item")
+}
+
+/// Uma Conta da DRE de origem de uma Reclassificação por Item (12/12/2026).
+model ReclassificacaoItemConta {
+  reclassificacaoItemId String @map("reclassificacao_item_id")
+  linhaDREId            String @map("linha_dre_id")
+  ordem                 Int    @default(0)
+
+  reclassificacaoItem ReclassificacaoItem @relation(fields: [reclassificacaoItemId], references: [id], onDelete: Cascade)
+  linhaDRE            LinhaDRE            @relation("ReclassificacaoItemOrigem", fields: [linhaDREId], references: [id], onDelete: Restrict)
+
+  @@id([reclassificacaoItemId, linhaDREId])
+  @@index([linhaDREId])
+  @@map("reclassificacoes_item_contas")
+}
+
 /// Redistribuição de gastos (13/11/2026, pedido do Adão; Cadastros da Controladoria / Controladoria / Redistribuições de
 /// Gastos): os movimentos dos fornecedores marcados, numa conta da DRE (e num departamento, ou em todos), valem divididos
 /// entre os centros de custo dos destinos, pelos percentuais (somam 100%), nas competências da vigência. Cada destino vai na
@@ -2228,14 +2282,19 @@ model RedistribuicaoDestino {
 /// com o rateio (balde) e a alocação desse centro. Derivada: a classificação a refaz e a apuração a congela, como os campos
 /// derivados do lançamento. As apurações (a DRE das unidades e dos centros, os rateios, as Linhas) usam as partes no lugar
 /// do movimento redistribuído. Os nomes dos campos são os do lançamento, para os mesmos filtros valerem nos dois.
+/// Desde 12/12/2026, também as partes de um movimento reclassificado por item (`reclassificacaoItemId`; `redistribuicaoId` nulo): a
+/// dos itens dos produtos da regra, na Conta da DRE de destino, e a do resto, na conta do movimento, as duas no centro, no rateio e na
+/// alocação dele (o centro nulo num centro de obra, como no lançamento).
 model LancamentoRedistribuido {
   id                  String         @id @default(uuid())
   competenciaId       String         @map("competencia_id")
   lancamentoContabilId String        @map("lancamento_contabil_id")
-  redistribuicaoId    String         @map("redistribuicao_id")
+  redistribuicaoId    String?        @map("redistribuicao_id")
+  /// A Reclassificação por Item da parte (12/12/2026); nula na parte de uma redistribuição.
+  reclassificacaoItemId String?      @map("reclassificacao_item_id")
   filial              Int
   linhaDREId          String         @map("linha_dre_id")
-  centroCustoId       String         @map("centro_custo_id")
+  centroCustoId       String?        @map("centro_custo_id")
   /// DECIMAL: o percentual do destino (0 a 1) e o valor da parte (as partes de um movimento somam o valor dele).
   percentual          Decimal
   valorMovimento      Decimal        @map("valor_movimento")
@@ -2243,11 +2302,12 @@ model LancamentoRedistribuido {
   alocacao            TipoAlocacao
   etiqueta            String
 
-  competencia        Competencia         @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
-  lancamentoContabil LancamentoContabil  @relation(fields: [lancamentoContabilId], references: [id], onDelete: Cascade)
-  redistribuicao     RedistribuicaoGasto @relation(fields: [redistribuicaoId], references: [id], onDelete: Restrict)
-  linhaDRE           LinhaDRE            @relation(fields: [linhaDREId], references: [id])
-  centroCusto        CentroCusto         @relation(fields: [centroCustoId], references: [id], onDelete: Restrict)
+  competencia        Competencia          @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
+  lancamentoContabil LancamentoContabil   @relation(fields: [lancamentoContabilId], references: [id], onDelete: Cascade)
+  redistribuicao     RedistribuicaoGasto? @relation(fields: [redistribuicaoId], references: [id], onDelete: Restrict)
+  reclassificacaoItem ReclassificacaoItem? @relation(fields: [reclassificacaoItemId], references: [id], onDelete: Restrict)
+  linhaDRE           LinhaDRE             @relation(fields: [linhaDREId], references: [id])
+  centroCusto        CentroCusto?         @relation(fields: [centroCustoId], references: [id], onDelete: Restrict)
 
   @@index([competenciaId, linhaDREId])
   @@index([lancamentoContabilId])
@@ -3483,6 +3543,10 @@ model PainelDeBordo {
   /// A competência automática (03/11/2026, pedido do Adão): o painel mostra sempre a última competência fechada; `ano` e
   /// `mes` guardam a da última escolha (a fixa ou a de quando o painel ficou automático).
   competenciaAutomatica Boolean          @default(false) @map("competencia_automatica")
+  /// A Referência (11/12/2026, pedido do Adão): nula, o realizado (a competência acima); com um cenário (público e congelado
+  /// na escolha), os valores dele no lugar do realizado, com `ano` = o exercício do cenário e `mes` = o mês escolhido (o
+  /// "Atual" dos cards; o Acumulado, de janeiro até ele). Sem chave estrangeira, como o `cenarioComparadoId`.
+  cenarioReferenciaId String?           @map("cenario_referencia_id")
   /// No painel automático (03/11/2026), a Comparação Padrão pela marcação: acompanha o cenário que a tiver, como a
   /// Comparação PROVA (nula: o Orçamento). No painel fixo, nula: vale o `cenarioComparadoId`.
   comparacaoPadrao   MarcacaoCenario?   @map("comparacao_padrao")
@@ -3843,7 +3907,6 @@ model ColaboradorFuncao {
   /// As Atualizações do Quadro de Lotação que tiraram um colaborador do cargo (10/12/2026).
   movimentacoesAnteriores ColaboradorMovimentacao[] @relation("CargoAnteriorDaMovimentacao")
   cenarios      CenarioLotacao[]
-  jornadas      ColaboradorJornada[]
 
   @@index([superiorImediatoId])
   @@map("colaboradores_funcoes")
@@ -3968,25 +4031,24 @@ model ColaboradorCompetencia {
   @@map("colaboradores_competencias")
 }
 
-/// A Jornada do Quadro de Lotação (13/11/2026, pedido do Adão): as horas extras realizadas e as faltas aferidas de cada linha
-/// do quadro realizado da competência (o centro de custo e a função), digitadas na aba Jornada.
+/// A Jornada do Quadro de Lotação (13/11/2026, pedido do Adão; por colaborador desde 12/12/2026): a Assiduidade e as Refeições de
+/// cada colaborador do mês da competência (pela matrícula: os do quadro no fim do mês e os desligados nele), digitadas na aba
+/// Jornada.
 model ColaboradorJornada {
-  id                 String   @id @default(uuid())
-  competenciaId      String   @map("competencia_id")
-  centroCustoId      String   @map("centro_custo_id")
-  funcaoId           String   @map("funcao_id")
-  /// As horas extras em minutos (a tela mostra HH:MM).
-  horasExtrasMinutos Int      @default(0) @map("horas_extras_minutos")
-  /// As faltas em dias (com até duas casas: meio dia = 0,5).
-  faltasDias         Decimal  @default(0) @map("faltas_dias") @db.Decimal(8, 2)
-  atualizadoPorNome  String?  @map("atualizado_por_nome")
-  atualizadoEm       DateTime @updatedAt @map("atualizado_em")
+  id                String   @id @default(uuid())
+  competenciaId     String   @map("competencia_id")
+  /// A matrícula do colaborador.
+  matricula         Int
+  /// A Assiduidade: Sim (true), Não (false) ou nula, sem informar.
+  assiduidade       Boolean?
+  /// As refeições do mês: um número inteiro, a partir de zero.
+  refeicoes         Int      @default(0)
+  atualizadoPorNome String?  @map("atualizado_por_nome")
+  atualizadoEm      DateTime @updatedAt @map("atualizado_em")
 
   competencia ColaboradorCompetencia @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
-  centroCusto CentroCusto            @relation(fields: [centroCustoId], references: [id], onDelete: Cascade)
-  funcao      ColaboradorFuncao      @relation(fields: [funcaoId], references: [id], onDelete: Cascade)
 
-  @@unique([competenciaId, centroCustoId, funcaoId])
+  @@unique([competenciaId, matricula])
   @@map("colaboradores_jornada")
 }
 

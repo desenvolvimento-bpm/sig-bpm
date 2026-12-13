@@ -31,6 +31,129 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 13/12/2026, versão 1.18.0, pedidos do Adão de 11 e 12/12: as Premissas por linha e na largura da tela, as listas na lupa, o Voltar ao
+  // Topo, o arraste com espera, as Tabelas com Apenas Acumulado, a Referência dos Painéis, a Jornada por colaborador e as Reclassificações
+  // por Item.
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: TODO_O_SIG,
+    itens: [
+      "Com a tela rolada para baixo, leve o mouse para junto da barra de rolagem vertical: aparece o botão cinza Voltar ao Topo, ao lado da barra e na altura do mouse, que leva a tela de volta ao topo.",
+    ],
+  },
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: "Cenários Analíticos",
+    tela: "Premissas",
+    rota: "/cenarios/analiticos/0/premissas",
+    itens: [
+      "Nas abas Matriz, Filial e Serviços, cada linha de produto ou de obra tem a sua tabela — na Matriz e na Filial, uma para a Global e outra para a Mercantil (Estrutura (Global), Estrutura (Mercantil)…) —, com o nome na barra de ações, que flutua sobre a tabela ao rolar a tela. As seções (Jornada, Produção e Serviços, Receita Operacional, Custos, Despesas Variáveis de Venda e Resultado das Premissas) ficam no amarelo e se recolhem pela seta; os custos vêm em subgrupos (MOT, MP, GGV e Estoque), com os totais. No fim, a tabela do Total da unidade.",
+      "O botão de níveis (Totais, Volumes e Unitários) vale para todas as tabelas da aba. A Jornada é a da unidade e venda: alterá-la na tabela de uma linha a altera em todas as linhas da mesma venda.",
+      "Todas as abas cabem na largura da tela, sem a rolagem lateral: em Matriz, Filial e Serviços, sem a coluna Média; nos Centros de Custo, a lista dos grupos fica na lupa antes do nome do grupo, com a busca.",
+      "Na aba Investimentos, a lista tem os filtros nos rótulos e mostra o Nome de Referência, o Centro de Custo, a Conta, o Início, os valores, a Vida Útil, a Depreciação Mensal e quem incluiu; o Exportar leva todas as colunas.",
+    ],
+  },
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: "Cenários Analíticos",
+    tela: "Configurações",
+    rota: "/cenarios/analiticos/0/configuracoes",
+    itens: ["O modal Congelar Versão não mostra mais o erro de uma tentativa anterior ao ser aberto de novo."],
+  },
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: "Fechamento Mensal",
+    tela: "DRE",
+    rota: DRE,
+    itens: [
+      "Na aba Centros de Custo, a lista dos centros fica na lupa antes do nome, no rótulo da tabela, com a busca: a tabela ocupa a largura toda da tela. O mesmo nas Linhas.",
+      "No Balancete de um lançamento sem centro de custo (aba Sem Centros de Custo), os movimentos dos centros de obra não aparecem mais.",
+    ],
+  },
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: "Resultados Empresariais",
+    tela: "Resultados",
+    rota: RESULTADOS,
+    itens: ["Nas abas Centros de Custo e Linhas, a lista fica na lupa antes do nome, no rótulo da tabela, com a busca: a tabela ocupa a largura toda da tela."],
+  },
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: "Cenários Sintéticos",
+    tela: "Resultados",
+    rota: "/cenarios/sinteticos/0/resultados",
+    itens: ["Nas abas Centros de Custo e Linhas, a lista fica na lupa antes do nome, no rótulo da tabela, com a busca."],
+  },
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: "Cenários Analíticos",
+    tela: "Resultados",
+    rota: "/cenarios/analiticos/0/resultados",
+    itens: ["Nas abas Centros de Custo e Linhas, a lista fica na lupa antes do nome, no rótulo da tabela, com a busca."],
+  },
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: "Realizado por Obra",
+    tela: "Premissas",
+    rota: "/realizado-por-obra/premissas",
+    itens: ["Em Rateios por Linha, a lista das linhas fica na lupa antes do nome, no rótulo da tabela, com a busca."],
+  },
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: "Comparativos de Resultados",
+    tela: "Resultados",
+    rota: "/analises-gerenciais/comparativos-resultados",
+    itens: ["Nas abas Centros de Custo e Linhas, a lista fica na lupa antes do nome, no rótulo da tabela, com a busca."],
+  },
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: "Relatórios Executivos",
+    rota: RE,
+    itens: [
+      "Ao arrastar um bloco, ele passa por cima dos outros: só empurra o de baixo quando o topo dele chega ao topo do outro e fica ali por meio segundo. Um clique na borda, sem mover o mouse, não muda mais nada (antes, o bloco abaixo do limite da página trocava de lugar com outro).",
+      "Nas Tabelas Padrão e PROVA, o grupo Meses e Acumulado (antes, Meses Anteriores) ganhou a opção Apenas Acumulado: nenhum mês, só os totais do exercício.",
+    ],
+  },
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: "Painéis e Apresentações",
+    rota: "/analises-gerenciais/paineis-de-bordo",
+    itens: [
+      "No Novo Painel (e nas Configurações / Geral), a Referência: Realizado (a Competência, como antes) ou Cenários — a Lista de Cenários, com os públicos congelados, e o Mês. Com um cenário, os cards e as tabelas trazem os valores dele até o mês, com a descrição dele (Orçado, Vendido, Forecast ou Anterior) no lugar do “Realizado”; as comparações continuam as da aba Comparativos. A lista dos painéis ganhou a coluna Referência.",
+      "Ao arrastar um bloco, ele só empurra o de baixo quando o topo dele chega ao topo do outro e fica ali por meio segundo; um clique na borda não muda mais nada. Nas Tabelas, a opção Apenas Acumulado.",
+    ],
+  },
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: "Gestão de Colaboradores",
+    tela: "Quadro de Lotação",
+    rota: "/gestao-de-colaboradores/quadro-de-lotacao",
+    itens: [
+      "A aba Jornada passa a ter uma linha por colaborador, com a Matrícula na primeira coluna, e as colunas Assiduidade (Sim ou Não) e Refeições no lugar das Horas Extras e das Faltas.",
+    ],
+  },
+  {
+    publicada: "2026-12-13T09:00",
+    versao: "1.18.0",
+    processo: "Cadastros Gerais",
+    tela: "Contábil",
+    rota: "/cadastros/reclassificacoes-item",
+    itens: [
+      "A aba Reclassificações por Item: cada regra leva, nos movimentos das Contas da DRE de origem, a parte dos itens dos produtos escolhidos (pelas requisições e pelas notas fiscais do movimento) para a Conta da DRE de destino; o resto do movimento fica onde estava. O movimento reclassificado por item ganha a etiqueta Reclassificação por Item e não se contesta.",
+    ],
+  },
   // 11/12/2026, versão 1.17.0, pedidos do Adão de 10 e 11/12: o modal Redistribuição de Gastos (vários departamentos e unidades, as
   // Contas da DRE e os Fornecedores em tabelas, a lupa dos fornecedores) e as Classificações pelo Tipo de Movimentação.
   {

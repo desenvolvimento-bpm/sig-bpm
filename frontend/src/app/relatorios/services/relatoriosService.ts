@@ -1,3 +1,4 @@
+import type { ReclassificacaoPorItemDoMovimento } from "@/components/shared/EtiquetaReclassificacaoPorItem";
 import type { RedistribuicaoDoMovimento } from "@/components/shared/EtiquetaRedistribuicao";
 import { api } from "@/lib/api";
 import type { LancamentoDetalhe } from "../../competencias/[anoMes]/dre/services/dreService";
@@ -351,6 +352,8 @@ export type OcorrenciaDaPesquisa = {
   contestacao: { numero: number; situacao: "PENDENTE" | "ACATADA" | "RECUSADA" | "VALIDADA"; deItens: boolean; comItensContestados: boolean } | null;
   /** A redistribuição de gastos (13/11/2026): os destinos; o movimento redistribuído não se contesta. */
   redistribuicao?: RedistribuicaoDoMovimento | null;
+  /** A Reclassificação por Item (12/12/2026): o nome da regra e as partes; o movimento reclassificado por item não se contesta. */
+  reclassificacaoPorItem?: ReclassificacaoPorItemDoMovimento | null;
 };
 export type TipoDaPesquisa = "fornecedor" | "conta";
 export type ResultadoDaPesquisa = {

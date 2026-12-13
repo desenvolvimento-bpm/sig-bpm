@@ -118,6 +118,20 @@ export async function orcadoDaVisao(visao: number, ate: number, comparacao: Comp
   return { cenario, daVisao, doConsolidado };
 }
 
+/**
+ * Os valores de um cenário numa visão (11/12/2026, a Referência dos Painéis e Apresentações), como os de valoresDaVisao: por mês (de
+ * janeiro até `ate`) e código, da tabela de resultados do cenário (a visão dele: 0 o Consolidado, 1..7 as unidades).
+ */
+export async function valoresDoCenarioNaVisao(cenarioId: string, visao: number, ate: number) {
+  const rs = await getPrismaClient().cenarioResultado.findMany({
+    where: { cenarioId, visao, mes: { gte: 1, lte: ate } },
+    select: { mes: true, valor: true, linhaDRE: { select: { codigo: true } } },
+  });
+  const porMes = Array.from({ length: ate }, () => new Map<string, number>());
+  for (const r of rs) porMes[r.mes - 1].set(r.linhaDRE.codigo, (porMes[r.mes - 1].get(r.linhaDRE.codigo) ?? 0) + Number(r.valor));
+  return porMes;
+}
+
 /** Valores por mês e código, de uma unidade (1..5) ou do consolidado (0). */
 export async function valoresDaVisao(competencias: Array<string | null>, unidade: number) {
   const ids = competencias.filter((c): c is string => c !== null);
@@ -191,12 +205,28 @@ export const resultadosService = {
    * `prova` (31/10/2026, a Tabela PROVA dos Relatórios Executivos): as marcações dos outros cenários; os que existem vêm em
    * `prova` (a marcação, o rótulo e o nome), e cada linha traz, em `prova`, o orçado de cada um, como o do comparado.
    */
-  async unidade(ano: number, visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7, ate?: number, acesso: Acesso = ACESSO_TOTAL, somenteFechadas = false, comparaCom: Comparacao = "ORCAMENTO_EMPRESARIAL", prova: MarcacaoCenario[] = []) {
-    const { ultimo, meses } = await mesesDoExercicio(ano, ate, somenteFechadas);
+  /**
+   * `cenarioReferencia` (11/12/2026, os Painéis e Apresentações com a Referência em Cenários): a DRE do cenário no lugar do realizado,
+   * de janeiro até `ate` (todos os meses com valor; o `ano` é o exercício do cenário), sem a lupa dos lançamentos.
+   */
+  async unidade(
+    ano: number,
+    visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7,
+    ate?: number,
+    acesso: Acesso = ACESSO_TOTAL,
+    somenteFechadas = false,
+    comparaCom: Comparacao = "ORCAMENTO_EMPRESARIAL",
+    prova: MarcacaoCenario[] = [],
+    cenarioReferencia?: string,
+  ) {
+    const { ultimo, meses } = cenarioReferencia
+      ? { ultimo: ate ?? 12, meses: Array.from({ length: ate ?? 12 }, (_, i) => ({ mes: i + 1, rotulo: rotuloMes(ano, i + 1), competenciaId: cenarioReferencia as string | null })) }
+      : await mesesDoExercicio(ano, ate, somenteFechadas);
     const competencias = meses.map((m) => m.competenciaId);
+    const valoresDe = (unidade: number) => (cenarioReferencia ? valoresDoCenarioNaVisao(cenarioReferencia, unidade, ultimo) : valoresDaVisao(competencias, unidade));
     // As linhas da visão (08/12/2026: também no Consolidado, todas as da estrutura).
-    const [linhas, valores, daUnidade] = await Promise.all([estrutura(), valoresDaVisao(competencias, visao), codigosDaVisao(visao)]);
-    const consolidado = basesDoConsolidado(visao) ? await valoresDaVisao(competencias, 0) : valores;
+    const [linhas, valores, daUnidade] = await Promise.all([estrutura(), valoresDe(visao), codigosDaVisao(visao)]);
+    const consolidado = basesDoConsolidado(visao) ? await valoresDe(0) : valores;
     // Em Despesas, no Extra-Operacional, no RN e na Leben, a ROL do Consolidado abre a tabela, como nas abas da planilha.
     if (visao === 4 || visao === 5 || visao === 6 || visao === 7) valores.forEach((m, i) => consolidado[i].has(COD.RO) && m.set(COD.RO, consolidado[i].get(COD.RO)!));
     const apurado = meses.map((m) => m.competenciaId !== null);
@@ -222,7 +252,7 @@ export const resultadosService = {
     // E, com algum mês apurado, as linhas que a Estrutura da DRE dá à unidade (26/11/2026): as incluídas nela depois da apuração
     // dos meses (como as Assessorias e Consultorias da DA no RN) entram com zero, como a apuração as grava.
     if (apurado.some(Boolean)) for (const codigo of daUnidade) semValor.add(codigo);
-    const montadas = montar(linhas, visao, apurado, valores, consolidado, acesso, semValor);
+    const montadas = montar(linhas, visao, apurado, valores, consolidado, acesso, semValor).map((l) => (cenarioReferencia ? { ...l, podeDetalhar: false } : l));
     // A base do % de cada linha e o valor dela em cada mês apurado (18/11/2026: a aba Variações, cujo % da média dos meses
     // anteriores é a soma dos valores sobre a soma das bases, como o % do total).
     const basePercentual = new Map(montadas.map((l) => [l.codigo, l.tipo === "SECAO" ? null : baseDoPercentual(visao, porCodigo.get(l.codigo)!)]));

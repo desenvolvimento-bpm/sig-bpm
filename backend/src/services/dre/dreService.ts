@@ -7,6 +7,7 @@ import { apurarUnidades, CHAVES_DE_RATEIO, type LinhaEstrutura } from "./apuraca
 import { atribuicoesDoCentro, linhasDoCentro, prefixoDaAtribuicao } from "./recorteCentros.js";
 import { apurarCentros, consolidar } from "./consolidacao.js";
 import { plural } from "../../utils/plural.js";
+import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
 import type { VisaoResultados } from "../relatorios/basesResultados.js";
 import { basesDoConsolidadoDoMes, comParticipacoes } from "./participacoesDoMes.js";
 
@@ -113,13 +114,14 @@ async function valoresDosCentros(competenciaId: string, linhas: LinhaEstrutura[]
     select: { linhaDREId: true, valor: true, apuradoEm: true, congelado: true, centroCusto: { select: selecao } },
   });
   if (apurados.length) return apurados.map((a) => ({ ...a, centroCusto: a.centroCusto! }));
-  // Os redistribuídos (13/11/2026) pelas partes, nos centros dos destinos.
+  // Os redistribuídos (13/11/2026) pelas partes, nos centros dos destinos; os reclassificados por item (12/12/2026), pelas partes nas contas.
   const [diretos, partes] = await Promise.all([
     prisma.lancamentoContabil.findMany({
-      where: { competenciaId, redistribuicaoId: null, centroCustoId: { not: null }, linhaDREId: { not: null } },
+      where: { competenciaId, ...SEM_PARTES, centroCustoId: { not: null }, linhaDREId: { not: null } },
       select: { centroCustoId: true, linhaDREId: true, valorMovimento: true },
     }),
-    prisma.lancamentoRedistribuido.findMany({ where: { competenciaId }, select: { centroCustoId: true, linhaDREId: true, valorMovimento: true } }),
+    // As partes sem centro (12/12/2026: as de um movimento de centro de obra reclassificado por item) ficam fora, como os movimentos sem centro.
+    prisma.lancamentoRedistribuido.findMany({ where: { competenciaId, centroCustoId: { not: null } }, select: { centroCustoId: true, linhaDREId: true, valorMovimento: true } }),
   ]);
   const lancamentos = [...diretos, ...partes];
   if (!lancamentos.length) return [];
@@ -152,9 +154,10 @@ export const dreService = {
     }
     const [linhas, lancamentos, manuais, volumes, receitas, totais, pendentes] = await Promise.all([
       estrutura(),
-      // Os redistribuídos (13/11/2026) entram pelas partes (no centro, no rateio e na alocação de cada destino), abaixo.
+      // Os redistribuídos (13/11/2026) entram pelas partes (no centro, no rateio e na alocação de cada destino), abaixo; os
+      // reclassificados por item (12/12/2026), pelas partes na conta de destino e na dele.
       prisma.lancamentoContabil.findMany({
-        where: { competenciaId: c.id, redistribuicaoId: null },
+        where: { competenciaId: c.id, ...SEM_PARTES },
         select: { filial: true, centroCustoId: true, linhaDREId: true, balde: true, alocacao: true, valorMovimento: true },
       }),
       prisma.lancamentoManual.findMany({ where: { competenciaId: c.id }, select: { linhaDREId: true, balde: true, valor: true, filial: true, competenciaMovimentoId: true } }),

@@ -37,6 +37,7 @@ import {
   MessageSquareWarning,
   Percent,
   PanelsTopLeft,
+  PackageSearch,
   Presentation,
   ReceiptText,
   Rows3,
@@ -326,6 +327,8 @@ export const navGrupos: NavGrupo[] = [
               // Cadastros da Apuração), depois das Contas de Resultado; os endereços continuam.
               { title: "Reclassificações por Conta", href: "/cadastros/reclassificacoes", icon: Shuffle, permission: "cadastro_contabil.reclassificacoes_conta:ler" },
               { title: "Reclassificações por Fornecedor", href: "/cadastros/reclassificacoes-fornecedor", icon: Shuffle, permission: "cadastro_contabil.reclassificacoes_fornecedor:ler" },
+              // As Reclassificações por Item (12/12/2026, pedido do Adão), depois das por Fornecedor.
+              { title: "Reclassificações por Item", href: "/cadastros/reclassificacoes-item", icon: PackageSearch, permission: "cadastro_contabil.reclassificacoes_item:ler" },
             ],
           },
           {
@@ -439,6 +442,7 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   // As Reclassificações por Conta e por Fornecedor (08/12/2026): abas da tela Contábil dos Cadastros Gerais.
   [/^\/cadastros\/reclassificacoes(\/|$)/, "cadastro_contabil.reclassificacoes_conta:ler"],
   [/^\/cadastros\/reclassificacoes-fornecedor(\/|$)/, "cadastro_contabil.reclassificacoes_fornecedor:ler"],
+  [/^\/cadastros\/reclassificacoes-item(\/|$)/, "cadastro_contabil.reclassificacoes_item:ler"],
   [/^\/cadastros\/precos-contrato(\/|$)/, "cadastro_precos_contrato:ler"],
   [/^\/cadastros\/tipos-movimento(\/|$)/, "cadastro_tipos_movimento:ler"],
   [/^\/cadastros\/tabela-estacas(\/|$)/, "cadastro_tabela_estacas:ler"],
@@ -560,6 +564,7 @@ export const pageTitles: Record<string, string> = {
   "/cadastros/estrutura-dre": "Estrutura da DRE",
   "/cadastros/reclassificacoes": "Reclassificações por Conta",
   "/cadastros/reclassificacoes-fornecedor": "Reclassificações por Fornecedor",
+  "/cadastros/reclassificacoes-item": "Reclassificações por Item",
   "/cadastros/precos-contrato": "Preços do Contrato",
   "/cadastros/unidades": "Unidades de Negócio",
   "/cadastros/linhas": "Linhas",

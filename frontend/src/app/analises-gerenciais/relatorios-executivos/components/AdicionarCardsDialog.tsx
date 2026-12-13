@@ -58,6 +58,8 @@ export function AdicionarCardsDialog({ dados, prova = false, onAdicionar, onFech
   // O mês dos dados ("OUT/2026").
   const doMes = dados.indicadores.meses.find((m) => m.mes === dados.indicadores.ate)?.rotulo.split("/")[0];
   const rotuloMes = doMes ? `${doMes}/${dados.indicadores.ano}` : String(dados.indicadores.ano);
+  // De onde vêm os valores: as competências fechadas ou, na Referência do painel num cenário (11/12/2026), o cenário.
+  const origemDosCards = dados.referencia ? `do cenário ${dados.referencia.nome}` : "só das competências fechadas";
   const adicionar = () => {
     const novos: Novo[] = [...marcados].flatMap((k) => {
       const i = porChave.get(k);
@@ -85,8 +87,8 @@ export function AdicionarCardsDialog({ dados, prova = false, onAdicionar, onFech
           <DialogTitle>{prova ? "Adicionar Cards PROVA" : "Adicionar Cards Padrão"}</DialogTitle>
           <DialogDescription>
             {prova
-              ? `Marque os indicadores (até ${rotuloMes}, só das competências fechadas): cada card compara o realizado com os cenários da Comparação PROVA (Configurações)${dados.prova.cenarios.length ? `, hoje ${listaDosCenarios(dados.prova.cenarios)}` : ""}, um por linha e uma série no gráfico. Eles entram no fim da aba; depois, mova e redimensione cada um na tela.`
-              : `Marque os indicadores (até ${rotuloMes}, só das competências fechadas). Eles entram no fim da aba; depois, mova e redimensione cada um na tela.`}
+              ? `Marque os indicadores (até ${rotuloMes}, ${origemDosCards}): cada card compara ${dados.referencia ? `o ${dados.referencia.rotulo}` : "o realizado"} com os cenários da Comparação PROVA (Configurações)${dados.prova.cenarios.length ? `, hoje ${listaDosCenarios(dados.prova.cenarios)}` : ""}, um por linha e uma série no gráfico. Eles entram no fim da aba; depois, mova e redimensione cada um na tela.`
+              : `Marque os indicadores (até ${rotuloMes}, ${origemDosCards}). Eles entram no fim da aba; depois, mova e redimensione cada um na tela.`}
           </DialogDescription>
         </DialogHeader>
         <div className="flex shrink-0 flex-wrap items-center gap-4">

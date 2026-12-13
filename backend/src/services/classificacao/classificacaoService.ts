@@ -8,14 +8,19 @@ import {
   classificarLancamento,
   corrigirCentroEConta,
   filialDoDepartamento,
+  fracaoDosItens,
   partesDoValor,
+  reclassificacaoPorItemDoMovimento,
   redistribuicaoDoMovimento,
   type CentroParaClassificar,
+  type ItemDoMovimento,
   type RegraDeRedistribuicao,
+  type RegraPorItem,
   type ContaParaClassificar,
 } from "./regrasClassificacao.js";
 import { abasQueSomam } from "../dre/apuracaoUnidades.js";
 import { semOGrupo } from "../dre/descricaoDeOrigem.js";
+import { documentoDoMovimento } from "../dre/itensDoMovimento.js";
 
 /** Erro de regra — vira 404/409 no controller, não 500. */
 export class RegraClassificacaoError extends Error {
@@ -49,6 +54,56 @@ async function competenciaPorAnoMes(ano: number, mes: number) {
     throw new RegraClassificacaoError(404, `A competência ${rotulo(ano, mes)} não existe.`);
   }
   return competencia;
+}
+
+/** Um movimento do balancete, para os itens dele (12/12/2026): o ID do RM, a emissão, a filial, o centro e a conta do balancete. */
+type MovimentoComItens = {
+  id: string;
+  idMovimento: string | null;
+  emissao: Date | null;
+  filial: number;
+  codigoCentroCusto: string | null;
+  contaResultado: { reduzido: string };
+};
+
+/**
+ * Os itens de cada movimento (12/12/2026, a Reclassificação por Item), pelo id do lançamento: os das Requisições (Lista) e das Notas
+ * Fiscais (Lista) importadas, de qualquer competência, com o ID dele e a data perto da emissão (documentoDoMovimento, como o modal
+ * Itens do Movimento), no centro de custo e na conta do balancete do RM e na filial dele (a "Só do Centro de Custo e da Conta do
+ * Movimento" do modal). `competenciaDoMovimento`: a do balancete (a data do movimento sem emissão).
+ */
+async function itensDosMovimentos(movimentos: MovimentoComItens[], competenciaDoMovimento: { ano: number; mes: number }) {
+  const prisma = getPrismaClient();
+  const ids = [...new Set(movimentos.flatMap((m) => (m.idMovimento ? [m.idMovimento] : [])))];
+  const competencia = { select: { ano: true, mes: true } } as const;
+  const doc = { identificador: true, filial: true, codigoCentroCusto: true, contaContabil: true, codigoProduto: true, valorTotal: true, competencia } as const;
+  type Documento = { identificador: string | null; filial: number | null; codigoCentroCusto: string | null; contaContabil: string; codigoProduto: string | null; valorTotal: Prisma.Decimal; competencia: { ano: number; mes: number }; datas: Array<Date | null> };
+  const porId = new Map<string, Documento[]>();
+  const guardar = (d: Documento) => {
+    if (d.identificador) porId.set(d.identificador, [...(porId.get(d.identificador) ?? []), d]);
+  };
+  for (let k = 0; k < ids.length; k += 10_000) {
+    const lote = ids.slice(k, k + 10_000);
+    const [rs, ns] = await Promise.all([
+      prisma.requisicaoItem.findMany({ where: { identificador: { in: lote } }, select: { ...doc, dataBaixa: true } }),
+      prisma.notaFiscalItem.findMany({ where: { identificador: { in: lote } }, select: { ...doc, dataEmissao: true, dataSaida: true } }),
+    ]);
+    for (const { dataBaixa, ...r } of rs) guardar({ ...r, datas: [dataBaixa] });
+    for (const { dataEmissao, dataSaida, ...n } of ns) guardar({ ...n, datas: [dataEmissao, dataSaida] });
+  }
+  const r = new Map<string, ItemDoMovimento[]>();
+  for (const m of movimentos) {
+    if (!m.idMovimento) continue;
+    const doMovimento = (porId.get(m.idMovimento) ?? []).filter(
+      (d) =>
+        d.codigoCentroCusto === m.codigoCentroCusto &&
+        d.contaContabil === m.contaResultado.reduzido &&
+        (d.filial === null || d.filial === m.filial) &&
+        documentoDoMovimento({ idMovimento: m.idMovimento, emissao: m.emissao, ...competenciaDoMovimento }, d.datas, d.competencia),
+    );
+    r.set(m.id, doMovimento.map((d) => ({ codigoProduto: d.codigoProduto, valor: Number(d.valorTotal) })));
+  }
+  return r;
 }
 
 export type FiltroClassificacao = {
@@ -86,7 +141,8 @@ export const classificacaoService = {
     const [lancamentos, centros, contas, reclassificacoes, porFornecedor, contestacoes] = await Promise.all([
       prisma.lancamentoContabil.findMany({
         where: { competenciaId },
-        select: { id: true, codigoCentroCusto: true, contaResultadoId: true, filial: true, cliForn: true, valorMovimento: true },
+        // O ID do RM, a emissão e a conta do balancete (12/12/2026): os itens do movimento, na Reclassificação por Item.
+        select: { id: true, codigoCentroCusto: true, contaResultadoId: true, filial: true, cliForn: true, valorMovimento: true, idMovimento: true, emissao: true, contaResultado: { select: { reduzido: true } } },
       }),
       // Todos os centros (27/10/2026): os do balancete pelo código; o de uma contestação, pelo id (com ou sem código).
       prisma.centroCusto.findMany({
@@ -134,6 +190,16 @@ export const classificacaoService = {
     );
     const centroPorId = new Map(centros.map((c) => [c.id, c]));
     const contestacaoDo = new Map(contestacoes.map((c) => [c.lancamentoContabilId!, c]));
+    // Os movimentos com uma contestação não recusada que não seja a validada no balancete (12/12/2026): a correção deles vai pelos
+    // lançamentos manuais, na conta de antes, e eles não se reclassificam por item.
+    const comContestacao = new Set(
+      (
+        await prisma.contestacaoMovimento.findMany({
+          where: { competenciaId, lancamentoContabilId: { not: null }, contestacao: { situacao: { not: "RECUSADA" } }, OR: [{ formaValidacao: null }, { formaValidacao: { not: "NO_BALANCETE" } }] },
+          select: { lancamentoContabilId: true },
+        })
+      ).map((m) => m.lancamentoContabilId!),
+    );
     let contestados = 0;
     const contaPorId = new Map<string, ContaParaClassificar>(
       contas.map(({ linhaDRE, ...c }) => [
@@ -187,6 +253,17 @@ export const classificacaoService = {
     };
     const partes: Prisma.LancamentoRedistribuidoCreateManyInput[] = [];
 
+    // As Reclassificações por Item vigentes no mês (12/12/2026), na ordem do cadastro.
+    const regrasPorItem: RegraPorItem[] = (
+      await prisma.reclassificacaoItem.findMany({
+        where: { ativo: true, vigenciaInicio: { lte: doMes }, OR: [{ vigenciaFim: null }, { vigenciaFim: { gte: doMes } }] },
+        orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
+        select: { id: true, produtos: true, linhaDREDestinoId: true, contas: { select: { linhaDREId: true } } },
+      })
+    ).map((r) => ({ id: r.id, linhasOrigem: new Set(r.contas.map((c) => c.linhaDREId)), linhaDestinoId: r.linhaDREDestinoId, produtos: new Set(r.produtos.map((p) => p.trim())) }));
+    // Os movimentos numa conta de origem de uma delas (classificados sem pendência), que a divisão pelos itens examina depois.
+    const candidatosPorItem: Array<{ l: (typeof lancamentos)[number]; regra: RegraPorItem; conta: ContaParaClassificar; codigoCentroCusto: string | null; centro: CentroParaClassificar | null; i: number }> = [];
+
     const agora = new Date();
     const contagem = new Map<ValidacaoLancamento, number>();
     let reclassificados = 0;
@@ -200,7 +277,7 @@ export const classificacaoService = {
       return !abasQueSomam(linha, { filial, balde, rateio: alocacao === "RATEIO", parNaComplementar: par }).length;
     };
 
-    const atualizacoes = lancamentos.map((l) => {
+    const atualizacoes = lancamentos.map((l, i) => {
       // A redistribuição de gastos (13/11/2026) vale por cima de tudo, inclusive da contestação (pedido do Adão): a conta da
       // DRE que casa com a regra é a das reclassificações (sem a contestação); o movimento se divide entre os centros dos destinos,
       // cada parte na conta do destino (23/11/2026), e as partes não passam pela verificação de departamento e atribuição, só pela
@@ -215,7 +292,7 @@ export const classificacaoService = {
         if (semContestacao.porConta) reclassificados++;
         if (semContestacao.porFornecedor) doFornecedor++;
         const centroDoMovimento = semContestacao.centro ?? (l.codigoCentroCusto ? (centroPorCodigo.get(l.codigoCentroCusto) ?? null) : null);
-        const c = { ...classificarLancamento(semContestacao.codigoCentroCusto, centroDoMovimento, contaSem), validacao: "OK" as ValidacaoLancamento, contestacaoId: null, redistribuicaoId: rd.id };
+        const c = { ...classificarLancamento(semContestacao.codigoCentroCusto, centroDoMovimento, contaSem), validacao: "OK" as ValidacaoLancamento, contestacaoId: null, redistribuicaoId: rd.id, reclassificacaoItemId: null as string | null };
         const valores = partesDoValor(Number(l.valorMovimento), rd.destinos.map((d) => d.percentual));
         rd.destinos.forEach((d, i) => {
           const conta = contaDaParte(contaSem, d.linhaDREId);
@@ -249,12 +326,45 @@ export const classificacaoService = {
       if (corrigido.porFornecedor) doFornecedor++;
       const conta = contaPorId.get(corrigido.contaId)!;
       const centro = corrigido.centro ?? (l.codigoCentroCusto ? (centroPorCodigo.get(l.codigoCentroCusto) ?? null) : null);
-      const c = { ...classificarLancamento(corrigido.codigoCentroCusto, centro, conta), contestacaoId: ct?.id ?? null, redistribuicaoId: null as string | null };
+      const c = { ...classificarLancamento(corrigido.codigoCentroCusto, centro, conta), contestacaoId: ct?.id ?? null, redistribuicaoId: null as string | null, reclassificacaoItemId: null as string | null };
       // Sem aba de resultado (21/10/2026): a combinação da linha e do balde que nenhuma aba soma.
       if (c.validacao === "OK" && semAba(c.linhaDREId, l.filial, c.balde, c.alocacao)) c.validacao = "SEM_ABA";
+      // A Reclassificação por Item (12/12/2026): o movimento sem pendência, numa conta de origem, com o ID do RM.
+      const porItem = c.validacao === "OK" && l.idMovimento && regrasPorItem.length && !comContestacao.has(l.id) ? reclassificacaoPorItemDoMovimento(c.linhaDREId, regrasPorItem) : null;
+      if (porItem) candidatosPorItem.push({ l, regra: porItem, conta, codigoCentroCusto: corrigido.codigoCentroCusto, centro, i });
       contagem.set(c.validacao, (contagem.get(c.validacao) ?? 0) + 1);
       return { id: l.id, data: { ...c, classificadoEm: agora } };
     });
+
+    // A Reclassificação por Item (12/12/2026): os itens de cada movimento candidato (o ID, a data perto da emissão, o centro e a conta
+    // do balancete do RM, a filial) dão a fração dos produtos da regra; o movimento se divide entre a Conta da DRE de destino (a fração)
+    // e a conta dele (o resto), no centro, no rateio e na alocação dele.
+    let porItem = 0;
+    if (candidatosPorItem.length) {
+      const itens = await itensDosMovimentos(candidatosPorItem.map((x) => x.l), competencia);
+      for (const x of candidatosPorItem) {
+        const { l, regra } = x;
+        const f = fracaoDosItens(itens.get(l.id) ?? [], regra.produtos);
+        if (!(f > 0)) continue;
+        const percentual = f >= 1 ? 1 : Number(f.toFixed(10));
+        const valores = percentual >= 1 ? [Number(l.valorMovimento)] : partesDoValor(Number(l.valorMovimento), [percentual, 1 - percentual]);
+        if (valores[0] === 0) continue;
+        const u = atualizacoes[x.i];
+        const destino = classificarLancamento(x.codigoCentroCusto, x.centro, contaDaParte(x.conta, regra.linhaDestinoId));
+        const base = { competenciaId, lancamentoContabilId: l.id, reclassificacaoItemId: regra.id, filial: l.filial, centroCustoId: u.data.centroCustoId };
+        partes.push({ ...base, linhaDREId: regra.linhaDestinoId, percentual: String(percentual), valorMovimento: valores[0].toFixed(2), balde: destino.balde, alocacao: destino.alocacao, etiqueta: destino.etiqueta });
+        if (valores.length > 1 && valores[1] !== 0) {
+          partes.push({ ...base, linhaDREId: u.data.linhaDREId!, percentual: String(Number((1 - percentual).toFixed(10))), valorMovimento: valores[1].toFixed(2), balde: u.data.balde, alocacao: u.data.alocacao, etiqueta: u.data.etiqueta });
+        }
+        const validacao: ValidacaoLancamento = semAba(regra.linhaDestinoId, l.filial, destino.balde, destino.alocacao) ? "SEM_ABA" : u.data.validacao;
+        if (validacao !== u.data.validacao) {
+          contagem.set(u.data.validacao, (contagem.get(u.data.validacao) ?? 1) - 1);
+          contagem.set(validacao, (contagem.get(validacao) ?? 0) + 1);
+        }
+        u.data = { ...u.data, reclassificacaoItemId: regra.id, validacao };
+        porItem++;
+      }
+    }
 
     // Em lote (23/10/2026, PostgreSQL): os lançamentos com a mesma classificação num comando só, em blocos de 5.000 ids. Um
     // a um eram uma ida ao banco por lançamento — no PostgreSQL, em outra máquina, a maior parte do tempo da apuração.
@@ -288,7 +398,10 @@ export const classificacaoService = {
       porFornecedor: doFornecedor,
       /** Os movimentos redistribuídos (13/11/2026) e as partes deles. */
       redistribuidos,
-      partesRedistribuidas: partes.length,
+      partesRedistribuidas: partes.filter((p) => p.redistribuicaoId).length,
+      /** Os movimentos reclassificados por item (12/12/2026) e as partes deles. */
+      porItem,
+      partesPorItem: partes.filter((p) => p.reclassificacaoItemId).length,
       contestados,
       porValidacao: Object.fromEntries(contagem),
       duracaoMs: Date.now() - inicio,

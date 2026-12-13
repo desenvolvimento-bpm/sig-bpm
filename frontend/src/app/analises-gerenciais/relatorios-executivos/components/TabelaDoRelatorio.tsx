@@ -22,7 +22,7 @@ type BlocoTabela = Extract<Bloco, { tipo: "TABELA" }>;
  * As opções da tabela: a visão, o nível, as linhas escolhidas (sem elas, todas), os meses anteriores recolhidos, as colunas
  * e, na Tabela PROVA (31/10/2026), os cenários.
  */
-export type OpcoesDaTabela = Pick<BlocoTabela, "visao" | "nivel" | "linhas" | "recolhido" | "colunas" | "prova">;
+export type OpcoesDaTabela = Pick<BlocoTabela, "visao" | "nivel" | "linhas" | "recolhido" | "soAcumulado" | "colunas" | "prova">;
 
 /** As colunas opcionais (30/10/2026, pedido do Adão), na ordem do modal; de início, todas. */
 const COLUNAS: Array<{ chave: keyof ColunasDaTabela; rotulo: string; detalhe: string }> = [
@@ -120,6 +120,8 @@ export function TabelaDoBloco({
           nomeVisao={nome}
           consultas={false}
           estatico={{ nivel: b.nivel, linhas: b.linhas, recolhido: b.recolhido ?? true, colunas: b.colunas }}
+          // Apenas o Acumulado (12/12/2026): nenhum mês, só os totais do exercício.
+          recolheTodosOsMeses={!!b.soAcumulado}
           comparados={comparados}
           estiloDoOrcado={!cenarios && comparada ? ESTILOS_NA_TABELA[comparada] : undefined}
         />
@@ -155,7 +157,8 @@ export function ConfigurarTabelaDialog({
   const { documento } = useProcesso();
   const [visao, setVisao] = useState<VisaoDaTabela>(inicial?.visao ?? 0);
   const [nivel, setNivel] = useState<Nivel>(inicial?.nivel ?? 1);
-  const [recolhido, setRecolhido] = useState(inicial?.recolhido ?? true);
+  // Os Meses e Acumulado (12/12/2026, pedido do Adão; antes, os Meses Anteriores): Apenas Acumulado, Recolhidos ou Expandidos.
+  const [meses, setMeses] = useState<"ACUMULADO" | "RECOLHIDOS" | "EXPANDIDOS">(inicial?.soAcumulado ? "ACUMULADO" : (inicial?.recolhido ?? true) ? "RECOLHIDOS" : "EXPANDIDOS");
   const [colunas, setColunas] = useState<ColunasDaTabela>(inicial?.colunas ?? TODAS_AS_COLUNAS);
   // O Consolidado (02/12/2026, pedido do Adão), Despesas, Extra-Operacional, RN e Leben não têm o R$/m³.
   const semUnitario = visao === 0 || visao === 4 || visao === 5 || visao === 6 || visao === 7;
@@ -197,7 +200,8 @@ export function ConfigurarTabelaDialog({
     onAplicar({
       visao,
       nivel,
-      recolhido,
+      recolhido: meses !== "EXPANDIDOS",
+      soAcumulado: meses === "ACUMULADO" ? true : undefined,
       linhas: marcadas === null ? undefined : linhas.map((l) => l.codigo).filter((c) => marcadas.has(c)),
       // Com todas as colunas, o campo sai do bloco.
       colunas: COLUNAS.every((c) => colunas[c.chave]) ? undefined : colunas,
@@ -235,9 +239,10 @@ export function ConfigurarTabelaDialog({
             ))}
           </fieldset>
           <fieldset className="space-y-2">
-            <legend className="mb-1.5 text-sm leading-none font-medium">Meses Anteriores</legend>
-            <OpcaoEmLinha nome="meses-da-tabela" marcada={recolhido} onMarcar={() => setRecolhido(true)} rotulo="Recolhidos" detalhe={`Só o mês do ${documento} e os totais do exercício.`} />
-            <OpcaoEmLinha nome="meses-da-tabela" marcada={!recolhido} onMarcar={() => setRecolhido(false)} rotulo="Expandidos" detalhe={`Todos os meses, de janeiro ao do ${documento}, e os totais.`} />
+            <legend className="mb-1.5 text-sm leading-none font-medium">Meses e Acumulado</legend>
+            <OpcaoEmLinha nome="meses-da-tabela" marcada={meses === "ACUMULADO"} onMarcar={() => setMeses("ACUMULADO")} rotulo="Apenas Acumulado" detalhe="Nenhum mês: só os totais do exercício." />
+            <OpcaoEmLinha nome="meses-da-tabela" marcada={meses === "RECOLHIDOS"} onMarcar={() => setMeses("RECOLHIDOS")} rotulo="Recolhidos" detalhe={`Só o mês do ${documento} e os totais do exercício.`} />
+            <OpcaoEmLinha nome="meses-da-tabela" marcada={meses === "EXPANDIDOS"} onMarcar={() => setMeses("EXPANDIDOS")} rotulo="Expandidos" detalhe={`Todos os meses, de janeiro ao do ${documento}, e os totais.`} />
           </fieldset>
           <fieldset>
             <legend className="mb-1.5 text-sm leading-none font-medium">Colunas</legend>

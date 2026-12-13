@@ -82,8 +82,19 @@ describe("a competência automática dos painéis (03/11/2026)", () => {
   it("no automático, a Comparação Padrão é a marcação; no fixo, o cenário escolhido", () => {
     const painel = { cenarioComparadoId: "previsao-2026", comparacaoPadrao: "PREVISAO" as const, comparacaoProva: [] };
     const outubro = { ano: 2026, mes: 10 };
-    assert.deepEqual(comparacoesDoPainel({ ...painel, competenciaAutomatica: true }, outubro), { ...outubro, cenarioComparadoId: null, comparacaoPadrao: "PREVISAO", comparacaoProva: [] });
-    assert.deepEqual(comparacoesDoPainel({ ...painel, competenciaAutomatica: false }, outubro), { ...outubro, cenarioComparadoId: "previsao-2026", comparacaoProva: [] });
+    assert.deepEqual(comparacoesDoPainel({ ...painel, competenciaAutomatica: true }, outubro), {
+      ...outubro,
+      cenarioComparadoId: null,
+      comparacaoPadrao: "PREVISAO",
+      comparacaoProva: [],
+      cenarioReferenciaId: null,
+    });
+    assert.deepEqual(comparacoesDoPainel({ ...painel, competenciaAutomatica: false }, outubro), { ...outubro, cenarioComparadoId: "previsao-2026", comparacaoProva: [], cenarioReferenciaId: null });
+  });
+
+  it("a Referência num cenário (11/12/2026) vai às comparações, com o exercício dele e o mês escolhido", () => {
+    const painel = { cenarioComparadoId: null, comparacaoPadrao: null, comparacaoProva: [], competenciaAutomatica: false, cenarioReferenciaId: "forecast-2027" };
+    assert.deepEqual(comparacoesDoPainel(painel, { ano: 2027, mes: 12 }), { ano: 2027, mes: 12, cenarioComparadoId: null, comparacaoProva: [], cenarioReferenciaId: "forecast-2027" });
   });
 });
 

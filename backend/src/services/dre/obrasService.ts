@@ -9,6 +9,7 @@ import { estrutura, RegraDREError } from "./dreService.js";
 import { volumesDasObras } from "./volumesDaLinhaService.js";
 import { numeroDaObra } from "../resultadosLinha/alocacaoNasLinhas.js";
 import { codigoQueVale } from "../classificacao/centrosObra.js";
+import { PARTES_POR_ITEM, pelasPartesPorItem } from "../classificacao/partesDoMovimento.js";
 import { basesDasLinhas, comParticipacoes } from "./participacoesDoMes.js";
 export { codigoQueVale } from "../classificacao/centrosObra.js";
 
@@ -165,8 +166,9 @@ async function movimentos(competenciaId: string, linhas: LinhaEstrutura[], acess
       // Pelo centro que vale (13/11/2026): sem os movimentos que saíram da obra pela contestação, pela reclassificação por
       // fornecedor ou pela redistribuição.
       where: { competenciaId, linhaDREId: { not: null }, ...(obra ? ondeOCentroVale(obra) : { OR: [ondeOCentroVale({ startsWith: "1.98." }), ondeOCentroVale({ startsWith: "1.99." })] }) },
-      select: { codigoCentroCusto: true, nomeCentroCusto: true, centroCustoId: true, centroCusto: { select: { codigoRM: true, nomeRM: true } }, linhaDREId: true, valorMovimento: true, contaResultadoId: true, contaAdotadaId: true },
-    }).then((ms) => ms.map(({ centroCusto, centroCustoId, ...m }) => ({ ...m, codigoCentroCusto: codigoQueVale({ ...m, centroCustoId, centroCusto }), nomeCentroCusto: centroCusto?.nomeRM ?? m.nomeCentroCusto }))),
+      // O reclassificado por item (12/12/2026) pelas partes: a conta da DRE e o valor de cada uma, no centro dele.
+      select: { codigoCentroCusto: true, nomeCentroCusto: true, centroCustoId: true, centroCusto: { select: { codigoRM: true, nomeRM: true } }, linhaDREId: true, valorMovimento: true, contaResultadoId: true, contaAdotadaId: true, ...PARTES_POR_ITEM },
+    }).then((ms) => pelasPartesPorItem(ms).map(({ centroCusto, centroCustoId, ...m }) => ({ ...m, codigoCentroCusto: codigoQueVale({ ...m, centroCustoId, centroCusto }), nomeCentroCusto: centroCusto?.nomeRM ?? m.nomeCentroCusto }))),
     contasDoReconhecimentoDoCpv(),
   ]);
   const porId = new Map(linhas.filter((l) => podeVerMovimentos(acesso, l)).map((l) => [l.id, l]));
@@ -260,9 +262,14 @@ export async function receitasDaObra(competenciaIds: string[], numero: string) {
     getPrismaClient()
       .lancamentoContabil.findMany({
         where: { competenciaId: { in: competenciaIds }, linhaDREId: { not: null }, ...ondeOCentroVale({ endsWith: numero }) },
-        select: { competenciaId: true, codigoCentroCusto: true, centroCustoId: true, centroCusto: { select: { codigoRM: true } }, valorMovimento: true, contaResultadoId: true, contaAdotadaId: true, linhaDRE: { select: { codigo: true } } },
+        // O reclassificado por item (12/12/2026) pelas partes: a conta da DRE e o valor de cada uma.
+        select: { competenciaId: true, codigoCentroCusto: true, centroCustoId: true, centroCusto: { select: { codigoRM: true } }, valorMovimento: true, contaResultadoId: true, contaAdotadaId: true, linhaDREId: true, linhaDRE: { select: { codigo: true } }, reclassificacaoItemId: true, partesRedistribuidas: { where: { reclassificacaoItemId: { not: null } }, select: { linhaDREId: true, valorMovimento: true, linhaDRE: { select: { codigo: true } } } } },
       })
-      .then((ms) => ms.map(({ centroCusto, centroCustoId, ...m }) => ({ ...m, codigoCentroCusto: codigoQueVale({ ...m, centroCustoId, centroCusto }) }))),
+      .then((ms) =>
+        ms
+          .flatMap((m) => (m.reclassificacaoItemId && m.partesRedistribuidas.length ? m.partesRedistribuidas.map((p) => ({ ...m, valorMovimento: p.valorMovimento, linhaDRE: p.linhaDRE })) : [m]))
+          .map(({ centroCusto, centroCustoId, ...m }) => ({ ...m, codigoCentroCusto: codigoQueVale({ ...m, centroCustoId, centroCusto }) })),
+      ),
     contasDoReconhecimentoDoCpv(),
   ]);
   const r = new Map(competenciaIds.map((id) => [id, { receitas: new Map<string, number>(), centros: new Map<string, number>() }]));
