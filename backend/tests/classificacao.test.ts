@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   centrosReclassificados,
+  chaveDaReclassificacaoPorContestacao,
   classificarLancamento,
   corrigirCentroEConta,
   filialDoDepartamento,
@@ -175,6 +176,22 @@ describe("corrigirCentroEConta (Reclassificações por Fornecedor e por Conta, 1
   it("movimento sem fornecedor (o balancete agregado) não muda de centro", () => {
     const r = corrigirCentroEConta(mov(null), regras, null);
     assert.deepEqual([r.centro, r.porFornecedor], [null, false]);
+  });
+});
+
+describe("Reclassificação por Contestação (14/12/2026)", () => {
+  it("a chave: o fornecedor sem caixa e sem espaços nas pontas (os do meio ficam), o código do centro e a conta do balancete", () => {
+    assert.equal(chaveDaReclassificacaoPorContestacao("  ecofaq residuos  me ", " 1.01.00000007", "conta-a"), "ECOFAQ RESIDUOS  ME|1.01.00000007|conta-a");
+    assert.notEqual(chaveDaReclassificacaoPorContestacao("ECOFAQ RESIDUOS ME", "1.01.00000007", "conta-a"), chaveDaReclassificacaoPorContestacao("ECOFAQ RESIDUOS  ME", "1.01.00000007", "conta-a"));
+  });
+
+  it("vale como a contestação validada no balancete: o centro novo e a conta nova da regra por cima do imperativo e da conta reclassificada", () => {
+    const ccImperativo = { id: "cc-imp", codigoRM: "1.02.003" };
+    const ccAntigo = { id: "cc-ant", codigoRM: "1.01.001" };
+    const regras = { contaDestino: new Map([["1.01.001|conta-a", "conta-reclassificada"]]), centroDoFornecedor: new Map([["SKIBA GAS", ccImperativo]]) };
+    const r = corrigirCentroEConta({ codigoCentroCusto: "1.01.001", contaResultadoId: "conta-a", cliForn: "SKIBA GAS" }, regras, { centroNovo: ccAntigo, contaNovaId: "conta-nova" });
+    // O centro novo igual ao antigo: o movimento fica no centro do balancete (a regra o diz), e não no imperativo.
+    assert.deepEqual([r.centro, r.codigoCentroCusto, r.contaId], [ccAntigo, "1.01.001", "conta-nova"]);
   });
 });
 

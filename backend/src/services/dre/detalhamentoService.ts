@@ -66,6 +66,12 @@ type LancamentoDetalhe = {
   centroOriginal?: { codigoRM: string | null; nome: string | null } | null;
   contestacaoId?: string | null;
   contestacao?: { numero: number; centro: boolean; conta: boolean } | null;
+  /**
+   * A Reclassificação por Contestação aplicada (14/12/2026): a regra (a chave do agrupamento) e o número da contestação de origem (nulo se
+   * ela saiu), para o ícone da correção.
+   */
+  reclassificacaoContestacaoId?: string | null;
+  reclassificacaoContestacao?: { numero: number | null } | null;
   /** A parte de um movimento redistribuído (13/11/2026, Redistribuições de Gastos): o centro é o do destino; o original, o do movimento. */
   redistribuido?: boolean;
   /**
@@ -109,6 +115,8 @@ const selecaoContabil = {
   contestacaoId: true,
   redistribuicaoId: true,
   reclassificacaoItemId: true,
+  reclassificacaoContestacaoId: true,
+  reclassificacaoContestacao: { select: { contestacao: { select: { numero: true } } } },
 } satisfies Prisma.LancamentoContabilSelect;
 /** `linhaParte`: a linha da DRE de uma parte (12/12/2026). */
 type Contabil = Prisma.LancamentoContabilGetPayload<{ select: typeof selecaoContabil }> & { linhaParte?: string };
@@ -139,6 +147,8 @@ async function partesComoLancamentos(where: Prisma.LancamentoRedistribuidoWhereI
     contaResultado: l.contaResultado,
     contaAdotada: l.contaAdotada,
     contestacaoId: null,
+    reclassificacaoContestacaoId: null,
+    reclassificacaoContestacao: null,
   }));
 }
 
@@ -160,6 +170,7 @@ function paraDetalhe(l: Contabil, multiplicador: Decimal): LancamentoDetalhe {
     // O centro do balancete, quando o que vale é outro (a contestação validada no balancete).
     centroOriginal: l.centroCusto && l.codigoCentroCusto && l.centroCusto.codigoRM !== l.codigoCentroCusto ? { codigoRM: l.codigoCentroCusto, nome: l.nomeCentroCusto } : null,
     contestacaoId: l.contestacaoId,
+    ...(l.reclassificacaoContestacaoId ? { reclassificacaoContestacaoId: l.reclassificacaoContestacaoId, reclassificacaoContestacao: { numero: l.reclassificacaoContestacao?.contestacao?.numero ?? null } } : {}),
     ...(l.redistribuicaoId ? { redistribuido: true } : {}),
     ...(l.reclassificacaoItemId ? { porItem: true } : {}),
     ...(l.linhaParte ? { linhaParte: l.linhaParte } : {}),
@@ -178,7 +189,7 @@ function agrupar(ls: Contabil[]): Contabil[] {
   const grupos = new Map<string, Contabil>();
   for (const l of ls) {
     // O movimento contestado fica à parte (27/10/2026): o ícone mostra o original e a contestação dele.
-    const k = [l.filial, l.codigoCentroCusto ?? "", l.centroCusto?.codigoRM ?? "", l.contaResultado.reduzido, l.contaAdotada?.reduzido ?? "", l.balde ?? "", l.alocacao ?? "", l.contestacaoId ?? "", l.redistribuicaoId ?? "", l.reclassificacaoItemId ?? "", l.linhaParte ?? ""].join("|");
+    const k = [l.filial, l.codigoCentroCusto ?? "", l.centroCusto?.codigoRM ?? "", l.contaResultado.reduzido, l.contaAdotada?.reduzido ?? "", l.balde ?? "", l.alocacao ?? "", l.contestacaoId ?? "", l.redistribuicaoId ?? "", l.reclassificacaoItemId ?? "", l.linhaParte ?? "", l.reclassificacaoContestacaoId ?? ""].join("|");
     const g = grupos.get(k);
     if (g) g.valorMovimento = g.valorMovimento.plus(l.valorMovimento);
     else grupos.set(k, { ...l });
@@ -392,6 +403,7 @@ const chaveDoLancamento = (l: LancamentoDetalhe) =>
     l.redistribuido ? "R" : "",
     l.porItem ? `I${l.linhaParte ?? ""}` : "",
     l.alocacao === "MANUAL" ? l.id : "",
+    l.reclassificacaoContestacaoId ?? "",
   ].join("|");
 
 /**

@@ -45,7 +45,12 @@ export type Contestacao = {
     departamentoDoCentroAntes: DepartamentoDoRecorte | null;
     departamentoDaContaAntes: DepartamentoDoRecorte | null;
     motivoNaoEditar: string | null;
+    /** O centro do balancete no cadastro (pelo código RM) e a conta do balancete (14/12/2026): os antigos da Criar Reclassificação. */
+    centroBalanceteId: string | null;
+    contaBalanceteId: string;
   };
+  /** Quantas Reclassificações por Contestação foram criadas a partir dela (14/12/2026). */
+  reclassificacoes: number;
   filial: number;
   emissao: string | null;
   cliForn: string | null;

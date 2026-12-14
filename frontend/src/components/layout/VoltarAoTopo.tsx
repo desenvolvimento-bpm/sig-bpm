@@ -3,57 +3,127 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 
-/** A faixa, à esquerda da barra de rolagem vertical, em que o mouse mostra o botão (px): a margem da tela e um pouco do conteúdo. */
-const FAIXA_DA_BARRA = 48;
-/**
- * O espaço entre o botão e a barra de rolagem (px; 12/12/2026, pedido do Adão: "um pouco afastado da barra de rolagem… inteiro, com um
- * pouco de espaço"): também nos navegadores com a barra por cima da página (sem largura medida), o botão fica inteiro, fora dela.
- */
-const AFASTAMENTO = 20;
 /** A rolagem a partir da qual o botão aparece (px). */
 const ROLAGEM_MINIMA = 200;
-/** A altura do botão (px), para centralizá-lo na altura do mouse. */
+/** A altura do botão (px). */
 const ALTURA = 32;
+/** A largura aproximada do botão (px): as sondas da parte fixa cobrem a coluna dele. */
+const LARGURA = 140;
+/**
+ * O espaço entre a parte fixa da tela e o botão (px; 14/12/2026, pedido do Adão: "Deixe um espaçamento para que o botão não fique
+ * colado na parte fixa da tela").
+ */
+const ESPACO = 12;
+/** O passo das sondas, de cima para baixo (px). */
+const PASSO = 4;
+/** O vão livre que basta para o botão (px): um vão menor (o que separa os rótulos presos de um destaque flutuante) ainda é parte fixa. */
+const VAO_LIVRE = ALTURA + 2 * ESPACO;
+/** Até onde a parte fixa pode ir, na altura da janela: mais que isso (um modal aberto), o botão não aparece. */
+const PARTE_FIXA_MAXIMA = 0.6;
 /** A duração da volta ao topo (ms): rápida. */
 const DURACAO = 350;
+/** De quanto em quanto tempo a parte fixa se mede de novo, com a tela parada (ms): um destaque que aparece, um menu que abre. */
+const REMEDIDA = 700;
+
+/**
+ * Se o elemento está preso na tela: ele ou um dos seus pais com a posição fixa, ou presa (sticky) e parada no alto dela (o topo dele
+ * no `top` da regra). `cache`: os já vistos nesta medida (o caminho até o pai que decidiu fica com a mesma resposta).
+ */
+function presoNaTela(el: Element, cache: Map<Element, boolean>): boolean {
+  const caminho: Element[] = [];
+  let atual: Element | null = el;
+  let preso = false;
+  while (atual && atual !== document.documentElement && atual !== document.body) {
+    const visto = cache.get(atual);
+    if (visto !== undefined) {
+      preso = visto;
+      break;
+    }
+    caminho.push(atual);
+    const estilo = getComputedStyle(atual);
+    if (estilo.position === "fixed") {
+      preso = true;
+      break;
+    }
+    if (estilo.position === "sticky") {
+      const topo = parseFloat(estilo.top);
+      if (!Number.isNaN(topo) && Math.abs(atual.getBoundingClientRect().top - topo) < 1.5) {
+        preso = true;
+        break;
+      }
+    }
+    atual = atual.parentElement;
+  }
+  for (const x of caminho) cache.set(x, preso);
+  return preso;
+}
 
 /**
  * O botão Voltar ao Topo (11/12/2026, pedido do Adão: "Em todas as telas, ao rolar para baixo, inclua um botão flutuante cinza
- * 'Voltar ao Topo', que rola a tela rapidamente até o topo. Este botão deve ficar visível somente quando o usuário aproxima o mouse
- * da barra de rolagem vertical da tela, e deve ficar centralizado na altura da seta do mouse"): com a tela rolada, o mouse na faixa
- * junto à barra de rolagem (ou sobre o próprio botão) mostra o botão, ao lado da barra (desde 12/12/2026, a 20 px dela) e na altura do mouse; o clique leva a tela
- * ao topo em pouco mais de um terço de segundo. Fica abaixo dos modais (z-40) e some ao chegar ao topo ou ao mouse sair da faixa.
+ * 'Voltar ao Topo', que rola a tela rapidamente até o topo"). Desde 14/12/2026 (pedido do Adão: o botão junto à barra de rolagem
+ * cobria os botões de ação de algumas tabelas; "Ao rolar a página para baixo, o botão deve aparecer flutuando no centro superior da
+ * tela, logo abaixo da parte fixa (linha do título ou rótulos de tabela)… um espaçamento para que o botão não fique colado"): com a
+ * tela rolada, o botão fica no centro da área das telas (sem o menu lateral), 12 px abaixo da parte fixa — tudo o que está preso no
+ * alto da tela na coluna dele: a linha do título, os rótulos presos das tabelas, os destaques flutuantes com os botões de ação. A
+ * parte fixa se mede pelos elementos sob a coluna do botão (sondas de cima para baixo, até um vão livre do tamanho dele), a cada
+ * rolagem e, com a tela parada, a cada 0,7 s. O clique leva a tela ao topo em pouco mais de um terço de segundo. Fica abaixo dos
+ * modais (z-40); com um modal aberto (a parte fixa toma a tela), não aparece.
  */
 export function VoltarAoTopo() {
-  const [topo, setTopo] = useState<number | null>(null);
+  const [posicao, setPosicao] = useState<{ topo: number; centro: number } | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    let mouse: { x: number; y: number } | null = null;
-    const avaliar = () => {
-      const largura = document.documentElement.clientWidth;
-      const sobreOBotao = (() => {
-        const r = botao.current?.getBoundingClientRect();
-        return !!r && !!mouse && r.width > 0 && mouse.x >= r.left && mouse.x <= r.right && mouse.y >= r.top && mouse.y <= r.bottom;
-      })();
-      const naFaixa = !!mouse && mouse.x >= largura - FAIXA_DA_BARRA;
-      if (!mouse || window.scrollY < ROLAGEM_MINIMA || !(naFaixa || sobreOBotao)) return setTopo(null);
-      setTopo(Math.max(8, Math.min(window.innerHeight - ALTURA - 8, mouse.y - ALTURA / 2)));
+    /** A borda de baixo da parte fixa na coluna x (as sondas), ou null sem lugar para o botão. */
+    const fundoDaParteFixa = (xs: number[]) => {
+      const cache = new Map<Element, boolean>();
+      const limite = window.innerHeight * PARTE_FIXA_MAXIMA;
+      const presoEm = (x: number, y: number) => {
+        const el = document.elementsFromPoint(x, y).find((e) => !botao.current?.contains(e));
+        return !!el && presoNaTela(el, cache);
+      };
+      let fundo = 0;
+      let ultimo = -1;
+      for (let y = 1; y < limite; y += PASSO) {
+        if (xs.some((x) => presoEm(x, y))) {
+          fundo = y + PASSO;
+          ultimo = y;
+        } else if (y - fundo >= VAO_LIVRE) break;
+      }
+      if (limite - fundo < VAO_LIVRE) return null;
+      // A borda exata, pixel a pixel, depois da última sonda presa: o espaço fica sempre o mesmo.
+      if (ultimo >= 0) {
+        fundo = ultimo + 1;
+        for (let y = ultimo + 1; y < ultimo + PASSO; y++) if (xs.some((x) => presoEm(x, y))) fundo = y + 1;
+      }
+      return fundo;
     };
-    const mover = (e: MouseEvent) => {
-      mouse = { x: e.clientX, y: e.clientY };
-      avaliar();
+    const medir = () => {
+      if (window.scrollY < ROLAGEM_MINIMA) return setPosicao(null);
+      // O centro da área das telas (sem o menu lateral); sem ela, o da janela.
+      const area = document.querySelector('[data-slot="sidebar-inset"]')?.getBoundingClientRect();
+      const centro = Math.round(area && area.width > 0 ? area.left + area.width / 2 : document.documentElement.clientWidth / 2);
+      const fundo = fundoDaParteFixa([centro - LARGURA / 2, centro, centro + LARGURA / 2]);
+      if (fundo === null) return setPosicao(null);
+      const topo = Math.round(fundo + ESPACO);
+      setPosicao((p) => (p && p.topo === topo && p.centro === centro ? p : { topo, centro }));
     };
-    const sair = () => {
-      mouse = null;
-      setTopo(null);
+    let quadro = 0;
+    const pedir = () => {
+      if (!quadro)
+        quadro = requestAnimationFrame(() => {
+          quadro = 0;
+          medir();
+        });
     };
-    window.addEventListener("mousemove", mover, { passive: true });
-    window.addEventListener("scroll", avaliar, { passive: true });
-    document.documentElement.addEventListener("mouseleave", sair);
+    window.addEventListener("scroll", pedir, { passive: true });
+    window.addEventListener("resize", pedir);
+    const relogio = window.setInterval(pedir, REMEDIDA);
+    pedir();
     return () => {
-      window.removeEventListener("mousemove", mover);
-      window.removeEventListener("scroll", avaliar);
-      document.documentElement.removeEventListener("mouseleave", sair);
+      window.removeEventListener("scroll", pedir);
+      window.removeEventListener("resize", pedir);
+      window.clearInterval(relogio);
+      cancelAnimationFrame(quadro);
     };
   }, []);
   const voltar = () => {
@@ -66,15 +136,15 @@ export function VoltarAoTopo() {
     };
     requestAnimationFrame(passo);
   };
-  if (topo === null) return null;
+  if (!posicao) return null;
   return (
     <button
       ref={botao}
       type="button"
       onClick={voltar}
       title="Voltar ao topo da tela"
-      className="fixed z-40 inline-flex items-center gap-1.5 rounded-sm bg-gray-700 px-3 text-xs font-medium whitespace-nowrap text-white shadow-md hover:bg-gray-800"
-      style={{ top: topo, height: ALTURA, right: `calc(100vw - ${typeof document === "undefined" ? 0 : document.documentElement.clientWidth}px + ${AFASTAMENTO}px)` }}
+      className="fixed z-40 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-sm bg-gray-700 px-3 text-xs font-medium whitespace-nowrap text-white shadow-md hover:bg-gray-800"
+      style={{ top: posicao.topo, left: posicao.centro, height: ALTURA }}
     >
       <ArrowUp className="size-3.5" />
       Voltar ao Topo

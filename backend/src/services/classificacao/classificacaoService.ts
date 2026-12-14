@@ -4,6 +4,7 @@ import type { ValidacaoLancamento } from "../../generated/prisma/enums.js";
 import { lancamentosManuaisService } from "../lancamentosManuais/lancamentosManuaisService.js";
 import {
   centrosReclassificados,
+  chaveDaReclassificacaoPorContestacao,
   chaveDoFornecedor,
   classificarLancamento,
   corrigirCentroEConta,
@@ -225,6 +226,17 @@ export const classificacaoService = {
 
     // As redistribuições de gastos vigentes no mês (13/11/2026): a vigência por mês (dia 1º do início ao dia 1º do fim).
     const doMes = new Date(Date.UTC(competencia.ano, competencia.mes - 1, 1));
+    // As Reclassificações por Contestação vigentes no mês (14/12/2026), pelo fornecedor, pelo centro do balancete (o código RM do centro
+    // antigo) e pela conta do balancete (a antiga); com duas na mesma chave (o cadastro não deixa), a mais recente.
+    const porContestacao = new Map(
+      (
+        await prisma.reclassificacaoContestacao.findMany({
+          where: { vigenciaInicio: { lte: doMes }, OR: [{ vigenciaFim: null }, { vigenciaFim: { gte: doMes } }] },
+          orderBy: { criadoEm: "asc" },
+          select: { id: true, fornecedor: true, contaAntigaId: true, centroNovoId: true, contaNovaId: true, centroAntigo: { select: { codigoRM: true } } },
+        })
+      ).flatMap((r) => (r.centroAntigo.codigoRM && centroPorId.has(r.centroNovoId) ? [[chaveDaReclassificacaoPorContestacao(r.fornecedor, r.centroAntigo.codigoRM, r.contaAntigaId), r] as const] : [])),
+    );
     const redistribuicoes: Array<RegraDeRedistribuicao<(typeof centros)[number]>> = (
       await prisma.redistribuicaoGasto.findMany({
         where: { ativo: true, vigenciaInicio: { lte: doMes }, OR: [{ vigenciaFim: null }, { vigenciaFim: { gte: doMes } }] },
@@ -268,6 +280,7 @@ export const classificacaoService = {
     const contagem = new Map<ValidacaoLancamento, number>();
     let reclassificados = 0;
     let doFornecedor = 0;
+    let porReclassificacaoDeContestacao = 0;
     let redistribuidos = 0;
     // A combinação da linha e do balde que nenhuma aba soma (21/10/2026): a verificação "Sem Aba de Resultado".
     const semAba = (linhaDREId: string | null, filial: number, balde: (typeof centros)[number]["balde"], alocacao: string) => {
@@ -292,7 +305,7 @@ export const classificacaoService = {
         if (semContestacao.porConta) reclassificados++;
         if (semContestacao.porFornecedor) doFornecedor++;
         const centroDoMovimento = semContestacao.centro ?? (l.codigoCentroCusto ? (centroPorCodigo.get(l.codigoCentroCusto) ?? null) : null);
-        const c = { ...classificarLancamento(semContestacao.codigoCentroCusto, centroDoMovimento, contaSem), validacao: "OK" as ValidacaoLancamento, contestacaoId: null, redistribuicaoId: rd.id, reclassificacaoItemId: null as string | null };
+        const c = { ...classificarLancamento(semContestacao.codigoCentroCusto, centroDoMovimento, contaSem), validacao: "OK" as ValidacaoLancamento, contestacaoId: null, redistribuicaoId: rd.id, reclassificacaoItemId: null as string | null, reclassificacaoContestacaoId: null as string | null };
         const valores = partesDoValor(Number(l.valorMovimento), rd.destinos.map((d) => d.percentual));
         rd.destinos.forEach((d, i) => {
           const conta = contaDaParte(contaSem, d.linhaDREId);
@@ -321,12 +334,34 @@ export const classificacaoService = {
       // novo e a conta nova dela).
       const ct = contestacaoDo.get(l.id);
       if (ct) contestados++;
-      const corrigido = corrigirCentroEConta(l, regras, ct ? { centroNovo: ct.centroNovoId ? (centroPorId.get(ct.centroNovoId) ?? null) : null, contaNovaId: ct.contaNovaId } : null);
+      // A Reclassificação por Contestação (14/12/2026), no lugar da contestação validada no balancete, no movimento sem contestação não
+      // recusada (a dele vale, em qualquer situação: a correção pelos lançamentos manuais parte do centro e da conta de antes): o centro
+      // novo e a conta nova da regra, por cima das reclassificações por conta e por fornecedor.
+      const rc =
+        !ct && porContestacao.size && l.cliForn && l.codigoCentroCusto && !comContestacao.has(l.id)
+          ? porContestacao.get(chaveDaReclassificacaoPorContestacao(l.cliForn, l.codigoCentroCusto, l.contaResultadoId))
+          : undefined;
+      if (rc) porReclassificacaoDeContestacao++;
+      const corrigido = corrigirCentroEConta(
+        l,
+        regras,
+        ct
+          ? { centroNovo: ct.centroNovoId ? (centroPorId.get(ct.centroNovoId) ?? null) : null, contaNovaId: ct.contaNovaId }
+          : rc
+            ? { centroNovo: centroPorId.get(rc.centroNovoId) ?? null, contaNovaId: rc.contaNovaId }
+            : null,
+      );
       if (corrigido.porConta) reclassificados++;
       if (corrigido.porFornecedor) doFornecedor++;
       const conta = contaPorId.get(corrigido.contaId)!;
       const centro = corrigido.centro ?? (l.codigoCentroCusto ? (centroPorCodigo.get(l.codigoCentroCusto) ?? null) : null);
-      const c = { ...classificarLancamento(corrigido.codigoCentroCusto, centro, conta), contestacaoId: ct?.id ?? null, redistribuicaoId: null as string | null, reclassificacaoItemId: null as string | null };
+      const c = {
+        ...classificarLancamento(corrigido.codigoCentroCusto, centro, conta),
+        contestacaoId: ct?.id ?? null,
+        redistribuicaoId: null as string | null,
+        reclassificacaoItemId: null as string | null,
+        reclassificacaoContestacaoId: rc?.id ?? null,
+      };
       // Sem aba de resultado (21/10/2026): a combinação da linha e do balde que nenhuma aba soma.
       if (c.validacao === "OK" && semAba(c.linhaDREId, l.filial, c.balde, c.alocacao)) c.validacao = "SEM_ABA";
       // A Reclassificação por Item (12/12/2026): o movimento sem pendência, numa conta de origem, com o ID do RM.
@@ -403,6 +438,8 @@ export const classificacaoService = {
       porItem,
       partesPorItem: partes.filter((p) => p.reclassificacaoItemId).length,
       contestados,
+      /** Os movimentos reclassificados por contestação (14/12/2026). */
+      porContestacao: porReclassificacaoDeContestacao,
       porValidacao: Object.fromEntries(contagem),
       duracaoMs: Date.now() - inicio,
     };

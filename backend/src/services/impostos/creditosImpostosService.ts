@@ -10,6 +10,8 @@ import { nomeDaUnidade } from "../cadastros/nomesDasUnidades.js";
  * importação ignora. Os percentuais são os R$ sobre o custo da conta na unidade (o valor dela na DRE apurada do mês). O
  * Realizado por Obra usa os percentuais nos custos dessas contas: na venda mercantil, sem o Estornado; na global, sem o
  * Estornado e com o Creditado reaplicado; a aba Créditos e Estornos das Premissas do Realizado por Obra os mostra mês a mês.
+ * Nas contas das Reclassificações por Item (14/12/2026), os R$ da conta de origem se dividem com a de destino, na proporção do custo
+ * que ficou em cada uma (`comOsItensReclassificados`): as duas ficam com o percentual da origem sem a reclassificação.
  */
 
 const rotulo = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${ano}`;
@@ -87,7 +89,96 @@ async function dadosDasCompetencias(competenciaIds: string[], linhaIds: string[]
   for (const c of creditos) doMes.get(c.competenciaId)!.set(chave(c.unidade, c.linhaDREId), { creditado: Number(c.creditado), estornado: Number(c.estornado) });
   const custo = new Map(competenciaIds.map((id) => [id, new Map<string, number>()]));
   for (const r of custos) custo.get(r.competenciaId)!.set(chave(r.unidadeNegocio!.codigo, r.linhaDREId), Number(r.valor));
+  const origens = await origensDosDestinos(competenciaIds, new Set(linhaIds));
+  for (const id of competenciaIds) {
+    const o = origens.get(id);
+    if (o?.size && doMes.get(id)!.size) doMes.set(id, comOsItensReclassificados(doMes.get(id)!, custo.get(id)!, o));
+  }
   return { creditos: doMes, custos: custo };
+}
+
+/**
+ * As contas de origem de cada conta de destino das Reclassificações por Item no mês (14/12/2026, pedido do Adão: os Créditos e
+ * Estornos seguem os itens), pelas partes dos movimentos reclassificados (`lancamentos_redistribuidos`): destino → origem → a fração
+ * do valor reclassificado ao destino que saiu daquela origem. Só as contas dos créditos (`linhaIds`) dos dois lados: o cadastro põe o
+ * destino no grupo e na atribuição das origens.
+ */
+async function origensDosDestinos(competenciaIds: string[], linhaIds: Set<string>) {
+  const partes = await getPrismaClient().lancamentoRedistribuido.findMany({
+    where: { competenciaId: { in: competenciaIds }, reclassificacaoItemId: { not: null } },
+    select: { competenciaId: true, linhaDREId: true, valorMovimento: true, lancamentoContabil: { select: { linhaDREId: true } } },
+  });
+  // A parte do destino é a de conta diferente da do movimento (a outra parte, o resto dos itens, fica na conta dele, a origem).
+  const somas = new Map<string, Map<string, Map<string, number>>>();
+  for (const p of partes) {
+    const origem = p.lancamentoContabil.linhaDREId;
+    if (!origem || origem === p.linhaDREId || !linhaIds.has(origem) || !linhaIds.has(p.linhaDREId)) continue;
+    const doMes = somas.get(p.competenciaId) ?? new Map<string, Map<string, number>>();
+    const doDestino = doMes.get(p.linhaDREId) ?? new Map<string, number>();
+    doDestino.set(origem, (doDestino.get(origem) ?? 0) + Number(p.valorMovimento));
+    doMes.set(p.linhaDREId, doDestino);
+    somas.set(p.competenciaId, doMes);
+  }
+  const fracoes = new Map<string, Map<string, Map<string, number>>>();
+  for (const [competenciaId, doMes] of somas) {
+    const r = new Map<string, Map<string, number>>();
+    for (const [destino, porOrigem] of doMes) {
+      const total = [...porOrigem.values()].reduce((s, v) => s + v, 0);
+      if (total > 0) r.set(destino, new Map([...porOrigem].filter(([, v]) => v > 0).map(([origem, v]) => [origem, v / total])));
+    }
+    fracoes.set(competenciaId, r);
+  }
+  return fracoes;
+}
+
+/** Um valor em centavos. */
+const centavos = (x: number) => Math.round(x * 100) / 100;
+
+/**
+ * Os Créditos e Estornos de um mês com os itens reclassificados (14/12/2026, pedido do Adão): a aba Impostos (Lista) traz o
+ * Creditado e o Estornado na conta do balancete (a origem), e a Reclassificação por Item leva parte do custo dela a outra conta (o
+ * destino). Em cada unidade, os R$ de cada origem se dividem entre ela e os destinos, na proporção do custo que ficou em cada uma —
+ * o custo do destino que veio da origem é o custo dele na unidade × a fração da origem (`origensDosDestinos`). A origem e o destino
+ * ficam com o mesmo percentual que a origem teria sem a reclassificação; o destino soma as partes das origens aos R$ importados nele.
+ * A parte de cada destino vai em centavos, e a origem fica com o resto: as contas somam os R$ importados. Os R$ importados não
+ * mudam: a divisão é só no cálculo, e o total de cada unidade continua o mesmo.
+ */
+export function comOsItensReclassificados(
+  creditos: Map<string, { creditado: number; estornado: number }>,
+  custos: Map<string, number>,
+  origens: Map<string, Map<string, number>>,
+) {
+  const r = new Map([...creditos].map(([k, c]) => [k, { ...c }]));
+  for (const u of UNIDADES_DOS_CREDITOS) {
+    // O custo que cada origem levou aos destinos na unidade.
+    const levado = new Map<string, Array<{ destino: string; valor: number }>>();
+    for (const [destino, porOrigem] of origens) {
+      const custoDestino = custos.get(chave(u.codigo, destino)) ?? 0;
+      if (!(custoDestino > 0)) continue;
+      for (const [origem, fracao] of porOrigem) levado.set(origem, [...(levado.get(origem) ?? []), { destino, valor: custoDestino * fracao }]);
+    }
+    for (const [origem, destinos] of levado) {
+      const importado = creditos.get(chave(u.codigo, origem));
+      if (!importado) continue;
+      const base = (custos.get(chave(u.codigo, origem)) ?? 0) + destinos.reduce((s, d) => s + d.valor, 0);
+      if (!(base > 0)) continue;
+      const daOrigem = r.get(chave(u.codigo, origem))!;
+      for (const d of destinos) {
+        const parte = d.valor / base;
+        const k = chave(u.codigo, d.destino);
+        const doDestino = r.get(k) ?? { creditado: 0, estornado: 0 };
+        // A parte do destino em centavos, e a origem com o resto: os R$ das contas somam o importado, sem diferença de centavo.
+        const creditado = centavos(importado.creditado * parte);
+        const estornado = centavos(importado.estornado * parte);
+        doDestino.creditado = centavos(doDestino.creditado + creditado);
+        doDestino.estornado = centavos(doDestino.estornado + estornado);
+        daOrigem.creditado = centavos(daOrigem.creditado - creditado);
+        daOrigem.estornado = centavos(daOrigem.estornado - estornado);
+        r.set(k, doDestino);
+      }
+    }
+  }
+  return r;
 }
 
 /**

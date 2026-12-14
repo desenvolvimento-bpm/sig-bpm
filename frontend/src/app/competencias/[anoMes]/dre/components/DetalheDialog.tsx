@@ -157,7 +157,15 @@ export function TabelaLancamentos({ lancamentos, multiplica, onDocumentos }: { l
                           campo="centro"
                           original={`${l.centroOriginal.codigoRM ?? "sem código"} · ${l.centroOriginal.nome ?? ""}`}
                           atual={`${l.centro.codigoRM ?? "sem código"} · ${l.centro.nome ?? ""}`}
-                          origem={l.redistribuido ? { tipo: "redistribuicao" } : l.contestacao ? { tipo: "contestacao", numero: l.contestacao.numero } : { tipo: "reclassificacao" }}
+                          origem={
+                            l.redistribuido
+                              ? { tipo: "redistribuicao" }
+                              : l.contestacao
+                                ? { tipo: "contestacao", numero: l.contestacao.numero }
+                                : l.reclassificacaoContestacao
+                                  ? { tipo: "reclassificacaoContestacao", numero: l.reclassificacaoContestacao.numero }
+                                  : { tipo: "reclassificacao" }
+                          }
                         />
                       ) : null}
                     </>
@@ -191,7 +199,13 @@ export function TabelaLancamentos({ lancamentos, multiplica, onDocumentos }: { l
                       campo="conta"
                       original={`${l.conta.reduzido} · ${l.conta.descricao}`}
                       atual={`${l.contaAdotada.reduzido} · ${l.contaAdotada.descricao}`}
-                      origem={l.contestacao?.conta ? { tipo: "contestacao", numero: l.contestacao.numero } : { tipo: "reclassificacao" }}
+                      origem={
+                        l.contestacao?.conta
+                          ? { tipo: "contestacao", numero: l.contestacao.numero }
+                          : l.reclassificacaoContestacao
+                            ? { tipo: "reclassificacaoContestacao", numero: l.reclassificacaoContestacao.numero }
+                            : { tipo: "reclassificacao" }
+                      }
                     />
                   ) : null}
                   {/* A parte de um movimento reclassificado por item (12/12/2026). */}

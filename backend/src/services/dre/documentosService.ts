@@ -91,6 +91,9 @@ export const documentosService = {
           // A Reclassificação por Item (12/12/2026): o nome da regra; as partes vêm com as da redistribuição.
           reclassificacaoItemId: true,
           reclassificacaoItem: { select: { nome: true } },
+          // A Reclassificação por Contestação (14/12/2026): o número da contestação de origem. Não se contesta.
+          reclassificacaoContestacaoId: true,
+          reclassificacaoContestacao: { select: { contestacao: { select: { numero: true } } } },
           partesRedistribuidas: { select: { valorMovimento: true, percentual: true, reclassificacaoItemId: true, centroCusto: { select: { codigoRM: true, nomeRM: true } }, linhaDRE: { select: { codigo: true, grupo: true, grupoSigla: true, atribuicao: true, descricao: true } } } },
         },
         // Sem emissão primeiro, como no SQLite (23/10/2026).
@@ -152,6 +155,8 @@ export const documentosService = {
             : null,
         contaNaDRE: l.contaAdotada && l.contaAdotada.reduzido !== filtro.conta ? l.contaAdotada : null,
         contestacaoAplicada: l.contestacaoId && aplicada.get(l.contestacaoId) ? { numero: aplicada.get(l.contestacaoId)!.numero, centro: !!aplicada.get(l.contestacaoId)!.centroNovoId, conta: !!aplicada.get(l.contestacaoId)!.contaNovaId } : null,
+        // A Reclassificação por Contestação aplicada (14/12/2026): o número da contestação de origem (nulo se ela saiu). Não se contesta.
+        reclassificacaoPorContestacao: l.reclassificacaoContestacaoId ? { numero: l.reclassificacaoContestacao?.contestacao?.numero ?? null } : null,
         contestacao: situacoes.get(l.id) ?? null,
         // O reflexo de um rateio (30/10/2026): o movimento é de outra linha da DRE e chega a esta pelo rateio (os da
         // Metalurgia e da Armadura nas linhas de Serviços, por exemplo). Contesta-se na linha de origem, não no reflexo.

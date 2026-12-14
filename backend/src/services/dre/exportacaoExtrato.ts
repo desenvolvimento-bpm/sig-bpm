@@ -47,7 +47,7 @@ const contaNaDre = (l: { conta: { reduzido: string; descricao: string }; contaAd
  * balancete e o que vale, a contestação e a redistribuição, para um lançamento não levar os movimentos de outro).
  */
 const chaveDoLancamento = (l: Lancamento) =>
-  [l.filial, l.centroOriginal?.codigoRM ?? l.centro?.codigoRM ?? "", l.centro?.codigoRM ?? "", l.conta.reduzido, l.contaAdotada?.reduzido ?? "", l.balde ?? "", l.alocacao ?? "", l.contestacaoId ?? "", l.redistribuido ? "R" : "", l.porItem ? `I${l.linhaParte ?? ""}` : ""].join("|");
+  [l.filial, l.centroOriginal?.codigoRM ?? l.centro?.codigoRM ?? "", l.centro?.codigoRM ?? "", l.conta.reduzido, l.contaAdotada?.reduzido ?? "", l.balde ?? "", l.alocacao ?? "", l.contestacaoId ?? "", l.redistribuido ? "R" : "", l.porItem ? `I${l.linhaParte ?? ""}` : "", l.reclassificacaoContestacaoId ?? ""].join("|");
 
 const selecaoMovimento = {
   filial: true,
@@ -64,6 +64,8 @@ const selecaoMovimento = {
   contaResultado: { select: { reduzido: true, descricao: true } },
   contaAdotada: { select: { reduzido: true, descricao: true } },
   contestacaoId: true,
+  // A Reclassificação por Contestação (14/12/2026): a chave do lançamento a tem.
+  reclassificacaoContestacaoId: true,
 } satisfies Prisma.LancamentoContabilSelect;
 /**
  * `redistribuido`: a parte de um movimento redistribuído (13/11/2026), com o valor da parte e o centro do destino; `porItem`: a de um
@@ -74,7 +76,7 @@ type Movimento = Prisma.LancamentoContabilGetPayload<{ select: typeof selecaoMov
 const chaveDoMovimento = (m: Movimento) => {
   const adotada = m.contaAdotada && m.contaAdotada.reduzido !== m.contaResultado.reduzido ? m.contaAdotada.reduzido : "";
   const vale = m.centroCusto?.codigoRM ?? m.codigoCentroCusto ?? "";
-  return [m.filial, m.codigoCentroCusto ?? m.centroCusto?.codigoRM ?? "", vale, m.contaResultado.reduzido, adotada, m.balde ?? "", m.alocacao ?? "", m.contestacaoId ?? "", m.redistribuido ? "R" : "", m.porItem ? `I${m.linhaParte ?? ""}` : ""].join("|");
+  return [m.filial, m.codigoCentroCusto ?? m.centroCusto?.codigoRM ?? "", vale, m.contaResultado.reduzido, adotada, m.balde ?? "", m.alocacao ?? "", m.contestacaoId ?? "", m.redistribuido ? "R" : "", m.porItem ? `I${m.linhaParte ?? ""}` : "", m.reclassificacaoContestacaoId ?? ""].join("|");
 };
 
 /** As partes redistribuídas como movimentos (13/11/2026): o detalhe do movimento, com o valor e o centro da parte. */
@@ -136,7 +138,7 @@ async function movimentosDoBloco(competenciaId: string, ls: Lancamento[]) {
       orderBy: [{ lancamentoContabil: { emissao: { sort: "asc", nulls: "first" } } }, { lancamentoContabil: { linhaArquivo: "asc" } }, { id: "asc" }],
     });
     for (const { lancamentoContabil: l, linhaDREId, reclassificacaoItemId, ...p } of ps) {
-      guardar({ ...l, ...p, contestacaoId: null, ...(reclassificacaoItemId ? { porItem: true, linhaParte: linhaDREId } : { redistribuido: true }) });
+      guardar({ ...l, ...p, contestacaoId: null, reclassificacaoContestacaoId: null, ...(reclassificacaoItemId ? { porItem: true, linhaParte: linhaDREId } : { redistribuido: true }) });
     }
   }
   return porChave;

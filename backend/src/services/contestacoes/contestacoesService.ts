@@ -160,6 +160,8 @@ const SELECAO = {
   solicitante: { select: { nome: true } },
   lancamentosManuais: { select: { competencia: { select: { ano: true, mes: true } } }, take: 1 },
   movimentos: { select: MOVIMENTO_SEL, orderBy: [{ competencia: { ano: "asc" } }, { competencia: { mes: "asc" } }, { emissao: "asc" }] },
+  // As Reclassificações por Contestação criadas a partir dela (14/12/2026).
+  _count: { select: { reclassificacoes: true } },
 } satisfies Prisma.ContestacaoSelect;
 type Linha = Prisma.ContestacaoGetPayload<{ select: typeof SELECAO }>;
 
@@ -185,6 +187,8 @@ const LANCAMENTO_SEL = {
   // A redistribuição de gastos (13/11/2026): o movimento redistribuído não se contesta; nem o reclassificado por item (12/12/2026).
   redistribuicaoId: true,
   reclassificacaoItemId: true,
+  // A Reclassificação por Contestação (14/12/2026): o movimento reclassificado por ela também não se contesta.
+  reclassificacaoContestacaoId: true,
 } satisfies Prisma.LancamentoContabilSelect;
 type LancamentoDoMovimento = Prisma.LancamentoContabilGetPayload<{ select: typeof LANCAMENTO_SEL }>;
 
@@ -292,8 +296,9 @@ async function combinacao(l: LancamentoDoMovimento, acesso: Acesso, destino: { c
   if (!l.cliForn) return vazio;
   const prisma = getPrismaClient();
   const outros = await prisma.lancamentoContabil.findMany({
-    // Sem os redistribuídos (13/11/2026) e os reclassificados por item (12/12/2026), que não se contestam.
-    where: { cliForn: l.cliForn, contaResultadoId: l.contaResultadoId, codigoCentroCusto: l.codigoCentroCusto, competenciaId: { not: l.competenciaId }, ...SEM_PARTES },
+    // Sem os redistribuídos (13/11/2026), os reclassificados por item (12/12/2026) e os reclassificados por contestação (14/12/2026), que
+    // não se contestam.
+    where: { cliForn: l.cliForn, contaResultadoId: l.contaResultadoId, codigoCentroCusto: l.codigoCentroCusto, competenciaId: { not: l.competenciaId }, ...SEM_PARTES, reclassificacaoContestacaoId: null },
     select: LANCAMENTO_SEL,
     orderBy: [{ competencia: { ano: "asc" } }, { competencia: { mes: "asc" } }, { emissao: "asc" }, { linhaArquivo: "asc" }],
   });
@@ -399,6 +404,11 @@ const paraOsLancamentos = (m: MovimentoDaContestacao) => ({ ...m, itens: m._coun
 /** A contestação para as telas: os movimentos, o antes e o depois, a situação, quem fez o quê e os responsáveis. */
 async function apresentar(ls: Linha[], usuarioId: string) {
   const responsaveis = await responsaveisDosCentros(ls.map(centroAlvo));
+  // O centro do balancete no cadastro, pelo código RM (14/12/2026): o Centro de Custo Antigo da Criar Reclassificação.
+  const codigos = [...new Set(ls.flatMap((c) => (c.codigoCentroCusto ? [c.codigoCentroCusto] : [])))];
+  const centroDoCodigo = new Map(
+    codigos.length ? (await getPrismaClient().centroCusto.findMany({ where: { codigoRM: { in: codigos } }, select: { id: true, codigoRM: true } })).map((x) => [x.codigoRM!, x.id]) : [],
+  );
   const ns = await nomes(ls.flatMap((c) => [c.respondidaPorId, c.justificadaPorId, c.validadaPorId]));
   // Os itens de cada movimento (desde 19/11/2026, os documentos com a data perto da emissão dele).
   const doMovimento = (m: { emissao: Date | null; competencia: { ano: number; mes: number }; lancamentoContabil: { idMovimento: string | null } | null }) => ({
@@ -435,7 +445,12 @@ async function apresentar(ls: Linha[], usuarioId: string) {
         departamentoDoCentroAntes: gestaoDoCentro(c.centroAntes?.departamento ?? null),
         departamentoDaContaAntes: c.contaAntes.linhaDRE ? departamentoDaLinha(c.contaAntes.linhaDRE) : null,
         motivoNaoEditar: motivoNaoEditar(c),
+        /** O centro do balancete no cadastro (pelo código RM) e a conta do balancete (14/12/2026): os antigos da Criar Reclassificação. */
+        centroBalanceteId: c.codigoCentroCusto ? (centroDoCodigo.get(c.codigoCentroCusto) ?? null) : null,
+        contaBalanceteId: c.contaBalancete.id,
       },
+      /** Quantas Reclassificações por Contestação foram criadas a partir dela (14/12/2026). */
+      reclassificacoes: c._count.reclassificacoes,
       filial: c.filial,
       emissao: c.emissao,
       cliForn: c.cliForn,
@@ -561,6 +576,10 @@ async function exigirLancamento(id: string) {
   // e a parte dos itens está na conta de destino.
   if (l.reclassificacaoItemId) {
     throw new RegraContestacaoError(409, "O movimento é reclassificado por item (Cadastros Gerais › Contábil › Reclassificações por Item) e não pode ser contestado.");
+  }
+  // O reclassificado por contestação (14/12/2026) também não: a regra vale em todos os movimentos dela; para mudar, edite a regra.
+  if (l.reclassificacaoContestacaoId) {
+    throw new RegraContestacaoError(409, "O movimento é reclassificado por contestação (Cadastros Gerais › Contábil › Reclassificações por Contestação) e não pode ser contestado: para mudá-lo, edite a regra.");
   }
   return l;
 }

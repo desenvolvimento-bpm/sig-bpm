@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ListTree, MessageSquareWarning } from "lucide-react";
 
+import { EtiquetaReclassificacaoPorContestacao, textoDaReclassificacaoPorContestacao } from "@/components/shared/EtiquetaReclassificacaoPorContestacao";
 import { EtiquetaReclassificacaoPorItem, textoDaReclassificacaoPorItem } from "@/components/shared/EtiquetaReclassificacaoPorItem";
 import { EtiquetaRedistribuicao, textoDaRedistribuicao } from "@/components/shared/EtiquetaRedistribuicao";
 import { IconeDaCorrecao } from "@/components/shared/IconeDaCorrecao";
@@ -109,7 +110,20 @@ export function BalanceteDialog({
         <span>
           {t}
           {m.centroOriginal ? (
-            <IconeDaCorrecao campo="centro" original={textoDe(m.centroOriginal)} atual={t} origem={m.redistribuicao?.parte ? { tipo: "redistribuicao" } : m.contestacaoAplicada ? { tipo: "contestacao", numero: m.contestacaoAplicada.numero } : { tipo: "reclassificacao" }} />
+            <IconeDaCorrecao
+              campo="centro"
+              original={textoDe(m.centroOriginal)}
+              atual={t}
+              origem={
+                m.redistribuicao?.parte
+                  ? { tipo: "redistribuicao" }
+                  : m.contestacaoAplicada
+                    ? { tipo: "contestacao", numero: m.contestacaoAplicada.numero }
+                    : m.reclassificacaoPorContestacao
+                      ? { tipo: "reclassificacaoContestacao", numero: m.reclassificacaoPorContestacao.numero }
+                      : { tipo: "reclassificacao" }
+              }
+            />
           ) : null}
         </span>
       );
@@ -120,7 +134,18 @@ export function BalanceteDialog({
       return (
         <span>
           {atual}
-          <IconeDaCorrecao campo="conta" original={contaDoBalancete} atual={atual} origem={m.contestacaoAplicada?.conta ? { tipo: "contestacao", numero: m.contestacaoAplicada.numero } : { tipo: "reclassificacao" }} />
+          <IconeDaCorrecao
+            campo="conta"
+            original={contaDoBalancete}
+            atual={atual}
+            origem={
+              m.contestacaoAplicada?.conta
+                ? { tipo: "contestacao", numero: m.contestacaoAplicada.numero }
+                : m.reclassificacaoPorContestacao
+                  ? { tipo: "reclassificacaoContestacao", numero: m.reclassificacaoPorContestacao.numero }
+                  : { tipo: "reclassificacao" }
+            }
+          />
         </span>
       );
     }
@@ -177,6 +202,8 @@ export function BalanceteDialog({
     if (m.redistribuicao) return podeContestar ? <EtiquetaRedistribuicao redistribuicao={m.redistribuicao} /> : null;
     // O movimento reclassificado por item (12/12/2026) também não: a etiqueta mostra as partes.
     if (m.reclassificacaoPorItem) return podeContestar ? <EtiquetaReclassificacaoPorItem reclassificacao={m.reclassificacaoPorItem} /> : null;
+    // O reclassificado por contestação (14/12/2026) também não: a etiqueta diz de que regra.
+    if (m.reclassificacaoPorContestacao) return podeContestar ? <EtiquetaReclassificacaoPorContestacao reclassificacao={m.reclassificacaoPorContestacao} /> : null;
     // O reflexo de um rateio (30/10/2026): contesta-se o movimento na linha de origem, não aqui.
     if (m.rateioDe) {
       return podeContestar ? (
@@ -200,6 +227,7 @@ export function BalanceteDialog({
   const bloqueioDosItens = (m: MovimentoDoBalancete) => {
     if (m.redistribuicao) return textoDaRedistribuicao(m.redistribuicao);
     if (m.reclassificacaoPorItem) return textoDaReclassificacaoPorItem(m.reclassificacaoPorItem);
+    if (m.reclassificacaoPorContestacao) return textoDaReclassificacaoPorContestacao(m.reclassificacaoPorContestacao);
     if (m.rateioDe) return `Reflexo do rateio: o movimento é da linha "${m.rateioDe.linha}". Para contestar os itens, abra o extrato da linha de origem.`;
     const andamento = m.contestacao && !m.contestacao.deItens && (m.contestacao.situacao === "PENDENTE" || m.contestacao.situacao === "ACATADA");
     return andamento ? `O movimento inteiro está na contestação nº ${m.contestacao!.numero} (${ROTULO_SITUACAO[m.contestacao!.situacao].toLowerCase()}).` : null;

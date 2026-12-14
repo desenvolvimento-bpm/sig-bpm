@@ -119,7 +119,9 @@ export function PremissasContent() {
               Em Créditos e Estornos, uma tabela por unidade (Matriz e Filial), no padrão do Consolidado: no alto, o Total e, embaixo, cada grupo
               (Matérias Primas e Gastos Gerais Variáveis, com o Frete e Descarga) com as contas dele; cada mês fechado do exercício, até o mês escolhido,
               tem o Creditado (R$) e o Estornado (R$), cada um com o % (sobre o valor da conta na unidade); o % do Total e dos grupos é sobre a soma das
-              contas; um traço é o mês sem os créditos importados (Fechamento Mensal › Resultados › Impostos). O menu de níveis, a seta de cada grupo e a
+              contas; um traço é o mês sem os créditos importados (Fechamento Mensal › Resultados › Impostos). Na conta de destino de uma Reclassificação
+              por Item (Cadastros Gerais › Contábil), os R$ são a parte dos da conta de origem na proporção do valor que passou para ela no mês, com o
+              mesmo % da origem. O menu de níveis, a seta de cada grupo e a
               seta dos meses anteriores funcionam como em Rateios por Linha; recolhidos os meses, o Creditado e o Estornado ficam com a mesma largura, e
               a sobra vai para a descrição. O filtro ao lado do nome da unidade escolhe as contas que aparecem (o Total e os grupos ficam, com os valores
               inteiros).
@@ -150,8 +152,9 @@ export function PremissasContent() {
             <p>
               Em Créditos e Estornos, em cada unidade (Matriz e Filial), as contas de Matérias Primas, de Gastos Gerais Variáveis da Produção e o Frete e
               Descarga, com o Creditado e o Estornado de cada mês fechado, em R$ e em % sobre o valor da conta na unidade (Fechamento Mensal › Resultados ›
-              Impostos). Os Resultados do Realizado por Obra usam esses percentuais nos custos dessas contas: na venda mercantil, sem o Estornado; na
-              venda global, sem o Estornado e com o Creditado reaplicado.
+              Impostos). Nas Reclassificações por Item, o Creditado e o Estornado da conta de origem se dividem entre ela e a conta de destino, na
+              proporção do valor que ficou em cada uma no mês: as duas ficam com o mesmo %. Os Resultados do Realizado por Obra usam esses percentuais
+              nos custos dessas contas: na venda mercantil, sem o Estornado; na venda global, sem o Estornado e com o Creditado reaplicado.
             </p>
           </>
         }

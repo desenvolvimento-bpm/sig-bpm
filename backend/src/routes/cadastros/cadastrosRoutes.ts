@@ -7,6 +7,7 @@ import { cadastrosController } from "../../controllers/cadastros/cadastrosContro
 import { cenariosController } from "../../controllers/cenarios/cenariosController.js";
 import { percentuaisFixosController } from "../../controllers/cadastros/percentuaisFixosController.js";
 import { redistribuicoesController } from "../../controllers/cadastros/redistribuicoesController.js";
+import { reclassificacoesContestacaoController } from "../../controllers/cadastros/reclassificacoesContestacaoController.js";
 import { reclassificacoesItemController } from "../../controllers/cadastros/reclassificacoesItemController.js";
 import { autenticacao } from "../../middlewares/autenticacao.js";
 import { nomesDasUnidades } from "../../services/cadastros/nomesDasUnidades.js";
@@ -91,6 +92,16 @@ cadastrosRoutes.get("/reclassificacoes-item/produtos", autenticacao, reclassific
 cadastrosRoutes.post("/reclassificacoes-item", autenticacao, reclassificacoesItemEditar, express.json({ limit: "2mb" }), asyncHandler(reclassificacoesItemController.criar));
 cadastrosRoutes.put("/reclassificacoes-item/:id", autenticacao, reclassificacoesItemEditar, express.json({ limit: "2mb" }), asyncHandler(reclassificacoesItemController.atualizar));
 cadastrosRoutes.delete("/reclassificacoes-item/:id", autenticacao, reclassificacoesItemEditar, asyncHandler(reclassificacoesItemController.excluir));
+
+// As Reclassificações por Contestação (14/12/2026, pedido do Adão; a aba Reclassificações por Contestação da tela Contábil). O criar vem da
+// ação Criar Reclassificação da tela Validações das Contestações de Gastos.
+const reclassificacoesContestacaoLer = verificarPermissao("cadastro_contabil.reclassificacoes_contestacao:ler");
+const reclassificacoesContestacaoEditar = verificarPermissao("cadastro_contabil.reclassificacoes_contestacao:editar");
+cadastrosRoutes.get("/reclassificacoes-contestacao", autenticacao, reclassificacoesContestacaoLer, asyncHandler(reclassificacoesContestacaoController.listar));
+cadastrosRoutes.get("/reclassificacoes-contestacao/opcoes", autenticacao, reclassificacoesContestacaoLer, asyncHandler(reclassificacoesContestacaoController.opcoes));
+cadastrosRoutes.post("/reclassificacoes-contestacao", autenticacao, reclassificacoesContestacaoEditar, express.json(), asyncHandler(reclassificacoesContestacaoController.criar));
+cadastrosRoutes.put("/reclassificacoes-contestacao/:id", autenticacao, reclassificacoesContestacaoEditar, express.json(), asyncHandler(reclassificacoesContestacaoController.atualizar));
+cadastrosRoutes.delete("/reclassificacoes-contestacao/:id", autenticacao, reclassificacoesContestacaoEditar, asyncHandler(reclassificacoesContestacaoController.excluir));
 
 cadastrosRoutes.get(
   "/precos-contrato",

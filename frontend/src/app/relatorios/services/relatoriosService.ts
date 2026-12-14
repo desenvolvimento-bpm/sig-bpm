@@ -1,3 +1,4 @@
+import type { ReclassificacaoPorContestacaoDoMovimento } from "@/components/shared/EtiquetaReclassificacaoPorContestacao";
 import type { ReclassificacaoPorItemDoMovimento } from "@/components/shared/EtiquetaReclassificacaoPorItem";
 import type { RedistribuicaoDoMovimento } from "@/components/shared/EtiquetaRedistribuicao";
 import { api } from "@/lib/api";
@@ -354,6 +355,8 @@ export type OcorrenciaDaPesquisa = {
   redistribuicao?: RedistribuicaoDoMovimento | null;
   /** A Reclassificação por Item (12/12/2026): o nome da regra e as partes; o movimento reclassificado por item não se contesta. */
   reclassificacaoPorItem?: ReclassificacaoPorItemDoMovimento | null;
+  /** A Reclassificação por Contestação (14/12/2026): o número da contestação de origem; o movimento reclassificado por ela não se contesta. */
+  reclassificacaoPorContestacao?: ReclassificacaoPorContestacaoDoMovimento | null;
 };
 export type TipoDaPesquisa = "fornecedor" | "conta";
 export type ResultadoDaPesquisa = {

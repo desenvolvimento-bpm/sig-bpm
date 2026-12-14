@@ -5,18 +5,33 @@ import { History } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-/** De onde veio a correção: o cadastro de reclassificações ou uma contestação validada. */
-export type OrigemDaCorrecao = { tipo: "reclassificacao" } | { tipo: "contestacao"; numero: number } | { tipo: "redistribuicao" };
+/**
+ * De onde veio a correção: o cadastro de reclassificações, uma contestação validada, uma redistribuição ou (14/12/2026) uma Reclassificação
+ * por Contestação (o número da contestação de origem; nulo se ela saiu).
+ */
+export type OrigemDaCorrecao =
+  | { tipo: "reclassificacao" }
+  | { tipo: "contestacao"; numero: number }
+  | { tipo: "redistribuicao" }
+  | { tipo: "reclassificacaoContestacao"; numero: number | null };
 
 /**
  * O ícone ao lado do centro de custo ou da conta corrigidos (27/10/2026, pedido do Adão): nos modais dos movimentos das
  * contas (o extrato e o balancete), o valor mostrado é o que vale; o ícone abre um pequeno modal com o original (o do
- * balancete do RM) e o corrigido — pela reclassificação do cadastro ou por uma contestação validada.
+ * balancete do RM) e o corrigido — pela reclassificação do cadastro, por uma contestação validada ou por uma Reclassificação por
+ * Contestação.
  */
 export function IconeDaCorrecao({ campo, original, atual, origem }: { campo: "centro" | "conta"; original: string; atual: string; origem: OrigemDaCorrecao }) {
   const [aberto, setAberto] = useState(false);
   const nome = campo === "centro" ? "Centro de Custo" : "Conta";
-  const por = origem.tipo === "contestacao" ? `Contestação nº ${origem.numero}` : origem.tipo === "redistribuicao" ? "Redistribuição" : "Reclassificação";
+  const por =
+    origem.tipo === "contestacao"
+      ? `Contestação nº ${origem.numero}`
+      : origem.tipo === "redistribuicao"
+        ? "Redistribuição"
+        : origem.tipo === "reclassificacaoContestacao"
+          ? "Reclassificação por Contestação"
+          : "Reclassificação";
   return (
     <>
       <button
@@ -41,6 +56,8 @@ export function IconeDaCorrecao({ campo, original, atual, origem }: { campo: "ce
                   ? `Pela contestação nº ${origem.numero} (Contestações de Gastos), validada pela Controladoria.`
                   : origem.tipo === "redistribuicao"
                     ? "Pela redistribuição de gastos (Cadastros Gerais / Controladoria / Redistribuições de Gastos): o movimento é dividido entre os centros da regra, e este é um deles."
+                    : origem.tipo === "reclassificacaoContestacao"
+                    ? `Pela reclassificação por contestação (Cadastros Gerais › Contábil › Reclassificações por Contestação)${origem.numero ? `, criada a partir da contestação nº ${origem.numero}` : ""}: os movimentos do fornecedor no centro de custo e na conta antigos vão para os novos.`
                     : campo === "centro"
                     ? "Pela reclassificação do cadastro (Cadastros Gerais › Contábil): o centro de custo imperativo do fornecedor (Reclassificações por Fornecedor) ou o Centro de Custo Reclassificado (Reclassificações por Conta)."
                     : "Pela reclassificação do cadastro (Cadastros Gerais › Contábil › Reclassificações por Conta)."}

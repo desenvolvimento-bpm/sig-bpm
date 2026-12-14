@@ -66,7 +66,8 @@ export function ReclassificacoesFornecedorContent() {
           <li>
             Na classificação do mês, todos os movimentos do fornecedor vão para o centro imperativo, seja qual for o centro em que o RM os lançou.
             Muda só o centro: as reclassificações da aba Reclassificações por Conta continuam valendo pelo centro do balancete do RM (a conta
-            reclassificada vale, e o centro imperativo fica no lugar do centro reclassificado). A contestação validada continua por cima das duas.
+            reclassificada vale, e o centro imperativo fica no lugar do centro reclassificado). A contestação validada e a regra da aba
+            Reclassificações por Contestação continuam por cima das duas.
           </li>
           <li>
             Ao gravar, as competências ainda não apuradas são reclassificadas; as apuradas só mudam se forem reapuradas, e as fechadas ficam como
