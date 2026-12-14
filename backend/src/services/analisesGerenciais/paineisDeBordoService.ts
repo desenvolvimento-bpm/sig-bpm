@@ -30,6 +30,7 @@ import {
   type ProcessoDosSlides,
   type UsuarioDosSlides,
 } from "./slides.js";
+import { dadosDoGrafico, opcoesDoGrafico, type PedidoDoGrafico } from "./graficosDosSlides.js";
 
 /**
  * Painéis e Apresentações (31/10/2026, Análises Gerenciais; pedido do Adão): painéis com fins variados, feitos a partir dos
@@ -396,6 +397,17 @@ export const paineisDeBordoService = {
   /** Os dados dos cards (veja dadosDosCards, nos slides), até o mês do painel (no automático, a última fechada). */
   async dados(id: string, usuario: UsuarioDosSlides) {
     return dadosDosCards(await documentoDoPainel(await doPainel(id, usuario)));
+  },
+
+  /** Os valores dos Gráficos do SIG (14/12/2026), até o mês do painel (veja dadosDoGrafico). */
+  async grafico(id: string, pedido: PedidoDoGrafico, usuario: UsuarioDosSlides) {
+    return dadosDoGrafico(await documentoDoPainel(await doPainel(id, usuario)), pedido);
+  },
+
+  /** As opções do montador das séries dos Gráficos (14/12/2026). */
+  async opcoesDoGrafico(id: string, usuario: UsuarioDosSlides) {
+    await doPainel(id, usuario);
+    return opcoesDoGrafico();
   },
 
   /** A tabela de Resultados de uma visão, para os blocos de tabela (veja resultadosDaTabela, nos slides). */

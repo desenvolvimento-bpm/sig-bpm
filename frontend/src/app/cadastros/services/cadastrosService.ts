@@ -43,16 +43,17 @@ export type ContaResultado = {
   ativo: boolean;
   /** Sem Resultado na Linha do DRE (13/11/2026): fora da DRE, sem pendência. */
   semResultado: boolean;
-  /** O Tipo de Verificação (09/12/2026): o que a Classificação confere entre o centro e a conta. */
-  tipoVerificacao: "TOTAL" | "SO_DEPARTAMENTO" | "SO_ATRIBUICAO";
+  /** O Tipo de Verificação (09/12/2026; Por Unidade desde 14/12/2026): o que a Classificação confere entre o centro e a conta. */
+  tipoVerificacao: "TOTAL" | "SO_DEPARTAMENTO" | "SO_ATRIBUICAO" | "POR_UNIDADE";
   linhaDRE: { codigo: string; descricao: string } | null;
 };
 
-/** O rótulo de cada Tipo de Verificação das contas (09/12/2026). */
+/** O rótulo de cada Tipo de Verificação das contas (09/12/2026; desde 14/12/2026, Departamento e Atribuição no lugar de Total, e Por Unidade). */
 export const ROTULO_DO_TIPO_DE_VERIFICACAO: Record<ContaResultado["tipoVerificacao"], string> = {
-  TOTAL: "Total",
+  TOTAL: "Departamento e Atribuição",
   SO_DEPARTAMENTO: "Só Departamento",
   SO_ATRIBUICAO: "Só Atribuição",
+  POR_UNIDADE: "Por Unidade",
 };
 
 export type LinhaDRE = {

@@ -92,6 +92,12 @@ export type BlocoDoRelatorio = { id: string; x: number; y: number; w: number; h:
    * colunas opcionais (30/10/2026: o R$/m³, a Diferença, o Atingimento e a Eficiência; sem elas, todas).
    */
   | { tipo: "TABELA"; visao: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7; nivel: 1 | 2 | 3; linhas?: string[]; recolhido?: boolean; /** Apenas o Acumulado (12/12/2026): nenhum mês, só os totais. */ soAcumulado?: boolean; colunas?: { unitario: boolean; diferenca: boolean; atingimento: boolean; eficiencia: boolean }; /** A Tabela PROVA (31/10/2026): os cenários da Comparação PROVA lado a lado, no lugar do comparado; sem ela, a Tabela Padrão. */ prova?: true | MarcacaoCenario[] }
+  /**
+   * O Gráfico (14/12/2026): Barras, Área com Linhas, Radar, Pizza/Rosca ou Atingimento, com os dados do SIG (as séries montadas como
+   * a Metodologia, nas fontes escolhidas: o Realizado e os cenários marcados) ou colados do Excel (a tabela), o formato dos números e
+   * as opções de cada tipo. A validação de cada campo fica no corpo da gravação (controllers/analisesGerenciais/slides.ts).
+   */
+  | { tipo: "GRAFICO"; modelo: "BARRAS" | "AREA" | "RADAR" | "PIZZA" | "ATINGIMENTO"; dados: Record<string, unknown>; formato: Record<string, unknown>; opcoes: Record<string, unknown>; zoom?: number }
 );
 
 /** Os ajustes de uma imagem (21/10/2026): brilho e saturação em % (100 = como veio), matiz em graus, desfoque em px e transparência em %; sem um deles, o padrão. */

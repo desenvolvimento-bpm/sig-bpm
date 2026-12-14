@@ -9,6 +9,7 @@ import {
   filialDoDepartamento,
   partesDoValor,
   redistribuicaoDoMovimento,
+  unidadeDoBalde,
   verificarLancamento,
   atribuicaoCabeNoCentro,
   type CentroParaClassificar,
@@ -73,6 +74,35 @@ describe("verificarLancamento (coluna LANÇ. OK?, por nome)", () => {
     assert.equal(v({ departamento: "DESPESAS COMERCIAIS (DC)", atribuicao: "INDIRETA" }, { ...ggi, tipoVerificacao: "SO_ATRIBUICAO" }), "OK");
     assert.equal(v({ departamento: "DESPESAS COMERCIAIS (DC)", atribuicao: "DIRETA" }, { ...ggi, tipoVerificacao: "SO_ATRIBUICAO" }), "ERRO_ATRIBUICAO");
     assert.equal(v({ departamento: cp, atribuicao: null }, { departamento: null, atribuicao: "Gastos Gerais Indiretos", tipoVerificacao: "SO_ATRIBUICAO" }), "OK");
+  });
+
+  it("Por Unidade (14/12/2026): a unidade da Regra de Rateio do centro e a da conta, sem o departamento e a atribuição", () => {
+    const da = { departamento: "DESPESAS ADMINISTRATIVAS (DA)", atribuicao: "INDIRETA" as const };
+    const contaCp = { departamento: "CUSTOS DE PRODUÇÃO (CP)", atribuicao: "Mão de Obra Direta", tipoVerificacao: "POR_UNIDADE" as const };
+    // Departamento e atribuição diferentes, a mesma unidade (Matriz): OK; outra unidade: <UNI.!>.
+    assert.equal(v({ ...da, balde: "MATRIZ" }, { ...contaCp, balde: "MATRIZ" }), "OK");
+    assert.equal(v({ ...da, balde: "FILIAL" }, { ...contaCp, balde: "MATRIZ" }), "ERRO_UNIDADE");
+    // Serviços: Obras (Montagem) e Complementar são a mesma unidade.
+    assert.equal(v({ ...da, balde: "OBRAS" }, { ...contaCp, balde: "COMPLEMENTAR" }), "OK");
+    // A regra Unidade, pela filial do movimento.
+    assert.equal(v({ ...da, balde: "UNIDADE" }, { ...contaCp, balde: "FILIAL" }, 2), "OK");
+    assert.equal(v({ ...da, balde: "UNIDADE" }, { ...contaCp, balde: "FILIAL" }, 1), "ERRO_UNIDADE");
+    assert.equal(v({ ...da, balde: "MATRIZ" }, { ...contaCp, balde: "UNIDADE" }, 1), "OK");
+    // Os rateios entre unidades e o centro sem regra não se conferem; a conta sem regra, com o centro numa unidade, é o <ERRO!>.
+    assert.equal(v({ ...da, balde: "PRODUCAO" }, { ...contaCp, balde: "DESPESAS" }), "OK");
+    assert.equal(v({ ...da, balde: "DESPESAS" }, { ...contaCp, balde: "METALURGIA" }), "OK");
+    assert.equal(v({ ...da, balde: null }, { ...contaCp, balde: "DESPESAS" }), "OK");
+    assert.equal(v({ ...da, balde: "DESPESAS" }, { ...contaCp, balde: null }), "ERRO_PARAMETRIZACAO");
+    // Os outros tipos não olham a unidade.
+    assert.equal(v({ departamento: "CUSTOS DE PRODUÇÃO (CP)", atribuicao: "DIRETA", balde: "FILIAL" }, { ...contaCp, tipoVerificacao: "TOTAL", balde: "MATRIZ" }), "OK");
+  });
+
+  it("unidadeDoBalde: a unidade de destino de cada Regra de Rateio", () => {
+    assert.deepEqual(
+      (["MATRIZ", "FILIAL", "OBRAS", "COMPLEMENTAR", "DESPESAS", "RN", "EXTRA", "LEBEN", "PRODUCAO", "ACOMPANHAMENTO"] as const).map((b) => unidadeDoBalde(b)),
+      [1, 2, 3, 3, 4, 5, 6, 7, null, null],
+    );
+    assert.deepEqual([unidadeDoBalde("UNIDADE", 1), unidadeDoBalde("UNIDADE", 2), unidadeDoBalde("UNIDADE"), unidadeDoBalde(null)], [1, 2, null, null]);
   });
 });
 

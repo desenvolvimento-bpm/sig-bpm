@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 
 import { CHAVES_DAS_ABAS, relatoriosExecutivosService as s } from "../../services/analisesGerenciais/relatoriosExecutivosService.js";
-import { corpoDaCopia, corpoDasComparacoes, corpoDasPaginas, enviarFoto, enviarVideo, idDaUrl, responder, tamanhoDoCorpo, usuarioDosSlides } from "./slides.js";
+import { corpoDaCopia, corpoDasComparacoes, corpoDasPaginas, corpoDoGrafico, enviarFoto, enviarVideo, idDaUrl, responder, tamanhoDoCorpo, usuarioDosSlides } from "./slides.js";
 
 /** O usuário da requisição: se edita a tela e os departamentos do recorte (sem recorte, nulo: todos). */
 const usuario = (request: Request) => usuarioDosSlides(request, "relatorios_executivos:editar");
@@ -38,6 +38,21 @@ export const relatoriosExecutivosController = {
   dados(request: Request, response: Response) {
     const r = id(request, response);
     return r ? responder(response, () => s.dados(r)) : undefined;
+  },
+
+  /** Os valores dos Gráficos do SIG (14/12/2026): as fórmulas das séries nas fontes pedidas (veja dadosDoGrafico). */
+  grafico(request: Request, response: Response) {
+    const r = id(request, response);
+    if (!r) return;
+    const corpo = corpoDoGrafico.safeParse(request.body);
+    if (!corpo.success) return response.status(400).json({ error: "Dados do gráfico inválidos: até 12 séries e as fontes da lista." });
+    return responder(response, () => s.grafico(r, corpo.data));
+  },
+
+  /** As opções do montador das séries dos Gráficos (14/12/2026): as linhas da DRE e os indicadores. */
+  opcoesDoGrafico(request: Request, response: Response) {
+    const r = id(request, response);
+    return r ? responder(response, () => s.opcoesDoGrafico(r)) : undefined;
   },
 
   configuracoes(request: Request, response: Response) {

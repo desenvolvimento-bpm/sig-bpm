@@ -31,6 +31,96 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 14/12/2026, versão 1.21.0, pedidos do Adão de 14/12: os Gráficos dos Relatórios Executivos e dos Painéis de Bordo, os indicadores do
+  // Cálculo do Sistema em fórmulas, o Tipo de Verificação Por Unidade, o Editar Valor dos cenários e os exercícios dos cenários desde 2024.
+  {
+    publicada: "2026-12-14T16:45",
+    versao: "1.21.0",
+    processo: "Relatórios Executivos",
+    tela: "Relatório Executivo",
+    rota: RE,
+    itens: [
+      "Novo grupo Gráficos no Adicionar: Barras, Área c/ Linhas, Radar, Pizza/Rosca e Atingimento. O modal Adicionar Gráfico tem duas origens: Dados do SIG — o Realizado e os cenários marcados (Forecast, Orçado, Vendido e Anterior), nos Meses, no Mês ou no Acumulado, com as séries montadas como a Metodologia dos indicadores (Linha da DRE ou Indicador) — ou Tabela, digitada; a Prévia mostra o gráfico como fica.",
+      "Uma tabela copiada do Excel e colada na página (Ctrl+V) abre o Colar como Gráfico, com os tipos em ícones grandes.",
+      "No menu da edição do gráfico, a engrenagem (Editar Gráfico) muda o título, os rótulos, a legenda, a escala, as casas decimais e as opções de cada tipo (a Abertura da Rosca, as faixas do Atingimento); ao lado, Editar Dados muda as séries ou a tabela, e Alterar Gráfico troca o tipo. Cada série, linha ou coluna tem a cor da paleta padrão, e cada fatia da Pizza/Rosca, a Espessura da Fatia.",
+    ],
+  },
+  {
+    publicada: "2026-12-14T16:45",
+    versao: "1.21.0",
+    processo: "Painéis e Apresentações",
+    tela: "Painel de Bordo",
+    rota: "/analises-gerenciais/paineis-de-bordo",
+    itens: [
+      "Os Gráficos dos Relatórios Executivos também nos painéis: o grupo Gráficos no Adicionar (Barras, Área c/ Linhas, Radar, Pizza/Rosca e Atingimento), com os Dados do SIG ou uma Tabela, e o Colar como Gráfico de uma tabela do Excel.",
+    ],
+  },
+  {
+    publicada: "2026-12-14T16:45",
+    versao: "1.21.0",
+    processo: "Cadastros Gerais",
+    tela: "Analítico",
+    rota: "/cadastros/estrutura-indicadores",
+    itens: [
+      "Os sete indicadores que eram calculados pelo sistema agora têm a fórmula, escrita por extenso na Metodologia, com os mesmos valores: as Eficiências da Operação: MO Direta, Indireta e Geral Total (a Receita Líquida do Pré-Fabricado da Matriz e da Filial ÷ o Quadro de Lotação ÷ 1000; no acumulado, as eficiências da Matriz e da Filial ponderadas pela receita de cada uma), as Médias Móveis da Demanda Gerada e Expedida (a Demanda e a Expedição (Vol.): Total ÷ a Meta: Produção (Vol.): Total, ponderadas pela venda e pela expedição) e os Atingimentos do FCOL e da MC Acumulados (o acumulado ÷ a meta acumulada).",
+      "Sem o aviso “Para reordenar arrastando as linhas, limpe os filtros e a ordem das colunas” embaixo das tabelas; a dica da alça de arrastar continua explicando.",
+    ],
+  },
+  {
+    publicada: "2026-12-14T16:45",
+    versao: "1.21.0",
+    processo: "Cadastros Gerais",
+    tela: "Contábil",
+    rota: "/cadastros/contas-resultado",
+    itens: [
+      "Contas de Resultado: novo Tipo de Verificação Por Unidade (para o plano de contas de 2027): a unidade da Regra de Rateio do centro de custo (Matriz, Filial, Serviços, Despesas, RN, Extra-Operacional ou Leben; na regra Unidade, pela filial do movimento) precisa ser a mesma da Regra de Rateio da conta.",
+      "O tipo Total passou a se chamar Departamento e Atribuição.",
+    ],
+  },
+  {
+    publicada: "2026-12-14T16:45",
+    versao: "1.21.0",
+    processo: "Fechamento Mensal",
+    tela: "Classificação",
+    rota: "/competencias/0000-00/classificacao",
+    itens: [
+      "Nova pendência <UNI.!> Unidade: na conta de Tipo de Verificação Por Unidade, o movimento cujo centro de custo é de outra unidade.",
+    ],
+  },
+  {
+    publicada: "2026-12-14T16:45",
+    versao: "1.21.0",
+    processo: "Cenários Analíticos",
+    tela: "Premissas",
+    rota: "/cenarios/analiticos/0/premissas",
+    itens: [
+      "No modal Editar Valor, o Valor Recalculado aparece em cinza e some quando se digita (como o exemplo do Reajuste (%)); o valor digitado ganha o milhar (1.500,50) e, ao sair do campo, duas casas.",
+    ],
+  },
+  {
+    publicada: "2026-12-14T16:45",
+    versao: "1.21.0",
+    processo: "Cenários Sintéticos",
+    tela: "Resultados",
+    rota: "/cenarios/sinteticos/0/resultados",
+    itens: [
+      "No modal Editar Valor, o Valor Recalculado aparece em cinza e some quando se digita; o valor digitado ganha o milhar (1.500,50) e, ao sair do campo, duas casas.",
+    ],
+  },
+  {
+    publicada: "2026-12-14T16:45",
+    versao: "1.21.0",
+    processo: "Cenários Sintéticos",
+    rota: "/cenarios/sinteticos",
+    itens: ["No Novo Cenário, os exercícios vão de 2024 a dois anos depois do atual."],
+  },
+  {
+    publicada: "2026-12-14T16:45",
+    versao: "1.21.0",
+    processo: "Cenários Analíticos",
+    rota: "/cenarios/analiticos",
+    itens: ["No Novo Cenário, os exercícios vão de 2024 a dois anos depois do atual."],
+  },
   // 14/12/2026, versão 1.20.0, pedidos do Adão de 14/12: a Criar Reclassificação das Validações e a aba Reclassificações por Contestação, o
   // Voltar ao Topo no centro do alto e os Créditos e Estornos seguindo as Reclassificações por Item.
   {

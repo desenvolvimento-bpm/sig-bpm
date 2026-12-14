@@ -572,7 +572,8 @@ model ContaResultado {
   rateioId     String? @map("rateio_id")
   rateio       Rateio? @relation(fields: [rateioId], references: [id], onDelete: Restrict)
   /// O Tipo de Verificação (09/12/2026, pedido do Adão): o que a classificação dos fechamentos confere entre o centro de custo
-  /// e a conta — o departamento e a atribuição (Total), só o departamento ou só a atribuição.
+  /// e a conta — o departamento e a atribuição (TOTAL, na tela Departamento e Atribuição desde 14/12/2026), só o departamento, só a
+  /// atribuição ou (14/12/2026) a unidade das Regras de Rateio dos dois (Por Unidade, para o plano de contas de 2027).
   tipoVerificacao TipoVerificacao @default(TOTAL) @map("tipo_verificacao")
 
   linhaDRE LinhaDRE? @relation(fields: [linhaDREId], references: [id])
@@ -598,9 +599,14 @@ model ContaResultado {
 
 /// O Tipo de Verificação das Contas de Resultado (09/12/2026): o que a classificação confere entre o centro e a conta.
 enum TipoVerificacao {
+  /// O departamento e a atribuição (na tela, Departamento e Atribuição desde 14/12/2026; antes, Total).
   TOTAL
   SO_DEPARTAMENTO
   SO_ATRIBUICAO
+  /// A unidade (14/12/2026, pedido do Adão; o plano de contas de 2027): a unidade de destino da Regra de Rateio do centro igual à da
+  /// Regra de Rateio da conta (Matriz, Filial, Serviços, Despesas, RN, Extra-Operacional, Leben; a regra Unidade, pela filial do
+  /// movimento). Os rateios entre unidades (Projeto, Produção, Metalurgia, Armadura, Acompanhamento) não se comparam.
+  POR_UNIDADE
 }
 
 /// A estrutura da DRE é dado, não código (RF003 do SPEC).
@@ -1094,6 +1100,8 @@ enum ValidacaoLancamento {
   ERRO_DEPARTAMENTO
   /// <ATR.!>: atribuição do centro incompatível com a da conta.
   ERRO_ATRIBUICAO
+  /// <UNI.!> (14/12/2026): na conta de Tipo de Verificação Por Unidade, a unidade da Regra de Rateio do centro diferente da da conta.
+  ERRO_UNIDADE
   /// Conta analítica sem linha na DRE.
   SEM_DESTINO
   /// Código de centro de custo que não está no cadastro (fora os de obra).

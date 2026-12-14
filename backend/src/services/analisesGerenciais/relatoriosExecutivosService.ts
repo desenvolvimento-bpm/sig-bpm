@@ -24,6 +24,7 @@ import {
   type ProcessoDosSlides,
   type UsuarioDosSlides,
 } from "./slides.js";
+import { dadosDoGrafico, opcoesDoGrafico, type PedidoDoGrafico } from "./graficosDosSlides.js";
 
 /**
  * Os Relatórios Executivos (15/10/2026, Análises Gerenciais): a apresentação de cada competência fechada, que os gestores
@@ -242,6 +243,17 @@ export const relatoriosExecutivosService = {
   /** Os dados dos cards (veja dadosDosCards, nos slides), até o mês do relatório. */
   async dados(id: string) {
     return dadosDosCards(await doRelatorio(id));
+  },
+
+  /** Os valores dos Gráficos do SIG (14/12/2026), até o mês do relatório (veja dadosDoGrafico). */
+  async grafico(id: string, pedido: PedidoDoGrafico) {
+    return dadosDoGrafico(await doRelatorio(id), pedido);
+  },
+
+  /** As opções do montador das séries dos Gráficos (14/12/2026). */
+  async opcoesDoGrafico(id: string) {
+    await doRelatorio(id);
+    return opcoesDoGrafico();
   },
 
   /** A tabela de Resultados de uma visão (22/10/2026), para os blocos de tabela (veja resultadosDaTabela, nos slides). */

@@ -18,6 +18,9 @@ paineisDeBordoRoutes.get("/", autenticacao, ler, asyncHandler(c.listar));
 paineisDeBordoRoutes.post("/", autenticacao, editar, asyncHandler(c.criar));
 paineisDeBordoRoutes.get("/:id", autenticacao, ler, asyncHandler(c.obter));
 paineisDeBordoRoutes.get("/:id/dados", autenticacao, ler, asyncHandler(c.dados));
+// Os Gráficos (14/12/2026): os valores das séries do SIG (um pedido de leitura, com as fórmulas no corpo) e as opções do montador.
+paineisDeBordoRoutes.post("/:id/grafico", autenticacao, ler, asyncHandler(c.grafico));
+paineisDeBordoRoutes.get("/:id/grafico/opcoes", autenticacao, ler, asyncHandler(c.opcoesDoGrafico));
 paineisDeBordoRoutes.get("/:id/configuracoes", autenticacao, ler, asyncHandler(c.configuracoes));
 paineisDeBordoRoutes.put("/:id/configuracoes", autenticacao, editar, asyncHandler(c.gravarConfiguracoes));
 paineisDeBordoRoutes.get("/:id/resultados", autenticacao, ler, asyncHandler(c.resultados));

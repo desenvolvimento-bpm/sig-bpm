@@ -137,7 +137,73 @@ export type Bloco = Posicao &
         /** A Tabela PROVA (31/10/2026): os cenários da Comparação PROVA lado a lado, no lugar do comparado; sem ela, a Tabela Padrão. */
         prova?: true | MarcacaoComparavel[];
       }
+    /**
+     * O Gráfico (14/12/2026, pedido do Adão: Adicionar / Gráficos): Barras, Área com Linhas, Radar, Pizza/Rosca ou Atingimento, com os
+     * dados do SIG (as séries montadas como a Metodologia, nas fontes escolhidas) ou colados de uma tabela do Excel, o formato dos
+     * números e as opções de cada tipo.
+     */
+    | { tipo: "GRAFICO"; /** O tipo do gráfico (o `grafico` é o modo do gráfico dos cards). */ modelo: TipoDeGrafico; dados: DadosDoGrafico; formato: FormatoDoGrafico; opcoes: OpcoesDeGrafico; /** O Zoom, como o dos cards. */ zoom?: number }
   );
+
+/** Os tipos de gráfico (14/12/2026). */
+export type TipoDeGrafico = "BARRAS" | "AREA" | "RADAR" | "PIZZA" | "ATINGIMENTO";
+/** As fontes dos valores do SIG: o Realizado (Resultados Empresariais) e os cenários marcados. */
+export type FonteDoGrafico = "REALIZADO" | MarcacaoComparavel;
+/** O período do SIG: os meses (de janeiro ao mês do documento ou, com `exercicioInteiro`, a dezembro), o mês do documento ou o acumulado até ele. */
+export type PeriodoDoGrafico = "MESES" | "MES" | "ACUMULADO";
+/** Uma série do SIG: o nome, a fórmula e, desde 14/12/2026, a cor escolhida na paleta padrão (sem ela, a da ordem). */
+/** `espessura` (14/12/2026): a Espessura da Fatia na pizza, de 0 a 100% (sem ela, 100%). */
+export type ItemDoGrafico = { nome: string; formula: string; cor?: string; espessura?: number };
+export type DadosDoGrafico =
+  | { origem: "SIG"; itens: ItemDoGrafico[]; fontes: FonteDoGrafico[]; periodo: PeriodoDoGrafico; exercicioInteiro?: boolean }
+  /**
+   * Colados de uma tabela do Excel: as categorias (as linhas) e as séries (as colunas), com os valores e as cores escolhidas na paleta
+   * padrão (das categorias, as fatias da pizza; das séries, as barras, as áreas e os polígonos; null ou sem ela, a da ordem).
+   */
+  | {
+      origem: "COLADO";
+      categorias: string[];
+      coresDasCategorias?: Array<string | null>;
+      /** A Espessura da Fatia de cada categoria na pizza (14/12/2026), de 0 a 100%; null ou sem ela, 100%. */
+      espessurasDasCategorias?: Array<number | null>;
+      series: Array<{ nome: string; valores: Array<number | null>; cor?: string }>;
+    };
+/** O formato dos números: o tipo (o percentual guarda a fração: 0,05 = 5%), as casas e a escala (os milhares e os milhões). */
+export type FormatoDoGrafico = { tipo: "NUMERO" | "MOEDA" | "PERCENTUAL"; casas: 0 | 1 | 2; escala: "UNIDADE" | "MIL" | "MILHAO" };
+export type CorDaFaixa = "VERDE" | "VERMELHO" | "AMARELO" | "NENHUMA";
+/**
+ * As opções do gráfico: as de todos (o título, os rótulos, a legenda) e as de cada tipo — a posição dos rótulos das barras, do radar
+ * e da pizza, o preenchimento do radar, a abertura da rosca (0 a 90% do diâmetro) e o conteúdo dos rótulos da pizza, e, no
+ * Atingimento, o que o ponteiro mostra (o valor ou o atingimento sobre o segundo valor), a escala e as faixas de cor (cada uma até
+ * um valor; as escalas e as faixas na unidade dos dados, o atingimento em fração).
+ */
+export type OpcoesDeGrafico = {
+  titulo?: string;
+  comRotulos?: boolean;
+  comLegenda?: boolean;
+  rotulosDasBarras?: "EXTERNO" | "INTERNO" | "BASE";
+  preenchido?: boolean;
+  rotulosDoRadar?: "DENTRO" | "FORA";
+  abertura?: number;
+  rotulosDaPizza?: "ANOTACAO" | "INTERNO" | "CENTRO";
+  conteudoDaPizza?: "PARTICIPACAO" | "VALOR";
+  mostrar?: "VALOR" | "ATINGIMENTO";
+  minimo?: number | null;
+  maximo?: number | null;
+  faixas?: Array<{ ate: number; cor: CorDaFaixa }>;
+};
+/** Os valores de uma série numa fonte: os meses, o do mês do documento e o acumulado; null sem valor. */
+export type ValoresDaFonte = { meses: Array<number | null>; mes: number | null; acumulado: number | null };
+/** Os valores dos gráficos do SIG: os rótulos dos meses, as fontes (com o cenário marcado; nulo, nenhum) e cada série (ou o erro da fórmula). */
+export type ValoresDoGrafico = {
+  ano: number;
+  ate: number;
+  meses: string[];
+  fontes: Array<{ fonte: FonteDoGrafico; rotulo: string; cenario: string | null }>;
+  series: Array<{ erro: string | null; valores: Partial<Record<FonteDoGrafico, ValoresDaFonte>> }>;
+};
+/** As opções do montador das séries (as linhas da DRE e os indicadores) e a unidade de cada indicador, pelo nome. */
+export type OpcoesDoMontador = { opcoes: Array<{ valor: string; rotulo: string; grupos?: string[] }>; unidades: Record<string, string> };
 export type VisaoDaTabela = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** As colunas que a tabela mostra ou não (30/10/2026, pedido do Adão): o R$/m³ e as três da variação. */
 export type ColunasDaTabela = { unitario: boolean; diferenca: boolean; atingimento: boolean; eficiencia: boolean };
@@ -329,6 +395,11 @@ export function servicoDosSlides(rota: RotaDosSlides) {
     configuracoes: async (id: string) => (await api.get<{ data: ConfiguracoesDoRelatorio }>(`${base}/${id}/configuracoes`)).data.data,
     gravarConfiguracoes: async (id: string, mudanca: MudancaDasConfiguracoes) => (await api.put<{ data: ConfiguracoesDoRelatorio }>(`${base}/${id}/configuracoes`, mudanca)).data.data,
     /** A tabela de Resultados de uma visão (22/10/2026), até o mês do relatório, para os blocos de tabela. */
+    /** Os valores dos Gráficos do SIG (14/12/2026): as fórmulas das séries nas fontes pedidas. */
+    grafico: async (id: string, pedido: { formulas: string[]; fontes: FonteDoGrafico[]; exercicioInteiro?: boolean }) =>
+      (await api.post<{ data: ValoresDoGrafico }>(`${base}/${id}/grafico`, pedido)).data.data,
+    /** As opções do montador das séries dos Gráficos (14/12/2026). */
+    opcoesDoGrafico: async (id: string) => (await api.get<{ data: OpcoesDoMontador }>(`${base}/${id}/grafico/opcoes`)).data.data,
     resultados: async (id: string, visao: VisaoDaTabela) => (await api.get<{ data: Resultados }>(`${base}/${id}/resultados`, { params: { visao } })).data.data,
     /**
      * Grava as páginas do grupo (a aba). `versao` (23/10/2026): quando ele foi gravado da última vez no que o usuário abriu; se
@@ -365,7 +436,7 @@ export const relatoriosExecutivosService = {
   ...servicoDosSlides("relatorios-executivos"),
   listar: async () => (await api.get<{ data: ListaDeRelatorios }>(base)).data.data,
   /** Com `importarDe` (16/10/2026), as abas começam com os blocos (cards, fotos e anotações) daquele relatório. */
-  // Sem `manterImagensEAnotacoes` (17/10/2026), só os cards vêm do relatório de origem.
+  // Sem `manterImagensEAnotacoes` (17/10/2026), as anotações vêm em branco e as fotos e os vídeos, sem o arquivo (os demais blocos vêm iguais).
   criar: async (ano: number, mes: number, importarDe: string | null, manterImagensEAnotacoes = true) =>
     (await api.post<{ data: { id: string; rotuloMes: string } }>(base, { ano, mes, importarDe, manterImagensEAnotacoes })).data.data,
 };

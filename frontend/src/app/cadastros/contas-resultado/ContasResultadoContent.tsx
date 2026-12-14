@@ -82,10 +82,14 @@ export function ContasResultadoContent() {
             na DRE; o filtro da coluna a acha por “Sem Resultado”.
           </li>
           <li>
-            O Tipo de Verificação diz o que a Classificação dos fechamentos confere entre o centro de custo do lançamento e a conta: Total (o padrão), o
-            departamento e a atribuição; Só Departamento, só o departamento (a conta pode ir a centros de qualquer atribuição, sem a pendência
-            &lt;ATR.!&gt;); Só Atribuição, só a atribuição (sem a pendência &lt;DEP.!&gt;). Ao gravar, as competências ainda não apuradas são
-            reclassificadas; as apuradas, ao reapurar.
+            O Tipo de Verificação diz o que a Classificação dos fechamentos confere entre o centro de custo do lançamento e a conta: Departamento e
+            Atribuição (o padrão), os dois; Só Departamento, só o departamento (a conta pode ir a centros de qualquer atribuição, sem a pendência
+            &lt;ATR.!&gt;); Só Atribuição, só a atribuição (sem a pendência &lt;DEP.!&gt;); Por Unidade, só a unidade (a pendência &lt;UNI.!&gt;
+            quando são diferentes): a de destino da Regra de Rateio do centro e a da Regra de Rateio da conta — Matriz (as regras Matriz e
+            Estrutura), Filial (Filial, Alveolares e Estacas), Serviços (Montagem, Obras e Complementar), Despesas, RN, Extra-Operacional e Leben;
+            a regra Unidade, pela filial do movimento. Os rateios entre unidades (Projeto, Produção, Metalurgia, Armadura e Acompanhamento) e o
+            centro sem regra não se conferem; no Por Unidade, a conta precisa de uma Regra de Rateio de uma unidade. Ao gravar, as competências
+            ainda não apuradas são reclassificadas; as apuradas, ao reapurar.
           </li>
           <li>
             A Regra de Rateio da conta (na edição) vale para os movimentos sem centro de custo do cadastro (de obras, de centros fora do cadastro e sem

@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 
 import { cenariosService, rotuloDoCenario, type Cenario, type Visualizacao } from "../services/cenariosService";
+import { exerciciosDosCenarios } from "./exerciciosDosCenarios";
 import { useTipoDoCenario } from "./tipoDoCenario";
 
 export const botaoPrimario = "bg-bpm-primary hover:bg-bpm-primary-hover rounded-sm font-bold text-black shadow-sm";
@@ -200,7 +201,7 @@ export function CenarioDialog({ cenario, cenarios, onFechar }: { cenario: Cenari
               <div className="space-y-1.5">
                 <Label htmlFor="cenario-ano">Exercício</Label>
                 <select id="cenario-ano" value={origem ? String(origem.ano) : ano} onChange={(e) => setAno(e.target.value)} disabled={!!origem} className={classeSelect}>
-                  {[atual - 1, atual, atual + 1, atual + 2].map((a) => (
+                  {exerciciosDosCenarios(atual).map((a) => (
                     <option key={a} value={a}>
                       {a}
                     </option>

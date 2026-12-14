@@ -37,7 +37,7 @@ export function PainelDeBordoContent() {
                   ? `${painel.rotuloMes} (a competência automática: a última fechada)`
                   : painel.rotuloMes}
               {": "}na tela Painel de Bordo, as abas (as páginas) com os cards do Painel de Bordo e dos
-              Indicadores de Resultados Empresariais, as tabelas de Resultados, as anotações dos pontos positivos, negativos e de atenção, os textos, o
+              Indicadores de Resultados Empresariais, os gráficos (dos dados do SIG ou de tabelas coladas do Excel), as tabelas de Resultados, as anotações dos pontos positivos, negativos e de atenção, os textos, o
               sumário, as imagens, os vídeos e as imagens de fundo, que se apresentam em tela inteira e se exportam em PDF, como os Relatórios Executivos.
               Criado por {painel.criadoPor}.
             </p>

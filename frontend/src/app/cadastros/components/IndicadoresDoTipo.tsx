@@ -81,7 +81,7 @@ export function IndicadoresDoTipo({ aba }: { aba: AbaDoIndicador }) {
                 como a receita zerada num mês com custo; nas razões, a soma dos numeradores sobre a dos denominadores),
                 Média Ponderada (pelo Peso da Média, montado como a Metodologia; com o peso 1, a média simples dos meses), Último Mês (os de
                 posição, como o quadro de lotação) ou Fórmula do Acumulado (uma segunda fórmula, o acumulado de janeiro até o mês, montada com
-                os itens com o Período “Acumulado no Ano”). O Cálculo do Sistema (a conta no código) vale só para os indicadores que já o têm.
+                os itens com o Período “Acumulado no Ano”). O Cálculo do Sistema (a conta escrita no código, que a Metodologia não expressa) vale só para os indicadores que já o têm: neles, a coluna Metodologia descreve a conta do mês e a do acumulado.
               </li>
               <li>
                 Percentual sob o Valor (opcional): uma fórmula montada como a Metodologia, que o card mostra sob o valor do Atual e do Acumulado,

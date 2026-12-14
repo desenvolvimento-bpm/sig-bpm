@@ -143,30 +143,45 @@ const atingimentoAcumulado = (id: string, realizado: (m: DadosDoMes) => number |
   return { valor: divide(soma, orcado) };
 };
 
+/** A conta de uma eficiência da operação total, por extenso (14/12/2026: a Metodologia do Cálculo do Sistema na tela). */
+const descricaoDaOperacaoTotal = (quadro: Quadro) => () => {
+  const q = QUADROS[quadro];
+  return `(a Receita Líquida do Pré-Fabricado da Matriz + a da Filial) ÷ ${nomeDo(q.Total)} ÷ 1.000; no acumulado, a média das eficiências de cada mês da Matriz (a receita dela ÷ ${nomeDo(q.Matriz)}) e da Filial (÷ ${nomeDo(q.Filial)}), ponderada pela receita de cada uma`;
+};
+/** A capacidade de produção dos GME 4, por extenso. */
+const capacidade = () => `a capacidade de produção (o orçado de ${nomeDo(IND.PRODUCAO_TOTAL)} no mês)`;
+
 /**
  * Os indicadores com a conta no código (modo SISTEMA). Desde 23/10/2026, a Metodologia os expressa (o Acumulado no Ano dos
  * itens e a Fórmula do Acumulado), e o cadastro passou a usá-la; o modo fica para voltar atrás. Pelo ID do indicador
- * (19/11/2026): a troca do nome não os desliga.
+ * (19/11/2026): a troca do nome não os desliga. `descricao` (14/12/2026, pedido do Adão: "cálculo do sistema significa o quê,
+ * exatamente?"): a conta por extenso, que a coluna Metodologia do cadastro mostra (com os nomes atuais dos indicadores citados). Os
+ * Atingimentos do FCOL e da MC (os GME 8) passaram à Metodologia no mesmo dia (migração 20261214160000); ficam aqui para quem voltar.
  */
-const CALCULOS_PELO_ID: Record<string, { calculo: Calculo; acumulado: "ACUM" | "ATUAL" }> = {
-  [IND.EFICIENCIA_OPERACAO_DIRETA_TOTAL]: { calculo: operacaoTotal("MO Direta"), acumulado: "ACUM" },
-  [IND.EFICIENCIA_OPERACAO_INDIRETA_TOTAL]: { calculo: operacaoTotal("MO Indireta"), acumulado: "ACUM" },
-  [IND.EFICIENCIA_OPERACAO_GERAL_TOTAL]: { calculo: operacaoTotal("MO Geral"), acumulado: "ACUM" },
+const CALCULOS_PELO_ID: Record<string, { calculo: Calculo; acumulado: "ACUM" | "ATUAL"; descricao: () => string }> = {
+  [IND.EFICIENCIA_OPERACAO_DIRETA_TOTAL]: { calculo: operacaoTotal("MO Direta"), acumulado: "ACUM", descricao: descricaoDaOperacaoTotal("MO Direta") },
+  [IND.EFICIENCIA_OPERACAO_INDIRETA_TOTAL]: { calculo: operacaoTotal("MO Indireta"), acumulado: "ACUM", descricao: descricaoDaOperacaoTotal("MO Indireta") },
+  [IND.EFICIENCIA_OPERACAO_GERAL_TOTAL]: { calculo: operacaoTotal("MO Geral"), acumulado: "ACUM", descricao: descricaoDaOperacaoTotal("MO Geral") },
   [IND.MEDIA_DEMANDA_GERADA]: {
     calculo: sobreCapacidade((m) => m.importado(nomeDo(IND.DEMANDA_FABRICACAO)), (m) => m.importado(nomeDo(IND.VENDA_TOTAL))),
     acumulado: "ACUM",
+    descricao: () =>
+      `${nomeDo(IND.DEMANDA_FABRICACAO)} ÷ ${capacidade()}, só nos meses com ${nomeDo(IND.VENDA_TOTAL)}; no acumulado, a média dos meses ponderada por ${nomeDo(IND.VENDA_TOTAL)}`,
   },
   [IND.MEDIA_DEMANDA_EXPEDIDA]: {
     calculo: sobreCapacidade((m) => finito(m.dre(0, L.EXPEDICAO)), (m) => finito(m.dre(0, L.EXPEDICAO))),
     acumulado: "ACUM",
+    descricao: () => `a Expedição do Pré-Fabricado do mês (a DRE do Consolidado, em m³) ÷ ${capacidade()}; no acumulado, a média dos meses ponderada pela expedição`,
   },
   [IND.ATINGIMENTO_FCOL]: {
     calculo: atingimentoAcumulado(IND.FCOL, (m) => m.importado(nomeDo(IND.FCOL))),
     acumulado: "ATUAL",
+    descricao: () => `${nomeDo(IND.FCOL)} de janeiro até o mês ÷ o orçado do mesmo período; o acumulado é o do último mês`,
   },
   [IND.ATINGIMENTO_MC]: {
     calculo: atingimentoAcumulado(IND.MC_TOTAL, (m) => finito(m.dre(0, L.MC))),
     acumulado: "ATUAL",
+    descricao: () => `${nomeDo(IND.MC_TOTAL)} de janeiro até o mês ÷ o orçado do mesmo período; o acumulado é o do último mês`,
   },
 };
 
@@ -174,6 +189,12 @@ const CALCULOS_PELO_ID: Record<string, { calculo: Calculo; acumulado: "ACUM" | "
 export function calculoDoSistema(indicador: { id?: string | null; nome: string }) {
   const id = indicador.id && CALCULOS_PELO_ID[indicador.id] ? indicador.id : idPeloNome(indicador.nome);
   return id ? (CALCULOS_PELO_ID[id] ?? null) : null;
+}
+
+/** A Metodologia de um indicador no Cálculo do Sistema, por extenso (14/12/2026): "Cálculo do sistema: …" (sem a conta, só o rótulo). */
+export function metodologiaDoSistema(indicador: { id?: string | null; nome: string }) {
+  const s = calculoDoSistema(indicador);
+  return s ? `Cálculo do sistema: ${s.descricao()}` : "Cálculo do sistema";
 }
 
 /** O acumulado dos meses (as partes de cada mês, em ordem; null no mês sem dado). */

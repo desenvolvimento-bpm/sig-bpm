@@ -107,9 +107,10 @@ export function PaineisDeBordoContent() {
                 trazem os valores do cenário no lugar do realizado, com o mês escolhido no Atual e o acumulado de janeiro até ele, e a descrição
                 do cenário (Orçado, Vendido, Forecast ou Anterior, pela marcação; sem marcação, o nome e a versão) no lugar do “Realizado”. As
                 comparações continuam as das Configurações do painel (Comparativos). Em Copiar
-                de, escolha um painel de onde vêm as abas (os cards, com os dados da competência nova, as imagens, as anotações e as Imagens de Fundo) e as
-                comparações das Configurações, ou Nenhum, para começar vazio; sem “Manter Imagens e Anotações”, só os cards e as Imagens de Fundo vêm do
-                painel escolhido. O nome, a referência, a competência e a visualização mudam depois, nas Configurações do painel.
+                de, escolha um painel de onde vêm as abas, com todos os blocos (os cards e os gráficos, com os dados da competência nova, as tabelas, os
+                textos, as imagens, os vídeos e as anotações) e as Imagens de Fundo, e as comparações das Configurações, ou Nenhum, para começar vazio; sem
+                “Manter Imagens e Anotações”, as anotações vêm em branco (com a nota e o título) e as imagens e os vídeos, como o quadro vazio, esperando o
+                arquivo (os demais blocos e as Imagens de Fundo vêm iguais). O nome, a referência, a competência e a visualização mudam depois, nas Configurações do painel.
               </li>
             ) : null}
             <li>Use os filtros nos rótulos das colunas.</li>
@@ -119,7 +120,7 @@ export function PaineisDeBordoContent() {
           <p>
             Painéis e Apresentações reúne painéis com fins variados, feitos a partir dos Relatórios Executivos, com as mesmas ferramentas: cada um tem o nome, a
             visualização (Privado ou Público) e a referência — o realizado de uma competência ou um cenário —, e uma tela, Painel de Bordo, com uma ou mais abas, onde entram os cards do Painel de Bordo e
-            dos Indicadores, as tabelas de Resultados, as anotações, os textos, o sumário, as imagens e os vídeos; o painel se apresenta em tela inteira e
+            dos Indicadores, os gráficos, as tabelas de Resultados, as anotações, os textos, o sumário, as imagens e os vídeos; o painel se apresenta em tela inteira e
             se exporta em PDF. No realizado, os cards trazem só as competências fechadas, até a do painel (na competência automática, até a última fechada); num
             cenário, os meses dele até o escolhido. Quem cria o painel o monta e o finaliza; o Público só aparece para os demais depois de finalizado.
           </p>
@@ -271,8 +272,8 @@ function NovoPainelDialog({ dados, onFechar }: { dados: ListaDePaineis; onFechar
             <>
               <p className="text-xs text-gray-500">
                 {manter
-                  ? "As abas do painel escolhido — os cards (com os dados da competência nova), as imagens, as anotações e as Imagens de Fundo — e as comparações das Configurações."
-                  : "Só os cards (com os dados da competência nova) e as Imagens de Fundo das abas do painel escolhido, e as comparações das Configurações."}
+                  ? "As abas do painel escolhido, com todos os blocos (os cards e os gráficos com os dados da competência nova) e as Imagens de Fundo, e as comparações das Configurações."
+                  : "As abas do painel escolhido, com as anotações em branco e as imagens e os vídeos como o quadro vazio (os demais blocos e as Imagens de Fundo vêm iguais), e as comparações das Configurações."}
               </p>
               <label className="flex items-center gap-2 pt-1 text-sm">
                 <input type="checkbox" className="accent-black" checked={manter} onChange={(e) => setManter(e.target.checked)} />

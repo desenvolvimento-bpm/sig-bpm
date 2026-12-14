@@ -40,7 +40,7 @@ export type ContaParaClassificar = {
   linhaDREDescricao: string | null;
   /** Sem Resultado (13/11/2026): a conta não vai à DRE, e o movimento não vira pendência. */
   semResultado?: boolean;
-  /** O Tipo de Verificação (09/12/2026): Total (sem ele), Só Departamento ou Só Atribuição. */
+  /** O Tipo de Verificação (09/12/2026): Departamento e Atribuição (sem ele), Só Departamento, Só Atribuição ou Por Unidade (14/12/2026). */
   tipoVerificacao?: TipoVerificacao;
 };
 
@@ -88,6 +88,19 @@ export function atribuicaoCabeNoCentro(atribuicaoDoCentro: AtribuicaoCusto | nul
   return true;
 }
 
+/**
+ * A unidade de destino de uma Regra de Rateio, pelo balde dela (14/12/2026, o Tipo de Verificação Por Unidade): Matriz (1), Filial (2),
+ * Serviços (3: Obras/Montagem e Complementar), Despesas (4), RN (5), Extra-Operacional (6) e Leben (7); a regra Unidade, pela filial do
+ * movimento (1 Matriz, 2 Filial). Nula nos rateios entre unidades (Projeto, Produção, Metalurgia, Armadura, Acompanhamento), sem regra e
+ * na regra Unidade sem a filial.
+ */
+const UNIDADE_DO_BALDE: Partial<Record<BaldeAlocacao, number>> = { MATRIZ: 1, FILIAL: 2, OBRAS: 3, COMPLEMENTAR: 3, DESPESAS: 4, RN: 5, EXTRA: 6, LEBEN: 7 };
+export function unidadeDoBalde(balde: BaldeAlocacao | null | undefined, filial?: number | null): number | null {
+  if (!balde) return null;
+  if (balde === "UNIDADE") return filial === 1 || filial === 2 ? filial : null;
+  return UNIDADE_DO_BALDE[balde] ?? null;
+}
+
 /** Baldes que são chave de rateio; os demais são alocação direta. */
 const CHAVES_RATEIO = new Set<BaldeAlocacao>([
   "PROJETO",
@@ -111,15 +124,29 @@ const ROTULO_BALDE: Partial<Record<BaldeAlocacao, string>> = {
  * dos centros de obra, que por definição não têm parâmetro.
  *
  * O Tipo de Verificação da conta (09/12/2026, pedido do Adão: a Manutenção do Maquinário e os Equipamentos Locados do CP nos
- * Gastos Gerais Indiretos, lançados também nos centros diretos): Total (o padrão) confere o departamento e a atribuição; Só
- * Departamento deixa a atribuição de fora (nem <ATR.!>, nem o <ERRO!> da atribuição); Só Atribuição deixa o departamento de fora
- * (nem <DEP.!>, nem o <ERRO!> do departamento). A atribuição continua sendo conferida só nas contas de custo e despesa.
+ * Gastos Gerais Indiretos, lançados também nos centros diretos): Departamento e Atribuição (TOTAL, o padrão; antes chamado Total)
+ * confere o departamento e a atribuição; Só Departamento deixa a atribuição de fora (nem <ATR.!>, nem o <ERRO!> da atribuição); Só
+ * Atribuição deixa o departamento de fora (nem <DEP.!>, nem o <ERRO!> do departamento). A atribuição continua sendo conferida só nas
+ * contas de custo e despesa.
+ *
+ * Por Unidade (14/12/2026, pedido do Adão; o plano de contas de 2027) confere só a unidade, nas contas de qualquer departamento: a de
+ * destino da Regra de Rateio do centro (unidadeDoBalde, com a filial do movimento na regra Unidade) igual à da Regra de Rateio da conta;
+ * diferente, <UNI.!> (ERRO_UNIDADE). O centro sem unidade (sem regra, ou de um rateio entre unidades) não se confere; a conta sem Regra
+ * de Rateio, com o centro numa unidade, é o <ERRO!>; a conta de um rateio entre unidades não se confere.
  */
 export function verificarLancamento(
-  centro: { departamento: string | null; atribuicao: AtribuicaoCusto | null },
-  conta: { departamento: string | null; atribuicao: string | null; tipoVerificacao?: TipoVerificacao },
+  centro: { departamento: string | null; atribuicao: AtribuicaoCusto | null; balde?: BaldeAlocacao | null },
+  conta: { departamento: string | null; atribuicao: string | null; tipoVerificacao?: TipoVerificacao; balde?: BaldeAlocacao | null },
+  filial?: number | null,
 ): ValidacaoLancamento {
   const tipo = conta.tipoVerificacao ?? "TOTAL";
+  if (tipo === "POR_UNIDADE") {
+    const doCentro = unidadeDoBalde(centro.balde, filial);
+    if (doCentro === null) return "OK";
+    if (!conta.balde) return "ERRO_PARAMETRIZACAO";
+    const daConta = unidadeDoBalde(conta.balde, filial);
+    return daConta === null || daConta === doCentro ? "OK" : "ERRO_UNIDADE";
+  }
   const confereDepartamento = tipo !== "SO_ATRIBUICAO";
   const confereAtribuicao = tipo !== "SO_DEPARTAMENTO";
   if (confereDepartamento && centro.departamento && !conta.departamento) return "ERRO_PARAMETRIZACAO";
@@ -132,10 +159,12 @@ export function verificarLancamento(
   return "OK";
 }
 
+/** `filial` (14/12/2026): a do movimento, para a regra Unidade no Tipo de Verificação Por Unidade. */
 export function classificarLancamento(
   codigoCentroCusto: string | null,
   centro: CentroParaClassificar | null,
   contaAdotada: ContaParaClassificar,
+  filial?: number | null,
 ): Classificacao {
   const obra = codigoCentroCusto !== null && ehCentroDeObra(codigoCentroCusto);
   const centroNaoCadastrado = codigoCentroCusto !== null && !obra && !centro;
@@ -154,12 +183,15 @@ export function classificarLancamento(
                 ? centroValido.departamento
                 : null,
             atribuicao: centroValido?.atribuicao ?? null,
+            balde: centroValido?.balde ?? null,
           },
           {
             departamento: contaAdotada.departamento,
             atribuicao: contaAdotada.atribuicao,
             tipoVerificacao: contaAdotada.tipoVerificacao,
+            balde: contaAdotada.balde,
           },
+          filial,
         );
 
   if (

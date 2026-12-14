@@ -32,12 +32,14 @@ import { CONFIGURACOES, ConfiguracoesDoRelatorio } from "../components/Configura
 import { MAXIMO_DO_VIDEO, proporcaoDoArquivo, TIPOS_DE_VIDEO, VideoDialog, videoDoTexto, type VideoEscolhido } from "../components/VideoDialog";
 import { BarraDeEdicao, COLUNAS, escrevendoAgora, GradeDoRelatorio, larguraDoSlide, linhasDaFoto, linhasDaPagina, linhasDoTexto, lugarLivre, tamanhoInicial } from "../components/GradeDoRelatorio";
 import { ColarNoSlideDialog, type Colado, type ComoColar } from "../components/ColarNoSlideDialog";
+import { DadosDoGraficoDialog, IconeDoGrafico, MiniaturaDaTabela, TiposDeGraficoDialog, tiposSemDados } from "../components/DialogosDoGrafico";
+import { dadosParaOTipo, nomeDoTipo, opcoesDoTipo, tabelaDoExcel, TIPOS_DE_GRAFICO } from "../components/graficos";
 import { TransicoesDoSlide, type MudancaDoSlide } from "../components/TransicoesDoSlide";
 import { copiaDe, copiaPeloTexto, formatacaoBasica, TIPO_DA_COPIA, useCopia, type Copia } from "../components/copiarColar";
 import { deTexto, limparHtml, TAMANHO_PADRAO } from "../components/TextoRico";
 import { useProcesso } from "../components/processo";
 import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
-import { ABAS_SEM_NUMERO, relatoriosExecutivosService, type Bloco, type ConteudoDoBloco, type Fundo, type Pagina, type Relatorio, type TelaDoSumario } from "../services/relatoriosExecutivosService";
+import { ABAS_SEM_NUMERO, relatoriosExecutivosService, type Bloco, type ConteudoDoBloco, type DadosDoGrafico, type Fundo, type Pagina, type Relatorio, type TelaDoSumario, type TipoDeGrafico } from "../services/relatoriosExecutivosService";
 
 /** Um id para o bloco novo (sem o crypto.randomUUID, que o navegador só dá em https). */
 const novoId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -87,8 +89,8 @@ export function RelatorioExecutivoContent() {
           <p>
             O relatório executivo (RE) de {relatorio.rotuloMes}: em cada aba (a Capa, a Introdução, o Demonstrativo de Resultados, as performances
             Comercial, da Produção, de Serviços e Administrativa e o Encerramento), as páginas com os cards do Painel de Bordo e dos Indicadores de Resultados
-            Empresariais escolhidos pelos gestores, com as anotações dos pontos positivos, negativos e de atenção, os textos, o sumário, as fotos, os
-            vídeos e as imagens de fundo. Criado por {relatorio.criadoPor}.
+            Empresariais escolhidos pelos gestores, os gráficos (dos dados do SIG ou de tabelas coladas do Excel), com as anotações dos pontos
+            positivos, negativos e de atenção, os textos, o sumário, as fotos, os vídeos e as imagens de fundo. Criado por {relatorio.criadoPor}.
           </p>
           <NotaCustosDeServicosAgrupados exportar={false} />
         </>
@@ -212,6 +214,8 @@ function Editor({
   const [adicionandoSumario, setAdicionandoSumario] = useState(false);
   // O Adicionar Tabela Padrão (22/10/2026) ou, desde 31/10/2026, o Adicionar Tabela PROVA.
   const [adicionandoTabela, setAdicionandoTabela] = useState<"padrao" | "prova" | null>(null);
+  // O Adicionar Gráfico (14/12/2026): o tipo escolhido no menu, no modal dos dados.
+  const [adicionandoGrafico, setAdicionandoGrafico] = useState<TipoDeGrafico | null>(null);
   const [confirmar, setConfirmar] = useState<"finalizar" | "excluir" | "excluirPagina" | null>(null);
   // A página com o nome em edição (16/10/2026), na própria aba dela.
   const [renomeando, setRenomeando] = useState<string | null>(null);
@@ -403,6 +407,19 @@ function Editor({
   };
   // O que veio de outro programa (24/10/2026): o texto e a imagem esperam a escolha no Colar no Slide; o vídeo entra direto.
   const [colado, setColado] = useState<Colado | null>(null);
+  // Uma tabela do Excel colada (14/12/2026, pedido do Adão): o modal Colar como Gráfico, com os tipos em ícones grandes; o texto e a
+  // imagem que vieram junto ficam para o Colar no Slide (o botão Texto ou Imagem).
+  const [coladoComoGrafico, setColadoComoGrafico] = useState<{ dados: NonNullable<ReturnType<typeof tabelaDoExcel>>; colado: Colado } | null>(null);
+  const colarGrafico = (modelo: TipoDeGrafico, t: NonNullable<ReturnType<typeof tabelaDoExcel>>, texto: string) => {
+    setColadoComoGrafico(null);
+    const { percentual, cortada, ...dados } = t;
+    const valores = dados.series.flatMap((s) => s.valores).filter((v): v is number => v !== null);
+    // O formato pelo que veio: o % (percentual), o R$ (reais) ou o número, com as casas (nenhuma, se todos são inteiros).
+    const casas = valores.every((v) => Number.isInteger(percentual ? Math.round(v * 1e6) / 1e4 : v)) ? 0 : percentual ? 1 : 2;
+    const formato = { tipo: percentual ? ("PERCENTUAL" as const) : /R\$/.test(texto) ? ("MOEDA" as const) : ("NUMERO" as const), casas: casas as 0 | 1 | 2, escala: "UNIDADE" as const };
+    if (cortada) toast.warning("A tabela colada passava dos limites do gráfico: entraram as 60 primeiras categorias e as 12 primeiras séries.");
+    incluir([{ tipo: "GRAFICO", modelo, dados: dadosParaOTipo(dados as DadosDoGrafico, modelo), formato, opcoes: opcoesDoTipo(modelo) }]);
+  };
   const colarVideo = async (arquivo: File) => {
     if (arquivo.size > MAXIMO_DO_VIDEO) return void toast.error("O vídeo colado passa de 200 MB.");
     video.mutate({ v: { origem: "ARQUIVO", arquivo, proporcao: await proporcaoDoArquivo(arquivo) }, quadro: null });
@@ -680,7 +697,13 @@ function Editor({
       if (doSig) void colarBlocos(doSig);
       else if (arquivoDeVideo) void colarVideo(arquivoDeVideo);
       else if (link) video.mutate({ v: link, quadro: null });
-      else setColado({ imagem, texto, html: dados.getData("text/html") });
+      else {
+        const doColado = { imagem, texto, html: dados.getData("text/html") };
+        // A tabela do Excel (com as tabulações e algum número) abre o Colar como Gráfico (14/12/2026).
+        const tabela = tabelaDoExcel(texto);
+        if (tabela) setColadoComoGrafico({ dados: tabela, colado: doColado });
+        else setColado(doColado);
+      }
     };
     window.addEventListener("paste", aoColar);
     return () => window.removeEventListener("paste", aoColar);
@@ -795,6 +818,17 @@ function Editor({
                       <Video className="size-4" />
                       Vídeo
                     </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  {/* Os Gráficos (14/12/2026, pedido do Adão): os dados do SIG (as séries pela Metodologia) ou uma tabela. */}
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="text-xs text-gray-500">Gráficos</DropdownMenuLabel>
+                    {TIPOS_DE_GRAFICO.map((t) => (
+                      <DropdownMenuItem key={t.tipo} onClick={() => setAdicionandoGrafico(t.tipo)}>
+                        <IconeDoGrafico tipo={t.tipo} className="size-4" />
+                        {t.nome}
+                      </DropdownMenuItem>
+                    ))}
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -1152,6 +1186,45 @@ function Editor({
           </DialogContent>
         </Dialog>
       ) : null}
+      {coladoComoGrafico && pagina ? (
+        <TiposDeGraficoDialog
+          titulo="Colar como Gráfico"
+          descricao={`A tabela copiada do Excel entra na página ${nomeDaPagina(pagina, nPagina)} como um gráfico: escolha o tipo. As linhas são as categorias, e as colunas, as séries (com mais colunas que linhas, o contrário); o Editar Dados, no menu da edição, muda os valores, e o Editar Gráfico, as opções.`}
+          desabilitados={tiposSemDados(coladoComoGrafico.dados.categorias.length)}
+          antes={<MiniaturaDaTabela dados={coladoComoGrafico.dados} />}
+          rodape={
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-sm sm:mr-auto"
+              title="Colar como texto (Texto Livre ou Anotação) ou como imagem, no Colar no Slide"
+              onClick={() => {
+                setColado(coladoComoGrafico.colado);
+                setColadoComoGrafico(null);
+              }}
+            >
+              <Type className="size-4" />
+              Texto ou Imagem
+            </Button>
+          }
+          onFechar={() => setColadoComoGrafico(null)}
+          onEscolher={(modelo) => colarGrafico(modelo, coladoComoGrafico.dados, coladoComoGrafico.colado.texto)}
+        />
+      ) : null}
+      {adicionandoGrafico ? (
+        <DadosDoGraficoDialog
+          relatorioId={relatorio.id}
+          titulo={`Adicionar Gráfico: ${nomeDoTipo(adicionandoGrafico)}`}
+          tipo={adicionandoGrafico}
+          cores={cores}
+          botao="Adicionar"
+          onFechar={() => setAdicionandoGrafico(null)}
+          onAplicar={({ dados: d, formato }) => {
+            incluir([{ tipo: "GRAFICO", modelo: adicionandoGrafico, dados: d, formato, opcoes: opcoesDoTipo(adicionandoGrafico) }]);
+            setAdicionandoGrafico(null);
+          }}
+        />
+      ) : null}
       {colado && pagina ? (
         <ColarNoSlideDialog colado={colado} pagina={nomeDaPagina(pagina, nPagina)} temFundo={!!pagina.fundo} onColar={(como) => aplicarColado(colado, como)} onFechar={() => setColado(null)} />
       ) : null}
@@ -1357,8 +1430,8 @@ export function ItensDoComoUsar() {
         reduz ou se amplia por inteiro para caber na tela de quem abre, com a mesma aparência e os blocos nos mesmos lugares em qualquer resolução.
       </li>
       <li>
-        {g ? "Na sua aba, “Adicionar”" : "“Adicionar”"} traz dez opções, em três grupos, que entram na página aberta: Objetos (Cards Padrão, Cards PROVA, Tabela Padrão e Tabela PROVA), Texto (Anotação, Texto
-        Livre e Sumário) e Imagem e Vídeo (Imagem com Legenda, Imagem Livre e Vídeo). Cards Padrão abre o modal Adicionar Cards Padrão, com a lista dos cards do Painel de Bordo e
+        {g ? "Na sua aba, “Adicionar”" : "“Adicionar”"} traz quinze opções, em quatro grupos, que entram na página aberta: Objetos (Cards Padrão, Cards PROVA, Tabela Padrão e Tabela PROVA), Texto (Anotação, Texto
+        Livre e Sumário), Imagem e Vídeo (Imagem com Legenda, Imagem Livre e Vídeo) e Gráficos (Barras, Área c/ Linhas, Radar, Pizza/Rosca e Atingimento). Cards Padrão abre o modal Adicionar Cards Padrão, com a lista dos cards do Painel de Bordo e
         dos Indicadores (o card de destaque, com o valor do mês e o acumulado, cada um com o orçado num quadro cinza e a faixa de melhor ou pior, como no Painel), com ou sem o gráfico (a caixa Com Gráfico): marque os que quiser; eles entram no fim da página, os do
         Painel e os dos Indicadores com os rótulos e em barras (o Configurar Gráfico do card muda). À direita do nome, o botão Metodologia (o ícone “i”) abre o modal Metodologia do card: a Metodologia (nos cards dos
         Indicadores, também o grupo), o comportamento e os valores usados no Atual (o mês) e no Acumulado — os do card (o realizado, o orçado ou cada cenário
@@ -1429,6 +1502,40 @@ export function ItensDoComoUsar() {
         da cor do rótulo; os totais, a média; as atribuições, a mais fraca; as contas, brancas), como o cinza do orçado; o Orçado fica como o orçado da Tabela Padrão. A dica do rótulo traz o nome do cenário.
       </li>
       <li>
+        Cada opção de Gráficos abre o modal Adicionar Gráfico, com a Origem dos Dados e, embaixo, a Prévia (o gráfico como fica). Em Dados do SIG:
+        Valores De — o Realizado (Resultados Empresariais: as competências fechadas, até o mês do {d}) e os cenários marcados (Forecast, Orçado,
+        Vendido e Anterior, cada um com o quadradinho da cor dele e o nome do cenário; sem cenário com a marcação, a opção fica apagada) —, o
+        Período — Meses (de janeiro ao mês do {d}; com Até Dezembro, os cenários até o fim do exercício), Mês (só o mês do {d}) ou Acumulado (de
+        janeiro até ele) — e as Séries: cada uma com o nome e a fórmula, montada como a Metodologia dos indicadores (Cadastros Gerais / Analítico):
+        Linha da DRE (com a unidade: Consolidado, Matriz, Filial…) ou Indicador (Painel de Bordo: os indicadores das abas Resultados, Performance,
+        Eficiência, Operação e Precificação), os operadores, os parênteses e os números. O lápis abre a fórmula da série, e o check a fecha; a
+        série sem nome ganha o do primeiro item; Nova Série inclui outra (até 12). Nos Meses, as categorias são os meses e cada série entra em
+        cada fonte (até 6 séries no gráfico); no Mês e no Acumulado, as categorias são as séries, e as cores, as fontes. As cores: o Realizado no
+        amarelo-ouro e os cenários nas cores dos Cards PROVA; com uma fonte só e várias séries, as cores na ordem (amarelo-ouro, azul, laranja,
+        verde-água, violeta e rosa, conferidas para o daltonismo). O quadradinho antes do nome de cada série abre a paleta de cores padrão (a das
+        cores do texto: Cinza, Ouro, Verde, Azul, Amarelo, Laranja, Vermelho e Branco; Padrão volta à cor da ordem); a cor escolhida vale onde a
+        série tem a cor dela (com uma fonte só e nas categorias do Mês e do Acumulado). Na Pizza/Rosca, depois da cor de cada fatia (as linhas da
+        Tabela; nos Dados do SIG, as séries do Mês e do Acumulado), o botão Espessura da Fatia (o percentual de agora) abre a barra de 0 a 100%,
+        com o campo para digitar: a largura da fatia sobre a espessura da pizza (do centro à borda) ou da rosca (da abertura à borda),
+        centralizada no meio dela — com 100%, a fatia inteira; com 0%, uma linha. Em Tabela, digite as categorias (as linhas), as séries (as
+        colunas) e os valores (1.234,56, 12,5% ou −300; ao sair da célula, o milhar e duas casas), com Nova Linha e Nova Coluna à esquerda e, à
+        direita, Trocar Linhas e Colunas; cada linha e cada coluna tem a caixa de marcar e o quadradinho da cor (nas linhas, as cores das fatias
+        da pizza; nas colunas, as das séries), e os valores ficam sob o nome da coluna; com alguma marcada, Apagar Selecionados (depois do Trocar Linhas e Colunas) apaga as marcadas (a
+        tabela fica com uma linha e uma coluna, no mínimo). O Ctrl+V de uma tabela do Excel sobre ela troca os dados. O gráfico entra no fim da página, num card como os do Painel (o destaque amarelo-ouro
+        à esquerda), com o título, a unidade e o período, a legenda (com duas ou mais séries; na pizza, as fatias) e, ao passar o mouse, a dica
+        com os valores. Os avisos (uma fórmula com erro, uma fonte sem cenário marcado) ficam embaixo, em letra pequena.
+      </li>
+      <li>
+        Os tipos: Barras (as colunas das séries lado a lado em cada categoria, retas e sem vão entre elas, como nos cards), Área c/ Linhas (a
+        primeira série em área, com o degradê da cor dela, e as demais em linhas, com os losangos dos pontos, como nos cards; os rótulos, nas caixas
+        brancas com o contorno da cor da série), Radar (um eixo por categoria, três ou mais, e um polígono por série), Pizza/Rosca (a participação de cada categoria na primeira
+        série: só os valores positivos; depois da sexta maior, as menores juntam-se em Outros, em cinza) e Atingimento (o velocímetro: o ponteiro no
+        valor, com as faixas de cor na escala). Sem os rótulos, as Barras, a Área e o Radar têm a escala e a grade; com eles, cada valor escrito.
+        No Atingimento, o primeiro valor é o atingido (no SIG, a primeira série na primeira fonte) e o segundo, a meta (a segunda fonte; na
+        tabela, a segunda série ou a segunda linha); a meta fica marcada na escala. Na pizza com uma fatia só, ela ocupa o percentual do valor
+        (no formato em %; nos outros, o círculo inteiro), e o resto é uma linha em círculo no meio da espessura da fatia.
+      </li>
+      <li>
         Imagem com Legenda envia uma imagem (JPEG, PNG, WebP ou GIF; reduzida a até 1600 px; as partes transparentes continuam transparentes) e a inclui com a legenda embaixo, no destaque
         amarelo-ouro. Ao adicionar a imagem (e, depois, pelo botão Cortar e Posicionar do menu da edição), o modal Cortar e Posicionar escolhe o tamanho
         do bloco: Na Proporção da Imagem (a lista da largura em colunas; a altura acompanha, e a imagem fica inteira), Tamanho Pronto (a lista das
@@ -1494,7 +1601,10 @@ export function ItensDoComoUsar() {
         copiado leva o nome atual do cadastro (Indicadores ou Painel de Bordo), também no texto que vai para outro programa. De outro
         programa, o Ctrl+V de um texto ou de uma imagem abre o Colar no Slide: o texto entra como Texto Livre ou como Anotação (Positivo, Negativo ou
         Atenção), com a formatação básica (negrito, itálico, sublinhado e listas; sem as fontes, os tamanhos e as cores de lá) ou só o texto; a imagem,
-        como Imagem com Legenda, Imagem Livre ou Imagem de Fundo. Com o texto e a imagem juntos (a cópia do Word ou do Excel), as duas escolhas. O link
+        como Imagem com Legenda, Imagem Livre ou Imagem de Fundo. Com o texto e a imagem juntos (a cópia do Word), as duas escolhas. Uma tabela
+        do Excel (as células com algum número) abre o Colar como Gráfico: a miniatura da tabela e os tipos em ícones grandes (o Radar, só com três
+        ou mais categorias); o clique num tipo inclui o gráfico com a tabela — as linhas são as categorias e as colunas, as séries (com mais
+        colunas que linhas, o contrário), e o formato vem dos números (%, R$ ou número) —, e “Texto ou Imagem”, no rodapé, abre o Colar no Slide. O link
         de um vídeo do YouTube, do Instagram, do Facebook ou do LinkedIn (ou um arquivo de vídeo) entra direto como vídeo, sem o modal. Num texto em
         edição, o Ctrl+V de fora cola no próprio texto.
       </li>
@@ -1506,10 +1616,22 @@ export function ItensDoComoUsar() {
         navegador), Copiar e Colar (o bloco; veja acima), os dados dos cards do Painel e dos Indicadores, padrão e PROVA (em ciclo: o Atual e o
         Acumulado → apenas o Atual, com o calendário no ícone → apenas o Acumulado, com o Σ; com um só, ele fica antes do gráfico, o nome em cima
         dele, e o card muda de largura na proporção), o gráfico dos cards do Painel e dos Indicadores (em
-        ciclo: os meses e o acumulado → só o acumulado, com o “A” no ícone → sem gráfico; o card muda de largura na proporção), o Zoom do card (100%,
+        ciclo: os meses e o acumulado → só o acumulado, com o “A” no ícone → sem gráfico; o card muda de largura na proporção), o Zoom do card e do gráfico (100%,
         125%, 150%, 200%, 250% ou 300%: o conteúdo inteiro — os textos, os valores e o gráfico — maior, no mesmo bloco; o que não couber, aumente o
-        bloco), Configurar (as opções do
-        gráfico — os rótulos e o tipo, neste card ou em todos os cards da aba; as cores seguem a Acessibilidade —, do Sumário ou da Tabela), os ajustes da
+        bloco), Configurar (a engrenagem: as opções do
+        gráfico — os rótulos e o tipo, neste card ou em todos os cards da aba; as cores seguem a Acessibilidade —, do Sumário ou da Tabela; num
+        gráfico, o Editar Gráfico: o título, os Rótulos, a Legenda,
+        o Formato dos Números — o Tipo: Reais, Número ou Percentual, em metade da largura; a Escala: Unidades, Milhares ou Milhões, e as Casas
+        Decimais, num quarto cada — e as opções do tipo: nas Barras, a Posição dos Rótulos — Externos, Internos ou Na Base das Barras; o rótulo que não cabe dentro vai para fora, e os
+        compridos ficam em pé —; no Radar, o Preenchimento e a Posição dos Rótulos, Por Fora ou Por Dentro do Radar; na Pizza/Rosca, a Abertura da
+        Rosca, de 0% (a pizza) a 90% do diâmetro, na barra ou digitada no campo ao lado (sem casas decimais), a Posição dos Rótulos — Anotação (por fora, com a linha até a fatia), Internos (nas fatias em
+        que cabem) ou Centralizado (só na rosca: a participação da maior fatia, no meio) — e o que Os Rótulos Mostram, a participação ou o valor;
+        no Atingimento, O Ponteiro Mostra — O Atingimento (o primeiro valor ÷ o segundo − 100%, com o sinal: +6,5% ou -7,5%) ou O Valor —, o
+        Mínimo e o Máximo da Escala (vazios, automáticos) e as Faixas de Cor: as do padrão ou, com Personalizar, cada faixa até um valor, em
+        Verde/Azul (o verde, ou o azul com a Acessibilidade Daltonismo), Amarelo, Vermelho ou Nenhuma, como o velocímetro de um carro, com Nova
+        Faixa e Faixas Padrão; o modal mostra a prévia), Editar Dados (a tabela no ícone, ao lado da engrenagem: os dados do gráfico, como no
+        Adicionar Gráfico, com a prévia), Alterar Gráfico (as formas, depois dele: os tipos em ícones grandes, e o gráfico passa ao escolhido com os
+        mesmos dados e o mesmo título; os dois só num gráfico escolhido), os ajustes da
         imagem, o Cortar e Posicionar, as notas das anotações, a formatação do texto (nas anotações, no Texto Livre — com o Alinhamento e as Bordas —, nas legendas e, a do Sumário, por nível) e excluir.
       </li>
       <li>
