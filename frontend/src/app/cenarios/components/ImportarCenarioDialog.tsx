@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 
 import { cenariosService, type Cenario, type Mudancas, type PreviaCenario, type Visualizacao } from "../services/cenariosService";
+import { exerciciosDosCenarios } from "./exerciciosDosCenarios";
 import { useTipoDoCenario } from "./tipoDoCenario";
 import { botaoPrimario, CampoVisualizacao, classeSelect, Erro } from "./CenarioDialog";
 
@@ -205,7 +206,7 @@ export function ImportarCenarioDialog({ cenario, onFechar }: { cenario: Cenario 
             <div className="space-y-1.5">
               <Label htmlFor="importar-ano">Exercício</Label>
               <select id="importar-ano" value={ano} onChange={(e) => setAno(e.target.value)} disabled={importar.isPending} className={classeSelect}>
-                {[atual - 1, atual, atual + 1, atual + 2].map((a) => (
+                {exerciciosDosCenarios(atual).map((a) => (
                   <option key={a} value={a}>
                     {a}
                   </option>

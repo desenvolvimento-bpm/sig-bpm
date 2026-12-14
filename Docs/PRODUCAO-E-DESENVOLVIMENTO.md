@@ -221,42 +221,34 @@ publicada na versão 1.11.0, com o script dos dados rodado na produção logo de
 
 ### A base teste Manutenção e Locação em GGI
 
-Um quinto teste (pedido do Adão, 09/12/2026), para ver a Manutenção do Maquinário e os Equipamentos Locados dos Custos de Produção
-(CP) nos Gastos Gerais Indiretos (GGI), no lugar dos Variáveis (GGV); os de Serviços (CSM e CSC) continuam nos GGV. Usa o código
-da pasta `sig-bpm-ggi`, ao lado da `sig-bpm`: o da `sig-bpm` com a automação das mudanças de atribuição (abaixo), que fica fora das
-publicações (pedido do Adão, 10/12/2026). A `sig-bpm-ggi` é um worktree do git (branch local `feature/base-ggi-automacao`, sem
-commits), com os `node_modules` da `sig-bpm` por ligações; o índice dela guarda a `sig-bpm`, e o `git diff` de lá é só a automação.
-Para levar à 3600 o que mudou na `sig-bpm`: copiar os arquivos alterados da `sig-bpm` para a `sig-bpm-ggi`, marcá-los no índice
-(`git add`) e reaplicar a automação com o kit `aplicar-automacao.mjs` (pasta `ggi/automacao` do back-up abaixo; com qualquer
-trecho fora do lugar, não grava nada); depois, as migrações novas no esquema `ggi` e o `ggi:construir`.
+Um quinto teste (pedido do Adão, 09/12/2026), com a automação das mudanças de atribuição (abaixo), que fica fora das publicações
+(pedido do Adão, 10/12/2026): para simular mudanças na Estrutura da DRE sobre os dados da produção. Usa o código da pasta
+`sig-bpm-ggi`, ao lado da `sig-bpm`: a versão publicada (a tag da produção) com a automação. A `sig-bpm-ggi` é um worktree do git
+(branch local `feature/base-ggi-automacao`, sem commits, na tag v1.20.0), com os `node_modules` da `sig-bpm` por ligações; o `git
+diff` de lá é só a automação. Para levar à 3600 uma versão nova: `git checkout -f -B feature/base-ggi-automacao vX.Y.Z` na
+`sig-bpm-ggi`, o kit `aplicar-automacao.mjs` (pasta `ggi/automacao` do back-up de 09/12 abaixo; com qualquer trecho fora do lugar, não
+grava nada; se a versão nova trouxer outra regra pelo código da conta, acrescentar a troca no `trocas.json`), `npx prisma generate`,
+as migrações novas no esquema `ggi` e o `ggi:construir`.
 
 | | Manutenção e Locação em GGI |
 |---|---|
 | Endereço | http://localhost:3600 |
 | Backend | porta 3601 (`backend/dist-ggi`) |
 | Banco | `sig_bpm_dev` (no notebook), esquema `ggi` |
-| Iniciar | `npm run ggi:construir` (gera; só na pasta `sig-bpm-ggi`, na `sig-bpm` recusa) e `npm run ggi` (na pasta da última compilação) |
+| Iniciar | `npm run ggi:construir` (gera) e `npm run ggi`, na pasta `sig-bpm-ggi` (na `sig-bpm`, o `ggi:construir` recusa) |
 | Marca | borda e etiqueta azul-céu (Manutenção e Locação em GGI) |
 | Cookie da sessão | `bpm_token_ggi` |
 
-- Os dados: o back-up lógico da produção de 09/12/2026 17:55 (versão 1.15.0), carregado no esquema criado pelas migrações do código
-  de agora (`tmp-teste/carregar-esquema.mjs`, 111 tabelas iguais à produção). Os arquivos: uma cópia da `backend/uploads-teste` em
-  `backend/uploads-ggi`. O login é o da produção. O backend lê o `backend/.env.ggi` (fora do git): o do teste com `PORT=3601`,
-  `schema=ggi`, `CORS_ORIGIN=http://localhost:3600` e `UPLOAD_DIR=./uploads-ggi`.
-- O que mudou nos dados (scripts e registros na pasta `Backups/2026-12-09 back-up da produção (17h55, para a base teste Manutenção e
-  Locação em GGI)/ggi`): as duas linhas com o código `CPP.GGI.MANUTENCAO_DO_MAQUINARIO` e `CPP.GGI.EQUIPAMENTOS_LOCADOS`, a
-  atribuição Gastos Gerais Indiretos, antes de Outros Custos/Despesas, e as expressões dos subtotais GGV e GGI; as chaves das
-  configurações por conta dos cenários (`mudar-para-ggi.mjs`). As 16 contas contábeis das duas linhas com o Tipo de Verificação Só
-  Departamento e a atribuição Gastos Gerais Indiretos (`tipo-de-verificacao.mjs`; antes dele, a atribuição gravada ficou Gastos Gerais
-  Variáveis, porque com a dos GGI e a verificação Total 3.130 lançamentos de 2026 em centros diretos dariam Erro de Atribuição). O
-  realizado de 01 a 10/2026 reaberto, apurado e fechado (`reapurar-2026.mjs`, a última vez com o Só Departamento); a Projeção de Resultados (p/ Orçamento 2027) VER01 e o
-  Orçamento Empresarial 2027 VER01 com a referência refeita (mantendo os meses), as Médias de Referência das duas contas replicadas
-  nos doze meses e o Recalcular (`cenarios-analiticos.mjs`); nos demais cenários, só os subtotais GGV e GGI do CP
-  (`subtotais-dos-outros-cenarios.mjs`).
-- A automação das mudanças de atribuição (10/12/2026, só nesta base, fora das publicações): as regras seguem a Atribuição da Estrutura da DRE, e os códigos das duas contas do
-  CP voltaram aos de nascimento (`CPP.GGV.…`, com a atribuição GGI; `voltar-codigos.mjs`); a Estrutura da DRE troca a Atribuição de uma
-  conta também com movimentos e mostra as Pendências (os passos guiados das competências e dos cenários). Provado sem mudar valores e
-  ensaiado do zero, só pela tela, num esquema de rascunho (`ensaio-automacao.mjs`, igual a esta base).
+- Os dados: o back-up lógico da produção de 14/12/2026 15:45 (versão 1.20.0, já com a Manutenção do Maquinário e os Equipamentos
+  Locados do CP nos GGI, códigos `CPP.GGI.…`), restaurado no esquema criado pelas migrações do worktree (116 tabelas iguais à
+  produção; pasta `Backups/2026-12-14 back-up da produção (15h45, para a base teste 3600)`, com o LEIA-ME). Os arquivos: uma cópia
+  antiga da `backend/uploads-teste` em `sig-bpm-ggi/backend/uploads-ggi` (não atualizada). O login é o da produção. O backend lê o
+  `backend/.env.ggi` (fora do git): o do teste com `PORT=3601`, `schema=ggi`, `CORS_ORIGIN=http://localhost:3600` e
+  `UPLOAD_DIR=./uploads-ggi`.
+- A automação das mudanças de atribuição (só nesta base, fora das publicações): as regras seguem a Atribuição da Estrutura da DRE, e
+  não a parte do código da conta; a Estrutura da DRE troca a Atribuição de uma conta também com movimentos (a conta muda de subtotal
+  e as contas contábeis dela, de atribuição) e mostra as Pendências: as competências apuradas a reapurar (a fechada é reaberta,
+  apurada e fechada de novo) e os cenários com valores na conta (Atualizar, Refazer Subtotais ou Manter).
 
 De 15 a 20/10/2026 a ferramenta rodou no notebook em dois ambientes separados, com bancos separados.
 
@@ -369,7 +361,8 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | 1.17.0 | 11/12/2026 10:35 | #24 | `bf6ef697` | Novidades: o modal Redistribuição de Gastos com um ou mais departamentos e unidades, as Contas da DRE e os Fornecedores em tabelas e a lupa dos fornecedores (Cadastros Gerais e cenários analíticos); as Classificações pelo Tipo de Movimentação. No Docs, a regra do back-up da produção antes de toda publicação |
 | 1.18.0 | 13/12/2026 08:38 | #25 | `b68a622e` | Novidades: as Premissas dos analíticos com uma tabela por linha e todas as abas na largura da tela; as listas dos centros e das linhas na lupa antes do nome; o Voltar ao Topo; o arraste com espera nos slides e o clique na borda sem efeito; o Apenas Acumulado das Tabelas; a Referência dos Painéis e Apresentações (Realizado ou Cenários); a Jornada por colaborador; as Reclassificações por Item. 3 migrações (20261211160000_referencia_dos_paineis, 20261212210000_reclassificacao_por_item, 20261212220000_jornada_por_colaborador) |
 | 1.19.0 | 13/12/2026 11:27 | #26 | `1264a8bd` | Novidades: a Composição do Valor dos Resultados dos analíticos em seções (Alocações Diretas, uma Alocações Indiretas por rateio e o Ajuste à DRE Gravada), com o botão Regras de Rateio, os meses e o Exportar no rodapé, em todas as abas (Consolidado, unidades, Departamentos, Centros de Custo e Linhas); a correção das linhas do CS na aba Linhas. Sem migração |
-| 1.20.0 | 14/12/2026 (no merge) | #27 | (no merge) | Novidades: a Criar Reclassificação das Validações das Contestações de Gastos e a aba Reclassificações por Contestação (Cadastros Gerais › Contábil), aplicada na classificação das competências da vigência; o Voltar ao Topo no centro do alto, abaixo da parte fixa; os Créditos e Estornos das contas das Reclassificações por Item divididos entre a origem e o destino (a aba Impostos e o Realizado por Obra); os textos da aba Contestações dos Lançamentos. 1 migração (20261214120000_reclassificacao_por_contestacao) |
+| 1.20.0 | 14/12/2026 11:58 | #27 | `5db590cb` | Novidades: a Criar Reclassificação das Validações das Contestações de Gastos e a aba Reclassificações por Contestação (Cadastros Gerais › Contábil), aplicada na classificação das competências da vigência; o Voltar ao Topo no centro do alto, abaixo da parte fixa; os Créditos e Estornos das contas das Reclassificações por Item divididos entre a origem e o destino (a aba Impostos e o Realizado por Obra); os textos da aba Contestações dos Lançamentos. 1 migração (20261214120000_reclassificacao_por_contestacao) |
+| 1.21.0 | 14/12/2026 (no merge) | #28 | (no merge) | Novidades: os Gráficos dos Relatórios Executivos e dos Painéis de Bordo (Barras, Área c/ Linhas, Radar, Pizza/Rosca e Atingimento, com os Dados do SIG ou uma Tabela, e o Colar como Gráfico de uma tabela do Excel); os sete indicadores do Cálculo do Sistema em fórmulas, com os mesmos valores, e sem o aviso de reordenar das tabelas dos cadastros; o Tipo de Verificação Por Unidade das Contas de Resultado (e a pendência <UNI.!> Unidade na Classificação), com o Total renomeado para Departamento e Atribuição; o Valor Recalculado em cinza e a máscara #.##0,00 no Editar Valor dos cenários; os exercícios dos cenários desde 2024. 3 migrações (20261214150000_verificacao_por_unidade, 20261214160000_atingimentos_por_formula, 20261214170000_calculos_do_sistema_por_formula) |
 
 ## Publicar uma alteração (desde 20/10/2026)
 

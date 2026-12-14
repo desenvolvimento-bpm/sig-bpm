@@ -37,6 +37,8 @@ export const VALIDACOES_PENDENTES: ValidacaoLancamento[] = [
   "ERRO_PARAMETRIZACAO",
   "ERRO_DEPARTAMENTO",
   "ERRO_ATRIBUICAO",
+  // A unidade (14/12/2026): a conta de Tipo de Verificação Por Unidade num centro de outra unidade.
+  "ERRO_UNIDADE",
   "SEM_DESTINO",
   "CENTRO_NAO_CADASTRADO",
   "SEM_ABA",
@@ -305,11 +307,11 @@ export const classificacaoService = {
         if (semContestacao.porConta) reclassificados++;
         if (semContestacao.porFornecedor) doFornecedor++;
         const centroDoMovimento = semContestacao.centro ?? (l.codigoCentroCusto ? (centroPorCodigo.get(l.codigoCentroCusto) ?? null) : null);
-        const c = { ...classificarLancamento(semContestacao.codigoCentroCusto, centroDoMovimento, contaSem), validacao: "OK" as ValidacaoLancamento, contestacaoId: null, redistribuicaoId: rd.id, reclassificacaoItemId: null as string | null, reclassificacaoContestacaoId: null as string | null };
+        const c = { ...classificarLancamento(semContestacao.codigoCentroCusto, centroDoMovimento, contaSem, l.filial), validacao: "OK" as ValidacaoLancamento, contestacaoId: null, redistribuicaoId: rd.id, reclassificacaoItemId: null as string | null, reclassificacaoContestacaoId: null as string | null };
         const valores = partesDoValor(Number(l.valorMovimento), rd.destinos.map((d) => d.percentual));
         rd.destinos.forEach((d, i) => {
           const conta = contaDaParte(contaSem, d.linhaDREId);
-          const p = classificarLancamento(d.centro.codigoRM, d.centro, conta);
+          const p = classificarLancamento(d.centro.codigoRM, d.centro, conta, l.filial);
           if (semAba(conta.linhaDREId, l.filial, p.balde, p.alocacao)) c.validacao = "SEM_ABA";
           partes.push({
             competenciaId,
@@ -356,7 +358,7 @@ export const classificacaoService = {
       const conta = contaPorId.get(corrigido.contaId)!;
       const centro = corrigido.centro ?? (l.codigoCentroCusto ? (centroPorCodigo.get(l.codigoCentroCusto) ?? null) : null);
       const c = {
-        ...classificarLancamento(corrigido.codigoCentroCusto, centro, conta),
+        ...classificarLancamento(corrigido.codigoCentroCusto, centro, conta, l.filial),
         contestacaoId: ct?.id ?? null,
         redistribuicaoId: null as string | null,
         reclassificacaoItemId: null as string | null,
@@ -385,7 +387,7 @@ export const classificacaoService = {
         const valores = percentual >= 1 ? [Number(l.valorMovimento)] : partesDoValor(Number(l.valorMovimento), [percentual, 1 - percentual]);
         if (valores[0] === 0) continue;
         const u = atualizacoes[x.i];
-        const destino = classificarLancamento(x.codigoCentroCusto, x.centro, contaDaParte(x.conta, regra.linhaDestinoId));
+        const destino = classificarLancamento(x.codigoCentroCusto, x.centro, contaDaParte(x.conta, regra.linhaDestinoId), l.filial);
         const base = { competenciaId, lancamentoContabilId: l.id, reclassificacaoItemId: regra.id, filial: l.filial, centroCustoId: u.data.centroCustoId };
         partes.push({ ...base, linhaDREId: regra.linhaDestinoId, percentual: String(percentual), valorMovimento: valores[0].toFixed(2), balde: destino.balde, alocacao: destino.alocacao, etiqueta: destino.etiqueta });
         if (valores.length > 1 && valores[1] !== 0) {

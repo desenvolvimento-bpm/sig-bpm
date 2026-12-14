@@ -127,6 +127,12 @@ export function PremissasContent() {
               ou “Não Salvo”, em vermelho, quando a última gravação falhou (passe o mouse para ver o motivo).
             </li>
             <li>
+              Clique num valor para abrir o modal Editar Valor: o Valor Atual, o reajuste (Percentual ou Absoluto) e o Valor Recalculado, que também
+              se digita direto. O Valor Recalculado começa com o valor atual em cinza, que some ao digitar (em branco, fica o valor atual); no valor
+              digitado, os pontos de milhar entram sozinhos, e a vírgula separa os centavos (1500,5 vira 1.500,5 e, ao sair do campo, 1.500,50). Na aba
+              Indicadores Manuais, em que o campo em branco deixa o mês sem valor, ele começa com o valor atual escrito.
+            </li>
+            <li>
               Ao rolar a tela, os rótulos de cada tabela ficam presos logo abaixo do título da tela e, um pouco abaixo deles, o destaque da tabela continua
               à vista, flutuando sobre ela, com as mesmas funções (menos nas abas Indicadores Manuais e Rateios). Nas abas com mais de uma tabela, o
               destaque que flutua é o da tabela cujos rótulos estão presos.

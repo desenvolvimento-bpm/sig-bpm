@@ -82,6 +82,7 @@ export function EditorFormula({
   travado,
   id,
   valores,
+  nomesDosTipos,
 }: {
   valor: string;
   onMuda: (v: string) => void;
@@ -90,10 +91,15 @@ export function EditorFormula({
   id?: string;
   /** Os valores acumulados dos itens (11/11/2026: os cards do Painel de Bordo e os indicadores), ao lado de cada um na lista. */
   valores?: ValoresDaMetodologia;
+  /** Outros nomes para os tipos (14/12/2026: nos Gráficos dos slides, “Indicador” no lugar de “Outro Indicador”). */
+  nomesDosTipos?: Record<string, string>;
 }) {
   useNomesDasUnidades();
   // Os tipos que as opções trazem, na ordem de TIPOS.
-  const tipos = useMemo(() => TIPOS.filter((t) => opcoes.some((o) => o.grupos?.includes(t.valor))), [opcoes]);
+  const tipos = useMemo(
+    () => TIPOS.filter((t) => opcoes.some((o) => o.grupos?.includes(t.valor))).map((t) => ({ ...t, rotulo: nomesDosTipos?.[t.valor] ?? t.rotulo })),
+    [opcoes, nomesDosTipos],
+  );
   const [tipo, setTipo] = useState(() => tipos[0]?.valor ?? "DRE");
   const [visao, setVisao] = useState("0");
   const [periodo, setPeriodo] = useState("MES");

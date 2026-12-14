@@ -203,9 +203,7 @@ export function ListaCadastroContent({ entidade, rota, titulo, descricao, comoUs
       carregando={def.isPending || lista.isPending}
     >
       {aviso}
-      {reordenavel && tabela.ativos ? (
-        <p className="text-xs text-gray-500">Para reordenar arrastando as linhas, limpe os filtros e a ordem das colunas.</p>
-      ) : null}
+      {/* Sem o aviso acima da tabela (14/12/2026, pedido do Adão): com filtros ou ordem nas colunas, o ícone de arrastar fica apagado, com a dica. */}
       <DataTable<Registro>
         data={tabela.visiveis}
         cabecalho={tabela.cabecalho}

@@ -1,6 +1,7 @@
 import { getPrismaClient } from "../../../config/prisma.js";
 import { Prisma, type BaldeAlocacao, type TipoVerificacao } from "../../../generated/prisma/client.js";
 import { abasDaConta, combinacoesDaConta } from "../../dre/apuracaoUnidades.js";
+import { unidadeDoBalde } from "../../classificacao/regrasClassificacao.js";
 import { avaliarExpressao, codigosDaExpressao } from "../../dre/expressao.js";
 import { chaveDaLinha } from "../../../lib/linhas.js";
 import { siglaNaTela } from "../../../lib/siglaNaTela.js";
@@ -27,7 +28,7 @@ import {
 import { formulaEfetiva, formulasPorExtenso, INDICADORES_DAS_LISTAS, ROTULO_DO_REGISTRADO, rotuloDoMovimento, rotuloDoQuadro, TOTALIZADORES_DAS_LISTAS } from "../../relatorios/catalogoIndicadores.js";
 import { DEPARTAMENTOS_DO_QUADRO } from "../../relatorios/formulaIndicador.js";
 import { compilarFormula, FormulaInvalidaError, formulaPorExtenso } from "../../relatorios/formulaIndicador.js";
-import { calculoDoSistema } from "../../relatorios/indicadores.js";
+import { calculoDoSistema, metodologiaDoSistema } from "../../relatorios/indicadores.js";
 import { ACAO_RENOMEACAO, carregarNomesDoSistema, idPeloOriginal, NOMES_ORIGINAIS } from "../../relatorios/indicadoresDoSistema.js";
 import { carregarNomesDasUnidades, nomeDaUnidade } from "../nomesDasUnidades.js";
 import { exigirNomeLivreNosDados, propagarNomeDoIndicador, textoDoResumo, TrocaDeNomeError } from "../../relatorios/renomearIndicador.js";
@@ -513,11 +514,15 @@ const centros: DefinicaoCadastro = {
  */
 export const SEM_RESULTADO = "SEM_RESULTADO";
 
-/** Os Tipos de Verificação das contas (09/12/2026), na ordem da lista. */
+/**
+ * Os Tipos de Verificação das contas (09/12/2026), na ordem da lista. Desde 14/12/2026 (pedido do Adão), o TOTAL se chama Departamento e
+ * Atribuição, e há o Por Unidade (a unidade das Regras de Rateio do centro e da conta; o plano de contas de 2027).
+ */
 const TIPOS_DE_VERIFICACAO: Array<[TipoVerificacao, string]> = [
-  ["TOTAL", "Total"],
+  ["TOTAL", "Departamento e Atribuição"],
   ["SO_DEPARTAMENTO", "Só Departamento"],
   ["SO_ATRIBUICAO", "Só Atribuição"],
+  ["POR_UNIDADE", "Por Unidade"],
 ];
 
 const contas: DefinicaoCadastro = {
@@ -569,7 +574,7 @@ const contas: DefinicaoCadastro = {
       obrigatorio: true,
       padrao: "TOTAL",
       ajuda:
-        "O que a Classificação dos fechamentos confere entre o centro de custo do lançamento e a conta: Total, o departamento e a atribuição; Só Departamento, só o departamento (sem a pendência de atribuição); Só Atribuição, só a atribuição (sem a de departamento).",
+        "O que a Classificação dos fechamentos confere entre o centro de custo do lançamento e a conta: Departamento e Atribuição, os dois; Só Departamento, só o departamento (sem a pendência de atribuição); Só Atribuição, só a atribuição (sem a de departamento); Por Unidade, só a unidade da Regra de Rateio do centro e a da Regra de Rateio da conta (Matriz, Filial, Serviços, Despesas, RN, Extra-Operacional ou Leben; a regra Unidade, pela filial do movimento), com a pendência de unidade quando são diferentes. No Por Unidade, a conta precisa de uma Regra de Rateio de uma unidade.",
       opcoes: opcoesFixas(TIPOS_DE_VERIFICACAO),
     },
     {
@@ -609,9 +614,14 @@ const contas: DefinicaoCadastro = {
     if (linha && departamento && departamento !== linha.grupo) throw new RegraCadastroError(400, `A Linha do DRE escolhida é do departamento ${linha.grupo}, e não de ${departamento}.`);
     const { rateioId, balde } = await regraDoCadastro(db, v.rateioId);
     if (linha?.tipo === "ITEM" && tipoConta === "ANALITICA") await exigirAbaQueLeia(db, linha.id, balde);
-    // O Tipo de Verificação (09/12/2026): sem ele, Total.
+    // O Tipo de Verificação (09/12/2026): sem ele, Departamento e Atribuição.
     const tipoVerificacao = (texto(v.tipoVerificacao) ?? "TOTAL") as TipoVerificacao;
-    if (!TIPOS_DE_VERIFICACAO.some(([t]) => t === tipoVerificacao)) throw new RegraCadastroError(400, "Tipo de Verificação deve ser Total, Só Departamento ou Só Atribuição.");
+    if (!TIPOS_DE_VERIFICACAO.some(([t]) => t === tipoVerificacao)) throw new RegraCadastroError(400, "Tipo de Verificação deve ser Departamento e Atribuição, Só Departamento, Só Atribuição ou Por Unidade.");
+    // O Por Unidade (14/12/2026) compara a unidade da Regra de Rateio da conta: a conta analítica precisa de uma regra de uma unidade (não
+    // de um rateio entre unidades); a regra Unidade vale (a unidade sai da filial do movimento).
+    if (tipoVerificacao === "POR_UNIDADE" && tipoConta === "ANALITICA" && balde !== "UNIDADE" && unidadeDoBalde(balde) === null) {
+      throw new RegraCadastroError(400, "No Tipo de Verificação Por Unidade, escolha a Regra de Rateio de uma unidade (Matriz, Filial, Serviços, Despesas, RN, Extra-Operacional, Leben ou Unidade): a verificação compara a unidade dela com a da Regra de Rateio do centro de custo.");
+    }
     return {
       tipoVerificacao,
       reduzido,
@@ -1363,7 +1373,7 @@ async function validarFormula(db: Db, formula: string, rotulo: string, nomesDoCa
  * O indicador como a tela o mostra: a Metodologia por extenso e, no modo FORMULA (23/10/2026), a Fórmula do Acumulado
  * (gravada em peso) no campo dela, com o Peso da Média vazio.
  */
-function paraATela<T extends { modo: string; peso: string | null; casasPercentual?: number }>(i: T, texto: string | null) {
+function paraATela<T extends { modo: string; peso: string | null; casasPercentual?: number; id?: string; nome?: string }>(i: T, texto: string | null) {
   const porFormula = i.modo === "FORMULA";
   return {
     ...i,
@@ -1371,7 +1381,8 @@ function paraATela<T extends { modo: string; peso: string | null; casasPercentua
     formulaAcumulado: porFormula ? i.peso : null,
     // As casas do Percentual sob o Valor (07/12/2026): a opção do formulário.
     ...(i.casasPercentual !== undefined ? { casasPercentual: String(i.casasPercentual) } : {}),
-    metodologiaTexto: i.modo === "SISTEMA" ? "Cálculo do sistema" : (texto ?? ROTULO_DO_REGISTRADO),
+    // O Cálculo do Sistema com a conta por extenso (14/12/2026, pedido do Adão: "cálculo do sistema significa o quê, exatamente?").
+    metodologiaTexto: i.modo === "SISTEMA" ? metodologiaDoSistema({ id: i.id, nome: i.nome ?? "" }) : (texto ?? ROTULO_DO_REGISTRADO),
   };
 }
 

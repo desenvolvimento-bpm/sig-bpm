@@ -20,7 +20,7 @@ const EVENTO = "sig-bpm:re-copia";
  */
 export type Copia = { relatorioId: string; processo?: RotaDosSlides; blocos: Bloco[]; texto?: string; em?: number };
 
-const TIPOS = new Set(["PAINEL", "INDICADOR", "ANOTACAO", "FOTO", "VIDEO", "TEXTO", "SUMARIO", "TABELA"]);
+const TIPOS = new Set(["PAINEL", "INDICADOR", "ANOTACAO", "FOTO", "VIDEO", "TEXTO", "SUMARIO", "TABELA", "GRAFICO"]);
 
 /** A cópia lida (da área de transferência ou do navegador), só com os blocos de tipo e medidas válidos; sem nenhum, null. */
 export function copiaDe(texto: string | null | undefined): Copia | null {
@@ -90,6 +90,8 @@ export function textoDoBloco(b: Bloco) {
   if (b.tipo === "VIDEO") return b.legenda || b.url;
   if (b.tipo === "PAINEL") return b.titulo;
   if (b.tipo === "INDICADOR") return b.nome;
+  // O Gráfico (14/12/2026): o título (sem ele, o nome do bloco).
+  if (b.tipo === "GRAFICO") return b.opcoes.titulo ?? "";
   return "";
 }
 

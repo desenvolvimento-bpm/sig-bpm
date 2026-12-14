@@ -75,10 +75,11 @@ export function RelatoriosExecutivosContent() {
             </li>
             {pode ? (
               <li>
-                “Novo Relatório” cria o relatório de uma competência fechada que ainda não tem. Em Importar de, escolha o relatório de onde vêm os cards (com
-                os dados da competência nova), as fotos e as anotações das abas (de início, o mais recente), ou Nenhum, para começar com as abas vazias; sem
-                “Manter Imagens e Anotações”, só os cards e as Imagens de Fundo das páginas vêm do relatório escolhido (as Imagens de Fundo vêm sempre);
-                depois, cada gestor ajusta as abas dele.
+                “Novo Relatório” cria o relatório de uma competência fechada que ainda não tem. Em Importar de, escolha o relatório de onde vêm as páginas
+                das abas, com todos os blocos — os cards e os gráficos (com os dados da competência nova), as tabelas, os textos, o sumário, as imagens, os
+                vídeos e as anotações — e as Imagens de Fundo (de início, o mais recente), ou Nenhum, para começar com as abas vazias; sem “Manter Imagens
+                e Anotações”, as anotações vêm em branco (com a nota e o título) e as imagens e os vídeos, como o quadro vazio, esperando o arquivo (os
+                demais blocos e as Imagens de Fundo vêm iguais); depois, cada gestor ajusta as abas dele.
               </li>
             ) : null}
             <li>Use os filtros nos rótulos das colunas.</li>
@@ -176,10 +177,10 @@ function NovoRelatorioDialog({ dados, onFechar }: { dados: ListaDeRelatorios; on
           </select>
           <p className="text-xs text-gray-500">
             {manter || !importarDe
-              ? "Os cards (com os dados da competência nova), as fotos, as anotações e as Imagens de Fundo das abas do relatório escolhido."
-              : "Só os cards (com os dados da competência nova) e as Imagens de Fundo das abas do relatório escolhido."}
+              ? "As páginas das abas do relatório escolhido, com todos os blocos (os cards e os gráficos com os dados da competência nova) e as Imagens de Fundo."
+              : "As páginas das abas do relatório escolhido, com as anotações em branco e as imagens e os vídeos como o quadro vazio; os demais blocos (os cards e os gráficos com os dados da competência nova) e as Imagens de Fundo vêm iguais."}
           </p>
-          {/* Manter as fotos e as anotações da origem (17/10/2026); sem a marca, só os cards. */}
+          {/* Manter as fotos e as anotações da origem (17/10/2026); sem a marca, as anotações em branco e as imagens vazias (paginasCopiadas). */}
           {importarDe ? (
             <label className="flex items-center gap-2 pt-1 text-sm">
               <input type="checkbox" className="accent-black" checked={manter} onChange={(e) => setManter(e.target.checked)} />

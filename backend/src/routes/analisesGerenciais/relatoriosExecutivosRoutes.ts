@@ -17,6 +17,9 @@ relatoriosExecutivosRoutes.get("/", autenticacao, ler, asyncHandler(c.listar));
 relatoriosExecutivosRoutes.post("/", autenticacao, editar, asyncHandler(c.criar));
 relatoriosExecutivosRoutes.get("/:id", autenticacao, ler, asyncHandler(c.obter));
 relatoriosExecutivosRoutes.get("/:id/dados", autenticacao, ler, asyncHandler(c.dados));
+// Os Gráficos (14/12/2026): os valores das séries do SIG (um pedido de leitura, com as fórmulas no corpo) e as opções do montador.
+relatoriosExecutivosRoutes.post("/:id/grafico", autenticacao, ler, asyncHandler(c.grafico));
+relatoriosExecutivosRoutes.get("/:id/grafico/opcoes", autenticacao, ler, asyncHandler(c.opcoesDoGrafico));
 // As Configurações (22/10/2026): o cenário de comparação dos cards e das tabelas.
 relatoriosExecutivosRoutes.get("/:id/configuracoes", autenticacao, ler, asyncHandler(c.configuracoes));
 relatoriosExecutivosRoutes.put("/:id/configuracoes", autenticacao, editar, asyncHandler(c.gravarConfiguracoes));

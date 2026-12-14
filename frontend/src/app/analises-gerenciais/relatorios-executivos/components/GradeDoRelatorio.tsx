@@ -2,7 +2,7 @@
 
 import { useCallback, useContext, useEffect, useRef, useState, useLayoutEffect } from "react";
 import GridLayout, { type Layout } from "react-grid-layout";
-import { CalendarDays, ChartColumn, CircleAlert, CirclePlay, ClipboardPaste, Columns2, Copy, Crop, ImagePlus, Redo2, Settings, Sigma, SlidersHorizontal, Square, ThumbsDown, ThumbsUp, Trash2, Undo2, ZoomIn } from "lucide-react";
+import { CalendarDays, ChartColumn, CircleAlert, CirclePlay, ClipboardPaste, Columns2, Copy, Crop, ImagePlus, Redo2, Settings, Shapes, Sigma, SlidersHorizontal, Square, Table2, ThumbsDown, ThumbsUp, Trash2, Undo2, ZoomIn } from "lucide-react";
 
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
@@ -35,6 +35,9 @@ import { ConfigurarTabelaDialog, TabelaDoBloco } from "./TabelaDoRelatorio";
 import { guardarCopia, textoDoBloco, TIPO_DA_COPIA, type Copia } from "./copiarColar";
 import { useProcesso } from "./processo";
 import { comCor, corDosCardsPadrao, ehProva, temProva } from "./cenariosDoProva";
+import { GraficoDoSlide } from "./GraficoDoSlide";
+import { DadosDoGraficoDialog, EditarGraficoDialog, TiposDeGraficoDialog } from "./DialogosDoGrafico";
+import { dadosParaOTipo, nomeDoTipo, opcoesDoTipo } from "./graficos";
 
 
 /** A grade: 12 colunas, linhas de 24 px, 12 px entre os blocos. */
@@ -107,6 +110,8 @@ export function tamanhoInicial(b: Pick<Bloco, "tipo"> & { comGrafico?: boolean; 
   if (b.tipo === "SUMARIO") return { w: 6, h: 10 };
   // A tabela de Resultados (22/10/2026): a largura da página.
   if (b.tipo === "TABELA") return { w: 12, h: 16 };
+  // O Gráfico (14/12/2026): metade da largura da página.
+  if (b.tipo === "GRAFICO") return { w: 6, h: 10 };
   return { w: 6, h: 6 };
 }
 
@@ -135,6 +140,7 @@ function tamanhoMinimo(b: Bloco, largura: number, cenariosProva: number) {
   if (b.tipo === "TEXTO") return { minW: 2, minH: 1 };
   if (b.tipo === "SUMARIO") return { minW: 3, minH: 2 };
   if (b.tipo === "TABELA") return { minW: 3, minH: 3 };
+  if (b.tipo === "GRAFICO") return { minW: 3, minH: 5 };
   // A anotação baixa a ponto de mostrar uma linha só do texto (16/10/2026).
   return { minW: 3, minH: 2 };
 }
@@ -329,6 +335,7 @@ function nomeDoBloco(b: Bloco) {
   if (b.tipo === "SUMARIO") return "Sumário";
   if (b.tipo === "TABELA") return ehProva(b) ? "Tabela PROVA" : "Tabela Padrão";
   if (b.tipo === "VIDEO") return "Vídeo";
+  if (b.tipo === "GRAFICO") return `Gráfico (${nomeDoTipo(b.modelo)})`;
   return b.livre ? "Imagem Livre" : "Imagem com Legenda";
 }
 
@@ -451,6 +458,8 @@ export function GradeDoRelatorio({
 }) {
   const { rota } = useProcesso();
   const [configurando, setConfigurando] = useState<string | null>(null);
+  // O gráfico em edição (14/12/2026): o Editar Dados, o Editar Gráfico ou o Alterar Gráfico do menu da edição.
+  const [graficoEmEdicao, setGraficoEmEdicao] = useState<{ id: string; modo: AcaoDoGrafico } | null>(null);
   // A imagem no Cortar e Posicionar (27/10/2026).
   const [cortando, setCortando] = useState<string | null>(() => (escolher?.cortar ? escolher.id : null));
   // O slide na largura da tela inteira (caixa) e a escala dele no espaço da tela (area): 1 na apresentação, menor na edição.
@@ -753,7 +762,8 @@ export function GradeDoRelatorio({
             copiar={copiar}
             colar={colar}
             onMudar={(m) => escolhido && mudarBloco(escolhido.id, m)}
-            onConfigurar={() => escolhido && setConfigurando(escolhido.id)}
+            onConfigurar={() => (escolhido?.tipo === "GRAFICO" ? setGraficoEmEdicao({ id: escolhido.id, modo: "grafico" }) : escolhido && setConfigurando(escolhido.id))}
+            onGrafico={(modo) => escolhido && setGraficoEmEdicao({ id: escolhido.id, modo })}
             onCortar={() => escolhido && setCortando(escolhido.id)}
             onExcluir={() => escolhido && excluir(escolhido.id)}
           />
@@ -850,7 +860,7 @@ export function GradeDoRelatorio({
             {/* Na apresentação, sob o mouse, o bloco cresce 10% com uma sombra fraca, sem sair da tela; o clique o amplia. */}
             <div
               // O card do Painel sem recorte (16/10/2026): a dica do mês, ao passar o mouse no gráfico, sai dos limites do card.
-              className={`h-full ${b.tipo === "PAINEL" ? "" : "overflow-hidden"} ${amplia ? `cursor-zoom-in rounded-sm transition duration-200 ${imagemLivre ? "hover:drop-shadow-lg" : "hover:bg-background hover:shadow-lg"}` : ""}`}
+              className={`h-full ${b.tipo === "PAINEL" || b.tipo === "GRAFICO" ? "" : "overflow-hidden"} ${amplia ? `cursor-zoom-in rounded-sm transition duration-200 ${imagemLivre ? "hover:drop-shadow-lg" : "hover:bg-background hover:shadow-lg"}` : ""}`}
               style={realce?.id === b.id ? { transform: `scale(${realce.escala})`, transformOrigin: realce.origem } : undefined}
               onMouseEnter={amplia ? (e) => setRealce({ id: b.id, ...destaqueNaTela(e.currentTarget) }) : undefined}
               onMouseLeave={amplia ? () => setRealce(null) : undefined}
@@ -982,6 +992,55 @@ export function GradeDoRelatorio({
           }}
         />
       ) : null}
+      {(() => {
+        // Os modais do Gráfico (14/12/2026): Editar Dados, Editar Gráfico e Alterar Gráfico.
+        const g = graficoEmEdicao ? blocos.find((x) => x.id === graficoEmEdicao.id) : undefined;
+        if (!g || g.tipo !== "GRAFICO" || !graficoEmEdicao) return null;
+        const fechar = () => setGraficoEmEdicao(null);
+        if (graficoEmEdicao.modo === "dados")
+          return (
+            <DadosDoGraficoDialog
+              relatorioId={relatorioId}
+              titulo="Editar Dados"
+              tipo={g.modelo}
+              inicial={g.dados}
+              formato={g.formato}
+              opcoes={g.opcoes}
+              cores={cores}
+              botao="Aplicar"
+              onFechar={fechar}
+              onAplicar={({ dados: d }) => {
+                mudarBloco(g.id, { dados: d } as Partial<Bloco>);
+                fechar();
+              }}
+            />
+          );
+        if (graficoEmEdicao.modo === "grafico")
+          return (
+            <EditarGraficoDialog
+              relatorioId={relatorioId}
+              b={g}
+              cores={cores}
+              onFechar={fechar}
+              onAplicar={(m) => {
+                mudarBloco(g.id, m as Partial<Bloco>);
+                fechar();
+              }}
+            />
+          );
+        return (
+          <TiposDeGraficoDialog
+            titulo="Alterar Gráfico"
+            descricao={`O gráfico passa a outro tipo, com os mesmos dados e o mesmo título; as opções do tipo novo começam nas de início (o Editar Gráfico as muda).${g.modelo === "ATINGIMENTO" ? "" : " No Atingimento, os Meses do SIG passam ao Acumulado."}`}
+            atual={g.modelo}
+            onFechar={fechar}
+            onEscolher={(modelo) => {
+              if (modelo !== g.modelo) mudarBloco(g.id, { modelo, dados: dadosParaOTipo(g.dados, modelo), opcoes: opcoesDoTipo(modelo, { titulo: g.opcoes.titulo, comLegenda: g.opcoes.comLegenda }) } as Partial<Bloco>);
+              fechar();
+            }}
+          />
+        );
+      })()}
       {doCard?.tipo === "PAINEL" || doCard?.tipo === "INDICADOR" ? (
         <ConfigurarGraficoDialog
           b={comNomesAtuais(doCard, dados)}
@@ -1199,6 +1258,17 @@ function CardComZoom({ zoom = 1, children }: { zoom?: number; children: React.Re
 }
 
 /**
+ * As ações do Gráfico (14/12/2026): Editar Dados e Alterar Gráfico, no menu da edição, só com os ícones, logo depois da engrenagem
+ * (o Configurar, que num gráfico é o Editar Gráfico; 14/12/2026, pedido do Adão: sem o botão próprio do Editar Gráfico e sem o
+ * destaque amarelo-ouro, como os demais).
+ */
+export type AcaoDoGrafico = "dados" | "grafico" | "tipo";
+const ACOES_DO_GRAFICO: Array<{ acao: AcaoDoGrafico; nome: string; Icone: typeof Table2 }> = [
+  { acao: "dados", nome: "Editar Dados", Icone: Table2 },
+  { acao: "tipo", nome: "Alterar Gráfico", Icone: Shapes },
+];
+
+/**
  * O menu único da edição (24/10/2026, pedido do Adão; antes, a barra de cada bloco, com o mouse sobre ele), logo abaixo
  * das abas, preso no alto ao rolar e centralizado, na largura dos botões (24/10/2026: sem o nome do bloco — ele fica na dica
  * da borda — e sem o espaço vazio à direita): o Desfazer e o Refazer e, sempre nos mesmos lugares, as opções de todos os
@@ -1216,6 +1286,7 @@ export function BarraDeEdicao({
   onMudar = () => undefined,
   onConfigurar = () => undefined,
   onCortar = () => undefined,
+  onGrafico = () => undefined,
   onExcluir = () => undefined,
 }: {
   b?: Bloco;
@@ -1230,12 +1301,17 @@ export function BarraDeEdicao({
   onConfigurar?: () => void;
   /** O Cortar e Posicionar da imagem (27/10/2026). */
   onCortar?: () => void;
+  /** As ações do Gráfico (14/12/2026): Editar Dados, Editar Gráfico e Alterar Gráfico. */
+  onGrafico?: (acao: AcaoDoGrafico) => void;
   onExcluir?: () => void;
 }) {
   const botao = "inline-flex size-7 items-center justify-center rounded-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900 disabled:cursor-default disabled:text-gray-300 disabled:hover:bg-transparent";
   const card = b?.tipo === "PAINEL" || b?.tipo === "INDICADOR" ? b : undefined;
+  const grafico = b?.tipo === "GRAFICO" ? b : undefined;
   const configurar =
-    card && modoDoGrafico(card) !== "NENHUM"
+    grafico
+      ? "Editar Gráfico"
+      : card && modoDoGrafico(card) !== "NENHUM"
       ? "Configurar o gráfico"
       : b?.tipo === "SUMARIO"
         ? "Configurar o sumário"
@@ -1292,11 +1368,17 @@ export function BarraDeEdicao({
         </button>
       )}
       {/* O Zoom do card (30/10/2026): o conteúdo inteiro maior, no mesmo bloco. */}
-      <BotaoDoZoom zoom={card?.zoom ?? 1} botao={botao} desabilitado={!card} onEscolher={(z) => onMudar({ zoom: z === 1 ? undefined : z } as Partial<Bloco>)} />
+      <BotaoDoZoom zoom={(card ?? grafico)?.zoom ?? 1} botao={botao} desabilitado={!card && !grafico} onEscolher={(z) => onMudar({ zoom: z === 1 ? undefined : z } as Partial<Bloco>)} />
       {/* O Configurar: as opções do gráfico dos cards com gráfico, o sumário, a tabela ou o vídeo (13/11/2026). */}
       <button type="button" className={botao} disabled={!configurar} title={configurar ?? "Configurar"} aria-label={configurar ?? "Configurar"} onClick={onConfigurar}>
         <Settings className="size-4" />
       </button>
+      {/* Editar Dados e Alterar Gráfico (14/12/2026), ao lado da engrenagem (o Editar Gráfico). */}
+      {ACOES_DO_GRAFICO.map(({ acao, nome, Icone }) => (
+        <button key={acao} type="button" className={botao} disabled={!grafico} title={nome} aria-label={nome} onClick={() => onGrafico(acao)}>
+          <Icone className="size-4" />
+        </button>
+      ))}
       {/* Os ajustes da imagem (21/10/2026): brilho, matiz, saturação, desfoque e transparência. */}
       <button type="button" className={`${botao} ${imagem?.ajustes ? "text-gray-900" : ""}`} disabled={!imagem} title="Ajustes da imagem" aria-label="Ajustes da imagem" onClick={onConfigurar}>
         <SlidersHorizontal className="size-4" />
@@ -1605,6 +1687,13 @@ function ConteudoDoBloco({
   }
   // A tabela de Resultados (22/10/2026), com a consulta dela (não depende dos dados dos cards).
   if (b.tipo === "TABELA") return <TabelaDoBloco relatorioId={relatorioId} b={b} comparada={comparadaProva} />;
+  // O Gráfico (14/12/2026), com a consulta dele (os valores do SIG) ou os dados colados; com o Zoom, como os cards.
+  if (b.tipo === "GRAFICO")
+    return (
+      <CardComZoom zoom={b.zoom}>
+        <GraficoDoSlide relatorioId={relatorioId} b={b} cores={cores} />
+      </CardComZoom>
+    );
   if (!dados) return <div className="h-full animate-pulse rounded-sm bg-gray-100" />;
   // O card PROVA (31/10/2026): os cenários da Comparação PROVA do relatório (Configurações); sem nenhum marcado, o aviso.
   const cenarios = ehProva(b) ? comCor(dados.prova.cenarios) : null;

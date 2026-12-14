@@ -197,6 +197,15 @@ html[data-zoom="125"] {
   --cor-grafico-previsao: #6a7282;
   --cor-grafico-vendido: #b8860b;
   --cor-grafico-anterior: #f1df9b;
+  /* As séries dos Gráficos dos slides (14/12/2026), na ordem fixa: o amarelo-ouro do Realizado e cinco cores conferidas para o
+     daltonismo (a separação de cada par vizinho nas três formas, no tema claro e no Escuro); depois da sexta, "Outros", em cinza. */
+  --cor-serie-1: #ffcc00;
+  --cor-serie-2: #257de0;
+  --cor-serie-3: #f47230;
+  --cor-serie-4: #00b894;
+  --cor-serie-5: #6a4ce2;
+  --cor-serie-6: #ee7fac;
+  --cor-serie-outros: #9ca3af;
   /* A Tabela PROVA (31/10/2026): o rótulo de cada cenário na cor dele (o texto, branco ou escuro, o que lê melhor) e as
      linhas nas variações mais fracas, como o cinza do orçado (gray-300 e gray-200): a de resultado, a média; a dos totais,
      a mais fraca; as contas, brancas. O Orçado usa as do orçado. */
@@ -328,6 +337,13 @@ html[data-zoom="125"] {
      linhas da Tabela PROVA continuam claras, com o texto escuro, como as do orçado (celula-orcado). */
   --cor-grafico-previsao: #7b828c;
   --cor-texto-rotulo-previsao: #111827;
+  /* As séries dos Gráficos (14/12/2026) no Escuro: os mesmos tons, um passo mais claros ou mais escuros para o fundo escuro. */
+  --cor-serie-2: #338ced;
+  --cor-serie-3: #e76624;
+  --cor-serie-4: #00a888;
+  --cor-serie-5: #9887ef;
+  --cor-serie-6: #e24d8b;
+  --cor-serie-outros: #6b7280;
   /* As pares dos Indicadores na Comparação PROVA: o gray-100 do Escuro com um pouco da cor de cada cenário (em hexadecimal:
      o color-mix com variáveis some no processamento do CSS). */
   --cor-indicadores-previsao-par: #454a52;

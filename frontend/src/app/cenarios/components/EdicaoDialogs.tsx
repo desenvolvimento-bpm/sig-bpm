@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -26,6 +26,52 @@ export const paraCampo = (v: number) => v.toLocaleString("pt-BR", { maximumFract
 export const comDuasCasas = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** O valor para ler: com separador de milhar e até duas casas. */
 export const paraTexto = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+
+/**
+ * A máscara #.##0,00 do valor enquanto se digita (14/12/2026, pedido do Adão): só os dígitos, a vírgula dos centavos (até duas casas) e o
+ * sinal de menos no começo; os pontos de milhar entram sozinhos ("1500" → "1.500", "1500,5" → "1.500,5"). Ao sair do campo, as duas casas
+ * completam o valor ("1.500,50"), por comDuasCasas.
+ */
+export function mascaraDoValor(texto: string) {
+  const negativo = /^\s*-/.test(texto);
+  const limpo = texto.replace(/[^\d,]/g, "");
+  const virgula = limpo.indexOf(",");
+  let inteiro = (virgula < 0 ? limpo : limpo.slice(0, virgula)).replace(/^0+(?=\d)/, "");
+  const decimais = virgula < 0 ? null : limpo.slice(virgula + 1).replace(/,/g, "").slice(0, 2);
+  if (decimais !== null && !inteiro) inteiro = "0";
+  return `${negativo ? "-" : ""}${inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${decimais !== null ? `,${decimais}` : ""}`;
+}
+
+/**
+ * O campo com a máscara #.##0,00 (mascaraDoValor): o cursor fica depois do mesmo dígito em que estava, mesmo quando um ponto de milhar
+ * entra ou sai antes dele.
+ */
+function CampoDeValor({ valor, onMudar, ...props }: Omit<ComponentProps<typeof Input>, "value" | "onChange"> & { valor: string; onMudar: (texto: string) => void }) {
+  const campo = useRef<HTMLInputElement>(null);
+  const cursor = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (cursor.current !== null && campo.current && document.activeElement === campo.current) campo.current.setSelectionRange(cursor.current, cursor.current);
+    cursor.current = null;
+  });
+  return (
+    <Input
+      {...props}
+      ref={campo}
+      inputMode="decimal"
+      value={valor}
+      onChange={(e) => {
+        const bruto = e.target.value;
+        // Quantos dígitos, vírgulas e sinais havia antes do cursor: o cursor volta para depois do mesmo, no texto com a máscara.
+        const antes = bruto.slice(0, e.target.selectionStart ?? bruto.length).replace(/[^\d,-]/g, "").length;
+        const texto = mascaraDoValor(bruto);
+        let p = 0;
+        for (let n = 0; p < texto.length && n < antes; p++) if (/[\d,-]/.test(texto[p])) n++;
+        cursor.current = p;
+        onMudar(texto);
+      }}
+    />
+  );
+}
 
 export type Reajuste = "PERCENTUAL" | "ABSOLUTO";
 /** O valor reajustado: percentual (+5 = 5% a mais) ou absoluto (somado), em duas casas. */
@@ -129,6 +175,9 @@ type GravarValor<V> = (valor: V, replicar: boolean, reajuste: { modo: Reajuste; 
  * olha as caixas marcadas. Com `permiteVazio` (16/11/2026: os Indicadores Manuais dos cenários, em que o mês em branco é
  * sem valor, e não zero), o Valor Recalculado em branco grava o mês em branco, e o `atual` nulo é o mês em branco. `nota`
  * (03/12/2026): um aviso logo abaixo do título (as linhas agrupadas da DRE dos sintéticos: para onde vai o valor).
+ * Desde 14/12/2026 (pedido do Adão), o Valor Recalculado começa vazio, com o valor atual em cinza (o placeholder, como o “Ex.: 5 ou -2,5”
+ * do Reajuste): digitar substitui, e em branco fica o valor atual; o valor digitado segue a máscara #.##0,00 (CampoDeValor). Com
+ * `permiteVazio`, em que o campo em branco é o mês sem valor, ele continua começando com o valor atual (só a máscara muda).
  */
 export function ValorDialog({
   conta,
@@ -163,27 +212,33 @@ export function ValorDialog({
   const base = atual ?? 0;
   const [tipo, setTipo] = useState<Reajuste>("PERCENTUAL");
   const [reajuste, setReajuste] = useState("");
-  // O recalculado sempre com separador de milhar e duas casas (12/10/2026); ao digitar, fica como se digita e se
-  // formata ao sair do campo.
-  const [novo, setNovo] = useState(atual === null ? "" : comDuasCasas(atual));
+  // O recalculado (14/12/2026): vazio, com o valor atual em cinza (o placeholder); com `permiteVazio`, o valor atual escrito (o campo em
+  // branco é o mês sem valor). Sempre com separador de milhar e duas casas: ao digitar, pela máscara; ao sair do campo, as duas casas.
+  const inicioDoNovo = permiteVazio && atual !== null ? comDuasCasas(atual) : "";
+  const [novo, setNovo] = useState(inicioDoNovo);
   const [replicar, setReplicar] = useState(false);
-  const valorNovo = lerNumero(novo);
+  // Só o sinal de menos (o começo de um negativo) ainda não é um número, mas também não é erro.
+  const digitandoSinal = novo.trim() === "-";
+  const lido = digitandoSinal ? undefined : lerNumero(novo);
+  // O valor que se grava: o digitado; o campo em branco, o valor atual (com `permiteVazio`, o mês sem valor).
+  const valorNovo = lido === null && !permiteVazio ? base : lido;
   // O reajuste muda o valor recalculado; digitar o recalculado muda o reajuste (o percentual, só com valor atual).
   const mudarReajuste = (t: string, tp = tipo) => {
     setReajuste(t);
     const x = lerNumero(t);
     if (typeof x === "number") setNovo(comDuasCasas(reajustar(base, tp, x)));
-    else if (x === null) setNovo(atual === null ? "" : comDuasCasas(atual));
+    else if (x === null) setNovo(inicioDoNovo);
   };
   const mudarNovo = (t: string) => {
     setNovo(t);
     const v = lerNumero(t);
+    if (v === null) setReajuste("");
     if (typeof v !== "number") return;
     if (tipo === "PERCENTUAL" && base !== 0) setReajuste(paraCampo(Math.round((v / base - 1) * 10000) / 100));
     else if (tipo === "ABSOLUTO") setReajuste(paraCampo(Math.round((v - base) * 100) / 100));
     else setReajuste("");
   };
-  const ok = typeof valorNovo === "number" || (permiteVazio && valorNovo === null);
+  const ok = !digitandoSinal && (typeof valorNovo === "number" || (permiteVazio && valorNovo === null));
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent avisoAoSair className="rounded-sm sm:max-w-md">
@@ -213,15 +268,16 @@ export function ValorDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="valor-novo">Valor Recalculado</Label>
-              <Input
+              <CampoDeValor
                 id="valor-novo"
                 autoFocus
-                value={novo}
-                onChange={(e) => mudarNovo(e.target.value)}
-                onBlur={() => typeof valorNovo === "number" && setNovo(comDuasCasas(valorNovo))}
-                className="rounded-sm text-right font-bold"
+                valor={novo}
+                onMudar={mudarNovo}
+                onBlur={() => typeof lido === "number" && setNovo(comDuasCasas(lido))}
+                placeholder={permiteVazio ? undefined : comDuasCasas(base)}
+                className="rounded-sm text-right font-bold placeholder:font-normal"
               />
-              {valorNovo === undefined ? <p className="text-xs text-red-700">Número inválido.</p> : permiteVazio ? <p className="text-xs text-gray-500">Em branco, o mês fica sem valor.</p> : null}
+              {lido === undefined && !digitandoSinal ? <p className="text-xs text-red-700">Número inválido.</p> : permiteVazio ? <p className="text-xs text-gray-500">Em branco, o mês fica sem valor.</p> : null}
             </div>
           </div>
           {mesesSeguintes.length ? (

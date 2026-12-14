@@ -18,20 +18,28 @@ export const VALIDACOES: Record<
   ERRO_PARAMETRIZACAO: {
     rotulo: "Parametrização",
     codigo: "<ERRO!>",
-    explicacao: "O centro tem departamento ou atribuição, e a conta não (só o que o Tipo de Verificação da conta confere).",
+    explicacao: "O centro tem departamento ou atribuição, e a conta não (só o que o Tipo de Verificação da conta confere); no Por Unidade, o centro numa unidade e a conta sem Regra de Rateio.",
     classe: "border-red-200 bg-red-50 text-red-700",
   },
   ERRO_DEPARTAMENTO: {
     rotulo: "Departamento",
     codigo: "<DEP.!>",
-    explicacao: "O departamento do centro é diferente do departamento da conta (nas contas de Tipo de Verificação Total ou Só Departamento).",
+    explicacao: "O departamento do centro é diferente do departamento da conta (nas contas de Tipo de Verificação Departamento e Atribuição ou Só Departamento).",
     classe: "border-red-200 bg-red-50 text-red-700",
   },
   ERRO_ATRIBUICAO: {
     rotulo: "Atribuição",
     codigo: "<ATR.!>",
     explicacao:
-      "Centro de atribuição direta com conta de Mão de Obra Indireta ou Gastos Gerais Indiretos, ou centro indireto com Mão de Obra Direta ou Gastos Gerais Diretos (nas contas de Tipo de Verificação Total ou Só Atribuição).",
+      "Centro de atribuição direta com conta de Mão de Obra Indireta ou Gastos Gerais Indiretos, ou centro indireto com Mão de Obra Direta ou Gastos Gerais Diretos (nas contas de Tipo de Verificação Departamento e Atribuição ou Só Atribuição).",
+    classe: "border-red-200 bg-red-50 text-red-700",
+  },
+  // 14/12/2026: o Tipo de Verificação Por Unidade.
+  ERRO_UNIDADE: {
+    rotulo: "Unidade",
+    codigo: "<UNI.!>",
+    explicacao:
+      "Na conta de Tipo de Verificação Por Unidade, a unidade da Regra de Rateio do centro (Matriz, Filial, Serviços, Despesas, RN, Extra-Operacional ou Leben; a regra Unidade, pela filial do movimento) é diferente da unidade da Regra de Rateio da conta.",
     classe: "border-red-200 bg-red-50 text-red-700",
   },
   SEM_DESTINO: {

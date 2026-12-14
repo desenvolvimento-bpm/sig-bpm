@@ -69,7 +69,7 @@ export async function substituirBalanceteDetalhado(opcoes: {
   }
   const [contas, centros, reclassificacoes] = await Promise.all([
     prisma.contaResultado.findMany({
-      select: { id: true, reduzido: true, tipoConta: true, departamento: true, atribuicao: true, balde: true, linhaDREId: true, semResultado: true, linhaDRE: { select: { descricao: true } } },
+      select: { id: true, reduzido: true, tipoConta: true, departamento: true, atribuicao: true, balde: true, linhaDREId: true, semResultado: true, tipoVerificacao: true, linhaDRE: { select: { descricao: true } } },
     }),
     prisma.centroCusto.findMany({ where: { codigoRM: { not: null } }, select: { id: true, codigoRM: true, departamento: true, atribuicao: true, balde: true } }),
     prisma.reclassificacaoConta.findMany({ where: { ativo: true }, select: { codigoCentroCusto: true, codigoCentroCustoDestino: true, contaOrigemId: true, contaDestinoId: true } }),
@@ -169,17 +169,19 @@ export async function substituirBalanceteDetalhado(opcoes: {
     );
     const agora = new Date();
     const pelaRegra = new Set<string>();
+    // As classificadas pela regra, também pela filial (14/12/2026: a regra Unidade no Tipo de Verificação Por Unidade).
+    const classificacaoPelaRegra = new Map<string, NonNullable<ReturnType<typeof classificacaoDe.get>>>();
     const novos = leitura.lancamentos.map((l) => {
       const conta = contaPorReduzido.get(l.reduzido)!;
       const k = `${l.codigoCentroCusto ?? ""}|${conta.id}`;
-      let c = classificacaoDe.get(k);
+      let c = classificacaoDe.get(k) ?? classificacaoPelaRegra.get(`${k}|${l.filial}`);
       if (!c) {
         pelaRegra.add(k);
         const destino = l.codigoCentroCusto ? destinoDe.get(`${l.codigoCentroCusto}|${conta.id}`) : undefined;
         const reclassificado = l.codigoCentroCusto ? centroReclassificadoDe.get(`${l.codigoCentroCusto}|${conta.id}`) : undefined;
         const centro = reclassificado ?? (l.codigoCentroCusto ? (centroPorCodigo.get(l.codigoCentroCusto) ?? null) : null);
-        c = { ...classificarLancamento(reclassificado ? reclassificado.codigoRM : l.codigoCentroCusto, centro, contaPorId.get(destino ?? conta.id)!), classificadoEm: agora };
-        classificacaoDe.set(k, c);
+        c = { ...classificarLancamento(reclassificado ? reclassificado.codigoRM : l.codigoCentroCusto, centro, contaPorId.get(destino ?? conta.id)!, l.filial), classificadoEm: agora };
+        classificacaoPelaRegra.set(`${k}|${l.filial}`, c);
       }
       return {
         competenciaId: competencia.id,

@@ -218,7 +218,7 @@ export function ClassificacaoContent() {
           <ul>
             <li>
               A aba Todos, a primeira, mostra todos os lançamentos. Comece pela aba Pendências (a que abre), com todas as pendências; para ver um
-              tipo só (&lt;ERRO!&gt;, &lt;DEP.!&gt;, &lt;ATR.!&gt;, Sem Destino na DRE, Centro de Custo Sem Cadastro ou Sem Aba de Resultado), filtre pela coluna Verificação.
+              tipo só (&lt;ERRO!&gt;, &lt;DEP.!&gt;, &lt;ATR.!&gt;, &lt;UNI.!&gt;, Sem Destino na DRE, Centro de Custo Sem Cadastro ou Sem Aba de Resultado), filtre pela coluna Verificação.
             </li>
             <li>
               “Sem Aba de Resultado” é o lançamento que nenhuma aba de resultado soma — a linha da DRE da conta não combina com o rateio do
@@ -228,7 +228,8 @@ export function ClassificacaoContent() {
             </li>
             <li>
               O que a verificação confere entre o centro e a conta segue o Tipo de Verificação da conta (Cadastros Gerais › Contábil › Contas de
-              Resultado): Total, o departamento e a atribuição; Só Departamento, sem a &lt;ATR.!&gt;; Só Atribuição, sem a &lt;DEP.!&gt;.
+              Resultado): Departamento e Atribuição, os dois; Só Departamento, sem a &lt;ATR.!&gt;; Só Atribuição, sem a &lt;DEP.!&gt;; Por Unidade,
+              só a unidade das Regras de Rateio do centro e da conta, com a &lt;UNI.!&gt; Unidade quando são diferentes.
             </li>
             <li>Use os filtros nos rótulos das colunas (centro de custo, conta, classificação…) para achar os lançamentos.</li>
             <li>Corrija a causa no cadastro (Centros de Custo, Contas de Resultado ou Reclassificações) e clique em “Reclassificar”.</li>

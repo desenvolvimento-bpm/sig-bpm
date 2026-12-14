@@ -6,6 +6,7 @@ import { z } from "zod";
 import { temPermissao } from "../../middlewares/verificarPermissao.js";
 import { CODIGO_ADMINISTRADOR } from "../../services/acesso/acesso.js";
 import { FONTES_DO_TEXTO, MARCACOES_DO_PROVA, NOME_DA_FOTO, NOME_DO_VIDEO, PROCESSOS_DOS_SLIDES, SITES_DE_VIDEO, SlidesError, type UsuarioDosSlides } from "../../services/analisesGerenciais/slides.js";
+import { FONTES_DO_GRAFICO } from "../../services/analisesGerenciais/graficosDosSlides.js";
 
 /**
  * O que os controllers dos Relatórios Executivos e dos Painéis de Bordo têm em comum (31/10/2026): o usuário, as respostas,
@@ -94,6 +95,55 @@ const fundo = z.object({ arquivo: z.string().regex(NOME_DA_FOTO), proporcao: z.n
 /** Os dados dos cards antes do gráfico (12/11/2026): só o Atual ou só o Acumulado; sem o campo, os dois. */
 const periodosDoCard = z.enum(["ATUAL", "ACUMULADO"]).optional();
 
+/**
+ * O Gráfico (14/12/2026, pedido do Adão: Adicionar / Gráficos). Os dados: do SIG (as séries, cada uma com o nome e a fórmula
+ * montada como a Metodologia; as fontes — o Realizado e os cenários marcados —; o período: os meses, o mês do documento ou o
+ * acumulado; e, nos meses, até dezembro) ou colados de uma tabela do Excel (as categorias e as séries, com os valores). O formato
+ * dos números (o tipo, as casas e a escala) e as opções de cada tipo (os rótulos, a legenda, a posição dos rótulos das barras, do
+ * radar e da pizza, o preenchimento do radar, a abertura da rosca e, no Atingimento, o que mostrar, a escala e as faixas de cor). Os
+ * valores da escala e das faixas do Atingimento ficam na unidade dos dados (o Atingimento, em fração: 0,05 = +5%).
+ */
+export const TIPOS_DE_GRAFICO = ["BARRAS", "AREA", "RADAR", "PIZZA", "ATINGIMENTO"] as const;
+const fonteDoGrafico = z.enum(FONTES_DO_GRAFICO);
+/** A cor escolhida de uma série ou de uma categoria (14/12/2026: a paleta padrão, a das cores do texto); sem ela, a da ordem. */
+const corDoGrafico = z.string().regex(/^#[0-9a-f]{6}$/i);
+/** A Espessura da Fatia da pizza (14/12/2026): de 0 a 100% da espessura da pizza ou da rosca, centralizada no meio dela; sem ela, 100%. */
+const espessuraDaFatia = z.number().int().min(0).max(100);
+const dadosDoGrafico = z.discriminatedUnion("origem", [
+  z.object({
+    origem: z.literal("SIG"),
+    itens: z.array(z.object({ nome: z.string().max(80), formula: z.string().min(1).max(4000), cor: corDoGrafico.optional(), espessura: espessuraDaFatia.optional() })).min(1).max(12),
+    fontes: z.array(fonteDoGrafico).min(1).max(FONTES_DO_GRAFICO.length),
+    periodo: z.enum(["MESES", "MES", "ACUMULADO"]),
+    exercicioInteiro: z.boolean().optional(),
+  }),
+  z.object({
+    origem: z.literal("COLADO"),
+    categorias: z.array(z.string().max(80)).min(1).max(60),
+    coresDasCategorias: z.array(corDoGrafico.nullable()).max(60).optional(),
+    espessurasDasCategorias: z.array(espessuraDaFatia.nullable()).max(60).optional(),
+    series: z.array(z.object({ nome: z.string().max(80), valores: z.array(z.number().finite().nullable()).max(60), cor: corDoGrafico.optional() })).min(1).max(12),
+  }),
+]);
+const formatoDoGrafico = z.object({ tipo: z.enum(["NUMERO", "MOEDA", "PERCENTUAL"]), casas: z.number().int().min(0).max(2), escala: z.enum(["UNIDADE", "MIL", "MILHAO"]) });
+const opcoesDoGrafico = z.object({
+  titulo: z.string().max(120).optional(),
+  comRotulos: z.boolean().optional(),
+  comLegenda: z.boolean().optional(),
+  rotulosDasBarras: z.enum(["EXTERNO", "INTERNO", "BASE"]).optional(),
+  preenchido: z.boolean().optional(),
+  rotulosDoRadar: z.enum(["DENTRO", "FORA"]).optional(),
+  abertura: z.number().int().min(0).max(90).optional(),
+  rotulosDaPizza: z.enum(["ANOTACAO", "INTERNO", "CENTRO"]).optional(),
+  conteudoDaPizza: z.enum(["PARTICIPACAO", "VALOR"]).optional(),
+  mostrar: z.enum(["VALOR", "ATINGIMENTO"]).optional(),
+  minimo: z.number().finite().nullable().optional(),
+  maximo: z.number().finite().nullable().optional(),
+  faixas: z.array(z.object({ ate: z.number().finite(), cor: z.enum(["VERDE", "VERMELHO", "AMARELO", "NENHUMA"]) })).max(10).optional(),
+});
+/** O pedido dos valores dos gráficos do SIG (14/12/2026): as fórmulas das séries, as fontes e se os meses vão até dezembro. */
+export const corpoDoGrafico = z.object({ formulas: z.array(z.string().min(1).max(4000)).max(12), fontes: z.array(fonteDoGrafico).max(FONTES_DO_GRAFICO.length), exercicioInteiro: z.boolean().optional() });
+
 export function corpoDasPaginas(telasDoSumario: z.ZodType<string>, maximoDeTelas: number) {
   const bloco = z.discriminatedUnion("tipo", [
     // O Zoom do card (30/10/2026): 125% a 300% (sem ele, 100%).
@@ -122,6 +172,8 @@ export function corpoDasPaginas(telasDoSumario: z.ZodType<string>, maximoDeTelas
     // A tabela de Resultados (22/10/2026): a visão, o nível, as linhas escolhidas e os meses anteriores recolhidos.
     z.object({ ...posicao, tipo: z.literal("TABELA"), visao: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7)]), nivel: z.union([z.literal(1), z.literal(2), z.literal(3)]), linhas: z.array(z.string().min(1).max(200)).max(1000).optional(), recolhido: z.boolean().optional(), soAcumulado: z.boolean().optional(), colunas: z.object({ unitario: z.boolean(), diferenca: z.boolean(), atingimento: z.boolean(), eficiencia: z.boolean() }).optional(), prova }),
     z.object({ ...posicao, tipo: z.literal("SUMARIO"), listar: z.enum(["TELAS", "TELAS_E_SLIDES"]), telas: z.array(telasDoSumario).max(maximoDeTelas), linha: z.enum(["PONTOS", "TRACOS", "LINHA", "NENHUM"]).optional(), estilos: z.object({ telas: estiloDoSumario.optional(), slides: estiloDoSumario.optional() }).optional() }),
+    // O Gráfico (14/12/2026): o tipo, os dados (do SIG ou colados), o formato dos números e as opções de cada tipo.
+    z.object({ ...posicao, tipo: z.literal("GRAFICO"), modelo: z.enum(TIPOS_DE_GRAFICO), dados: dadosDoGrafico, formato: formatoDoGrafico, opcoes: opcoesDoGrafico, zoom: zoomDoCard }),
   ]);
   return z.object({
     paginas: z.array(z.object({ id: z.string().min(1).max(40), nome: z.string().max(60).optional(), blocos: z.array(bloco).max(200), fundo: fundo.optional(), transicao: z.enum(["ESMAECER", "ROLAR_VERTICAL", "ROLAR_HORIZONTAL"]).optional(), avancarApos: z.number().int().min(1).max(3600).optional(), recomecarAoTerminar: z.boolean().optional(), oculta: z.boolean().optional() })).min(1).max(30),

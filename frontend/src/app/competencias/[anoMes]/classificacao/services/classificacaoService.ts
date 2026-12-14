@@ -7,6 +7,7 @@ export type Validacao =
   | "ERRO_PARAMETRIZACAO"
   | "ERRO_DEPARTAMENTO"
   | "ERRO_ATRIBUICAO"
+  | "ERRO_UNIDADE"
   | "SEM_DESTINO"
   | "CENTRO_NAO_CADASTRADO"
   | "SEM_ABA";
