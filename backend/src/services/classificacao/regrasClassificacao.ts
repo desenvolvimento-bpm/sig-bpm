@@ -207,6 +207,13 @@ export function classificarLancamento(
 export const chaveDoFornecedor = (nome: string) => nome.trim().toUpperCase();
 
 /**
+ * A chave de uma Reclassificação por Contestação (14/12/2026): o fornecedor (como chaveDoFornecedor), o código RM do centro de custo do
+ * balancete e a conta do balancete — a do movimento e a da regra (o fornecedor, o centro antigo e a conta antiga).
+ */
+export const chaveDaReclassificacaoPorContestacao = (fornecedor: string, codigoCentroCusto: string, contaId: string) =>
+  `${chaveDoFornecedor(fornecedor)}|${codigoCentroCusto.trim()}|${contaId}`;
+
+/**
  * O centro e a conta que valem para um movimento do balancete (13/11/2026), na ordem das correções:
  *  1. a reclassificação por fornecedor: o centro imperativo do fornecedor no lugar do centro do RM — só o centro;
  *  2. a reclassificação por conta, pelo centro do RM (o do balancete), também no movimento que foi para o centro

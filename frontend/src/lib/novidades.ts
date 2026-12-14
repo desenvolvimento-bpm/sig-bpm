@@ -31,6 +31,55 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 14/12/2026, versão 1.20.0, pedidos do Adão de 14/12: a Criar Reclassificação das Validações e a aba Reclassificações por Contestação, o
+  // Voltar ao Topo no centro do alto e os Créditos e Estornos seguindo as Reclassificações por Item.
+  {
+    publicada: "2026-12-14T11:45",
+    versao: "1.20.0",
+    processo: "Contestações de Gastos",
+    tela: "Validações",
+    rota: "/contestacoes-de-gastos/validacoes",
+    itens: [
+      "No menu da coluna Ações, Criar Reclassificação (na contestação de um movimento inteiro) abre o modal da regra que repete a contestação nos fechamentos seguintes: o Fornecedor, o Centro de Custo Antigo e a Conta de Resultado Antiga vêm da contestação, bloqueados; o Centro de Custo Novo e a Conta de Resultado Nova (com a busca e a lupa) e a Vigência (De) vêm preenchidos; a Vigência (Até) fica em branco, sem data limite. O Gravar leva a regra para Cadastros Gerais › Contábil › Reclassificações por Contestação.",
+    ],
+  },
+  {
+    publicada: "2026-12-14T11:45",
+    versao: "1.20.0",
+    processo: "Cadastros Gerais",
+    tela: "Contábil",
+    rota: "/cadastros/reclassificacoes-contestacao",
+    itens: [
+      "Nova aba Reclassificações por Contestação, com as regras criadas nas Validações das Contestações de Gastos: na classificação de cada competência da vigência (a importação do balancete, a apuração e a reapuração), os movimentos do fornecedor no centro de custo e na conta de resultado antigos (os do balancete do RM) vão para o centro e a conta novos. O lápis edita o centro novo, a conta nova e a vigência, e exclui a regra.",
+      "Os movimentos reclassificados por contestação não se contestam: no Balancete e na Pesquisa, a etiqueta Reclassificação por Contestação fica no lugar do Contestar, e o ícone ao lado do centro e da conta corrigidos mostra os originais.",
+    ],
+  },
+  {
+    publicada: "2026-12-14T11:45",
+    versao: "1.20.0",
+    processo: TODO_O_SIG,
+    itens: [
+      "Com a tela rolada para baixo, o botão Voltar ao Topo aparece sozinho, no centro do alto da tela, logo abaixo da parte fixa (a linha do título ou os rótulos da tabela), sem cobrir os botões de ação das tabelas.",
+    ],
+  },
+  {
+    publicada: "2026-12-14T11:45",
+    versao: "1.20.0",
+    processo: "Fechamento Mensal",
+    tela: "Resultados",
+    rota: DRE,
+    itens: [
+      "Na aba Impostos, o Creditado e o Estornado de uma conta de origem de uma Reclassificação por Item (como Materiais Aplicados) se dividem entre ela e a conta de destino (Neoprenes, EPS e PVC), na proporção do valor que ficou em cada uma no mês: as duas ficam com o mesmo %, e a soma é a importada.",
+    ],
+  },
+  {
+    publicada: "2026-12-14T11:45",
+    versao: "1.20.0",
+    processo: "Realizado por Obra",
+    tela: "Premissas",
+    rota: "/realizado-por-obra/premissas",
+    itens: ["Na aba Créditos e Estornos, a conta de destino de uma Reclassificação por Item fica com o mesmo % de Creditado e de Estornado da conta de origem, e os Resultados usam esses percentuais nos custos das duas."],
+  },
   // 13/12/2026, versão 1.19.0, pedidos do Adão de 13/12: a Composição do Valor em seções, com as Regras de Rateio e os meses, em todas as
   // abas dos Resultados dos analíticos.
   {

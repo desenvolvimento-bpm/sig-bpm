@@ -52,8 +52,11 @@ export const codigoDoProduto = (codigo: string) => codigo.trim();
 /** "A, B e C". */
 const emLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}` : (xs[0] ?? ""));
 
-/** Depois de gravar: reclassifica as competências ainda não apuradas da vigência e diz quais apuradas pedem reapurar. */
-async function aplicarNasCompetencias(vigencias: Array<{ inicio: Date; fim: Date | null }>) {
+/**
+ * Depois de gravar: reclassifica as competências ainda não apuradas da vigência e diz quais apuradas pedem reapurar. Também o das
+ * Reclassificações por Contestação (14/12/2026).
+ */
+export async function aplicarNasCompetencias(vigencias: Array<{ inicio: Date; fim: Date | null }>) {
   const prisma = getPrismaClient();
   const abertas = await prisma.competencia.findMany({ where: { status: { not: "FECHADA" } }, select: { id: true, ano: true, mes: true, apuradaEm: true }, orderBy: [{ ano: "asc" }, { mes: "asc" }] });
   const afetadas = abertas.filter((c) => vigencias.some((v) => naVigencia(c, v.inicio, v.fim)));

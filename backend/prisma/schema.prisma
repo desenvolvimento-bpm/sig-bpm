@@ -532,6 +532,9 @@ model CentroCusto {
   partesRedistribuidas       LancamentoRedistribuido[]
   /// As reclassificações por fornecedor com este centro imperativo (13/11/2026).
   reclassificacoesFornecedor ReclassificacaoFornecedor[]
+  /// As Reclassificações por Contestação (14/12/2026) com este centro antigo e as com ele novo.
+  reclassificacoesContestacaoAntigo ReclassificacaoContestacao[] @relation("ReclassificacaoContestacaoCentroAntigo")
+  reclassificacoesContestacaoNovo   ReclassificacaoContestacao[] @relation("ReclassificacaoContestacaoCentroNovo")
 
   @@index([nomeControladoria])
   @@index([balde])
@@ -584,6 +587,9 @@ model ContaResultado {
   movimentosContestadosAntes     ContestacaoMovimento[] @relation("ContestacaoMovimentoContaAntes")
   reclassificacoesOrigem  ReclassificacaoConta[] @relation("ReclassificacaoOrigem")
   reclassificacoesDestino ReclassificacaoConta[] @relation("ReclassificacaoDestino")
+  /// As Reclassificações por Contestação (14/12/2026) com esta conta antiga e as com ela nova.
+  reclassificacoesContestacaoAntiga ReclassificacaoContestacao[] @relation("ReclassificacaoContestacaoContaAntiga")
+  reclassificacoesContestacaoNova   ReclassificacaoContestacao[] @relation("ReclassificacaoContestacaoContaNova")
 
   @@index([conta])
   @@index([linhaDREId])
@@ -1254,6 +1260,10 @@ model LancamentoContabil {
   /// destino (a parte dos itens dos produtos da regra) e a conta dele (o resto), as partes em `lancamentos_redistribuidos`, no
   /// mesmo centro. Nula sem ela. O movimento redistribuído não se reclassifica por item (a redistribuição vale por cima).
   reclassificacaoItemId String?     @map("reclassificacao_item_id")
+  /// A Reclassificação por Contestação aplicada (14/12/2026; derivada, como os demais): o centro novo e a conta nova da regra valem no
+  /// lugar dos do balancete, como os de uma contestação validada no balancete. Nula sem ela. O movimento com uma contestação não recusada
+  /// e o redistribuído não se reclassificam por contestação, e o reclassificado não se contesta.
+  reclassificacaoContestacaoId String? @map("reclassificacao_contestacao_id")
 
   criadoEm DateTime @default(now()) @map("criado_em")
 
@@ -1269,6 +1279,7 @@ model LancamentoContabil {
   movimentosContestados ContestacaoMovimento[]
   redistribuicao RedistribuicaoGasto? @relation(fields: [redistribuicaoId], references: [id], onDelete: SetNull)
   reclassificacaoItem ReclassificacaoItem? @relation(fields: [reclassificacaoItemId], references: [id], onDelete: SetNull)
+  reclassificacaoContestacao ReclassificacaoContestacao? @relation(fields: [reclassificacaoContestacaoId], references: [id], onDelete: SetNull)
   /// As partes do movimento redistribuído (13/11/2026) ou reclassificado por item (12/12/2026).
   partesRedistribuidas LancamentoRedistribuido[]
 
@@ -2191,6 +2202,40 @@ model ReclassificacaoItemConta {
   @@id([reclassificacaoItemId, linhaDREId])
   @@index([linhaDREId])
   @@map("reclassificacoes_item_contas")
+}
+
+/// Reclassificação por contestação (14/12/2026, pedido do Adão; Cadastros Gerais › Contábil › Reclassificações por Contestação): criada pela
+/// ação Criar Reclassificação da tela Validações das Contestações de Gastos, a partir da contestação de um movimento inteiro. Nas
+/// competências da vigência, os movimentos do fornecedor (o CLI_FORN do balancete, sem espaços nas pontas e sem caixa) no centro de custo
+/// antigo (pelo código RM, o do balancete) e na conta de resultado antiga (a do balancete) valem no centro novo e na conta nova, como os de
+/// uma contestação validada no balancete: por cima das reclassificações por conta e por fornecedor. A Redistribuição de Gastos vale por
+/// cima dela; o movimento com uma contestação não recusada fica com a contestação (a regra não vale nele), e o reclassificado não se
+/// contesta. O centro novo igual ao antigo (ou a conta nova igual à antiga) é o que não muda.
+model ReclassificacaoContestacao {
+  id             String    @id @default(uuid())
+  /// A contestação que originou a regra; nula se ela sair.
+  contestacaoId  String?   @map("contestacao_id")
+  /// O fornecedor, como no balancete.
+  fornecedor     String
+  centroAntigoId String    @map("centro_antigo_id")
+  centroNovoId   String    @map("centro_novo_id")
+  contaAntigaId  String    @map("conta_antiga_id")
+  contaNovaId    String    @map("conta_nova_id")
+  /// A vigência por mês: do mês do início (dia 1º) ao mês do fim (dia 1º; nulo = sem fim).
+  vigenciaInicio DateTime  @map("vigencia_inicio")
+  vigenciaFim    DateTime? @map("vigencia_fim")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  contestacao  Contestacao?   @relation(fields: [contestacaoId], references: [id], onDelete: SetNull)
+  centroAntigo CentroCusto    @relation("ReclassificacaoContestacaoCentroAntigo", fields: [centroAntigoId], references: [id], onDelete: Restrict)
+  centroNovo   CentroCusto    @relation("ReclassificacaoContestacaoCentroNovo", fields: [centroNovoId], references: [id], onDelete: Restrict)
+  contaAntiga  ContaResultado @relation("ReclassificacaoContestacaoContaAntiga", fields: [contaAntigaId], references: [id], onDelete: Restrict)
+  contaNova    ContaResultado @relation("ReclassificacaoContestacaoContaNova", fields: [contaNovaId], references: [id], onDelete: Restrict)
+  lancamentos  LancamentoContabil[]
+
+  @@index([contestacaoId])
+  @@map("reclassificacoes_contestacao")
 }
 
 /// Redistribuição de gastos (13/11/2026, pedido do Adão; Cadastros da Controladoria / Controladoria / Redistribuições de
@@ -3735,6 +3780,8 @@ model Contestacao {
   contaNova          ContaResultado?     @relation("ContestacaoContaNova", fields: [contaNovaId], references: [id])
   solicitante        Usuario             @relation(fields: [solicitanteId], references: [id])
   lancamentosManuais LancamentoManual[]
+  /// As Reclassificações por Contestação criadas a partir desta contestação (14/12/2026).
+  reclassificacoes   ReclassificacaoContestacao[]
 
   @@index([situacao])
   @@index([competenciaId])

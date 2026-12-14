@@ -98,6 +98,13 @@ export function LancamentosContestacoesContent() {
   const itens = dados?.itens ?? [];
   const rotuloMes = `${String(periodo.mes).padStart(2, "0")}/${periodo.ano}`;
   const esperando = pendentes.data?.length ?? 0;
+  // A dica da tabela vazia: o Importar só existe na competência aberta; a contestação validada no balancete não tem lançamentos.
+  const noBalancete = "as validadas “No balancete” corrigem o próprio movimento, sem lançamentos (o extrato das linhas da aba Resultados mostra o ícone da correção).";
+  const dicaVazia = fechada
+    ? `Sem importação de contestações em ${rotuloMes}; ${noBalancete}`
+    : esperando
+      ? `${esperando} ${esperando === 1 ? "contestação acatada espera" : "contestações acatadas esperam"} os lançamentos: use “Importar”.`
+      : `As contestações acatadas de competências fechadas entram pelo Importar; ${noBalancete}`;
 
   return (
     <div className="space-y-6">
@@ -123,6 +130,11 @@ export function LancamentosContestacoesContent() {
               estorno e um lançamento novo para cada competência dos movimentos (com as anteriores e as posteriores, uma contestação tem várias), com os
               movimentos da competência somados pela filial, pelo centro e pela conta de antes. A contestação com todos os movimentos corrigidos fica
               validada; as não marcadas continuam na lista, para as competências seguintes.
+            </li>
+            <li>
+              As contestações validadas “No balancete” (o detalhe da situação em Contestações de Gastos › Validações) não têm lançamentos na aba
+              Contestações: o próprio movimento ficou corrigido no balancete da competência dele, no centro e na conta novos, e o extrato e o balancete
+              das linhas da aba Resultados mostram, ao lado do centro ou da conta, o ícone da correção com o número da contestação.
             </li>
             <li>
               A coluna Contestação mostra o número e, abaixo, a competência do movimento que o lançamento corrige e quem pediu a contestação (o título diz
@@ -182,8 +194,8 @@ export function LancamentosContestacoesContent() {
           onLimparFiltros={tabela.limpar}
           isLoading={lista.isPending}
           error={lista.isError ? mensagemDeErro(lista.error, "Erro ao carregar os lançamentos.") : null}
-          emptyMessage="Nenhum lançamento de contestação nesta competência"
-          emptyHint={esperando ? `${esperando} ${esperando === 1 ? "contestação acatada espera" : "contestações acatadas esperam"} os lançamentos: use “Importar”.` : "As contestações acatadas de competências fechadas entram aqui, pelo Importar."}
+          emptyMessage={`Nenhum lançamento de contestação em ${rotuloMes}`}
+          emptyHint={dicaVazia}
           columns={COLUNAS.map((c) => c.rotulo)}
           renderRow={(l) => (
             <tr key={l.id} className="border-b border-gray-100 hover:bg-gray-50">

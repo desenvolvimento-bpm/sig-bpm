@@ -74,7 +74,7 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
       <AvisoDeSaida />
       {/* A largura das colunas (13/11/2026), em todas as tabelas fora dos modais, guardada no navegador. */}
       <LargurasDasColunas />
-      {/* O Voltar ao Topo (11/12/2026), em todas as telas: com a tela rolada, o mouse junto à barra de rolagem o mostra. */}
+      {/* O Voltar ao Topo (11/12/2026), em todas as telas: com a tela rolada, no centro do alto, logo abaixo da parte fixa (14/12/2026). */}
       <VoltarAoTopo />
       {/* A Introdução ao SIG (21/10/2026), aberta pelo menu do usuário: por cima do menu lateral e da tela. */}
       <IntroducaoDoLayout />

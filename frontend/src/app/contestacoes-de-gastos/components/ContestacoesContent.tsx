@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Cog, EllipsisVertical, FileText, ListTree, MessageSquareText, PencilLine, X } from "lucide-react";
+import { Check, Cog, EllipsisVertical, FileText, ListTree, MessageSquareShare, MessageSquareText, PencilLine, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { ExportarTabela } from "@/components/shared/ExportarTabela";
@@ -26,6 +26,7 @@ import { AvisoDoFechamentoAberto, motivoDoFechamentoAberto, useFechamentoAberto 
 import { moeda } from "@/app/competencias/[anoMes]/utils/formatacao";
 
 import { contestacoesService, mensagemDeErro, quemResponde, ROTULO_SITUACAO, type Contestacao, type SituacaoContestacao } from "../services/contestacoesService";
+import { ReclassificacaoContestacaoDialog, type OrigemDaReclassificacao } from "@/app/cadastros/reclassificacoes-contestacao/ReclassificacaoContestacaoDialog";
 import { EditarContestacaoDialog } from "./EditarContestacaoDialog";
 
 export type AbaDasContestacoes = "solicitadas" | "recebidas" | "validacoes";
@@ -52,8 +53,41 @@ const tituloDoValor = (c: Contestacao) =>
     : c.movimentos.length > 1
       ? `Em ${c.movimentos.length} movimentos; o contestado: ${moeda(c.valorDoMovimento)}`
       : undefined;
+/** "A, B e C". */
+const emLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}` : (xs[0] ?? ""));
 const anterioresEPosteriores = (c: Contestacao) =>
   [c.anteriores ? "anteriores" : null, c.posteriores ? "posteriores" : null].filter(Boolean).join(" e ");
+
+/**
+ * Por que a contestação não cria uma Reclassificação por Contestação (14/12/2026; nulo se cria): a de itens de um movimento não cria, nem a
+ * do movimento sem fornecedor (a regra é do fornecedor).
+ */
+const motivoSemReclassificacao = (c: Contestacao) =>
+  c.itensContestados
+    ? "A contestação é de itens de um movimento: a reclassificação se cria só da contestação de um movimento inteiro"
+    : !c.cliForn?.trim()
+      ? "O movimento não tem fornecedor: a reclassificação é do fornecedor"
+      : null;
+/**
+ * Os campos da Criar Reclassificação (14/12/2026), pela contestação: o fornecedor; o centro e a conta antigos, os do balancete; os novos, os
+ * da contestação (sem eles, o centro e a conta que valiam ao contestar); a Vigência (De), a primeira competência dela; a (Até) em branco.
+ */
+const origemDaReclassificacao = (c: Contestacao): OrigemDaReclassificacao => {
+  const [mes, ano] = (c.competencias[0] ?? c.competencia).split("/");
+  return {
+    contestacaoId: c.id,
+    numero: c.numero,
+    valores: {
+      fornecedor: c.cliForn ?? "",
+      centroAntigoId: c.edicao.centroBalanceteId ?? c.edicao.centroAntesId ?? "",
+      centroNovoId: c.edicao.centroNovoId ?? c.edicao.centroAntesId ?? c.edicao.centroBalanceteId ?? "",
+      contaAntigaId: c.edicao.contaBalanceteId,
+      contaNovaId: c.edicao.contaNovaId ?? c.edicao.contaAntesId,
+      vigenciaInicio: `${ano}-${mes}`,
+      vigenciaFim: null,
+    },
+  };
+};
 
 const ESTILO_SITUACAO: Record<SituacaoContestacao, string> = {
   PENDENTE: "border-yellow-200 bg-yellow-50 text-yellow-800",
@@ -94,8 +128,8 @@ function Situacao({ c, comParaLancamentos = true }: { c: Contestacao; comParaLan
 
 /**
  * As telas das Contestações de Gastos (27/10/2026, pedido do Adão): a aba Solicitadas (as do usuário), a Recebidas (as
- * dos centros de custo de que ele é o responsável, com Acatar e Recusar) e a tela Validações (todas, com Processar e
- * Alterar Status). A tabela tem os filtros nos rótulos das colunas, como as demais do SIG.
+ * dos centros de custo de que ele é o responsável, com Acatar e Recusar) e a tela Validações (todas, com Processar,
+ * Alterar Status e, desde 14/12/2026, Criar Reclassificação). A tabela tem os filtros nos rótulos das colunas, como as demais do SIG.
  */
 export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
   useRegistrarAcessoTela(`/contestacoes-de-gastos/${aba}`);
@@ -107,6 +141,7 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
   const [alterando, setAlterando] = useState<Contestacao | null>(null);
   const [editando, setEditando] = useState<Contestacao | null>(null);
   const [vendo, setVendo] = useState<Contestacao | null>(null);
+  const [criando, setCriando] = useState<Contestacao | null>(null);
   const [lendo, setLendo] = useState<{ c: Contestacao; o: "motivo" | "justificativa" } | null>(null);
   const [processando, setProcessando] = useState(false);
   // As abas Solicitadas e Recebidas (30/10/2026, pedido do Adão): a tabela enxuta, com o Motivo, a Justificativa, os
@@ -181,7 +216,11 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
       titulo: "Contestações",
       sobre: "As contestações pedidas por outros usuários para os centros de custo do seu recorte (as suas ficam em Solicitadas): acate ou recuse as pendentes.",
     },
-    validacoes: { titulo: "Validações", sobre: "Todas as contestações, de todos os usuários e de todas as competências: processe as acatadas, edite o centro e a conta novos das pendentes e das acatadas e mude a situação de qualquer uma." },
+    validacoes: {
+      titulo: "Validações",
+      sobre:
+        "Todas as contestações, de todos os usuários e de todas as competências: processe as acatadas, edite o centro e a conta novos das pendentes e das acatadas, mude a situação de qualquer uma e crie, a partir da contestação de um movimento inteiro, a reclassificação que vale nos fechamentos seguintes.",
+    },
   };
 
   return (
@@ -254,13 +293,25 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
                   uma acatada com movimentos já corrigidos) desfaz as correções (no balancete, na próxima apuração; os lançamentos manuais saem); pôr
                   como validada por aqui não corrige nada no SIG.
                 </li>
+                <li>
+                  No menu da coluna Ações, “Criar Reclassificação” (de quem edita Cadastros Gerais › Contábil › Reclassificações por Contestação) abre o
+                  modal da regra que repete a contestação nos fechamentos seguintes. O Fornecedor, o Centro de Custo Antigo e a Conta de Resultado
+                  Antiga (os do balancete do RM) vêm da contestação e ficam bloqueados. O Centro de Custo Novo e a Conta de Resultado Nova (os da
+                  contestação; sem um deles, o que valia ao contestar) e a Vigência (De) (a primeira competência da contestação) vêm preenchidos e se
+                  trocam: a busca acha por código ou nome, e a lupa ao lado abre a lista inteira dos centros de custo ou das contas de resultado,
+                  como no Contestar. A Vigência (Até) fica em branco — preencha-a ou deixe-a em branco, sem data limite. O Gravar leva a regra para a aba Reclassificações por Contestação, e a classificação de cada competência da
+                  vigência (a importação do balancete, a apuração e a reapuração) passa a levar os movimentos do fornecedor no centro e na conta antigos
+                  para os novos (os movimentos com contestação própria, como os desta, ficam com a contestação deles). Só a contestação de um movimento
+                  inteiro cria reclassificação: na de itens de um movimento, a ação fica indisponível.
+                </li>
               </>
             ) : null}
             <li>
               Com uma competência do Fechamento Mensal aberta ou em conferência, as Contestações de Gastos ficam somente leitura até ela ser
               fechada: o destaque Somente Leitura, com a borda esquerda vermelha, diz qual é a competência, e Acatar, Recusar, Editar, Alterar Status,
               Processar e o Contestar dos extratos ficam indisponíveis (a consulta, os movimentos e os itens continuam). A Importação das
-              contestações na aba Contestações dos Lançamentos Manuais, que faz parte do fechamento, continua.
+              contestações na aba Contestações dos Lançamentos Manuais, que faz parte do fechamento, continua, e o Criar Reclassificação também (ele
+              grava no cadastro das Reclassificações por Contestação).
             </li>
             <li>Use os filtros nos rótulos das colunas.</li>
           </ul>
@@ -312,10 +363,12 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
                 key={c.id}
                 c={c}
                 podeEditar={!aberta && hasPermission("contestacoes_validacoes:editar")}
+                podeCriarReclassificacao={hasPermission("contestacoes_validacoes:editar") && hasPermission("cadastro_contabil.reclassificacoes_contestacao:editar")}
                 onVerMovimentos={() => setVendo(c)}
                 onLer={(o) => setLendo({ c, o })}
                 onEditar={() => setEditando(c)}
                 onAlterar={() => setAlterando(c)}
+                onCriarReclassificacao={() => setCriando(c)}
               />
             )
           }
@@ -323,6 +376,7 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
       </QuadroTabela>
 
       {vendo ? <MovimentosDialog c={vendo} aba={aba} onFechar={() => setVendo(null)} /> : null}
+      {criando ? <ReclassificacaoContestacaoDialog registro={null} origem={origemDaReclassificacao(criando)} pode onFechar={() => setCriando(null)} /> : null}
       {lendo ? <TextoDaContestacaoDialog c={lendo.c} o={lendo.o} onFechar={() => setLendo(null)} /> : null}
       {acatando ? <AcatarDialog c={acatando} pendente={responder.isPending} onFechar={() => setAcatando(null)} onAcatar={() => responder.mutate({ id: acatando.id, acatar: true, justificativa: null })} /> : null}
       {recusando ? <RecusarDialog c={recusando} pendente={responder.isPending} onFechar={() => setRecusando(null)} onRecusar={(j) => responder.mutate({ id: recusando.id, acatar: false, justificativa: j })} /> : null}
@@ -366,23 +420,28 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
 /**
  * A linha da tela Validações (10/11/2026, pedido do Adão): como as das abas da tela Contestações — o Movimento em até quatro
  * linhas (três quebras; o texto inteiro no título), o antes e o depois com espaço —, sem as colunas Motivo e Justificativa, que
- * ficam no menu Ações com o Ver Movimentos, o Editar (o centro e/ou a conta novos) e o Alterar Status.
+ * ficam no menu Ações com o Ver Movimentos, o Editar (o centro e/ou a conta novos), o Alterar Status e o Criar Reclassificação (14/12/2026).
  */
 function LinhaDaValidacao({
   c,
   podeEditar,
+  podeCriarReclassificacao,
   onVerMovimentos,
   onLer,
   onEditar,
   onAlterar,
+  onCriarReclassificacao,
 }: {
   c: Contestacao;
   podeEditar: boolean;
+  podeCriarReclassificacao: boolean;
   onVerMovimentos: () => void;
   onLer: (o: "motivo" | "justificativa") => void;
   onEditar: () => void;
   onAlterar: () => void;
+  onCriarReclassificacao: () => void;
 }) {
+  const semReclassificacao = motivoSemReclassificacao(c);
   const detalhe = [`Filial ${c.filial}`, c.contaBalancete ? `Conta do balancete ${c.contaBalancete}` : null, !c.comItem ? "fora do balancete reimportado" : null].filter(Boolean).join(" · ");
   return (
     <tr className="border-b border-gray-100 align-top text-xs hover:bg-gray-50">
@@ -449,7 +508,14 @@ function LinhaDaValidacao({
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button type="button" size="icon" variant="outline" className="size-7 rounded-sm" aria-label={`Ações da contestação nº ${c.numero}`} title="Ações: Motivo, Justificativa, Ver Movimentos, Editar e Alterar Status">
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                className="size-7 rounded-sm"
+                aria-label={`Ações da contestação nº ${c.numero}`}
+                title={`Ações: ${emLista(["Motivo", "Justificativa", "Ver Movimentos", ...(podeEditar ? ["Editar", "Alterar Status"] : []), ...(podeCriarReclassificacao ? ["Criar Reclassificação"] : [])])}`}
+              >
                 <EllipsisVertical className="size-4" />
               </Button>
             }
@@ -477,6 +543,24 @@ function LinhaDaValidacao({
                 <DropdownMenuItem onClick={onAlterar}>
                   <Cog />
                   Alterar Status
+                </DropdownMenuItem>
+              </>
+            ) : null}
+            {podeCriarReclassificacao ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  disabled={!!semReclassificacao}
+                  title={
+                    semReclassificacao ??
+                    (c.reclassificacoes
+                      ? `Já ${plural(c.reclassificacoes, "há uma reclassificação criada", `há ${c.reclassificacoes} reclassificações criadas`)} a partir desta contestação (Cadastros Gerais › Contábil › Reclassificações por Contestação)`
+                      : "Criar a regra que repete a contestação nos fechamentos seguintes (Cadastros Gerais › Contábil › Reclassificações por Contestação)")
+                  }
+                  onClick={onCriarReclassificacao}
+                >
+                  <MessageSquareShare />
+                  Criar Reclassificação
                 </DropdownMenuItem>
               </>
             ) : null}

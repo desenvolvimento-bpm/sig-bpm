@@ -1,3 +1,4 @@
+import type { ReclassificacaoPorContestacaoDoMovimento } from "@/components/shared/EtiquetaReclassificacaoPorContestacao";
 import type { ReclassificacaoPorItemDoMovimento } from "@/components/shared/EtiquetaReclassificacaoPorItem";
 import type { RedistribuicaoDoMovimento } from "@/components/shared/EtiquetaRedistribuicao";
 import { api } from "@/lib/api";
@@ -90,6 +91,8 @@ export type LancamentoDetalhe = {
   linhaParte?: string;
   /** A contestação aplicada no lançamento: o número e o que ela mudou (o centro, a conta). */
   contestacao?: { numero: number; centro: boolean; conta: boolean } | null;
+  /** A Reclassificação por Contestação aplicada (14/12/2026): o número da contestação de origem (nulo se ela saiu). */
+  reclassificacaoContestacao?: ReclassificacaoPorContestacaoDoMovimento | null;
   /**
    * No extrato de uma linha agrupada (07/12/2026, os Custos de Serviços agrupados): a linha de origem do lançamento, que o Balancete
    * e o Contestar dele usam. A tela não a mostra.
@@ -130,6 +133,8 @@ export type MovimentoDoBalancete = {
   redistribuicao?: RedistribuicaoDoMovimento | null;
   /** A Reclassificação por Item (12/12/2026): o nome da regra e as partes; o movimento reclassificado por item não se contesta. */
   reclassificacaoPorItem?: ReclassificacaoPorItemDoMovimento | null;
+  /** A Reclassificação por Contestação (14/12/2026): o número da contestação de origem; o movimento reclassificado por ela não se contesta. */
+  reclassificacaoPorContestacao?: ReclassificacaoPorContestacaoDoMovimento | null;
 };
 /** Os itens de um movimento (10/11/2026): os das requisições e os das notas fiscais com o ID dele (o IDENTIFICADOR das listas). */
 export type ItemDaRequisicao = {

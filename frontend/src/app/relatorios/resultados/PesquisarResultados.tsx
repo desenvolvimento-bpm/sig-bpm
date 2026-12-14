@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListTree, MessageSquareWarning, Search } from "lucide-react";
 
 import { BuscaNaLista, type OpcaoDaBusca } from "@/components/shared/BuscaNaLista";
+import { EtiquetaReclassificacaoPorContestacao, textoDaReclassificacaoPorContestacao } from "@/components/shared/EtiquetaReclassificacaoPorContestacao";
 import { EtiquetaReclassificacaoPorItem, textoDaReclassificacaoPorItem } from "@/components/shared/EtiquetaReclassificacaoPorItem";
 import { EtiquetaRedistribuicao, textoDaRedistribuicao } from "@/components/shared/EtiquetaRedistribuicao";
 import { IconeDaCorrecao } from "@/components/shared/IconeDaCorrecao";
@@ -147,6 +148,7 @@ function PesquisarDialog({ ano, ate, onFechar }: { ano: number; ate: number; onF
   const bloqueioDosItens = (o: OcorrenciaDaPesquisa) => {
     if (o.redistribuicao) return textoDaRedistribuicao(o.redistribuicao);
     if (o.reclassificacaoPorItem) return textoDaReclassificacaoPorItem(o.reclassificacaoPorItem);
+    if (o.reclassificacaoPorContestacao) return textoDaReclassificacaoPorContestacao(o.reclassificacaoPorContestacao);
     const andamento = o.contestacao && !o.contestacao.deItens && (o.contestacao.situacao === "PENDENTE" || o.contestacao.situacao === "ACATADA");
     return andamento ? `O movimento inteiro está na contestação nº ${o.contestacao!.numero} (${ROTULO_SITUACAO[o.contestacao!.situacao].toLowerCase()}).` : null;
   };
@@ -157,6 +159,8 @@ function PesquisarDialog({ ano, ate, onFechar }: { ano: number; ate: number; onF
     if (o.redistribuicao) return podeContestar ? <EtiquetaRedistribuicao redistribuicao={o.redistribuicao} /> : null;
     // O movimento reclassificado por item (12/12/2026) também não se contesta: a etiqueta mostra as partes.
     if (o.reclassificacaoPorItem) return podeContestar ? <EtiquetaReclassificacaoPorItem reclassificacao={o.reclassificacaoPorItem} /> : null;
+    // O reclassificado por contestação (14/12/2026) também não: a etiqueta diz de que regra.
+    if (o.reclassificacaoPorContestacao) return podeContestar ? <EtiquetaReclassificacaoPorContestacao reclassificacao={o.reclassificacaoPorContestacao} /> : null;
     const andamento = o.contestacao && (o.contestacao.situacao === "PENDENTE" || o.contestacao.situacao === "ACATADA");
     if (andamento) {
       return (
@@ -193,7 +197,13 @@ function PesquisarDialog({ ano, ate, onFechar }: { ano: number; ate: number; onF
               campo="centro"
               original={`${o.centroOriginal.codigoRM ?? "sem código"}${o.centroOriginal.nome ? ` · ${o.centroOriginal.nome}` : ""}`}
               atual={t}
-              origem={o.contestacaoAplicada ? { tipo: "contestacao", numero: o.contestacaoAplicada.numero } : { tipo: "reclassificacao" }}
+              origem={
+                o.contestacaoAplicada
+                  ? { tipo: "contestacao", numero: o.contestacaoAplicada.numero }
+                  : o.reclassificacaoPorContestacao
+                    ? { tipo: "reclassificacaoContestacao", numero: o.reclassificacaoPorContestacao.numero }
+                    : { tipo: "reclassificacao" }
+              }
             />
           ) : null}
         </span>
@@ -209,7 +219,13 @@ function PesquisarDialog({ ano, ate, onFechar }: { ano: number; ate: number; onF
               campo="conta"
               original={contaTexto(o.contaDoBalancete)}
               atual={atual}
-              origem={o.contestacaoAplicada?.conta ? { tipo: "contestacao", numero: o.contestacaoAplicada.numero } : { tipo: "reclassificacao" }}
+              origem={
+                o.contestacaoAplicada?.conta
+                  ? { tipo: "contestacao", numero: o.contestacaoAplicada.numero }
+                  : o.reclassificacaoPorContestacao
+                    ? { tipo: "reclassificacaoContestacao", numero: o.reclassificacaoPorContestacao.numero }
+                    : { tipo: "reclassificacao" }
+              }
             />
           ) : null}
         </span>

@@ -34,6 +34,7 @@ import {
   ListChecks,
   ListOrdered,
   ListTree,
+  MessageSquareShare,
   MessageSquareWarning,
   Percent,
   PanelsTopLeft,
@@ -329,6 +330,9 @@ export const navGrupos: NavGrupo[] = [
               { title: "Reclassificações por Fornecedor", href: "/cadastros/reclassificacoes-fornecedor", icon: Shuffle, permission: "cadastro_contabil.reclassificacoes_fornecedor:ler" },
               // As Reclassificações por Item (12/12/2026, pedido do Adão), depois das por Fornecedor.
               { title: "Reclassificações por Item", href: "/cadastros/reclassificacoes-item", icon: PackageSearch, permission: "cadastro_contabil.reclassificacoes_item:ler" },
+              // As Reclassificações por Contestação (14/12/2026, pedido do Adão), depois das por Item: criadas pela ação Criar Reclassificação
+              // da tela Validações das Contestações de Gastos.
+              { title: "Reclassificações por Contestação", href: "/cadastros/reclassificacoes-contestacao", icon: MessageSquareShare, permission: "cadastro_contabil.reclassificacoes_contestacao:ler" },
             ],
           },
           {
@@ -443,6 +447,7 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   [/^\/cadastros\/reclassificacoes(\/|$)/, "cadastro_contabil.reclassificacoes_conta:ler"],
   [/^\/cadastros\/reclassificacoes-fornecedor(\/|$)/, "cadastro_contabil.reclassificacoes_fornecedor:ler"],
   [/^\/cadastros\/reclassificacoes-item(\/|$)/, "cadastro_contabil.reclassificacoes_item:ler"],
+  [/^\/cadastros\/reclassificacoes-contestacao(\/|$)/, "cadastro_contabil.reclassificacoes_contestacao:ler"],
   [/^\/cadastros\/precos-contrato(\/|$)/, "cadastro_precos_contrato:ler"],
   [/^\/cadastros\/tipos-movimento(\/|$)/, "cadastro_tipos_movimento:ler"],
   [/^\/cadastros\/tabela-estacas(\/|$)/, "cadastro_tabela_estacas:ler"],
@@ -565,6 +570,7 @@ export const pageTitles: Record<string, string> = {
   "/cadastros/reclassificacoes": "Reclassificações por Conta",
   "/cadastros/reclassificacoes-fornecedor": "Reclassificações por Fornecedor",
   "/cadastros/reclassificacoes-item": "Reclassificações por Item",
+  "/cadastros/reclassificacoes-contestacao": "Reclassificações por Contestação",
   "/cadastros/precos-contrato": "Preços do Contrato",
   "/cadastros/unidades": "Unidades de Negócio",
   "/cadastros/linhas": "Linhas",

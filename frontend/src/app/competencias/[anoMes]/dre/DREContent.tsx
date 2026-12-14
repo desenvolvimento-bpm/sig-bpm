@@ -652,7 +652,9 @@ export function DREContent() {
             <li>
               Em Impostos, uma tabela por unidade (Matriz e Filial), com as contas de Matérias Primas, de Gastos Gerais Variáveis da Produção e o Frete e
               Descarga, o valor de cada uma na DRE apurada da unidade e o Creditado (R$) e o Estornado (R$) do mês, cada um com o % sobre o valor da conta.
-              Os R$ vêm da aba Impostos (Lista) importada (Importações); sem ela, um traço. O Total e cada grupo somam os R$ das contas, com o % sobre a soma
+              Os R$ vêm da aba Impostos (Lista) importada (Importações); sem ela, um traço. Na conta de destino de uma Reclassificação por Item (Cadastros
+              Gerais › Contábil), os R$ são a parte dos da conta de origem na proporção do valor que passou para ela no mês: as duas contas ficam com o
+              mesmo %, e a soma é a da aba. O Total e cada grupo somam os R$ das contas, com o % sobre a soma
               delas. Os menus de níveis e as setas dos grupos funcionam como na DRE. No recorte
               por departamento ou por centro de custo, a aba não aparece.
             </li>
@@ -715,7 +717,9 @@ export function DREContent() {
             <p>
               Em Impostos, os créditos de impostos do mês em cada unidade (Matriz e Filial): o Creditado e o Estornado das contas de Matérias Primas, de
               Gastos Gerais Variáveis da Produção e do Frete e Descarga (da aba Impostos (Lista) do LISTAS REALIZADO (RESULTADOS), com cada conta pela
-              atribuição e pelo nome, como na Estrutura da DRE; as linhas das demais contas ficam de fora), em R$ e em % sobre o valor da conta na unidade. O Realizado por Obra usa esses percentuais nos custos dessas contas: nas vendas mercantis, tira o Estornado (custo
+              atribuição e pelo nome, como na Estrutura da DRE; as linhas das demais contas ficam de fora), em R$ e em % sobre o valor da conta na unidade.
+              Nas Reclassificações por Item, o Creditado e o Estornado da conta de origem se dividem entre ela e a conta de destino, na proporção do valor
+              que ficou em cada uma no mês: as duas ficam com o mesmo %. O Realizado por Obra usa esses percentuais nos custos dessas contas: nas vendas mercantis, tira o Estornado (custo
               × (1 − % Estornado)); nas globais, tira o Estornado e reaplica o Creditado (custo × (1 − % Estornado) ÷ (1 − % Creditado)). O exercício,
               mês a mês, está em Realizado por Obra › Premissas › Créditos e Estornos.
             </p>
