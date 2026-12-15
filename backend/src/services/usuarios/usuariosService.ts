@@ -8,6 +8,7 @@ import { CATALOGO_DE_TELAS, CHAVES_DA_MATRIZ, chaveValida, MATRIZ_COMPLETA } fro
 import { DEFINICOES_LISTAS } from "../importacoes/listas/definicoesListas.js";
 import { auditar } from "../auditoriaService.js";
 import { plural } from "../../utils/plural.js";
+import { TODOS_OS_EXERCICIOS } from "../../lib/exercicio.js";
 
 /**
  * Usuários e perfis (Passo 22). O perfil é cadastro, não código: a empresa
@@ -146,17 +147,23 @@ const paraTela = (u: UsuarioLido) => ({
 
 /**
  * Os centros de custo do Coordenador: precisam ser ativos e da gestão escolhida (o campo DEPARTAMENTO do cadastro).
- * Sem gestão, nenhum centro.
+ * Sem gestão, nenhum centro. Desde 14/12/2026 (os Exercícios), o recorte vale o mesmo centro em todos os exercícios dos Cadastros
+ * Gerais: os escolhidos (os do exercício da tela) e as cópias deles nos outros (pela identidade).
  */
 async function exigirCentros(gestao: DepartamentoAcesso | null, centros: string[]) {
   const ids = [...new Set(centros)];
   if (ids.length === 0) return [];
   if (!gestao) throw new RegraUsuarioError(400, "Escolha a gestão do usuário antes dos centros de custo.");
-  const achados = await getPrismaClient().centroCusto.findMany({ where: { id: { in: ids } }, select: { id: true, nomeRM: true, departamento: true, ativo: true } });
+  const achados = await getPrismaClient().centroCusto.findMany({ where: { id: { in: ids } }, select: { id: true, nomeRM: true, departamento: true, ativo: true, identidade: true } });
   const fora = achados.filter((c) => !c.ativo || gestaoDoCentro(c.departamento) !== gestao);
   if (achados.length !== ids.length) throw new RegraUsuarioError(400, "Centro de custo inexistente.");
   if (fora.length) throw new RegraUsuarioError(400, `Centros fora da gestão ${ROTULO_DEPARTAMENTO[gestao]} ou inativos: ${fora.map((c) => c.nomeRM).join(", ")}.`);
-  return ids;
+  const identidades = [...new Set(achados.map((c) => c.identidade ?? c.id))];
+  const mesmos = await getPrismaClient().centroCusto.findMany({
+    where: { ...TODOS_OS_EXERCICIOS, OR: [{ id: { in: identidades } }, { identidade: { in: identidades } }] },
+    select: { id: true },
+  });
+  return [...new Set([...ids, ...mesmos.map((c) => c.id)])];
 }
 
 async function perfilExistente(id: string) {

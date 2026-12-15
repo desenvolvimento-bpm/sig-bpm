@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EllipsisVertical, Plus, Trash2 } from "lucide-react";
+import { EllipsisVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import { CabecalhoDoQuadro, rotuloDoMes } from "./CabecalhoDoQuadro";
 import { NovaMovimentacaoDialog } from "./NovaMovimentacaoDialog";
 import { colunasParaExportar, TabelaDeMovimentacoes } from "./TabelaDeMovimentacoes";
 
-/** A aba Movimentações de uma competência do Quadro de Lotação (06/11/2026): registrar e excluir movimentações. */
+/** A aba Movimentações de uma competência do Quadro de Lotação (06/11/2026): registrar, editar (15/12/2026) e excluir movimentações. */
 export function MovimentacoesContent() {
   const { anoMes } = useParams<{ anoMes: string }>();
   useRegistrarAcessoTela(`/gestao-de-colaboradores/quadro-de-lotacao/${anoMes}/movimentacoes`);
@@ -31,6 +31,7 @@ export function MovimentacoesContent() {
   const aberta = lista.data?.competencia.status === "ABERTA";
   const pode = hasPermission("colaboradores_quadro.movimentacoes:editar") && aberta;
   const [nova, setNova] = useState(false);
+  const [editando, setEditando] = useState<Movimentacao | null>(null);
   const [excluindo, setExcluindo] = useState<Movimentacao | null>(null);
   const excluir = useMutation({
     mutationFn: (m: Movimentacao) => quadroService.excluirMovimentacao(m.id),
@@ -51,12 +52,17 @@ export function MovimentacoesContent() {
           <p>
             As movimentações do Quadro de Lotação no mês: admissões, reposições, desligamentos, aberturas e encerramentos de vaga (os tipos da aba
             Movimentações dos Cadastros Auxiliares). As de aprovação Automática valem ao gravar; as de Manual ficam Pendentes até a aprovação na aba Aprovações. Só as
-            aprovadas mudam o quadro: as de contagem Positiva somam um colaborador, as de Negativa subtraem um. A aba mostra (e exclui) as movimentações
+            aprovadas mudam o quadro: as de contagem Positiva somam um colaborador, as de Negativa subtraem um. A aba mostra (e edita e exclui) as movimentações
             de todos os centros de custo, com qualquer recorte.
           </p>
         }
         comoUsar={
           <ul>
+            <li>
+              Os centros de custo da competência são os dos Cadastros Gerais do exercício do ano dela (Cadastros Gerais / Exercícios): o Novo só
+              oferece esses, e as tabelas mostram o nome, o departamento e a unidade de cada centro como estão nesse exercício. Um colaborador continua
+              no centro de um ano para o outro.
+            </li>
             <li>
               Use Novo, à direita do título, para registrar uma movimentação: a movimentação e a classificação (a lista traz as do Tipo de Movimentação da
               movimentação, no cadastro Cadastros Auxiliares / Colaboradores / Classificações), a data (hoje, por padrão), a Matrícula (só números) e o tipo (CLT, PJ, Aprendiz ou Estagiário) ao lado dela, o centro de custo, o cargo e o motivo.
@@ -84,6 +90,13 @@ export function MovimentacoesContent() {
               A tabela traz os campos do modal, na mesma ordem; a Origem, a Data de Admissão e o tempo de empresa do desligamento ficam abaixo da
               movimentação, e o centro de custo, o tipo e o cargo anteriores da Atualização, abaixo dos novos, quando mudaram (no Exportar, em colunas
               próprias).
+            </li>
+            <li>
+              No menu Ações, Editar abre a movimentação no modal Editar Movimentação, com os campos e as regras da Nova Movimentação (o Quadro de Lotação
+              vigente, a lupa e as conferências da matrícula sem a própria movimentação). Na de aprovação Automática, ela continua Aprovada. Na de
+              Manual, a Aprovada volta a Pendente quando mudam a movimentação, a matrícula, o centro de custo, o tipo ou o cargo (só a data, a
+              classificação, o motivo, a origem ou a data de admissão a mantêm Aprovada); a Reprovada volta a Pendente, para a nova decisão na aba
+              Aprovações. A Auditoria guarda o antes e o depois.
             </li>
             <li>No menu Ações, Excluir apaga a movimentação, depois da confirmação.</li>
             <li>Com a competência fechada, as movimentações ficam como estão: reabra-a na lista das competências para mudar.</li>
@@ -117,6 +130,10 @@ export function MovimentacoesContent() {
                       }
                     />
                     <DropdownMenuContent align="end" className="w-auto min-w-40">
+                      <DropdownMenuItem onClick={() => setEditando(m)}>
+                        <Pencil />
+                        Editar
+                      </DropdownMenuItem>
                       <DropdownMenuItem variant="destructive" onClick={() => setExcluindo(m)}>
                         <Trash2 />
                         Excluir
@@ -130,6 +147,7 @@ export function MovimentacoesContent() {
       </QuadroTabela>
       {lista.isError ? <p className="text-sm text-red-700">{mensagemDeErro(lista.error, "Erro ao carregar as movimentações.")}</p> : null}
       {nova ? <NovaMovimentacaoDialog anoMes={anoMes} onFechar={() => setNova(false)} /> : null}
+      {editando ? <NovaMovimentacaoDialog key={editando.id} anoMes={anoMes} editando={editando} onFechar={() => setEditando(null)} /> : null}
       {excluindo ? (
         <ConfirmacaoDialog
           titulo="Excluir Movimentação"

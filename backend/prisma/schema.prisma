@@ -352,6 +352,41 @@ enum TipoLinha {
   FATURAMENTO
 }
 
+/// Os Exercícios dos Cadastros Gerais (14/12/2026, pedido do Adão; a tela Exercícios, antes das telas Contábil, Controladoria e
+/// Analítico, como as Competências do Fechamento Mensal): cada exercício tem a sua cópia de todos os Cadastros Gerais (a coluna
+/// `exercicio` de cada um). O Novo Exercício nasce vazio ou com a cópia dos cadastros de um anterior (`baseadoEm`). O Fechamento
+/// Mensal usa os cadastros do ano da competência, e cada cenário, os do exercício escolhido nele. Substitui a vigência das Regras de
+/// Rateio: cada exercício tem a sua regra ativa por chave.
+model Exercicio {
+  ano          Int      @id
+  /// O exercício de que os cadastros foram copiados; nulo no primeiro (2026) e no que nasceu vazio.
+  baseadoEm    Int?     @map("baseado_em")
+  /// O nome de quem criou o exercício (nulo no 2026, da migração).
+  criadoPor    String?  @map("criado_por")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  unidades                    UnidadeNegocio[]
+  centrosCusto                CentroCusto[]
+  contasResultado             ContaResultado[]
+  linhasDRE                   LinhaDRE[]
+  departamentos               Departamento[]
+  linhas                      Linha[]
+  rateios                     Rateio[]
+  regrasRateio                RegraRateio[]
+  redistribuicoes             RedistribuicaoGasto[]
+  reclassificacoesConta       ReclassificacaoConta[]
+  reclassificacoesFornecedor  ReclassificacaoFornecedor[]
+  reclassificacoesItem        ReclassificacaoItem[]
+  reclassificacoesContestacao ReclassificacaoContestacao[]
+  indicadores                 IndicadorEstrutura[]
+  correspondencias            CorrespondenciaTarefa[]
+  /// Os cenários com os cadastros deste exercício (o Exercício Escolhido de cada um).
+  cenarios                    Cenario[]
+
+  @@map("exercicios")
+}
+
 /// Linhas de produto, de obra e de faturamento — hoje mantidas na aba `Listas`
 /// do LISTAS REALIZADO (OPERAÇÃO), promovidas a cadastro.
 ///
@@ -401,14 +436,21 @@ model Linha {
   itensDosRateiosDosCenarios CenarioRateioItem[]       @relation("LinhaDoItemDoCenario")
   rateiosFixosDosCenarios    CenarioRegraRateioLinha[] @relation("LinhaDaRegraDoCenario")
 
-  @@unique([tipo, codigo])
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// A mesma linha nos outros exercícios: o id da primeira, de que esta é cópia (nulo na própria primeira).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
+  @@unique([exercicio, tipo, codigo])
   @@index([tipo, ordem])
   @@map("linhas")
 }
 
 model UnidadeNegocio {
   id        String      @id @default(uuid())
-  codigo    Int         @unique
+  codigo    Int
   /// O nome identifica a unidade onde a planilha a cita (as abas Realizado (…) da carga da Estrutura da DRE);
   /// a regra de apuração vem do código. O tipo saiu em 09/10/2026.
   nome      String
@@ -455,6 +497,14 @@ model UnidadeNegocio {
   /// LISTA: os departamentos da unidade (cadastro Departamentos, 11/11/2026).
   departamentos       Departamento[]
 
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// A mesma unidade nos outros exercícios: o id da primeira, de que esta é cópia (nulo na própria primeira).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
+  @@unique([exercicio, codigo])
   @@map("unidades_negocio")
 }
 
@@ -481,7 +531,15 @@ model Departamento {
   /// Os indicadores do departamento (07/12/2026, a Reformulação dos Indicadores).
   indicadores      IndicadorEstrutura[]
 
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// O mesmo departamento nos outros exercícios: o id do primeiro, de que este é cópia (nulo no próprio primeiro).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
   @@unique([unidadeNegocioId, nome])
+  @@index([exercicio])
   @@map("departamentos")
 }
 
@@ -490,7 +548,7 @@ model CentroCusto {
   coligada          Int?
   /// Chave de conciliação com o TOTVS RM. Opcional: há centros mantidos só
   /// pela controladoria, sem correspondente no ERP.
-  codigoRM          String?         @unique @map("codigo_rm")
+  codigoRM          String?         @map("codigo_rm")
   nomeRM            String          @map("nome_rm")
   /// Nome adotado pela controladoria; agrupa vários centros sob um mesmo rótulo.
   nomeControladoria String?         @map("nome_controladoria")
@@ -536,9 +594,17 @@ model CentroCusto {
   reclassificacoesContestacaoAntigo ReclassificacaoContestacao[] @relation("ReclassificacaoContestacaoCentroAntigo")
   reclassificacoesContestacaoNovo   ReclassificacaoContestacao[] @relation("ReclassificacaoContestacaoCentroNovo")
 
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// O mesmo centro nos outros exercícios: o id do primeiro, de que este é cópia (nulo no próprio primeiro).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
   @@index([nomeControladoria])
   @@index([balde])
   @@index([rateioId])
+  @@unique([exercicio, codigoRM])
   @@map("centros_custo")
 }
 
@@ -548,7 +614,7 @@ model ContaResultado {
   /// É TEXTO, não número: além dos códigos do ERP, carrega as contas
   /// gerenciais criadas fora dele — 22 contas `RN.*`, que só passam a existir
   /// no TOTVS RM a partir de janeiro, e 18 contas com sufixo `.D`.
-  reduzido       String         @unique
+  reduzido       String
   /// Código hierárquico, ex.: 3.02.01.03.01.01
   conta          String
   descricao      String
@@ -592,8 +658,16 @@ model ContaResultado {
   reclassificacoesContestacaoAntiga ReclassificacaoContestacao[] @relation("ReclassificacaoContestacaoContaAntiga")
   reclassificacoesContestacaoNova   ReclassificacaoContestacao[] @relation("ReclassificacaoContestacaoContaNova")
 
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// A mesma conta nos outros exercícios: o id da primeira, de que esta é cópia (nulo na própria primeira).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
   @@index([conta])
   @@index([linhaDREId])
+  @@unique([exercicio, reduzido])
   @@map("contas_resultado")
 }
 
@@ -615,7 +689,7 @@ model LinhaDRE {
   /// Código estável e legível da linha, ex.: "ROL", "CPV", "CPP.MOD.CLT".
   /// É por ele que as expressões de subtotal referenciam outras linhas —
   /// nunca pela `ordem`, que o usuário reorganiza na tela.
-  codigo          String       @unique
+  codigo          String
   /// ORDEM: posição na DRE, reorganizável pelo usuário. Apresentação apenas.
   ordem           Int          @default(0)
   grupo           String
@@ -646,7 +720,15 @@ model LinhaDRE {
   cenariosResultados   CenarioResultado[]
   cenariosJustificativas CenarioJustificativa[]
 
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// A mesma linha da DRE nos outros exercícios: o id da primeira, de que esta é cópia (nulo na própria primeira).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
   @@index([grupoSigla])
+  @@unique([exercicio, codigo])
   @@map("linhas_dre")
   cenariosCentros CenarioCentro[]
   /// As redistribuições de gastos desta conta da DRE (20/11/2026: as contas de cada uma) e as partes redistribuídas nela (13/11/2026).
@@ -696,10 +778,9 @@ model RegraRateio {
   /// Linha dos Totais que fornece o volume, pelo código (ex.: METALURGIA_MONTAGEM):
   /// o vínculo é nominal, não pela posição na planilha.
   origemDoVolume   String      @map("origem_do_volume")
-  vigenciaInicio   DateTime    @map("vigencia_inicio")
-  vigenciaFim      DateTime?   @map("vigencia_fim")
   /// O percentual fixo do destino (14/10/2026; 0 a 1): preenchido, substitui o percentual dos volumes. As regras fixas de
-  /// uma chave e de um período somam 100% (a tela Percentuais Fixos grava todas juntas); o volume continua apurado.
+  /// uma regra somam 100% (a tela Percentuais Fixos grava todas juntas); o volume continua apurado. Sem vigência desde 14/12/2026:
+  /// a regra vale no exercício dela.
   percentualFixo   Decimal?    @map("percentual_fixo")
   /// ORDEM: posição na tela, reorganizável pelo usuário.
   ordem            Int         @default(0)
@@ -715,7 +796,15 @@ model RegraRateio {
   linhas              RegraRateioLinha[]
   copiasNosCenarios   CenarioRegraRateio[] @relation("RegraDoCenario")
 
-  @@unique([chave, destino, vigenciaInicio])
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// A mesma linha da regra nos outros exercícios: o id da primeira, de que esta é cópia (nulo na própria primeira).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
+  @@unique([rateioId, destino])
+  @@index([exercicio])
   @@index([chave])
   @@map("regras_rateio")
 }
@@ -1425,7 +1514,10 @@ model IndicadorImportado {
 /// metas do orçamento, com + − × ÷ (formulaIndicador.ts). O nome identifica o indicador nas metas importadas, nos
 /// valores digitados e no Painel de Bordo.
 model IndicadorEstrutura {
-  id           String   @id @default(uuid())
+  /// O mesmo em todos os exercícios (14/12/2026, os Exercícios): a chave é o id e o exercício, e o Novo Exercício copia o indicador
+  /// com o mesmo id — os valores (importados, digitados, as metas e os dos cenários), as fórmulas, os cards e o código citam o
+  /// indicador pelo id, e continuam valendo em qualquer exercício.
+  id           String   @default(uuid())
   /// ORDEM: a posição entre os indicadores do mesmo tipo e do mesmo departamento (1, 2, 3…; 07/12/2026, a Reformulação dos
   /// Indicadores; antes, a posição na lista toda).
   ordem        Int      @default(0)
@@ -1440,7 +1532,7 @@ model IndicadorEstrutura {
   grupo        String
   /// A numeração no grupo, como na planilha; vazia nos indicadores principais do grupo.
   numero       String   @default("")
-  nome         String   @unique
+  nome         String
   /// Comportamento: ↑ quanto maior, melhor; ↓ quanto menor, melhor; = acompanhamento; - sem sentido.
   sentido      String
   unidade      String
@@ -1460,8 +1552,17 @@ model IndicadorEstrutura {
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// Sem uso nos indicadores (o id já é o mesmo em todos os exercícios); nulo.
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
   @@index([ordem])
   @@index([tipo, departamentoId, ordem])
+  @@id([id, exercicio])
+  @@unique([exercicio, nome])
   @@map("indicadores_estrutura")
 }
 
@@ -2138,7 +2239,15 @@ model ReclassificacaoConta {
   contaOrigem  ContaResultado @relation("ReclassificacaoOrigem", fields: [contaOrigemId], references: [id])
   contaDestino ContaResultado @relation("ReclassificacaoDestino", fields: [contaDestinoId], references: [id])
 
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// A mesma reclassificação nos outros exercícios: o id da primeira, de que esta é cópia (nulo na própria primeira).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
   @@unique([codigoCentroCusto, contaOrigemId])
+  @@index([exercicio])
   @@map("reclassificacoes_conta")
 }
 
@@ -2151,7 +2260,7 @@ model ReclassificacaoConta {
 /// sem espaços nas pontas e sem caixa.
 model ReclassificacaoFornecedor {
   id            String   @id @default(uuid())
-  fornecedor    String   @unique
+  fornecedor    String
   centroCustoId String   @map("centro_custo_id")
   motivo        String?
   ordem         Int      @default(0)
@@ -2161,6 +2270,14 @@ model ReclassificacaoFornecedor {
 
   centroCusto CentroCusto @relation(fields: [centroCustoId], references: [id], onDelete: Restrict)
 
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// A mesma reclassificação nos outros exercícios: o id da primeira, de que esta é cópia (nulo na própria primeira).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
+  @@unique([exercicio, fornecedor])
   @@map("reclassificacoes_fornecedor")
 }
 
@@ -2195,6 +2312,14 @@ model ReclassificacaoItem {
   lancamentos     LancamentoContabil[]
   partes          LancamentoRedistribuido[]
 
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// A mesma reclassificação nos outros exercícios: o id da primeira, de que esta é cópia (nulo na própria primeira).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
+  @@index([exercicio])
   @@map("reclassificacoes_item")
 }
 
@@ -2242,7 +2367,15 @@ model ReclassificacaoContestacao {
   contaNova    ContaResultado @relation("ReclassificacaoContestacaoContaNova", fields: [contaNovaId], references: [id], onDelete: Restrict)
   lancamentos  LancamentoContabil[]
 
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// A mesma reclassificação nos outros exercícios: o id da primeira, de que esta é cópia (nulo na própria primeira).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
   @@index([contestacaoId])
+  @@index([exercicio])
   @@map("reclassificacoes_contestacao")
 }
 
@@ -2276,6 +2409,14 @@ model RedistribuicaoGasto {
   partes       LancamentoRedistribuido[]
   copiasDosCenarios CenarioRedistribuicao[] @relation("RedistribuicaoDoCenario")
 
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// A mesma redistribuição nos outros exercícios: o id da primeira, de que esta é cópia (nulo na própria primeira).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
+  @@index([exercicio])
   @@map("redistribuicoes_gastos")
 }
 
@@ -2514,6 +2655,11 @@ model Cenario {
   nome         String
   /// O exercício do cenário (os meses JAN a DEZ dele).
   ano          Int
+  /// O exercício dos Cadastros Gerais do cenário (14/12/2026, pedido do Adão: o Exercício Escolhido): o de onde vêm a Estrutura da
+  /// DRE, as contas, as linhas, os indicadores e as cópias das Configurações (na criação e no Trazer Novos). Fica o mesmo até alguém
+  /// trocá-lo em Configurações › Geral; não precisa ser o `ano`.
+  exercicio    Int
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
   /// SINTETICO (agora) ou ANALITICO (depois).
   tipo         String           @default("SINTETICO")
   descricao    String?
@@ -2937,8 +3083,6 @@ model CenarioRegraRateio {
   rotulo           String
   baseFisica       BaseFisica    @map("base_fisica")
   origemDoVolume   String        @map("origem_do_volume")
-  vigenciaInicio   DateTime      @map("vigencia_inicio")
-  vigenciaFim      DateTime?     @map("vigencia_fim")
   /// O percentual fixo do destino (0 a 1): as regras fixas de uma chave e de um período somam 100%.
   percentualFixo   Decimal?      @map("percentual_fixo")
   ordem            Int           @default(0)
@@ -2979,7 +3123,7 @@ model CenarioRegraRateioLinha {
 
 /// As Regras de Rateio de um cenário analítico (03/12/2026, pedido do Adão: Etapa 3 da reformulação dos rateios): a cópia da aba
 /// Regras de Rateio dos Cadastros Gerais (só o escopo GERAL: o cenário não tem tarefas nem documentos), com o Rótulo (`nome`,
-/// único no cenário), o Tipo, a vigência e os itens. As regras das cinco chaves guardam os itens em cenarios_regras_rateio (o
+/// único no cenário), o Tipo e os itens (sem vigência desde 14/12/2026: a regra ativa vale em todos os meses do cenário). As regras das cinco chaves guardam os itens em cenarios_regras_rateio (o
 /// cálculo do cenário lê só delas, como antes); as demais, em cenarios_rateios_itens. Os centros do cenário apontam a regra
 /// deles, e o balde do centro é o da regra. `origemId`: a regra dos Cadastros Gerais de que veio (nula na incluída só no cenário).
 model CenarioRateio {
@@ -2992,8 +3136,6 @@ model CenarioRateio {
   resultado      ResultadoRateio?
   chave          BaldeAlocacao?
   balde          BaldeAlocacao?
-  vigenciaInicio DateTime         @map("vigencia_inicio")
-  vigenciaFim    DateTime?        @map("vigencia_fim")
   ativo          Boolean          @default(true)
   ordem          Int              @default(0)
   criadoEm       DateTime         @default(now()) @map("criado_em")
@@ -3162,8 +3304,11 @@ model CorrespondenciaTarefa {
   atualizadoEm DateTime       @updatedAt @map("atualizado_em")
 
   linha Linha @relation(fields: [linhaId], references: [id], onDelete: Cascade)
+  /// O exercício (14/12/2026, os Exercícios): o das linhas dele; cada exercício tem a sua correspondência (Linhas › Tarefas).
+  exercicio    Int
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
 
-  @@unique([tarefa, coluna])
+  @@unique([exercicio, tarefa, coluna])
   @@map("correspondencias_tarefas")
 }
 
@@ -3229,7 +3374,8 @@ enum ResultadoRateio {
 }
 
 /// As Regras de Rateio (02/12/2026, pedido do Adão: os Rateios de 01/12 e as Regras de Rateio numa só, na aba Regras de Rateio;
-/// e a aba Rateios sem Tarefa). Cada regra tem o Rótulo (`nome`), o Tipo, a vigência e os itens dele. O centro de custo e a conta
+/// e a aba Rateios sem Tarefa). Cada regra tem o Rótulo (`nome`), o Tipo e os itens dele (sem vigência desde 14/12/2026: vale no
+/// exercício dela, o dos Exercícios dos Cadastros Gerais; a de uma chave, se ativa). O centro de custo e a conta
 /// apontam a regra deles (rateioId); os centros de obra sem tarefa seguem a da Origem. A etapa Linhas leva às linhas, depois da
 /// tarefa, o que a regra do centro, a sem tarefa (nos centros de obra) e a da conta dizem, nesta ordem.
 ///
@@ -3248,12 +3394,10 @@ model Rateio {
   /// Só no tipo Resultados.
   resultado      ResultadoRateio?
   /// As regras das chaves de rateio (PROJETO, PRODUCAO, METALURGIA, ARMADURA, ACOMPANHAMENTO): os itens são as regras_rateio
-  /// delas. Os centros e as contas de uma chave seguem, em cada mês, a regra da chave vigente nele.
+  /// delas. Os centros e as contas de uma chave seguem a regra ativa da chave no exercício (14/12/2026; antes, a vigente no mês).
   chave          BaldeAlocacao?
   /// O destino na DRE dos centros e das contas da regra (derivado dos itens).
   balde          BaldeAlocacao?
-  vigenciaInicio DateTime         @map("vigencia_inicio")
-  vigenciaFim    DateTime?        @map("vigencia_fim")
   ativo          Boolean          @default(true)
   ordem          Int              @default(0)
   criadoEm       DateTime         @default(now()) @map("criado_em")
@@ -3266,7 +3410,14 @@ model Rateio {
   /// As cópias da regra nos cenários analíticos (03/12/2026).
   copiasNosCenarios CenarioRateio[] @relation("RateioDoCenario")
 
-  @@unique([escopo, nome])
+  /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
+  /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
+  exercicio    Int
+  /// A mesma regra nos outros exercícios: o id da primeira, de que esta é cópia (nulo na própria primeira).
+  identidade   String?
+  doExercicio  Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
+  @@unique([exercicio, escopo, nome])
   @@index([chave])
   @@map("rateios")
 }

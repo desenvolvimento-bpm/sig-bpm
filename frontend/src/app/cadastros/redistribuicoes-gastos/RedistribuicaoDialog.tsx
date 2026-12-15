@@ -600,7 +600,7 @@ export function RedistribuicaoDialog({
             <CampoMesAno id="rd-inicio" valor={mesDoInicio} onChange={setInicio} disabled={!pode} title="A redistribuição vale a partir deste mês (MM/AAAA)" />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="rd-fim">Vigência: Fim (opcional)</Label>
+            <Label htmlFor="rd-fim">Vigência: Fim (Opcional)</Label>
             <CampoMesAno
               id="rd-fim"
               valor={mesDoFim}
@@ -612,7 +612,7 @@ export function RedistribuicaoDialog({
           </div>
           <p className="-mt-2 text-xs text-gray-500 sm:col-span-2">A vigência é por mês (MM/AAAA): digite o mês ou escolha no calendário; vale do primeiro ao último dia de cada mês.</p>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="rd-descricao">Descrição (opcional)</Label>
+            <Label htmlFor="rd-descricao">Descrição (Opcional)</Label>
             <Input id="rd-descricao" value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={500} disabled={!pode} className="rounded-sm" />
           </div>
           <label className="flex h-9 items-center gap-2 text-sm text-gray-900">

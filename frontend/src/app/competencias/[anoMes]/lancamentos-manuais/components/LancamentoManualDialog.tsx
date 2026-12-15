@@ -193,7 +193,7 @@ export function LancamentoManualDialog({ anoMes, opcoes, editando, aberto, onFec
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="lm-centro">Centro de custo (opcional)</Label>
+            <Label htmlFor="lm-centro">Centro de Custo (Opcional)</Label>
             <select
               id="lm-centro"
               value={centroId}

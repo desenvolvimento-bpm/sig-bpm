@@ -67,11 +67,19 @@ export const colaboradoresController = {
   opcoes: (_request: Request, response: Response) => responder(response, () => quadroService.opcoes()),
   movimentacoes: (request: Request, response: Response) => responder(response, () => quadroService.movimentacoes(anoMes(request))),
   // O Quadro de Lotação vigente por colaborador (10/12/2026): a lupa da Matrícula do modal Nova Movimentação.
-  vigentes: (request: Request, response: Response) => responder(response, () => quadroService.vigentes(anoMes(request))),
+  vigentes: (request: Request, response: Response) =>
+    // ?sem=<id> (15/12/2026): sem a movimentação em edição, para o modal Editar Movimentação.
+    responder(response, () => quadroService.vigentes(anoMes(request), typeof request.query.sem === "string" && request.query.sem ? request.query.sem : undefined)),
   registrar: (request: Request, response: Response) => {
     const corpo = novaMovimentacao.safeParse(request.body);
     if (!corpo.success) return response.status(400).json({ error: "Preencha a movimentação: tipo, data, centro de custo, tipo (CLT, PJ, Aprendiz ou Estagiário) e cargo." });
     return responder(response, () => quadroService.registrar(anoMes(request), corpo.data, quem(request)), 201);
+  },
+  // O Editar (15/12/2026, pedido do Adão): os campos da Nova Movimentação.
+  editarMovimentacao: (request: Request, response: Response) => {
+    const corpo = novaMovimentacao.safeParse(request.body);
+    if (!corpo.success) return response.status(400).json({ error: "Preencha a movimentação: tipo, data, centro de custo, tipo (CLT, PJ, Aprendiz ou Estagiário) e cargo." });
+    return responder(response, () => quadroService.editarMovimentacao(String(request.params.id), corpo.data, quem(request)));
   },
   excluirMovimentacao: (request: Request, response: Response) => responder(response, () => quadroService.excluirMovimentacao(String(request.params.id), quem(request))),
   // A Jornada (13/11/2026; por colaborador desde 12/12/2026): a Assiduidade e as Refeições de cada matrícula do mês.

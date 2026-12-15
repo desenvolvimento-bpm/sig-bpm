@@ -5,8 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
 /**
- * O quadro da Verificação das Vigências (14/10/2026), acima da tabela das Regras de Rateio: as chaves com meses sem regra (até
- * dezembro do ano que vem), os percentuais fixos que não somam 100% e os sem os percentuais por linha.
+ * O quadro da Verificação das Regras (14/10/2026; sem a vigência desde 14/12/2026), acima da tabela das Regras de Rateio: as chaves sem
+ * regra ativa no exercício aberto, os percentuais fixos que não somam 100% e os sem os percentuais por linha.
  */
 export function AvisoRegrasRateio() {
   const consulta = useQuery({
@@ -17,7 +17,7 @@ export function AvisoRegrasRateio() {
   if (!avisos.length) return null;
   return (
     <div className="mb-4 rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
-      <p className="font-medium text-gray-900">Verificação das Vigências</p>
+      <p className="font-medium text-gray-900">Verificação das Regras</p>
       <ul className="mt-1 list-disc space-y-1 pl-5">
         {avisos.map((a) => (
           <li key={a}>{a}</li>

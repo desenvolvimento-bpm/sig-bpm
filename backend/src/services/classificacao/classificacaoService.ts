@@ -22,6 +22,7 @@ import {
 import { abasQueSomam } from "../dre/apuracaoUnidades.js";
 import { semOGrupo } from "../dre/descricaoDeOrigem.js";
 import { documentoDoMovimento } from "../dre/itensDoMovimento.js";
+import { comExercicio } from "../../lib/exercicio.js";
 
 /** Erro de regra — vira 404/409 no controller, não 500. */
 export class RegraClassificacaoError extends Error {
@@ -127,6 +128,13 @@ export const classificacaoService = {
    * congelada.
    */
   async classificarCompetencia(competenciaId: string) {
+    // Com os Cadastros Gerais do ano da competência (14/12/2026, os Exercícios), seja quem for que chame.
+    const { ano } = await getPrismaClient().competencia.findUniqueOrThrow({ where: { id: competenciaId }, select: { ano: true } });
+    return comExercicio(ano, () => this.classificarNoExercicio(competenciaId));
+  },
+
+  /** A classificação em si, já no exercício da competência (classificarCompetencia). */
+  async classificarNoExercicio(competenciaId: string) {
     const prisma = getPrismaClient();
     const inicio = Date.now();
 

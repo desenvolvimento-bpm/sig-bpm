@@ -11,8 +11,8 @@ const descricaoDa = (c: CompetenciaAberta) =>
 
 /**
  * A competência do Fechamento Mensal que não está fechada (23/11/2026, pedido do Adão), ou null: com ela, as Contestações de Gastos
- * ficam somente leitura (o servidor recusa contestar, responder, editar, alterar o status e processar). Recarrega a cada minuto e
- * ao voltar para a janela, para o aviso sumir quando a competência fecha.
+ * ficam somente leitura (o servidor recusa contestar, responder, editar e alterar o status; o Processar das Validações continua,
+ * 15/12/2026). Recarrega a cada minuto e ao voltar para a janela, para o aviso sumir quando a competência fecha.
  */
 export function useFechamentoAberto() {
   const consulta = useQuery({
@@ -40,7 +40,7 @@ export function AvisoDoFechamentoAberto({ competencia, onde }: { competencia: Co
       <p className="mt-0.5">
         A competência {descricaoDa(competencia)} no Fechamento Mensal.{" "}
         {onde === "tela"
-          ? "Até ela ser fechada, as Contestações de Gastos ficam somente leitura: nada se acata, recusa, edita, altera ou processa."
+          ? "Até ela ser fechada, as Contestações de Gastos ficam somente leitura: nada se acata, recusa, edita ou altera. O Processar das Validações continua: ele corrige no balancete os movimentos da competência aberta."
           : "Até ela ser fechada, as Contestações de Gastos ficam somente leitura: o Contestar e o Contestar Selecionados ficam indisponíveis."}
       </p>
     </div>

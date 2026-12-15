@@ -12,9 +12,9 @@ import {
   CHAVES,
   DESTINOS_DO_PARAMETRICO,
   NOME_DA_CHAVE as NOME_DA_CHAVE_DA_REGRA,
-  dataDoMes,
   gravarItens,
   gravarItensDaChave,
+  trocarARegraAtivaDaChave,
   NOME_DA_ORIGEM,
   NOME_DO_RESULTADO,
   NOME_DO_TIPO,
@@ -46,6 +46,7 @@ import { ehDaAbaDasListas } from "../../listas/indicadoresDasListas.js";
 import { esquecerOsGruposGuardados } from "../../relatorios/centrosNaDRE.js";
 import { DEFINICOES_COLABORADORES } from "./definicoesColaboradores.js";
 import { RegraCadastroError, type Sugestao } from "./erroCadastro.js";
+import { exercicioAtual, idNoExercicio } from "../../../lib/exercicio.js";
 
 /**
  * Cadastros editáveis pela tela (Passo 25, RF002 e RF003). Cada cadastro
@@ -406,7 +407,7 @@ const centros: DefinicaoCadastro = {
   async preparar(db, v, id) {
     const codigoRM = texto(v.codigoRM);
     if (codigoRM) {
-      const outro = await db.centroCusto.findUnique({ where: { codigoRM }, select: { id: true } });
+      const outro = await db.centroCusto.findFirst({ where: { codigoRM }, select: { id: true } });
       if (outro && outro.id !== id) throw new RegraCadastroError(409, `Já existe um centro com o código ${codigoRM}.`);
     }
     const departamento = texto(v.departamento);
@@ -486,10 +487,13 @@ const centros: DefinicaoCadastro = {
     if (m) return `${m} Inative-o em vez de excluir.`;
     // A Gestão de Colaboradores (09/11/2026): o Lançamento Inicial e as movimentações. As linhas do Quadro de Lotação dos cenários
     // são dos centros das cópias deles (20/11/2026, Cadastros por cenário): o centro excluído aqui fica nas cópias, sem a origem.
-    const codigoRM = (await db.centroCusto.findUnique({ where: { id }, select: { codigoRM: true } }))?.codigoRM ?? null;
+    const centro = await db.centroCusto.findUnique({ where: { id }, select: { codigoRM: true, identidade: true } });
+    const codigoRM = centro?.codigoRM ?? null;
+    // A Gestão de Colaboradores grava a identidade do centro (14/12/2026, os Exercícios): vale para a cópia de qualquer exercício.
+    const daGestao = centro?.identidade ?? id;
     const [c, q, f, r] = await Promise.all([
-      db.colaboradorCargaInicial.count({ where: { centroCustoId: id } }),
-      db.colaboradorMovimentacao.count({ where: { centroCustoId: id } }),
+      db.colaboradorCargaInicial.count({ where: { centroCustoId: daGestao } }),
+      db.colaboradorMovimentacao.count({ where: { OR: [{ centroCustoId: daGestao }, { centroCustoAnteriorId: daGestao }] } }),
       db.reclassificacaoFornecedor.count({ where: { centroCustoId: id } }),
       codigoRM ? db.reclassificacaoConta.count({ where: { OR: [{ codigoCentroCusto: codigoRM }, { codigoCentroCustoDestino: codigoRM }] } }) : 0,
     ]);
@@ -600,7 +604,7 @@ const contas: DefinicaoCadastro = {
   },
   async preparar(db, v, id) {
     const reduzido = exigir(v.reduzido, "O reduzido");
-    const outro = await db.contaResultado.findUnique({ where: { reduzido }, select: { id: true } });
+    const outro = await db.contaResultado.findFirst({ where: { reduzido }, select: { id: true } });
     if (outro && outro.id !== id) throw new RegraCadastroError(409, `Já existe uma conta com o reduzido ${reduzido}.`);
     const tipoConta = exigir(v.tipoConta, "O tipo");
     if (!["ANALITICA", "SINTETICA"].includes(tipoConta)) throw new RegraCadastroError(400, "Tipo deve ser analítica ou sintética.");
@@ -714,7 +718,7 @@ const reclassificacoes: DefinicaoCadastro = {
     const contaDestinoId = exigir(v.contaDestinoId, "A Conta Reclassificada");
     const gravada = id ? await db.reclassificacaoConta.findUnique({ where: { id }, select: { codigoCentroCusto: true } }) : null;
     const [original, reclassificado] = await Promise.all(
-      [codigoCentroCusto, codigoCentroCustoDestino].map((codigoRM) => db.centroCusto.findUnique({ where: { codigoRM }, select: { codigoRM: true, nomeRM: true, departamento: true } })),
+      [codigoCentroCusto, codigoCentroCustoDestino].map((codigoRM) => db.centroCusto.findFirst({ where: { codigoRM }, select: { codigoRM: true, nomeRM: true, departamento: true } })),
     );
     // O original fora do cadastro (um centro de obra da carga antiga) vale só enquanto não muda.
     if (!original && gravada?.codigoCentroCusto !== codigoCentroCusto) throw new RegraCadastroError(400, `O Centro de Custo Original ${codigoCentroCusto} não está no cadastro de centros de custo.`);
@@ -888,7 +892,7 @@ const estrutura: DefinicaoCadastro = {
   },
   async preparar(db, v, id) {
     const codigo = exigir(v.codigo, "O código").toUpperCase();
-    const outra = await db.linhaDRE.findUnique({ where: { codigo }, select: { id: true } });
+    const outra = await db.linhaDRE.findFirst({ where: { codigo }, select: { id: true } });
     if (outra && outra.id !== id) throw new RegraCadastroError(409, `Já existe uma linha com o código ${codigo}.`);
     const tipo = exigir(v.tipo, "O tipo");
     if (!["SECAO", "ITEM", "SUBTOTAL", "TOTAL"].includes(tipo)) throw new RegraCadastroError(400, "Tipo inválido.");
@@ -1062,7 +1066,7 @@ const unidades: DefinicaoCadastro = {
       db.unidadeNegocio.findMany({ where: { codigo: { in: [1, 2, 3, 4, 5, 6, 7] } }, orderBy: { codigo: "asc" }, select: { nome: true } }),
     ]);
     const codigo = (maiores._max.codigo ?? 0) + 1;
-    const criada = await db.unidadeNegocio.create({ data: { ...dados, codigo, ordem: dados.ordem || (maiores._max.ordem ?? 0) + 1 } });
+    const criada = await db.unidadeNegocio.create({ data: { ...dados, codigo, ordem: dados.ordem || (maiores._max.ordem ?? 0) + 1, exercicio: await exercicioAtual() } });
     await carregarNomesDasUnidades();
     return {
       id: criada.id,
@@ -1414,7 +1418,7 @@ async function renumerarIndicadores(db: Db, tipo: string, departamentoId: string
     ids.splice(posicao, 0, mover.id);
   }
   const antes = new Map(lista.map((i) => [i.id, i.ordem]));
-  for (const [k, id] of ids.entries()) if (antes.get(id) !== k + 1) await db.indicadorEstrutura.update({ where: { id }, data: { ordem: k + 1 } });
+  for (const [k, id] of ids.entries()) if (antes.get(id) !== k + 1) await db.indicadorEstrutura.update({ where: await idNoExercicio(id), data: { ordem: k + 1 } });
 }
 
 /** O indicador como a tela o mostra (paraATela), com o Departamento do formulário (o ID ou o Consolidado). */
@@ -1500,7 +1504,7 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
       return r.map((i, k) => comDepartamento(paraATela(i, textos[k])));
     },
     async ler(db, id) {
-      const gravado = await db.indicadorEstrutura.findUnique({ where: { id } });
+      const gravado = await db.indicadorEstrutura.findFirst({ where: { id } });
       if (!gravado || gravado.tipo !== tipo) return null;
       const { nomePorId, movimentacaoPorId } = await indicadoresParaReferencias(db);
       const i = comNomesNasFormulas(gravado, nomePorId, movimentacaoPorId);
@@ -1532,7 +1536,7 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
       let grupo = CONSOLIDADO;
       if (valorDoDepartamento !== VALOR_CONSOLIDADO) {
         const d = (await departamentosDosIndicadores(db)).find((x) => x.id === valorDoDepartamento);
-        const atual = id ? (await db.indicadorEstrutura.findUnique({ where: { id }, select: { departamentoId: true } }))?.departamentoId : null;
+        const atual = id ? (await db.indicadorEstrutura.findFirst({ where: { id }, select: { departamentoId: true } }))?.departamentoId : null;
         if (!d || (!d.ativo && atual !== d.id)) throw new RegraCadastroError(400, "Departamento inválido: escolha um dos departamentos vigentes ou o Consolidado.");
         departamentoId = d.id;
         grupo = d.rotulo;
@@ -1606,11 +1610,11 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
         // O próprio nome nas fórmulas (o [IND|nome] do valor registrado) também pelo ID, que só agora existe.
         const proprio = new Map([[criado.nome, criado.id]]);
         const [formula, peso] = [formulaComIds(criado.formula, proprio), formulaComIds(criado.peso, proprio)];
-        if (formula !== criado.formula || peso !== criado.peso) await db.indicadorEstrutura.update({ where: { id: criado.id }, data: { formula, peso } });
+        if (formula !== criado.formula || peso !== criado.peso) await db.indicadorEstrutura.update({ where: await idNoExercicio(criado.id), data: { formula, peso } });
         await renumerarIndicadores(db, tipo, criado.departamentoId, { id: criado.id, posicao: ordem });
         return criado.id;
       }
-      const antes = await db.indicadorEstrutura.findUnique({ where: { id }, select: { nome: true, departamentoId: true, ordem: true } });
+      const antes = await db.indicadorEstrutura.findFirst({ where: { id }, select: { nome: true, departamentoId: true, ordem: true } });
       const departamentoId = (dados.departamentoId as string | null) ?? null;
       // A posição: a pedida; sem ela, a mesma no departamento (no outro departamento, depois do último).
       const posicao = ordem ?? (antes && antes.departamentoId === departamentoId ? antes.ordem : null);
@@ -1619,7 +1623,7 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
         if (antes && antes.departamentoId !== departamentoId) await renumerarIndicadores(db, tipo, antes.departamentoId);
       };
       if (!antes || antes.nome === dados.nome) {
-        await db.indicadorEstrutura.update({ where: { id }, data: dados });
+        await db.indicadorEstrutura.update({ where: await idNoExercicio(id), data: dados });
         await reordenar();
         return id;
       }
@@ -1629,7 +1633,7 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
         db.$transaction(
           async (tx) => {
             await exigirNomeLivreNosDados(tx, dados.nome);
-            await tx.indicadorEstrutura.update({ where: { id }, data: dados });
+            await tx.indicadorEstrutura.update({ where: await idNoExercicio(id), data: dados });
             return propagarNomeDoIndicador(tx, id, antes.nome);
           },
           { timeout: 120_000 },
@@ -1643,7 +1647,7 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
     },
     // O ID liga o indicador às metas dos cenários, aos valores importados e digitados e à Metodologia de outros indicadores.
     async movimentos(db, id) {
-      const i = await db.indicadorEstrutura.findUnique({ where: { id }, select: { nome: true } });
+      const i = await db.indicadorEstrutura.findFirst({ where: { id }, select: { nome: true } });
       if (!i) return null;
       const [metas, digitados, importados] = await Promise.all([
         // Os valores guardam o ID do indicador (25/11/2026).
@@ -1670,7 +1674,7 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
       return m ? `${m} Inative-o em vez de excluir.` : null;
     },
     async remover(db, id) {
-      const i = await db.indicadorEstrutura.delete({ where: { id } });
+      const i = await db.indicadorEstrutura.delete({ where: await idNoExercicio(id) });
       await renumerarIndicadores(db, tipo, i.departamentoId);
     },
     // Arrastar as linhas da tabela (07/12/2026): a ordem nova dos indicadores de um departamento, do primeiro ao último.
@@ -1682,7 +1686,7 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
       const departamentoId = lista[0].departamentoId;
       const todos = await db.indicadorEstrutura.count({ where: { tipo, departamentoId } });
       if (todos !== ids.length) throw new RegraCadastroError(409, "A lista mudou desde que a tela foi aberta: recarregue e arraste de novo.");
-      for (const [k, id] of ids.entries()) await db.indicadorEstrutura.update({ where: { id }, data: { ordem: k + 1 } });
+      for (const [k, id] of ids.entries()) await db.indicadorEstrutura.update({ where: await idNoExercicio(id), data: { ordem: k + 1 } });
       return { departamento: departamentoId ?? CONSOLIDADO, ordem: ids.map((id) => lista.find((i) => i.id === id)!.nome) };
     },
   };
@@ -1700,7 +1704,8 @@ export const mesIso = (d: Date | null) => (d ? `${d.getUTCFullYear()}-${String(d
 
 /**
  * As Regras de Rateio e os Rateios sem Tarefa (02/12/2026, pedido do Adão; regrasDeRateio.ts): a lista de cada aba sai daqui; a
- * criação e a edição, do modal próprio da tela (o Rótulo, o Tipo, a vigência e a tabela do tipo), pelas mesmas rotas do cadastro:
+ * criação e a edição, do modal próprio da tela (o Rótulo, o Tipo e a tabela do tipo; sem vigência desde 14/12/2026, os Exercícios: a
+ * regra vale no exercício dela), pelas mesmas rotas do cadastro:
  * os itens vêm em `parametrico` (Unidade, Chave e Destino) ou `fixo` (Unidade, Percentual e as linhas). Nas regras das chaves de
  * sempre, os itens ficam em regras_rateio (a DRE e o retrato dos volumes leem delas) e o Tipo e a Chave não mudam.
  */
@@ -1719,8 +1724,6 @@ function definicaoDasRegras(escopo: "GERAL" | "SEM_TAREFA"): DefinicaoCadastro {
       ...(geral ? [] : [{ nome: "origem", rotulo: "Origem", tipo: "opcao" as const, obrigatorio: true, opcoes: opcoesFixas(OPCOES_DA_ORIGEM) }]),
       { nome: "tipo", rotulo: "Tipo", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas(OPCOES_DO_TIPO) },
       { nome: "resumo", rotulo: "Resumo", tipo: "texto", derivado: true, noFormulario: false },
-      { nome: "inicioTexto", rotulo: "Vigência: Início", rotuloColuna: "Início", tipo: "texto", derivado: true, noFormulario: false, estreita: true },
-      { nome: "fimTexto", rotulo: "Vigência: Fim", rotuloColuna: "Fim", tipo: "texto", derivado: true, noFormulario: false, estreita: true },
       ...(geral
         ? [
             { nome: "centros", rotulo: "Centros", tipo: "inteiro" as const, derivado: true, noFormulario: false, estreita: true },
@@ -1777,8 +1780,6 @@ function definicaoDasRegras(escopo: "GERAL" | "SEM_TAREFA"): DefinicaoCadastro {
           origem: r.origem,
           tipo: r.tipo,
           resumo: resumoDaRegra(r, nomeDaUnidade),
-          inicioTexto: mesTexto(r.inicio),
-          fimTexto: mesTexto(r.fim),
           centros: nCentros.get(r.id) ?? 0,
           contas: nContas.get(r.id) ?? 0,
           ativo: r.ativo,
@@ -1803,8 +1804,6 @@ function definicaoDasRegras(escopo: "GERAL" | "SEM_TAREFA"): DefinicaoCadastro {
         resultado: r.resultado,
         chave: r.chave,
         balde: r.balde,
-        vigenciaInicio: mesIso(r.inicio),
-        vigenciaFim: mesIso(r.fim),
         ativo: r.ativo,
         parametrico: r.parametrico.map((i) => ({ unidadeId: idDa.get(i.unidade) ?? "", chave: i.chave, origemDoVolume: i.origem })),
         fixo: r.fixo.map((u) => ({
@@ -1831,20 +1830,16 @@ function definicaoDasRegras(escopo: "GERAL" | "SEM_TAREFA"): DefinicaoCadastro {
       if (origem && !NOME_DA_ORIGEM[origem]) throw new RegraCadastroError(400, `Origem ${origem} desconhecida.`);
       const resultado = tipo === "RESULTADOS" ? exigir(v.resultado, "O Resultado") : null;
       if (resultado && !NOME_DO_RESULTADO[resultado]) throw new RegraCadastroError(400, `Resultado ${resultado} desconhecido.`);
-      let inicio: Date | null;
-      let fim: Date | null;
-      try {
-        inicio = dataDoMes(v.vigenciaInicio, "A Vigência: Início");
-        fim = dataDoMes(v.vigenciaFim, "A Vigência: Fim", true);
-      } catch (e) {
-        throw new RegraCadastroError(400, (e as Error).message);
-      }
-      if (!inicio) throw new RegraCadastroError(400, "A Vigência: Início é obrigatória.");
-      if (fim && fim < inicio) throw new RegraCadastroError(400, "A Vigência: Fim é anterior ao Início.");
       const ativo = v.ativo === undefined ? true : booleano(v.ativo);
       if (antes && !ativo && geral) {
         const [c, k] = await Promise.all([db.centroCusto.count({ where: { rateioId: id! } }), db.contaResultado.count({ where: { rateioId: id! } })]);
-        if (c + k) throw new RegraCadastroError(400, `A regra está em ${c} ${plural(c, "centro", "centros")} de custo e ${k} ${plural(k, "conta", "contas")}: troque a regra deles antes de inativá-la.`);
+        if (c + k)
+          throw new RegraCadastroError(
+            400,
+            antes.chave
+              ? `A regra está em ${c} ${plural(c, "centro", "centros")} de custo e ${k} ${plural(k, "conta", "contas")}: para trocar a regra da chave, ative a outra (ela fica no lugar desta, com os centros e as contas).`
+              : `A regra está em ${c} ${plural(c, "centro", "centros")} de custo e ${k} ${plural(k, "conta", "contas")}: troque a regra deles antes de inativá-la.`,
+          );
       }
       let validados: Awaited<ReturnType<typeof validarItens>>;
       try {
@@ -1871,7 +1866,7 @@ function definicaoDasRegras(escopo: "GERAL" | "SEM_TAREFA"): DefinicaoCadastro {
             `A regra está em ${c} ${plural(c, "centro", "centros")} de custo e ${k} ${plural(k, "conta", "contas")}, e a DRE ainda não divide uma regra assim entre as unidades: troque a regra deles antes, ou deixe a regra numa unidade só.`,
           );
       }
-      return { nome, escopo, tipo, origem, resultado, balde, chave: antes?.chave ?? null, vigenciaInicio: inicio, vigenciaFim: fim, ativo, __itens: validados };
+      return { nome, escopo, tipo, origem, resultado, balde, chave: antes?.chave ?? null, ativo, __itens: validados };
     },
     async gravar(db, d, id) {
       const { __itens, chave, ...dados } = d as Record<string, unknown> & { __itens: Awaited<ReturnType<typeof validarItens>>; chave: string | null };
@@ -1881,7 +1876,10 @@ function definicaoDasRegras(escopo: "GERAL" | "SEM_TAREFA"): DefinicaoCadastro {
           const salvo = id
             ? await tx.rateio.update({ where: { id }, data: regra, select: { id: true } })
             : await tx.rateio.create({ data: { ...regra, ordem: 100 + (await tx.rateio.count({ where: { escopo } })) }, select: { id: true } });
-          if (chave) await gravarItensDaChave(tx, { id: salvo.id, chave, tipo: String(regra.tipo), inicio: regra.vigenciaInicio as Date, fim: (regra.vigenciaFim as Date | null) ?? null }, __itens);
+          if (chave) await gravarItensDaChave(tx, { id: salvo.id, chave, tipo: String(regra.tipo), ativo: regra.ativo !== false }, __itens);
+          // Uma regra ativa por chave no exercício (14/12/2026, os Exercícios): ativar esta inativa a outra da chave, e os centros e as
+          // contas dela passam a esta.
+          if (chave && regra.ativo !== false) await trocarARegraAtivaDaChave(tx, chave, salvo.id);
           else await gravarItens(tx, salvo.id, String(regra.tipo), __itens);
           // O destino na DRE dos centros e das contas acompanha o da regra.
           if (geral && regra.balde) {

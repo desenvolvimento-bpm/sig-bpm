@@ -5,6 +5,7 @@ import { apuracaoService } from "../apuracao/apuracaoService.js";
 import { TIPOS_FORA_DA_APURACAO } from "../importacoes/indicadores/leituraIndicadores.js";
 import { bloqueioPorRateios, chavesSemRegra, regrasDeRateio } from "../volumes/vigenciaDosRateios.js";
 import { NOME_DA_CHAVE } from "../volumes/rateiosService.js";
+import { anosDosExercicios, comExercicio } from "../../lib/exercicio.js";
 
 /** Erro de regra de negócio — vira 409 no controller, não 500. */
 export class RegraCompetenciaError extends Error {}
@@ -65,13 +66,24 @@ export const competenciasService = {
       const em = ultimaRecebida.get(c.id);
       return atrasadas.has(c.id) || (!!em && (!c.apuradaEm || em > c.apuradaEm));
     };
-    // Os rateios sem regra vigente nas competências em andamento (14/10/2026): o aviso da tela.
-    const regras = await regrasDeRateio();
+    // Os rateios sem regra nas competências em andamento (14/10/2026; desde 14/12/2026, as regras ativas do exercício do ano de cada
+    // uma): o aviso da tela. Sem o exercício do ano, o aviso diz isso.
+    const anos = await anosDosExercicios();
+    const regrasDoAno = new Map<number, Awaited<ReturnType<typeof regrasDeRateio>>>();
+    for (const ano of new Set(competencias.filter((c) => c.status !== "FECHADA").map((c) => c.ano)))
+      if (anos.includes(ano)) regrasDoAno.set(ano, await comExercicio(ano, () => regrasDeRateio()));
+    const avisoDosRateios = (c: (typeof competencias)[number]) => {
+      if (c.status === "FECHADA") return null;
+      const regras = regrasDoAno.get(c.ano);
+      if (!regras) return `sem o Exercício ${c.ano} nos Cadastros Gerais.`;
+      const sem = chavesSemRegra(regras, c.ano, c.mes).map((k) => NOME_DA_CHAVE[k] ?? k);
+      return sem.length ? `${sem.join(", ")} sem regra ativa no Exercício ${c.ano}.` : null;
+    };
     return competencias.map((c) => ({
       ...c,
       nomeMes: MESES[c.mes - 1],
       dadosNovos: dadosNovos(c),
-      rateiosSemVigencia: c.status === "FECHADA" ? [] : chavesSemRegra(regras, c.ano, c.mes).map((k) => NOME_DA_CHAVE[k] ?? k),
+      avisoDosRateios: avisoDosRateios(c),
       ...(etapas ? { andamento: etapas.get(c.id) } : {}),
     }));
   },
@@ -97,8 +109,11 @@ export const competenciasService = {
       );
     }
 
-    // Os rateios sem regra vigente no mês bloqueiam a abertura (14/10/2026).
-    const bloqueio = bloqueioPorRateios(await regrasDeRateio(), [{ ano: input.ano, mes: input.mes }], `abrir a competência ${String(input.mes).padStart(2, "0")}/${input.ano}`);
+    // O exercício do ano nos Cadastros Gerais (14/12/2026, os Exercícios): a competência usa os cadastros dele.
+    if (!(await anosDosExercicios()).includes(input.ano))
+      throw new RegraCompetenciaError(`O Exercício ${input.ano} não existe nos Cadastros Gerais: crie-o em Cadastros Gerais › Exercícios (Novo Exercício) antes de abrir a competência.`);
+    // Os rateios sem regra ativa no exercício bloqueiam a abertura (14/10/2026; antes de 14/12/2026, sem regra vigente no mês).
+    const bloqueio = bloqueioPorRateios(await comExercicio(input.ano, () => regrasDeRateio()), [{ ano: input.ano, mes: input.mes }], `abrir a competência ${String(input.mes).padStart(2, "0")}/${input.ano}`);
     if (bloqueio) throw new RegraCompetenciaError(bloqueio);
 
     const criada = await prisma.competencia.create({

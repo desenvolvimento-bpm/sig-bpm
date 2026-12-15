@@ -4,7 +4,7 @@ import { getPrismaClient } from "../../config/prisma.js";
 import { peloTexto } from "../../lib/ordemDoSqlite.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { CHAVES_DE_RATEIO, NOME_DA_CHAVE } from "./rateiosService.js";
-import { rotuloDoMes, valeNoMes } from "./vigenciasRateio.js";
+import { rotuloDoMes, valeNoMes, vigenciaDaSituacao } from "./vigenciasRateio.js";
 
 /**
  * As regras de rateio por mês (14/10/2026): as chaves sem regra vigente (o aviso e o bloqueio no Fechamento Mensal e
@@ -25,14 +25,22 @@ export type RegraDoMes = {
 
 type Db = Pick<ReturnType<typeof getPrismaClient>, "regraRateio">;
 
-/** Todas as regras de rateio, com a vigência, o percentual fixo e a data de alteração. */
+/**
+ * As regras de rateio das chaves do exercício (o da vez, lib/exercicio.ts), com o percentual fixo e a data de alteração. Desde os
+ * Exercícios (14/12/2026), sem vigência: a da regra ativa vale em todos os meses, e a da inativa em nenhum (vigenciaDaSituacao).
+ */
 export async function regrasDeRateio(db: Db = getPrismaClient()): Promise<RegraDoMes[]> {
   const rs = await db.regraRateio.findMany({
-    select: { id: true, chave: true, destino: true, vigenciaInicio: true, vigenciaFim: true, percentualFixo: true, atualizadoEm: true },
-    orderBy: [{ vigenciaInicio: "asc" }, { id: "asc" }],
+    select: { id: true, chave: true, destino: true, percentualFixo: true, atualizadoEm: true, rateio: { select: { ativo: true } } },
+    orderBy: [{ id: "asc" }],
   });
   // A chave pelo texto, como no SQLite (23/10/2026: no PostgreSQL, o enum ordena pela declaração).
-  return rs.sort(peloTexto((r) => r.chave));
+  return rs
+    .map(({ rateio, ...r }) => {
+      const v = vigenciaDaSituacao(rateio?.ativo ?? true);
+      return { ...r, vigenciaInicio: v.inicio, vigenciaFim: v.fim };
+    })
+    .sort(peloTexto((r) => r.chave));
 }
 
 const vigencia = (r: RegraDoMes) => ({ inicio: r.vigenciaInicio, fim: r.vigenciaFim });
@@ -61,16 +69,16 @@ export function avisosDosRateios(regras: RegraDoMes[], meses: Array<{ ano: numbe
       else periodos.push([m, m]);
     }
     const texto = periodos.map(([a, b]) => (a === b ? rotuloDoMes(a) : `${rotuloDoMes(a)} a ${rotuloDoMes(b)}`)).join(", ");
-    avisos.push(`Rateio de ${nome(chave)} sem regra vigente em ${texto}: cadastre a regra em ${onde}.`);
+    avisos.push(`Rateio de ${nome(chave)} sem regra vigente em ${texto}: cadastre a regra (ou ative a dela) em ${onde}.`);
   }
   const somas = new Map<string, { soma: number; regra: RegraDoMes }>();
   for (const r of regras.filter((x) => x.percentualFixo !== null && meses.some((m) => valeNoMes(vigencia(x), m.ano, m.mes)))) {
-    const k = `${r.chave}|${r.vigenciaInicio.toISOString()}`;
+    const k = r.chave;
     somas.set(k, { soma: (somas.get(k)?.soma ?? 0) + Number(r.percentualFixo), regra: r });
   }
   for (const { soma, regra } of somas.values())
     if (Math.abs(soma - 1) > 0.00005)
-      avisos.push(`Rateio de ${nome(regra.chave)}: os percentuais fixos a partir de ${regra.vigenciaInicio.toISOString().slice(0, 10).split("-").reverse().join("/")} somam ${(soma * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%, e não 100%.`);
+      avisos.push(`Rateio de ${nome(regra.chave)}: os percentuais fixos da regra ativa somam ${(soma * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%, e não 100%.`);
   return avisos;
 }
 

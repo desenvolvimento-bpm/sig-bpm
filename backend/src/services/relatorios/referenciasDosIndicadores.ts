@@ -1,4 +1,5 @@
 import type { Prisma } from "../../generated/prisma/client.js";
+import { idNoExercicio } from "../../lib/exercicio.js";
 
 /**
  * As referências aos indicadores e aos cards pelo ID (25/11/2026, pedido do Adão: os nomes dos cadastros mudam a qualquer
@@ -97,7 +98,7 @@ export async function gravarFormulasPeloId(db: Pick<Prisma.TransactionClient, "i
   for (const i of indicadores) {
     const [formula, peso] = [formulaComIds(i.formula, idPorNome, movimentacaoPorNome), formulaComIds(i.peso, idPorNome, movimentacaoPorNome)];
     if (formula === i.formula && peso === i.peso) continue;
-    await db.indicadorEstrutura.update({ where: { id: i.id }, data: { formula, peso } });
+    await db.indicadorEstrutura.update({ where: await idNoExercicio(i.id), data: { formula, peso } });
     mudaram++;
   }
   for (const c of await db.painelItem.findMany({ select: { id: true, formula: true, percentual: true } })) {

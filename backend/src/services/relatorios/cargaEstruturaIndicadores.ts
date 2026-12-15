@@ -2,6 +2,7 @@ import type { getPrismaClient } from "../../config/prisma.js";
 import { ESTRUTURA_INICIAL_INDICADORES } from "./estruturaInicialIndicadores.js";
 import { idPeloOriginal } from "./indicadoresDoSistema.js";
 import { gravarFormulasPeloId } from "./referenciasDosIndicadores.js";
+import { exercicioAtual } from "../../lib/exercicio.js";
 
 /**
  * Grava os indicadores da carga inicial que ainda não estão no cadastro (pelo nome ou, desde 19/11/2026, pelo ID da tabela
@@ -15,7 +16,7 @@ export async function carregarEstruturaIndicadores(prisma: ReturnType<typeof get
   for (const [i, ind] of ESTRUTURA_INICIAL_INDICADORES.entries()) {
     const id = idPeloOriginal(ind.nome);
     if (existentes.has(ind.nome) || (id && ids.has(id))) continue;
-    await prisma.indicadorEstrutura.create({ data: { ...ind, ...(id ? { id } : {}), ordem: i + 1 } });
+    await prisma.indicadorEstrutura.create({ data: { ...ind, ...(id ? { id } : {}), ordem: i + 1, exercicio: await exercicioAtual() } });
     criados++;
   }
   // As fórmulas da carga citam os indicadores pelo nome: gravadas pelo ID (25/11/2026).
@@ -40,6 +41,7 @@ export async function sincronizarEstruturaIndicadores(prisma: ReturnType<typeof 
   const daCargaAtual = (nome: string) => porNome.get(nome) ?? porId.get(idPeloOriginal(nome) ?? "");
   const daCarga = new Set(ESTRUTURA_INICIAL_INDICADORES.flatMap((i) => [i.nome, daCargaAtual(i.nome)?.nome ?? i.nome]));
   const mudancas: MudancaNaEstrutura[] = [];
+  const exercicio = await exercicioAtual();
   // As gravações do Prisma só rodam no $transaction (são preguiçosas): na simulação, nada vai ao banco.
   const gravar = [];
   for (const [k, ind] of ESTRUTURA_INICIAL_INDICADORES.entries()) {
@@ -48,7 +50,7 @@ export async function sincronizarEstruturaIndicadores(prisma: ReturnType<typeof 
     if (!atual) {
       mudancas.push({ nome: ind.nome, campo: "novo", para: `${ind.grupo} ${ind.numero} (ordem ${ordem})` });
       const id = idPeloOriginal(ind.nome);
-      gravar.push(prisma.indicadorEstrutura.create({ data: { ...ind, ...(id ? { id } : {}), ordem } }));
+      gravar.push(prisma.indicadorEstrutura.create({ data: { ...ind, ...(id ? { id } : {}), ordem, exercicio } }));
       continue;
     }
     const dados: { ordem?: number; numero?: string } = {};
@@ -60,7 +62,7 @@ export async function sincronizarEstruturaIndicadores(prisma: ReturnType<typeof 
       mudancas.push({ nome: ind.nome, campo: "numero", de: atual.numero, para: ind.numero });
       dados.numero = ind.numero;
     }
-    if (Object.keys(dados).length) gravar.push(prisma.indicadorEstrutura.update({ where: { id: atual.id }, data: dados }));
+    if (Object.keys(dados).length) gravar.push(prisma.indicadorEstrutura.update({ where: { id_exercicio: { id: atual.id, exercicio } }, data: dados }));
   }
   // Os criados no cadastro, depois dos da carga.
   let ordem = ESTRUTURA_INICIAL_INDICADORES.length;
@@ -68,7 +70,7 @@ export async function sincronizarEstruturaIndicadores(prisma: ReturnType<typeof 
     ordem++;
     if (i.ordem === ordem) continue;
     mudancas.push({ nome: i.nome, campo: "ordem", de: i.ordem, para: ordem });
-    gravar.push(prisma.indicadorEstrutura.update({ where: { id: i.id }, data: { ordem } }));
+    gravar.push(prisma.indicadorEstrutura.update({ where: { id_exercicio: { id: i.id, exercicio } }, data: { ordem } }));
   }
   if (!simular && gravar.length) {
     await prisma.$transaction(gravar);

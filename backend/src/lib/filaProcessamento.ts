@@ -1,4 +1,5 @@
 import { logger } from "../utils/logger.js";
+import { comExercicio, exercicioDoContexto } from "./exercicio.js";
 
 /**
  * Fila de processamento em memória, serial: uma tarefa por vez, na ordem de
@@ -14,7 +15,11 @@ import { logger } from "../utils/logger.js";
 let cadeia: Promise<void> = Promise.resolve();
 
 export function enfileirar(descricao: string, tarefa: () => Promise<void>) {
-  cadeia = cadeia.then(tarefa).catch((error: unknown) => {
+  // A tarefa roda com o exercício de quem a pôs na fila (14/12/2026, os Exercícios: a importação de uma competência lê os cadastros do
+  // ano dela).
+  const ano = exercicioDoContexto();
+  const rodar = ano === null ? tarefa : () => comExercicio(ano, tarefa);
+  cadeia = cadeia.then(rodar).catch((error: unknown) => {
     // A tarefa deve tratar os próprios erros; isto é a última rede.
     logger("error", `Falha não tratada na fila: ${descricao}`, {
       error: error instanceof Error ? error.message : String(error),

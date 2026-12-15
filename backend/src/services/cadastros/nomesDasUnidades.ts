@@ -1,4 +1,5 @@
 import { getPrismaClient } from "../../config/prisma.js";
+import { anoDeHoje, exercicioDoContexto, padraoEntre } from "../../lib/exercicio.js";
 
 /**
  * Os nomes das unidades (25/11/2026, pedido do Adão: o Nome das unidades muda a qualquer momento; as regras usam o código,
@@ -8,17 +9,31 @@ import { getPrismaClient } from "../../config/prisma.js";
  */
 export const NOMES_DE_SEMPRE: Readonly<Record<number, string>> = { 1: "Matriz", 2: "Filial", 3: "Serviços", 4: "Despesas", 5: "RN", 6: "Extra-Operacional", 7: "Leben" };
 
-let guardados = new Map<number, string>(Object.entries(NOMES_DE_SEMPRE).map(([codigo, nome]) => [Number(codigo), nome]));
+const DE_SEMPRE = () => new Map<number, string>(Object.entries(NOMES_DE_SEMPRE).map(([codigo, nome]) => [Number(codigo), nome]));
+/** Os nomes de cada exercício dos Cadastros Gerais (14/12/2026, os Exercícios: cada um tem as suas unidades). */
+let porExercicio = new Map<number, Map<number, string>>();
+/** O exercício padrão na última leitura (o das telas fora de um exercício). */
+let padrao: number | null = null;
 
-/** Lê os nomes do cadastro (na partida e depois de gravar uma unidade). */
+/** Lê os nomes do cadastro, de todos os exercícios (na partida, depois de gravar uma unidade e de criar ou excluir um exercício). */
 export async function carregarNomesDasUnidades(): Promise<void> {
-  const unidades = await getPrismaClient().unidadeNegocio.findMany({ select: { codigo: true, nome: true } });
-  guardados = new Map([...Object.entries(NOMES_DE_SEMPRE).map(([codigo, nome]) => [Number(codigo), nome] as const), ...unidades.map((u) => [u.codigo, u.nome] as const)]);
+  // Com o exercício na consulta, o filtro do exercício da vez não vale: vêm as unidades de todos.
+  const unidades = await getPrismaClient().unidadeNegocio.findMany({ where: { exercicio: { gte: 0 } }, select: { exercicio: true, codigo: true, nome: true } });
+  const novos = new Map<number, Map<number, string>>();
+  for (const u of unidades) {
+    if (!novos.has(u.exercicio)) novos.set(u.exercicio, DE_SEMPRE());
+    novos.get(u.exercicio)!.set(u.codigo, u.nome);
+  }
+  porExercicio = novos;
+  padrao = padraoEntre([...novos.keys()].sort((a, b) => a - b), anoDeHoje());
 }
 
-/** O nome da unidade no cadastro. */
+/** Os nomes do exercício da vez (o do contexto; senão, o padrão). */
+const guardados = () => porExercicio.get(exercicioDoContexto() ?? padrao ?? 0) ?? DE_SEMPRE();
+
+/** O nome da unidade no cadastro (o do exercício da vez). */
 export function nomeDaUnidade(codigo: number): string {
-  return guardados.get(codigo) ?? NOMES_DE_SEMPRE[codigo] ?? `Unidade ${codigo}`;
+  return guardados().get(codigo) ?? NOMES_DE_SEMPRE[codigo] ?? `Unidade ${codigo}`;
 }
 
 /** O nome da visão: 0 é o Consolidado; as outras, as unidades. */
@@ -28,7 +43,7 @@ export function nomeDaVisao(visao: number): string {
 
 /** Os nomes de todas as unidades do cadastro, pelo código (a rota das telas). */
 export function nomesDasUnidades(): Array<{ codigo: number; nome: string }> {
-  return [...guardados].map(([codigo, nome]) => ({ codigo, nome })).sort((a, b) => a.codigo - b.codigo);
+  return [...guardados()].map(([codigo, nome]) => ({ codigo, nome })).sort((a, b) => a.codigo - b.codigo);
 }
 
 /** As unidades dos baldes e dos destinos de rateio que são uma unidade. */

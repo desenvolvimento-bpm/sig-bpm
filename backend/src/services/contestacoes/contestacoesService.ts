@@ -45,8 +45,9 @@ const rotulo = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${
 
 /**
  * A competência do Fechamento Mensal que não está fechada (aberta ou em conferência; a mais recente), ou nenhuma (23/11/2026, pedido do
- * Adão): com ela, as Contestações de Gastos ficam somente leitura — nada se contesta, responde, edita, muda de situação nem se
- * processa. A Importação e o Desfazer da aba Contestações dos Lançamentos Manuais (o próprio fechamento) continuam.
+ * Adão): com ela, as Contestações de Gastos ficam somente leitura — nada se contesta, responde, edita nem muda de situação. Continuam
+ * o Processar das Validações (15/12/2026, pedido do Adão), a Importação e o Desfazer da aba Contestações dos Lançamentos Manuais (o
+ * próprio fechamento) e o Criar Reclassificação.
  */
 export function fechamentoAberto() {
   return getPrismaClient().competencia.findFirst({
@@ -389,15 +390,64 @@ const contaTexto = (c: { reduzido: string; descricao: string } | null) => (c ? `
  * manuais (o estorno e o novo) — o balancete não se divide.
  */
 const ehDeItens = (m: { valorMovimento: Prisma.Decimal | null }) => m.valorMovimento !== null;
+/** O que o Processar olha num movimento: a correção, a situação da competência, o item no balancete e se é de itens. */
+type MovimentoParaProcessar = Pick<MovimentoDaContestacao, "formaValidacao" | "lancamentoContabilId" | "valorMovimento"> & {
+  competencia: { ano: number; mes: number; status: MovimentoDaContestacao["competencia"]["status"] };
+};
 /** O movimento sem correção que espera os lançamentos manuais: a competência dele fechada, ou ele fora do balancete reimportado. */
-const esperaLancamentos = (m: MovimentoDaContestacao) => !m.formaValidacao && (m.competencia.status === "FECHADA" || !m.lancamentoContabilId);
+const esperaLancamentos = (m: MovimentoParaProcessar) => !m.formaValidacao && (m.competencia.status === "FECHADA" || !m.lancamentoContabilId);
 /** O movimento inteiro sem correção que o Processar corrige no balancete: a competência dele aberta e ele no balancete. */
-const corrigivelNoBalancete = (m: MovimentoDaContestacao) => !m.formaValidacao && m.competencia.status !== "FECHADA" && !!m.lancamentoContabilId && !ehDeItens(m);
+const corrigivelNoBalancete = (m: MovimentoParaProcessar) => !m.formaValidacao && m.competencia.status !== "FECHADA" && !!m.lancamentoContabilId && !ehDeItens(m);
 /**
  * O de itens sem correção que o Processar corrige pelos lançamentos manuais na competência dele (10/11/2026): ela aberta e ele no
  * balancete (o estorno e o novo, com o valor dos itens).
  */
-const lancavelNoMes = (m: MovimentoDaContestacao) => !m.formaValidacao && m.competencia.status !== "FECHADA" && !!m.lancamentoContabilId && ehDeItens(m);
+const lancavelNoMes = (m: MovimentoParaProcessar) => !m.formaValidacao && m.competencia.status !== "FECHADA" && !!m.lancamentoContabilId && ehDeItens(m);
+
+/**
+ * O Processamento da contestação (15/12/2026, pedido do Adão: a coluna das Validações), pelos mesmos critérios do Processar:
+ * - PRONTA: a acatada com movimentos que o Processar corrige agora (a competência deles aberta e eles no balancete; também a
+ *   competência reaberta para reprocessar);
+ * - AGUARDA_IMPORTAR: a acatada só com movimentos de competência fechada (ou fora do balancete reimportado), que esperam o Importar
+ *   da aba Contestações dos Lançamentos de uma competência aberta (ou o Processar com a competência deles reaberta);
+ * - PARCIAL: a acatada com parte dos movimentos corrigida e o resto à espera do Importar;
+ * - PROCESSADA: a validada com movimentos corrigidos (no balancete ou pelos lançamentos);
+ * - FORA_DO_SIG: a validada sem correção no SIG (pelo Alterar Status);
+ * - null: a pendente e a recusada (não se processam).
+ * Com os números de movimentos (prontos, à espera e corrigidos) e as competências dos que esperam.
+ */
+export type StatusDoProcessamento = "PRONTA" | "AGUARDA_IMPORTAR" | "PARCIAL" | "PROCESSADA" | "FORA_DO_SIG";
+export function processamentoDaContestacao(c: { situacao: SituacaoContestacao; movimentos: MovimentoParaProcessar[] }) {
+  const corrigidos = c.movimentos.filter((m) => m.formaValidacao).length;
+  const acatada = c.situacao === "ACATADA";
+  const prontos = acatada ? c.movimentos.filter((m) => corrigivelNoBalancete(m) || lancavelNoMes(m)).length : 0;
+  const aguardando = acatada ? c.movimentos.filter(esperaLancamentos) : [];
+  const status: StatusDoProcessamento | null =
+    c.situacao === "VALIDADA"
+      ? corrigidos
+        ? "PROCESSADA"
+        : "FORA_DO_SIG"
+      : !acatada
+        ? null
+        : prontos
+          ? "PRONTA"
+          : aguardando.length
+            ? corrigidos
+              ? "PARCIAL"
+              : "AGUARDA_IMPORTAR"
+            : "PROCESSADA";
+  return {
+    status,
+    total: c.movimentos.length,
+    prontos,
+    aguardam: aguardando.length,
+    corrigidos,
+    /** As competências dos que esperam o Importar ("10/2026"), em ordem. */
+    competenciasQueAguardam: [...new Set(aguardando.map((m) => rotulo(m.competencia.ano, m.competencia.mes)))],
+    /** Dos que esperam, os fora do balancete reimportado (com a competência aberta). */
+    foraDoBalancete: aguardando.filter((m) => !m.lancamentoContabilId && m.competencia.status !== "FECHADA").length,
+  };
+}
 /** O movimento para os lançamentos manuais, com quantos itens (a descrição deles). */
 const paraOsLancamentos = (m: MovimentoDaContestacao) => ({ ...m, itens: m._count.itens });
 
@@ -495,6 +545,8 @@ async function apresentar(ls: Linha[], usuarioId: string) {
         valorParaLancamentos: soma(paraLancamentos).toFixed(2),
         competenciasParaLancamentos: [...new Set(paraLancamentos.map((m) => rotulo(m.competencia.ano, m.competencia.mes)))],
       },
+      /** O Processamento (15/12/2026, a coluna das Validações): onde a contestação está no Processar. */
+      processamento: processamentoDaContestacao(c),
       contaBalancete: contaTexto(c.contaBalancete),
       /** A conta do balancete pelo código reduzido (10/11/2026: os itens do movimento nela). */
       contaBalanceteReduzido: c.contaBalancete?.reduzido ?? null,
@@ -1054,9 +1106,11 @@ export const contestacoesService = {
    * balancete, viram já o estorno e o lançamento novo, com o valor dos itens, nos lançamentos manuais da competência deles (a
    * aba Contestações; a apurada pede reapuração). A contestação com todos corrigidos fica validada. `ids` limita a algumas
    * acatadas (os roteiros de conferência; a tela processa todas).
+   * Vale também com uma competência do Fechamento Mensal aberta (15/12/2026, pedido do Adão): é a ação da Controladoria, como o
+   * Importar; no reprocessamento, a competência reaberta recebe as acatadas no próprio balancete (Reabrir, Processar, Apurar e
+   * Fechar), e a apuração pede reapurar quando o Processar corrige depois dela.
    */
   async processar(u: UsuarioDaContestacao, ids?: string[]) {
-    await exigirFechamentoFechado();
     const prisma = getPrismaClient();
     const acatadas = await prisma.contestacao.findMany({
       where: { situacao: "ACATADA", ...(ids ? { id: { in: ids } } : {}) },

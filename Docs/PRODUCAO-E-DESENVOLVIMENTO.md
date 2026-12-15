@@ -265,6 +265,22 @@ De 15 a 20/10/2026 a ferramenta rodou no notebook em dois ambientes separados, c
 > O nome `dev.db` do banco real é histórico. Trocar o nome fica para a migração ao servidor, quando o banco mudar de
 > lugar de qualquer jeito.
 
+### A base teste Exercícios (desativada)
+
+**Desativada em 15/12/2026, pedido do Adão (os Exercícios foram levados ao desenvolvimento e à base teste no mesmo dia):** os servidores
+3700/3701, o esquema `exercicios`, a cópia separada (a pasta `sig-bpm-exercicios`) e a branch `feature/exercicios` foram apagados. Na
+cópia separada, as pastas `node_modules` eram ligações (junctions) para as da `sig-bpm`: desfaça as ligações (`cmd /c rmdir`) antes
+de apagar a pasta, para não apagar as da `sig-bpm` junto.
+
+
+Um teste separado (pedido do Adão, 14/12/2026), para construir os Exercícios dos Cadastros Gerais (SPEC.md, seção Exercícios dos Cadastros
+Gerais) sem mexer no desenvolvimento, que outra sessão usava: http://localhost:3700 (backend 3701), o esquema `exercicios` do
+`sig_bpm_dev` (a cópia da base teste de 14/12/2026) e o código numa cópia separada (a pasta `sig-bpm-exercicios`, ao lado da
+`sig-bpm`, branch `feature/exercicios`, sem commits). Os comandos `npm run exercicios:construir` e `npm run exercicios` existem só
+nessa cópia. Os Exercícios foram levados ao desenvolvimento e à base teste em 15/12/2026 (a migração `20261214180000_exercicios`
+ensaiada antes nas cópias das duas bases). Para desativar: parar os servidores 3700/3701, apagar o esquema `exercicios`, a cópia
+separada (a worktree, desfazendo antes as ligações do `node_modules`) e a branch.
+
 ## Configuração
 
 O backend lê dois arquivos: primeiro o do ambiente (`.env.development` ou `.env.production`), depois o `.env` comum. O
@@ -362,7 +378,8 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | 1.18.0 | 13/12/2026 08:38 | #25 | `b68a622e` | Novidades: as Premissas dos analíticos com uma tabela por linha e todas as abas na largura da tela; as listas dos centros e das linhas na lupa antes do nome; o Voltar ao Topo; o arraste com espera nos slides e o clique na borda sem efeito; o Apenas Acumulado das Tabelas; a Referência dos Painéis e Apresentações (Realizado ou Cenários); a Jornada por colaborador; as Reclassificações por Item. 3 migrações (20261211160000_referencia_dos_paineis, 20261212210000_reclassificacao_por_item, 20261212220000_jornada_por_colaborador) |
 | 1.19.0 | 13/12/2026 11:27 | #26 | `1264a8bd` | Novidades: a Composição do Valor dos Resultados dos analíticos em seções (Alocações Diretas, uma Alocações Indiretas por rateio e o Ajuste à DRE Gravada), com o botão Regras de Rateio, os meses e o Exportar no rodapé, em todas as abas (Consolidado, unidades, Departamentos, Centros de Custo e Linhas); a correção das linhas do CS na aba Linhas. Sem migração |
 | 1.20.0 | 14/12/2026 11:58 | #27 | `5db590cb` | Novidades: a Criar Reclassificação das Validações das Contestações de Gastos e a aba Reclassificações por Contestação (Cadastros Gerais › Contábil), aplicada na classificação das competências da vigência; o Voltar ao Topo no centro do alto, abaixo da parte fixa; os Créditos e Estornos das contas das Reclassificações por Item divididos entre a origem e o destino (a aba Impostos e o Realizado por Obra); os textos da aba Contestações dos Lançamentos. 1 migração (20261214120000_reclassificacao_por_contestacao) |
-| 1.21.0 | 14/12/2026 (no merge) | #28 | (no merge) | Novidades: os Gráficos dos Relatórios Executivos e dos Painéis de Bordo (Barras, Área c/ Linhas, Radar, Pizza/Rosca e Atingimento, com os Dados do SIG ou uma Tabela, e o Colar como Gráfico de uma tabela do Excel); os sete indicadores do Cálculo do Sistema em fórmulas, com os mesmos valores, e sem o aviso de reordenar das tabelas dos cadastros; o Tipo de Verificação Por Unidade das Contas de Resultado (e a pendência <UNI.!> Unidade na Classificação), com o Total renomeado para Departamento e Atribuição; o Valor Recalculado em cinza e a máscara #.##0,00 no Editar Valor dos cenários; os exercícios dos cenários desde 2024. 3 migrações (20261214150000_verificacao_por_unidade, 20261214160000_atingimentos_por_formula, 20261214170000_calculos_do_sistema_por_formula) |
+| 1.21.0 | 14/12/2026 17:05 | #28 | `9d9f4923` | Novidades: os Gráficos dos Relatórios Executivos e dos Painéis de Bordo (Barras, Área c/ Linhas, Radar, Pizza/Rosca e Atingimento, com os Dados do SIG ou uma Tabela, e o Colar como Gráfico de uma tabela do Excel); os sete indicadores do Cálculo do Sistema em fórmulas, com os mesmos valores, e sem o aviso de reordenar das tabelas dos cadastros; o Tipo de Verificação Por Unidade das Contas de Resultado (e a pendência <UNI.!> Unidade na Classificação), com o Total renomeado para Departamento e Atribuição; o Valor Recalculado em cinza e a máscara #.##0,00 no Editar Valor dos cenários; os exercícios dos cenários desde 2024. 3 migrações (20261214150000_verificacao_por_unidade, 20261214160000_atingimentos_por_formula, 20261214170000_calculos_do_sistema_por_formula) |
+| 1.22.0 | 15/12/2026 (no merge) | #29 | (no merge) | Novidades: os Exercícios dos Cadastros Gerais (a tela Exercícios, cada ano com a sua cópia dos cadastros, os atuais no Exercício 2026; as Regras de Rateio sem vigência; o exercício de cada cenário, com o Trocar; a Gestão de Colaboradores pelo exercício da competência); o Editar das movimentações do Quadro de Lotação; o Processar com a competência aberta e a coluna Processamento nas Validações das Contestações de Gastos; o "(Opcional)" com a inicial maiúscula nos rótulos. 1 migração (20261214180000_exercicios). Fora: a importação pelo TOTVS RM (o tipo ESTOQUE e a migração 20261215100000 ficam para quando o Adão liberar) |
 
 ## Publicar uma alteração (desde 20/10/2026)
 

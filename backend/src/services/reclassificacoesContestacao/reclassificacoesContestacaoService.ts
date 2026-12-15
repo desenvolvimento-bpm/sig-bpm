@@ -5,6 +5,7 @@ import { chaveDoFornecedor } from "../classificacao/regrasClassificacao.js";
 import { centroForaDaContestacao, contaCabeNoCentro } from "../contestacoes/contestacoesService.js";
 import { aplicarNasCompetencias } from "../reclassificacoesItem/reclassificacoesItemService.js";
 import { rotuloDaVigencia, textoDoMes } from "../redistribuicoes/redistribuicoesService.js";
+import { vigenciaForaDoExercicio } from "../../lib/exercicio.js";
 
 /**
  * As Reclassificações por Contestação (14/12/2026, pedido do Adão; Cadastros Gerais › Contábil › Reclassificações por Contestação): a ação
@@ -82,10 +83,10 @@ async function preparar(d: DadosDaReclassificacaoContestacao, id: string | null)
   if (!fornecedor) throw new RegraReclassificacaoContestacaoError(400, "Informe o fornecedor.");
   if (fornecedor.length > 300) throw new RegraReclassificacaoContestacaoError(400, "O fornecedor passa de 300 caracteres.");
   const [centros, contas] = await Promise.all([
-    prisma.centroCusto.findMany({ where: { id: { in: [d.centroAntigoId, d.centroNovoId] } }, select: { id: true, ativo: true, codigoRM: true, nomeRM: true, departamento: true } }),
+    prisma.centroCusto.findMany({ where: { id: { in: [d.centroAntigoId, d.centroNovoId] } }, select: { id: true, ativo: true, codigoRM: true, nomeRM: true, departamento: true, exercicio: true } }),
     prisma.contaResultado.findMany({
       where: { id: { in: [d.contaAntigaId, d.contaNovaId] } },
-      select: { id: true, ativo: true, reduzido: true, descricao: true, tipoConta: true, linhaDREId: true, linhaDRE: { select: { codigo: true, grupoSigla: true } } },
+      select: { id: true, ativo: true, reduzido: true, descricao: true, tipoConta: true, linhaDREId: true, exercicio: true, linhaDRE: { select: { codigo: true, grupoSigla: true } } },
     }),
   ]);
   const centroAntigo = centros.find((c) => c.id === d.centroAntigoId);
@@ -124,9 +125,16 @@ async function preparar(d: DadosDaReclassificacaoContestacao, id: string | null)
   const inicio = mesDe(d.vigenciaInicio, "A Vigência (De)");
   const fim = d.vigenciaFim ? mesDe(d.vigenciaFim, "A Vigência (Até)") : null;
   if (fim && fim < inicio) throw new RegraReclassificacaoContestacaoError(400, "A Vigência (Até) é anterior à Vigência (De).");
+  // O exercício da regra (14/12/2026, os Exercícios): o dos cadastros do centro antigo (o da competência da contestação); os outros
+  // três cadastros e os meses da vigência são do mesmo.
+  const exercicio = centroAntigo.exercicio;
+  if ([centroNovo, contaAntiga, contaNova].some((x) => x.exercicio !== exercicio))
+    throw new RegraReclassificacaoContestacaoError(400, `O centro de custo e a conta de resultado novos precisam ser do exercício ${exercicio}, o do centro antigo.`);
+  const foraDoExercicio = vigenciaForaDoExercicio(inicio, fim, exercicio);
+  if (foraDoExercicio) throw new RegraReclassificacaoContestacaoError(400, foraDoExercicio);
   // Sem sobreposição: o mesmo fornecedor (sem espaços nas pontas e sem caixa), o mesmo centro antigo e a mesma conta antiga, no mesmo período.
   const outras = await prisma.reclassificacaoContestacao.findMany({
-    where: { centroAntigoId: centroAntigo.id, contaAntigaId: contaAntiga.id, ...(id ? { id: { not: id } } : {}) },
+    where: { exercicio, centroAntigoId: centroAntigo.id, contaAntigaId: contaAntiga.id, ...(id ? { id: { not: id } } : {}) },
     select: { fornecedor: true, vigenciaInicio: true, vigenciaFim: true, contestacao: { select: { numero: true } } },
   });
   const conflito = outras.find((o) => chaveDoFornecedor(o.fornecedor) === chaveDoFornecedor(fornecedor) && o.vigenciaInicio <= (fim ?? SEM_FIM) && inicio <= (o.vigenciaFim ?? SEM_FIM));
@@ -136,7 +144,7 @@ async function preparar(d: DadosDaReclassificacaoContestacao, id: string | null)
       `Já há uma reclassificação por contestação${conflito.contestacao ? ` (da contestação nº ${conflito.contestacao.numero})` : ""} do fornecedor ${conflito.fornecedor}, no centro de custo ${centroTexto(centroAntigo)} e na conta ${contaTexto(contaAntiga)}, com a vigência ${rotuloDaVigencia(conflito.vigenciaInicio, conflito.vigenciaFim)}: encerre a vigência dela (Cadastros Gerais › Contábil › Reclassificações por Contestação) ou mude o período.`,
     );
   }
-  return { fornecedor, centroAntigoId: centroAntigo.id, centroNovoId: centroNovo.id, contaAntigaId: contaAntiga.id, contaNovaId: contaNova.id, vigenciaInicio: inicio, vigenciaFim: fim };
+  return { fornecedor, centroAntigoId: centroAntigo.id, centroNovoId: centroNovo.id, contaAntigaId: contaAntiga.id, contaNovaId: contaNova.id, vigenciaInicio: inicio, vigenciaFim: fim, exercicio };
 }
 
 /**
@@ -153,7 +161,7 @@ async function exigirContestacaoDoMovimentoInteiro(contestacaoId: string) {
   if (!c) throw new RegraReclassificacaoContestacaoError(404, "Contestação não encontrada.");
   if (c._count.movimentos) throw new RegraReclassificacaoContestacaoError(400, `A contestação nº ${c.numero} é de itens do movimento: a reclassificação se cria só da contestação de um movimento inteiro.`);
   if (!c.cliForn?.trim()) throw new RegraReclassificacaoContestacaoError(400, `O movimento da contestação nº ${c.numero} não tem fornecedor: a reclassificação é do fornecedor.`);
-  const centroDoBalancete = c.codigoCentroCusto ? await prisma.centroCusto.findUnique({ where: { codigoRM: c.codigoCentroCusto }, select: { id: true } }) : null;
+  const centroDoBalancete = c.codigoCentroCusto ? await prisma.centroCusto.findFirst({ where: { codigoRM: c.codigoCentroCusto }, select: { id: true } }) : null;
   const centroAntigoId = centroDoBalancete?.id ?? c.centroAntesId;
   if (!centroAntigoId) throw new RegraReclassificacaoContestacaoError(400, `O centro de custo do movimento da contestação nº ${c.numero} (${c.codigoCentroCusto ?? "sem código"}) não está no cadastro.`);
   return { id: c.id, numero: c.numero, fornecedor: c.cliForn, centroAntigoId, contaAntigaId: c.contaBalanceteId };

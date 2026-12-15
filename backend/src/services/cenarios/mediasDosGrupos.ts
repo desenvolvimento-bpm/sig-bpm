@@ -115,7 +115,11 @@ export async function juntarMediasDoGrupo(tx: Tx, cenarioId: string, de: string,
  * origem com valores e sem grupo correspondente no cenário (os centros espalhados por vários grupos, ou nenhum centro em comum),
  * que ficam com o nome da origem e não aparecem no cenário (o Histórico os cita).
  */
-export function noGrupoDoCenario(est: LinhaEstrutura[], daOrigem: GrupoDoCenario[], doCenario: GrupoDoCenario[]) {
+/**
+ * `codigoDeOutro` (14/12/2026, os Exercícios): o código das contas de uma origem com a Estrutura da DRE de outro exercício (o id → o
+ * código); as contas dela vão às do cenário pelo código, e a que não existe no exercício do cenário sai.
+ */
+export function noGrupoDoCenario(est: LinhaEstrutura[], daOrigem: GrupoDoCenario[], doCenario: GrupoDoCenario[], codigoDeOutro?: Map<string, string>) {
   const ligacao = ligarGrupos(daOrigem, doCenario);
   const grupoNoCenario = (grupo: string) => ligacao.get(grupo) ?? grupo;
   const porNome = new Map(doCenario.map((g) => [g.grupo, g]));
@@ -130,8 +134,10 @@ export function noGrupoDoCenario(est: LinhaEstrutura[], daOrigem: GrupoDoCenario
     const soma = new Map<string, T>();
     for (const x of xs) {
       const grupo = grupoNoCenario(x.grupo);
-      const codigo = codigoDoId.get(x.linhaDREId);
-      const linhaDREId = codigo ? (idDaConta.get(conta(grupo, codigo)) ?? x.linhaDREId) : x.linhaDREId;
+      const daEstrutura = codigoDoId.has(x.linhaDREId);
+      const codigo = codigoDoId.get(x.linhaDREId) ?? codigoDeOutro?.get(x.linhaDREId);
+      const linhaDREId = (codigo ? idDaConta.get(conta(grupo, codigo)) : undefined) ?? (daEstrutura ? x.linhaDREId : null);
+      if (!linhaDREId) continue;
       const k = `${grupo}|${linhaDREId}|${x.mes}`;
       const antes = soma.get(k);
       soma.set(k, { ...x, grupo, linhaDREId, valor: antes ? new Prisma.Decimal(antes.valor).plus(x.valor) : x.valor });

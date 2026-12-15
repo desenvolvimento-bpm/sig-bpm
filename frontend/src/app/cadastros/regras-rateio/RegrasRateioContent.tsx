@@ -14,7 +14,7 @@ import { RegraDeRateioDialog, type EntidadeDasRegras } from "./RegraDeRateioDial
 
 /**
  * A lista das Regras de Rateio ou dos Rateios sem Tarefa (02/12/2026, pedido do Adão): o Novo e o lápis abrem o modal da regra
- * (o Rótulo, o Tipo, a vigência e a tabela do tipo), no lugar do formulário de sempre.
+ * (o Rótulo, o Tipo e a tabela do tipo), no lugar do formulário de sempre.
  */
 export function RegrasRateioContent({
   entidade,

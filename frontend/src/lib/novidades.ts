@@ -31,6 +31,69 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 15/12/2026, versão 1.22.0, pedidos do Adão de 14 e 15/12: os Exercícios dos Cadastros Gerais, o Editar das movimentações do Quadro de
+  // Lotação e o Processar com a competência aberta nas Validações das Contestações de Gastos.
+  {
+    publicada: "2026-12-15T12:45",
+    versao: "1.22.0",
+    processo: "Cadastros Gerais",
+    tela: "Exercícios",
+    rota: "/cadastros",
+    itens: [
+      "Nova tela Exercícios, a primeira dos Cadastros Gerais: cada exercício (ano) tem a sua cópia de todos os cadastros, e os atuais estão no Exercício 2026. Clique numa linha para abrir as telas Contábil, Controladoria e Analítico do exercício.",
+      "Novo Exercício cria um ano vazio ou com a cópia de um exercício anterior (Com Base em). A cópia leva as Regras de Rateio com a situação de cada uma: no ano novo, marque Ativa a regra de cada chave que vale nele (por exemplo, a Produção 2027).",
+      "Uma competência do Fechamento Mensal usa os cadastros do exercício do ano dela, e só se abre com ele.",
+    ],
+  },
+  {
+    publicada: "2026-12-15T12:45",
+    versao: "1.22.0",
+    processo: "Cadastros Gerais",
+    tela: "Controladoria",
+    rota: "/cadastros/regras-rateio",
+    itens: [
+      "As Regras de Rateio não têm mais vigência: cada exercício tem a regra ativa de cada chave. Marcar Ativa uma regra deixa inativa a outra da mesma chave, e os centros e as contas passam à nova.",
+    ],
+  },
+  {
+    publicada: "2026-12-15T12:45",
+    versao: "1.22.0",
+    processo: "Cenários Analíticos",
+    tela: "Configurações",
+    rota: "/cenarios/analiticos/0/configuracoes",
+    itens: [
+      "Cada cenário guarda o exercício dos Cadastros Gerais que usa: o campo Cadastros Gerais do Novo Cenário e, na aba Cenário das Configurações, o Trocar, com a prévia do que muda.",
+    ],
+  },
+  {
+    publicada: "2026-12-15T12:45",
+    versao: "1.22.0",
+    processo: "Cenários Sintéticos",
+    rota: "/cenarios/sinteticos",
+    itens: ["No Novo Cenário, o campo Cadastros Gerais escolhe o exercício dos cadastros que o cenário usa (a Estrutura da DRE)."],
+  },
+  {
+    publicada: "2026-12-15T12:45",
+    versao: "1.22.0",
+    processo: "Gestão de Colaboradores",
+    tela: "Quadro de Lotação",
+    rota: "/gestao-de-colaboradores/quadro-de-lotacao",
+    itens: [
+      "No menu Ações das Movimentações, Editar abre a movimentação no modal Editar Movimentação, com os campos e as regras da Nova Movimentação. Na de aprovação Manual, a Reprovada e a Aprovada com outra movimentação, matrícula, centro de custo, tipo ou cargo voltam a Pendente, para a nova decisão na aba Aprovações.",
+      "Os centros de custo e as unidades oferecidos são os dos Cadastros Gerais do exercício do ano da competência.",
+    ],
+  },
+  {
+    publicada: "2026-12-15T12:45",
+    versao: "1.22.0",
+    processo: "Contestações de Gastos",
+    tela: "Validações",
+    rota: "/contestacoes-de-gastos/validacoes",
+    itens: [
+      "O Processar funciona também com a competência do Fechamento Mensal aberta: para levar ao balancete de um mês fechado as contestações acatadas dele, reabra a competência, clique em Processar, apure e feche de novo. Acatar, Recusar, Editar e Alterar Status continuam somente leitura.",
+      "Nova coluna Processamento: Pronta para Processar, Aguarda Importar, Parcial, Processada ou Fora do SIG, com o detalhe (a competência aberta ou fechada, ou onde ficou a correção). O Exportar leva o Processamento e o detalhe.",
+    ],
+  },
   // 14/12/2026, versão 1.21.0, pedidos do Adão de 14/12: os Gráficos dos Relatórios Executivos e dos Painéis de Bordo, os indicadores do
   // Cálculo do Sistema em fórmulas, o Tipo de Verificação Por Unidade, o Editar Valor dos cenários e os exercícios dos cenários desde 2024.
   {

@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CampoMesAno } from "@/components/shared/CampoMesAno";
 import { ConfirmacaoDialog } from "@/components/shared/ConfirmacaoDialog";
 import { atualizarCompetencia } from "@/lib/atualizarCompetencia";
 import { plural } from "@/lib/texto";
@@ -74,7 +73,8 @@ const opcoesDe = (campos: Array<{ nome: string; opcoes?: Opcao[] }> | undefined,
 
 /**
  * O modal de uma Regra de Rateio ou de um Rateio sem Tarefa (02/12/2026, pedido do Adão): o Rótulo (metade da largura) e, ao lado,
- * o Tipo; nos Rateios sem Tarefa, a Origem; a vigência; e a tabela do tipo — Paramétrico: Unidade, Chave e Destino (a chave divide
+ * o Tipo; nos Rateios sem Tarefa, a Origem; e a tabela do tipo (sem a vigência desde 14/12/2026: a regra vale no exercício dela) —
+ * Paramétrico: Unidade, Chave e Destino (a chave divide
  * também entre as linhas da unidade); Resultados: a Receita Bruta ou a Líquida; Fixo: Unidade e Percentual, somando 100%, e, nas
  * unidades com linhas, a tabela das linhas logo abaixo, somando 100% na unidade (a linha recebe o da unidade × o dela); Unidade:
  * a unidade da filial do movimento e, nas linhas, a tarefa. Nas regras das chaves de sempre, o Tipo e a Chave não mudam.
@@ -172,8 +172,6 @@ function Formulario({
         tipo: Tipo;
         resultado: string | null;
         chave: string | null;
-        vigenciaInicio: string | null;
-        vigenciaFim: string | null;
         ativo: boolean;
         parametrico: LinhaParametrica[];
         fixo: Array<{ unidadeId: string; percentual: number; linhas: Array<{ linhaId: string; percentual: number }> }>;
@@ -188,8 +186,6 @@ function Formulario({
   const [tipo, setTipo] = useState<Tipo>(r?.tipo ?? "PARAMETRICO");
   const [origem, setOrigem] = useState(r?.origem ?? "");
   const [resultado, setResultado] = useState(r?.resultado ?? "RECEITA_BRUTA");
-  const [inicio, setInicio] = useState(r?.vigenciaInicio ?? "");
-  const [fim, setFim] = useState(r?.vigenciaFim ?? "");
   const [ativo, setAtivo] = useState(r?.ativo ?? true);
   const [parametrico, setParametrico] = useState<LinhaParametrica[]>(
     r?.parametrico?.length ? r.parametrico : [{ unidadeId: "", chave: chaveDaRegra ?? "", origemDoVolume: "" }],
@@ -253,17 +249,14 @@ function Formulario({
     return new Set(u.linhas.filter((l) => typeof l.valor === "number" && l.valor > 0).map((l) => LINHAS_DE_MONTAGEM.has(codigoDaLinha(l.linha)))).size > 1;
   }, [semTarefa, chaveDaRegra, tipo, parametrico, lidos, destinos]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const vigenciaCerta = !!inicio && (!fim || fim >= inicio);
   const itensCertos = tipo === "PARAMETRICO" ? parametricoCompleto && !destinosRepetidos : tipo === "FIXO" ? fixoCerto : tipo === "RESULTADOS" ? !!resultado : true;
-  const pronto = pode && !!nome.trim() && (!semTarefa || !!origem) && vigenciaCerta && itensCertos;
+  const pronto = pode && !!nome.trim() && (!semTarefa || !!origem) && itensCertos;
 
   const corpo = () => ({
     nome: nome.trim(),
     tipo,
     origem: semTarefa ? origem : null,
     resultado: tipo === "RESULTADOS" ? resultado : null,
-    vigenciaInicio: inicio,
-    vigenciaFim: fim || null,
     ativo,
     parametrico: tipo === "PARAMETRICO" ? parametrico : [],
     fixo:
@@ -386,24 +379,15 @@ function Formulario({
               ))}
           </select>
         </div>
-        {/* Nos Rateios sem Tarefa, o Tipo fica sozinho na linha dele, e as vigências juntas na de baixo. */}
-        {semTarefa ? <div className="hidden sm:block" /> : null}
-        <div className="space-y-1.5">
-          <Label htmlFor="rr-inicio">Vigência: Início</Label>
-          <CampoMesAno id="rr-inicio" valor={inicio} onChange={setInicio} disabled={!pode} title="A regra vale a partir deste mês (MM/AAAA)" />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="rr-fim">Vigência: Fim (opcional)</Label>
-          <CampoMesAno id="rr-fim" valor={fim} onChange={setFim} disabled={!pode} invalido={!!fim && !!inicio && fim < inicio} title="A regra vale até este mês (MM/AAAA), inteiro; vazio, sem fim" />
-        </div>
       </div>
       {chaveDaRegra ? (
         fonte ? (
           <p className="text-xs text-gray-500">{fonte.textos.daChave(chaves.find((c) => c.valor === chaveDaRegra)?.rotulo ?? chaveDaRegra)}</p>
         ) : (
           <p className="text-xs text-gray-500">
-            Regra da chave {chaves.find((c) => c.valor === chaveDaRegra)?.rotulo ?? chaveDaRegra}: o Tipo e a Chave não mudam. Os centros e as contas dela seguem, em cada mês, a regra
-            da chave vigente nele; o destino usado em apurações não sai (encerre a vigência e crie outra regra).
+            Regra da chave {chaves.find((c) => c.valor === chaveDaRegra)?.rotulo ?? chaveDaRegra}: o Tipo e a Chave não mudam. Os centros e as contas dela seguem a regra
+            ativa da chave no exercício (uma por chave): marcar Ativa nesta inativa a outra, e os centros e as contas dela passam a esta. O destino
+            usado em apurações não sai (crie outra regra da chave e ative-a).
           </p>
         )
       ) : null}
@@ -629,7 +613,7 @@ function Formulario({
           descricao={
             fonte
               ? fonte.textos.exclusao(nome || r?.nome || "", registro)
-              : `Excluir ${semTarefa ? "o Rateio sem Tarefa" : "a Regra de Rateio"} ${nome || r?.nome}? A regra usada em apurações não se exclui: encerre a vigência.`
+              : `Excluir ${semTarefa ? "o Rateio sem Tarefa" : "a Regra de Rateio"} ${nome || r?.nome}? A regra usada em apurações não se exclui: inative-a.`
           }
           pendente={apagar.isPending}
           onConfirmar={() => apagar.mutate(undefined, { onSettled: () => setExcluindo(false) })}

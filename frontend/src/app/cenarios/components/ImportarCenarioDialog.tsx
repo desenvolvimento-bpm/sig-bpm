@@ -214,7 +214,7 @@ export function ImportarCenarioDialog({ cenario, onFechar }: { cenario: Cenario 
               </select>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="importar-descricao">Descrição (opcional)</Label>
+              <Label htmlFor="importar-descricao">Descrição (Opcional)</Label>
               <Input id="importar-descricao" value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={500} className="rounded-sm" />
             </div>
             <div className="sm:col-span-2">

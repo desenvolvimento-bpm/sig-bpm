@@ -1,3 +1,4 @@
+import { TODOS_OS_EXERCICIOS } from "../../lib/exercicio.js";
 import { getPrismaClient } from "../../config/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import type { LinhaEstrutura } from "../dre/apuracaoUnidades.js";
@@ -106,27 +107,38 @@ type CentroDoGrupo = {
 // Os vazios primeiro, como no SQLite (23/10/2026): o desempate do maisComum é a posição, e decide o balde do grupo.
 const ORDEM_DOS_CENTROS = [{ nomeControladoria: { sort: "asc", nulls: "first" } }, { codigoRM: { sort: "asc", nulls: "first" } }, { criadoEm: "asc" }, { id: "asc" }] as const;
 
-/** Quantos lançamentos cada centro dos Cadastros Gerais tem em cada filial (a unidade do balde UNIDADE). */
+/**
+ * Quantos lançamentos cada centro dos Cadastros Gerais tem em cada filial (a unidade do balde UNIDADE), pela identidade do centro
+ * (14/12/2026, os Exercícios: os lançamentos de todos os anos contam no mesmo centro, em qualquer exercício).
+ */
 async function lancamentosPorFilial(db: Pick<Prisma.TransactionClient, "lancamentoContabil" | "lancamentoRedistribuido">) {
-  const [diretos, partes] = await Promise.all([
+  const [diretos, partes, raizes] = await Promise.all([
     db.lancamentoContabil.groupBy({ by: ["centroCustoId", "filial"], _count: { _all: true }, where: { centroCustoId: { not: null }, redistribuicaoId: null } }),
     // Os redistribuídos (13/11/2026) contam nos centros dos destinos (só as partes das redistribuições: o reclassificado por item, de
     // 12/12/2026, fica no centro dele e já conta acima).
     db.lancamentoRedistribuido.groupBy({ by: ["centroCustoId", "filial"], _count: { _all: true }, where: { redistribuicaoId: { not: null } } }),
+    raizesDosCentros(),
   ]);
-  return [...diretos, ...partes].map((f) => ({ centroCustoId: f.centroCustoId!, filial: f.filial, n: f._count._all }));
+  return { raizes, filiais: [...diretos, ...partes].map((f) => ({ centroCustoId: raizes.get(f.centroCustoId!) ?? f.centroCustoId!, filial: f.filial, n: f._count._all })) };
+}
+
+/** A identidade de cada centro de todos os exercícios (o id → o do primeiro da cadeia de cópias). */
+async function raizesDosCentros() {
+  const cs = await getPrismaClient().centroCusto.findMany({ where: TODOS_OS_EXERCICIOS, select: { id: true, identidade: true } });
+  return new Map(cs.map((c) => [c.id, c.identidade ?? c.id]));
 }
 
 /** Os grupos de centros de custo ativos dos Cadastros Gerais (sem os de estoque e de investimento), com o balde e o destino. */
 export async function gruposDoCadastro(): Promise<GrupoDoCenario[]> {
   const prisma = getPrismaClient();
-  const [centros, filiais] = await Promise.all([
+  const [centros, { filiais, raizes }] = await Promise.all([
     prisma.centroCusto.findMany({ where: { ativo: true }, orderBy: [...ORDEM_DOS_CENTROS], include: { rateio: { select: { nome: true } } } }),
     lancamentosPorFilial(prisma),
   ]);
   return montarGrupos(
     centros.map(({ rateio, ...c }) => ({ ...c, origemId: c.id, regra: rateio?.nome ?? null })),
     filiais,
+    raizes,
   );
 }
 
@@ -136,17 +148,18 @@ export async function gruposDoCadastro(): Promise<GrupoDoCenario[]> {
  * centros de origem (o centro só do cenário não tem lançamentos).
  */
 export async function gruposDoCenario(cenarioId: string, db: Pick<Prisma.TransactionClient, "cenarioCentroCusto" | "lancamentoContabil" | "lancamentoRedistribuido"> = getPrismaClient()): Promise<GrupoDoCenario[]> {
-  const [centros, filiais] = await Promise.all([
+  const [centros, { filiais, raizes }] = await Promise.all([
     db.cenarioCentroCusto.findMany({ where: { cenarioId, ativo: true }, orderBy: [...ORDEM_DOS_CENTROS], include: { rateio: { select: { nome: true } } } }),
     lancamentosPorFilial(db),
   ]);
   return montarGrupos(
     centros.map(({ rateio, ...c }) => ({ ...c, regra: rateio?.nome ?? null })),
     filiais,
+    raizes,
   );
 }
 
-function montarGrupos(centros: CentroDoGrupo[], filiais: Array<{ centroCustoId: string; filial: number; n: number }>): GrupoDoCenario[] {
+function montarGrupos(centros: CentroDoGrupo[], filiais: Array<{ centroCustoId: string; filial: number; n: number }>, raizes: Map<string, string>): GrupoDoCenario[] {
   const porGrupo = new Map<string, CentroDoGrupo[]>();
   for (const c of centros) {
     if (foraDoCenario(c)) continue;
@@ -154,7 +167,7 @@ function montarGrupos(centros: CentroDoGrupo[], filiais: Array<{ centroCustoId: 
     porGrupo.set(g, [...(porGrupo.get(g) ?? []), c]);
   }
   return [...porGrupo].map(([grupo, cs]): GrupoDoCenario => {
-    const origens = new Set(cs.flatMap((c) => (c.origemId ? [c.origemId] : [])));
+    const origens = new Set(cs.flatMap((c) => (c.origemId ? [raizes.get(c.origemId) ?? c.origemId] : [])));
     const lancamentos = new Map<number, number>();
     for (const f of filiais) if (origens.has(f.centroCustoId)) lancamentos.set(f.filial, (lancamentos.get(f.filial) ?? 0) + f.n);
     const unidade = (lancamentos.get(2) ?? 0) > (lancamentos.get(1) ?? 0) ? 2 : 1;

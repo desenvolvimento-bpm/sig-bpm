@@ -9,8 +9,9 @@ const MINUSCULAS = new Set([
  * como nos nomes das telas, das abas, dos títulos, dos rótulos das colunas,
  * dos indicadores e dos campos, menos nos artigos, preposições, conjunções e
  * pronomes do meio. O resto da palavra fica como está (siglas como DRE não
- * mudam), e o que está entre parênteses também ("Peso (kg)", "Centro de
- * Custo (opcional)").
+ * mudam), e o que está entre parênteses também ("Peso (kg)"), menos o
+ * "(Opcional)", sempre com a inicial maiúscula ("Centro de Custo (Opcional)",
+ * 15/12/2026, pedido do Adão).
  */
 export function iniciaisMaiusculas(texto: string) {
   let parenteses = 0;
@@ -22,7 +23,7 @@ export function iniciaisMaiusculas(texto: string) {
         if (c === "(") parenteses++;
         else if (c === ")") parenteses = Math.max(0, parenteses - 1);
       }
-      if (dentro) return p;
+      if (dentro) return /^\(opcional/i.test(p) ? `(Opcional${p.slice(9)}` : p;
       if (i > 0 && MINUSCULAS.has(p.toLowerCase())) return p.toLowerCase();
       return p.charAt(0).toLocaleUpperCase("pt-BR") + p.slice(1);
     })

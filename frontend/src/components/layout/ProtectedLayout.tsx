@@ -21,6 +21,7 @@ import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
 import { abasDoMes, lerRotaDoMes } from "@/lib/etapasDoMes";
 import { abasDaTela, grupoDaTela, permissaoDaTela, primeiraTelaPermitida } from "@/lib/navigation-config";
+import { exercicioDaRota } from "@/lib/exercicioDaRota";
 import { AbasDaTela } from "@/components/shared/AbasDaTela";
 import { LargurasDasColunas } from "@/components/shared/LargurasDasColunas";
 
@@ -104,7 +105,16 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
               grupo={doGrupo.grupo}
               atual={doGrupo.tela?.title ?? ""}
               // A situação da competência do Quadro de Lotação aberta (12/11/2026), à direita da barra, como no Fechamento Mensal.
-              etiquetas={competenciaDoQuadroNaRota(pathname) ? <SituacaoDaCompetenciaDoQuadro anoMes={competenciaDoQuadroNaRota(pathname)!} /> : undefined}
+              etiquetas={
+                competenciaDoQuadroNaRota(pathname) ? (
+                  <SituacaoDaCompetenciaDoQuadro anoMes={competenciaDoQuadroNaRota(pathname)!} />
+                ) : exercicioDaRota(pathname) !== null ? (
+                  // O exercício aberto dos Cadastros Gerais (14/12/2026), à direita da barra, como a situação de uma competência.
+                  <span className="inline-flex items-center rounded-sm border border-gray-300 bg-gray-50 px-2 py-0.5 text-xs font-bold whitespace-nowrap text-gray-800">
+                    Exercício {exercicioDaRota(pathname)}
+                  </span>
+                ) : undefined
+              }
             />
           ) : null}
           {doCenario && user && !bloqueada ? <BarraDoCenario id={doCenario.id} tela={doCenario.tela} /> : null}

@@ -30,11 +30,15 @@ export type Movimentacao = {
   contagem: Contagem;
   aprovacao: "AUTOMATICA" | "MANUAL";
   natureza: NaturezaDaMovimentacao | null;
+  /** Os ids da movimentação, da classificação e do cargo (15/12/2026): o modal Editar Movimentação. */
+  tipoMovimentacaoId: string;
+  classificacaoId: string | null;
   classificacao: string | null;
   centroCustoId: string;
   centroCusto: string;
   departamento: string | null;
   vinculo: TipoDoColaborador;
+  funcaoId: string;
   funcao: string;
   /** Na Atualização (10/12/2026): o centro de custo, o tipo e o cargo de antes; nulos nas outras. */
   centroCustoAnterior: string | null;
@@ -202,8 +206,12 @@ export const quadroService = {
   excluir: (anoMes: string) => api.delete(`${base}/quadro/competencias/${anoMes}`),
   opcoes: () => dados(api.get<{ data: OpcoesDoQuadro }>(`${base}/quadro/opcoes`)),
   movimentacoes: (anoMes: string) => dados(api.get<{ data: DaCompetencia & { itens: Movimentacao[] } }>(`${base}/quadro/competencias/${anoMes}/movimentacoes`)),
-  vigentes: (anoMes: string) => dados(api.get<{ data: DaCompetencia & { itens: ColaboradorVigente[] } }>(`${base}/quadro/competencias/${anoMes}/vigentes`)),
+  // `sem` (15/12/2026): o quadro sem a movimentação em edição.
+  vigentes: (anoMes: string, sem?: string) =>
+    dados(api.get<{ data: DaCompetencia & { itens: ColaboradorVigente[] } }>(`${base}/quadro/competencias/${anoMes}/vigentes`, { params: sem ? { sem } : undefined })),
   registrar: (anoMes: string, m: NovaMovimentacao) => api.post(`${base}/quadro/competencias/${anoMes}/movimentacoes`, m),
+  // O Editar (15/12/2026): a movimentação como ficou (a situação pode voltar a Pendente).
+  editarMovimentacao: (id: string, m: NovaMovimentacao) => dados(api.put<{ data: Movimentacao }>(`${base}/quadro/movimentacoes/${id}`, m)),
   excluirMovimentacao: (id: string) => api.delete(`${base}/quadro/movimentacoes/${id}`),
   controle: (anoMes: string) => dados(api.get<{ data: DaCompetencia & { itens: Movimentacao[] } }>(`${base}/quadro/competencias/${anoMes}/controle`)),
   decidir: (id: string, aprovar: boolean, justificativa: string | null) => api.post(`${base}/quadro/movimentacoes/${id}/decisao`, { aprovar, justificativa }),

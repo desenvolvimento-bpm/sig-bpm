@@ -544,7 +544,7 @@ async function detalharLinha(ano: number, mes: number, codigo: string, visao: Vi
   const prisma = getPrismaClient();
   const c = await prisma.competencia.findUnique({ where: { ano_mes: { ano, mes } }, select: { id: true } });
   if (!c) throw new RegraDREError(404, `A competência ${rotulo(ano, mes)} não existe.`);
-  const linha = await prisma.linhaDRE.findUnique({ where: { codigo }, select: { id: true, codigo: true, descricao: true, tipo: true, grupoSigla: true, atribuicaoSigla: true } });
+  const linha = await prisma.linhaDRE.findFirst({ where: { codigo }, select: { id: true, codigo: true, descricao: true, tipo: true, grupoSigla: true, atribuicaoSigla: true } });
   if (!linha) throw new RegraDREError(404, `A linha ${codigo} não está na estrutura da DRE.`);
   // As informações sensíveis (27/10/2026): sem o acesso, nenhuma movimentação da Mão de Obra Direta e Indireta.
   if (!podeVerSensiveis(acesso, linha)) throw new RegraDREError(403, MENSAGEM_SENSIVEL(linha.descricao));

@@ -2,7 +2,6 @@ import { getPrismaClient } from "../../config/prisma.js";
 import { calcularPercentuais } from "./percentuaisRateio.js";
 import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
 import { LINHAS_TOTAIS, type CodigoTotais } from "./totaisOperacao.js";
-import { descreverVigencia } from "./vigenciasRateio.js";
 import { totaisDaCompetencia } from "./volumesService.js";
 
 /** As chaves de rateio e os nomes delas. */
@@ -30,11 +29,13 @@ async function competenciaPorAnoMes(ano: number, mes: number) {
   return c;
 }
 
-/** Regras vigentes no mês: início até o dia 1º, e sem fim ou fim depois dele. */
-async function regrasVigentes(ano: number, mes: number) {
-  const inicioMes = new Date(Date.UTC(ano, mes - 1, 1));
+/**
+ * As regras das chaves que valem no mês: as das regras ativas do exercício da competência (14/12/2026, os Exercícios; antes, as de
+ * vigência no mês). O exercício vem da requisição (o ano da competência no endereço) ou de quem chama (comExercicio).
+ */
+async function regrasVigentes(_ano: number, _mes: number) {
   return getPrismaClient().regraRateio.findMany({
-    where: { vigenciaInicio: { lte: inicioMes }, OR: [{ vigenciaFim: null }, { vigenciaFim: { gte: inicioMes } }] },
+    where: { rateio: { ativo: true } },
     orderBy: [{ ordem: "asc" }],
     select: { id: true, chave: true, destino: true, origemDoVolume: true, baseFisica: true, rotulo: true, unidadeDestinoId: true, percentualFixo: true },
   });
@@ -164,10 +165,10 @@ export const rateiosService = {
   async vigentes(ano: number, mes: number) {
     const c = await competenciaPorAnoMes(ano, mes);
     const prisma = getPrismaClient();
-    const inicioMes = new Date(Date.UTC(ano, mes - 1, 1));
     const [regras, volumes, centros, contas] = await Promise.all([
       prisma.regraRateio.findMany({
-        where: { vigenciaInicio: { lte: inicioMes }, OR: [{ vigenciaFim: null }, { vigenciaFim: { gte: inicioMes } }] },
+        // As das regras ativas do exercício (14/12/2026, os Exercícios; antes, as de vigência no mês).
+        where: { rateio: { ativo: true } },
         orderBy: [{ ordem: "asc" }],
         select: {
           id: true,
@@ -176,9 +177,8 @@ export const rateiosService = {
           rotulo: true,
           baseFisica: true,
           origemDoVolume: true,
-          vigenciaInicio: true,
-          vigenciaFim: true,
           percentualFixo: true,
+          rateio: { select: { nome: true } },
           unidadeDestino: { select: { nome: true } },
           linhas: { select: { percentual: true, linha: { select: { nome: true, ordem: true } } } },
         },
@@ -204,7 +204,8 @@ export const rateiosService = {
           contas: contasNoBalde.get(chave) ?? 0,
           baseFisica: rs[0]?.baseFisica ?? null,
           fixo: rs.some((r) => r.percentualFixo !== null),
-          vigencias: [...new Set(rs.map((r) => descreverVigencia({ inicio: r.vigenciaInicio, fim: r.vigenciaFim })))],
+          // A regra ativa da chave no exercício (14/12/2026; antes, as vigências).
+          regras: [...new Set(rs.flatMap((r) => (r.rateio ? [r.rateio.nome] : [])))],
           destinos: rs.map((r) => {
             const v = doMes.get(r.id);
             return {

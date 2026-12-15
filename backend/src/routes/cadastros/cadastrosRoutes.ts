@@ -5,6 +5,7 @@ import { verificarAlgumaPermissao, verificarPermissao, verificarTodasAsPermissoe
 
 import { cadastrosController } from "../../controllers/cadastros/cadastrosController.js";
 import { cenariosController } from "../../controllers/cenarios/cenariosController.js";
+import { exerciciosController } from "../../controllers/cadastros/exerciciosController.js";
 import { percentuaisFixosController } from "../../controllers/cadastros/percentuaisFixosController.js";
 import { redistribuicoesController } from "../../controllers/cadastros/redistribuicoesController.js";
 import { reclassificacoesContestacaoController } from "../../controllers/cadastros/reclassificacoesContestacaoController.js";
@@ -14,6 +15,13 @@ import { nomesDasUnidades } from "../../services/cadastros/nomesDasUnidades.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 
 export const cadastrosRoutes = Router();
+
+// Os Exercícios (14/12/2026, pedido do Adão): a tela Exercícios dos Cadastros Gerais (a lista, o Novo Exercício e a exclusão) e os anos,
+// para as listas de escolha (o Novo Cenário, o exercício de um cenário), a qualquer usuário.
+cadastrosRoutes.get("/exercicios/anos", autenticacao, asyncHandler(exerciciosController.anos));
+cadastrosRoutes.get("/exercicios", autenticacao, verificarPermissao("cadastro_exercicios:ler"), asyncHandler(exerciciosController.listar));
+cadastrosRoutes.post("/exercicios", autenticacao, verificarPermissao("cadastro_exercicios:editar"), asyncHandler(exerciciosController.criar));
+cadastrosRoutes.delete("/exercicios/:ano", autenticacao, verificarPermissao("cadastro_exercicios:editar"), asyncHandler(exerciciosController.excluir));
 
 // Os nomes das unidades (25/11/2026: mudam a qualquer momento), para as abas e os títulos das telas: qualquer usuário.
 cadastrosRoutes.get("/unidades/nomes", autenticacao, (_req, res) => {

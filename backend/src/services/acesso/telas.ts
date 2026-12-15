@@ -407,8 +407,11 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
     recurso: "CADASTROS_CONTROLADORIA",
     nome: "Cadastros Gerais",
     area: "cadastros_controladoria",
-    // Três telas com abas (17/10/2026; antes, uma tela por cadastro): Contábil, Controladoria e Analítico.
+    // Três telas com abas (17/10/2026; antes, uma tela por cadastro): Contábil, Controladoria e Analítico. Antes delas, desde 14/12/2026
+    // (pedido do Adão), a tela Exercícios: Ler vê a lista; Editar cria (vazio ou com a cópia de um anterior) e exclui. Os perfis ganharam a
+    // ação da tela Controladoria (migração 20261214180000).
     telas: [
+      { codigo: "cadastro_exercicios", nome: "Exercícios" },
       {
         codigo: "cadastro_contabil",
         nome: "Contábil",

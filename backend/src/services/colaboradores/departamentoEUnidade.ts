@@ -1,4 +1,5 @@
 import type { getPrismaClient } from "../../config/prisma.js";
+import { unidadesPelaIdentidade } from "./cadastrosPelaIdentidade.js";
 
 type Db = Pick<ReturnType<typeof getPrismaClient>, "departamento" | "unidadeNegocio">;
 
@@ -14,7 +15,8 @@ export type NomeEOrdem = { nome: string; ordem: number };
 export async function departamentoEUnidade(db: Db) {
   const [departamentos, unidades] = await Promise.all([
     db.departamento.findMany({ orderBy: { ordem: "asc" }, select: { nome: true, ordem: true, gruposDRE: true } }),
-    db.unidadeNegocio.findMany({ select: { id: true, nome: true, ordem: true } }),
+    // Pela identidade (14/12/2026, os Exercícios: a Gestão de Colaboradores grava a da unidade).
+    unidadesPelaIdentidade(db).then((m) => [...m.values()]),
   ]);
   // O primeiro departamento de cada grupo da DRE, na ordem do cadastro (a Produção da Matriz e a da Filial têm o mesmo nome).
   const porSigla = new Map<string, NomeEOrdem>();

@@ -79,7 +79,7 @@ export function RegistroListaDialog({ anoMes, slug, rotuloLista, campos, editand
               <div key={c.coluna} className="space-y-1.5">
                 <Label htmlFor={id}>
                   {c.rotulo}
-                  {c.obrigatorio ? null : <span className="ml-1 text-xs font-normal text-gray-400">(opcional)</span>}
+                  {c.obrigatorio ? null : <span className="ml-1 text-xs font-normal text-gray-400">(Opcional)</span>}
                 </Label>
                 {c.tipo === "opcoes" ? (
                   <select

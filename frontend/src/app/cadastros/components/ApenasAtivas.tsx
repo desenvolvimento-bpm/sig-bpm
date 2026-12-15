@@ -6,7 +6,7 @@ export type ControleApenasAtivas = { marcado: boolean; onMudar: (marcado: boolea
 
 /**
  * A caixa "Apenas Ativas" dos Cadastros Gerais (11/10/2026): marcada, a tabela esconde os registros
- * inativos (nas regras de rateio, os de vigência encerrada). Começa desmarcada, com o cadastro inteiro.
+ * inativos (nos cadastros sem a situação, como a Tabela de Estacas, os de vigência encerrada). Começa desmarcada, com o cadastro inteiro.
  */
 export function useApenasAtivas<T>(itens: T[] | undefined, ativo: (t: T) => boolean) {
   const [marcado, setMarcado] = useState(false);
@@ -24,7 +24,7 @@ export function CaixaApenasAtivas({ marcado, onMudar }: ControleApenasAtivas) {
   );
 }
 
-/** O registro está ativo: o campo Ativo/Ativa; sem ele, a vigência (regras de rateio) ainda não encerrada. */
+/** O registro está ativo: o campo Ativo/Ativa; sem ele, a vigência (a Tabela de Estacas) ainda não encerrada. */
 export function registroAtivo(r: Record<string, unknown>) {
   if ("ativo" in r) return r.ativo !== false;
   const fim = r.vigenciaFim;

@@ -30,6 +30,9 @@ cenariosRoutes.get("/:id", autenticacao, ler, asyncHandler(c.obter));
 // As Contas do Balancete de uma conta da DRE (13/11/2026): de quem lê o cenário (Premissas / Centros de Custo e Resultados).
 cenariosRoutes.get("/:id/contas-do-balancete", autenticacao, ler, asyncHandler(c.contasDoBalancete));
 cenariosRoutes.patch("/:id", autenticacao, tela("configuracoes", "editar", "cenario"), express.json(), asyncHandler(c.atualizar));
+// O exercício dos Cadastros Gerais do cenário (14/12/2026, o Exercício Escolhido): a prévia da troca e a troca.
+cenariosRoutes.get("/:id/exercicio/previa", autenticacao, tela("configuracoes", "editar", "cenario"), asyncHandler(c.previaDoExercicio));
+cenariosRoutes.put("/:id/exercicio", autenticacao, tela("configuracoes", "editar", "cenario"), express.json(), asyncHandler(c.trocarExercicio));
 cenariosRoutes.delete("/:id", autenticacao, tela("configuracoes", "editar", "cenario"), asyncHandler(c.excluir));
 cenariosRoutes.put("/:id/marcacao", autenticacao, tela("configuracoes", "editar", "cenario"), express.json(), asyncHandler(c.marcar));
 // O Compartilhar do cenário particular (21/11/2026): os convidados a ver o cenário (quem criou ou o Administrador convida e remove).

@@ -1,6 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import { plural } from "../../utils/plural.js";
 import { formulaComIds } from "./referenciasDosIndicadores.js";
+import { idNoExercicio } from "../../lib/exercicio.js";
 
 /**
  * A troca do nome de um indicador (19/11/2026, pedido do Adão: os nomes se editam, e as outras telas acompanham). Desde
@@ -110,7 +111,7 @@ export async function propagarNomeDoIndicador(tx: Tx, id: string, antigo: string
   for (const i of await tx.indicadorEstrutura.findMany({ select: { id: true, formula: true, peso: true } })) {
     if (!citaNaFormula(i.formula, antigo) && !citaNaFormula(i.peso, antigo)) continue;
     formulasDeIndicadores++;
-    await tx.indicadorEstrutura.update({ where: { id: i.id }, data: { formula: formulaComIds(i.formula, peloId), peso: formulaComIds(i.peso, peloId) } });
+    await tx.indicadorEstrutura.update({ where: await idNoExercicio(i.id), data: { formula: formulaComIds(i.formula, peloId), peso: formulaComIds(i.peso, peloId) } });
   }
   let formulasDeCards = 0;
   for (const c of await tx.painelItem.findMany({ select: { id: true, formula: true, percentual: true } })) {

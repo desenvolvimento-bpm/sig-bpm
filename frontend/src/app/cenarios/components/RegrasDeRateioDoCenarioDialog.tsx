@@ -68,9 +68,9 @@ function CartaoDaChave({ c }: { c: Chave }) {
         <h3 className="text-sm font-bold text-gray-900">{c.nome}</h3>
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-700">
           <span className="rounded-sm border border-gray-200 bg-gray-50 px-1.5 py-0.5">{c.fixo ? "Percentuais Fixos" : `Pelo Volume das Premissas (${base})`}</span>
-          {c.vigencias.map((v) => (
+          {c.regras.map((v) => (
             <span key={v} className="rounded-sm border border-gray-200 bg-gray-50 px-1.5 py-0.5">
-              Vigente {v}
+              Regra {v}
             </span>
           ))}
         </div>
@@ -104,7 +104,7 @@ function CartaoDaChave({ c }: { c: Chave }) {
  * As Regras de Rateio do cenário num mês (13/12/2026, pedido do Adão: o botão Regras de Rateio da Composição do Valor, "com os rateios do
  * cenário para o mês em análise"), como as do extrato do realizado: uma por chave (Projeto, Produção, Metalurgia, Armadura e
  * Acompanhamento), com a divisão pelo volume das Premissas ou por percentuais fixos (as Regras de Rateio do cenário, Configurações), a
- * vigência, os grupos de centros que a usam e um card por destino, com o percentual e a base do mês (os da aba Rateios das Premissas);
+ * regra ativa (o Rótulo), os grupos de centros que a usam e um card por destino, com o percentual e a base do mês (os da aba Rateios das Premissas);
  * embaixo, os rateios diretos, que vão inteiros a uma unidade, com os grupos de cada um.
  */
 export function RegrasDeRateioDoCenarioDialog({ id, mes, onFechar }: { id: string; mes: number; onFechar: () => void }) {

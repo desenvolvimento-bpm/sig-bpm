@@ -4,6 +4,7 @@ import { mkdir, writeFile, access, readFile } from "node:fs/promises";
 import { getPrismaClient } from "../../config/prisma.js";
 import type { TipoImportacao } from "../../generated/prisma/enums.js";
 import { enfileirar } from "../../lib/filaProcessamento.js";
+import { comExercicio } from "../../lib/exercicio.js";
 import { caminhoDoArquivo, diretorioUploads } from "./arquivosImportados.js";
 import { processarBalancete } from "./balancete/processarBalancete.js";
 import { processarDreComercial } from "./dreComercial/processarDreComercial.js";
@@ -111,6 +112,13 @@ const previas = new Map<string, { em: number; analise: Awaited<ReturnType<typeof
 
 export const importacoesService = {
   async receber(input: ReceberImportacaoInput) {
+    // Com os Cadastros Gerais do ano da competência (14/12/2026, os Exercícios): a importação em lote também grava nos outros meses
+    // do arquivo, que podem ser de outro exercício; o processamento na fila fica nele.
+    return comExercicio(input.ano, () => this.receberNoExercicio(input));
+  },
+
+  /** O receber() já no exercício da competência. */
+  async receberNoExercicio(input: ReceberImportacaoInput) {
     const prisma = getPrismaClient();
 
     if (input.tipo === "METAS_ORCAMENTO") {

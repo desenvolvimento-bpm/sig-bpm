@@ -7,6 +7,7 @@ import { classificacaoService } from "../classificacao/classificacaoService.js";
 import type { AtribuicaoCusto } from "../../generated/prisma/enums.js";
 import { atribuicaoCabeNoCentro, chaveDoFornecedor, filialDoDepartamento, movimentoNoDepartamento } from "../classificacao/regrasClassificacao.js";
 import { siglaNaTela } from "../../lib/siglaNaTela.js";
+import { exercicioAtual, vigenciaForaDoExercicio } from "../../lib/exercicio.js";
 
 /**
  * As Redistribuições de Gastos (13/11/2026, pedido do Adão; Cadastros Gerais / Controladoria): os movimentos dos
@@ -261,6 +262,10 @@ async function preparar(d: DadosDaRedistribuicao, id: string | null) {
   const inicio = mesDe(d.vigenciaInicio, "O início da vigência");
   const fim = d.vigenciaFim ? mesDe(d.vigenciaFim, "O fim da vigência") : null;
   if (fim && fim < inicio) throw new RegraRedistribuicaoError(400, "O fim da vigência é anterior ao início.");
+  // Os meses do exercício aberto (14/12/2026, os Exercícios).
+  const exercicio = await exercicioAtual();
+  const fora = vigenciaForaDoExercicio(inicio, fim, exercicio);
+  if (fora) throw new RegraRedistribuicaoError(400, fora);
   // Sem sobreposição: numa conta em comum, com um fornecedor em comum, em departamentos que se cruzam e na mesma época.
   if (d.ativo) {
     const outras = await prisma.redistribuicaoGasto.findMany({
@@ -297,6 +302,7 @@ async function preparar(d: DadosDaRedistribuicao, id: string | null) {
     destinos: d.destinos.map((x, i) => ({ centroCustoId: x.centroCustoId, linhaDREId: x.linhaDREId, percentual: new Prisma.Decimal(x.percentual).div(100), ordem: i + 1 })),
     vigenciaInicio: inicio,
     vigenciaFim: fim,
+    exercicio,
     descricao: d.descricao?.trim() || null,
     ativo: d.ativo,
   };

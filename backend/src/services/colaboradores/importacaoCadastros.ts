@@ -1,3 +1,5 @@
+import { centrosDoExercicio, unidadesDoExercicio } from "./cadastrosPelaIdentidade.js";
+import { exercicioDoContexto, noExercicioDoAno } from "../../lib/exercicio.js";
 import { getPrismaClient } from "../../config/prisma.js";
 import { ArquivoInvalidoError, lerAba, listarAbas, type LinhaPlanilha, type ValorCelula } from "../../lib/xlsx.js";
 import { auditar } from "../auditoriaService.js";
@@ -287,11 +289,15 @@ export async function resolvedorDeColaboradores(
   db: Db,
   fonte?: { unidades: Array<{ id: string; codigo: number; nome: string }>; centros: Array<{ id: string; codigoRM: string | null; nomeRM: string; ativo: boolean }> },
 ) {
+  // Sem `fonte`, as unidades e os centros pela identidade (14/12/2026, os Exercícios: o Lançamento Inicial grava a identidade), só os
+  // dos Cadastros Gerais do exercício em análise (o do ano da competência do Lançamento Inicial).
   const [unidades, funcoes, centros] = await Promise.all([
-    fonte ? fonte.unidades : db.unidadeNegocio.findMany(),
+    fonte ? fonte.unidades : unidadesDoExercicio(db),
     db.colaboradorFuncao.findMany(),
-    fonte ? fonte.centros : db.centroCusto.findMany({ select: { id: true, codigoRM: true, nomeRM: true, ativo: true } }),
+    fonte ? fonte.centros : centrosDoExercicio(db).then((l) => l.map((c) => ({ id: c.id, codigoRM: c.codigoRM, nomeRM: c.nomeRM, ativo: c.ativo }))),
   ]);
+  const exercicio = exercicioDoContexto();
+  const ondeFalta = fonte || exercicio === null ? "" : ` nos Cadastros Gerais do Exercício ${exercicio}`;
   const unidadePorNome = new Map(unidades.flatMap((u) => [[chaveDoNome(u.nome), u] as const, [String(u.codigo), u] as const]));
   const funcaoPorNome = new Map(funcoes.map((f) => [chaveDoNome(f.nome), f]));
   const centroPorCodigo = new Map(centros.filter((c) => c.codigoRM).map((c) => [chaveDoNome(c.codigoRM!), c]));
@@ -311,7 +317,7 @@ export async function resolvedorDeColaboradores(
     const motivos: string[] = [];
     const unidade = unidadePorNome.get(chaveDoNome(valores.unidade));
     if (!valores.unidade) motivos.push("Sem a unidade.");
-    else if (!unidade) motivos.push(`A unidade ${valores.unidade} não está cadastrada.`);
+    else if (!unidade) motivos.push(`A unidade ${valores.unidade} não está cadastrada${ondeFalta}.`);
     const vinculo = tipoDoTexto(valores.tipo);
     if (!vinculo) motivos.push(valores.tipo ? `O tipo ${valores.tipo} não é CLT, PJ, Aprendiz nem Estagiário.` : "Sem o tipo (CLT, PJ, Aprendiz ou Estagiário).");
     const funcao = funcaoPorNome.get(semInativo(chaveDoNome(valores.funcao)));
@@ -321,7 +327,7 @@ export async function resolvedorDeColaboradores(
     const centro = valores.centro ? centroDe(valores.centro) : null;
     if (!valores.centro) motivos.push("Sem o centro de custo.");
     else if (centro === "REPETIDO") motivos.push(`Há mais de um centro de custo com o nome ${valores.centro}: use o código.`);
-    else if (!centro) motivos.push(`O centro de custo ${valores.centro} não está cadastrado.`);
+    else if (!centro) motivos.push(`O centro de custo ${valores.centro} não está cadastrado${ondeFalta}.`);
     else if (!centro.ativo) motivos.push(`O centro de custo ${centro.codigoRM ?? centro.nomeRM} está inativo.`);
     if (motivos.length || !unidade || !vinculo || !funcao || !centro || centro === "REPETIDO") return { motivos, cadastros: null };
     return { motivos, cadastros: { unidadeNegocioId: unidade.id, vinculo, funcaoId: funcao.id, centroCustoId: centro.id } };
@@ -368,6 +374,13 @@ export const importacaoColaboradoresService = {
    * (aaaa-mm): a do Lançamento Inicial.
    */
   async importar(input: { tipo: TipoImportacaoColaboradores; nomeArquivo: string; conteudo: Uint8Array; competencia?: string; gravar: boolean; usuarioId: string }) {
+    // O Lançamento Inicial com os Cadastros Gerais do exercício do ano da competência dele (14/12/2026, os Exercícios).
+    const competencia = input.tipo === "lancamento-inicial" ? lerCompetencia(input.competencia) : null;
+    return competencia ? noExercicioDoAno(competencia.ano, () => this.importarNoExercicio(input)) : this.importarNoExercicio(input);
+  },
+
+  /** O importar() já no exercício do Lançamento Inicial. */
+  async importarNoExercicio(input: { tipo: TipoImportacaoColaboradores; nomeArquivo: string; conteudo: Uint8Array; competencia?: string; gravar: boolean; usuarioId: string }) {
     if (input.conteudo.length === 0) throw new ImportacaoColaboradoresError(400, "O arquivo enviado está vazio.");
     const db = getPrismaClient();
     // Com competências fechadas na Gestão de Colaboradores, o Lançamento Inicial não se importa (13/11/2026, pedido do Adão).

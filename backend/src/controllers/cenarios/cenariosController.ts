@@ -191,7 +191,22 @@ function unidadesDasLinhas(request: Request, response: Response) {
   return [1, 2, 3].filter((u) => temPermissao(request, `${base}_resultados.${ABA_DA_VISAO[u]}:ler`));
 }
 
+const anoDoPedido = z.coerce.number().int().min(2000).max(2999);
+
 export const cenariosController = {
+  /** A prévia da troca do exercício dos Cadastros Gerais do cenário (?para=aaaa). */
+  previaDoExercicio(request: Request, response: Response) {
+    const para = anoDoPedido.safeParse(request.query.para);
+    if (!para.success) return response.status(400).json({ error: "Informe o exercício (?para=aaaa)." });
+    return responder(response, () => cenariosService.previaDoExercicio(String(request.params.id), para.data, usuario(request)));
+  },
+  /** Troca o exercício dos Cadastros Gerais do cenário ({ para }). */
+  trocarExercicio(request: Request, response: Response) {
+    const para = anoDoPedido.safeParse(request.body?.para);
+    if (!para.success) return response.status(400).json({ error: "Informe o exercício." });
+    return responder(response, () => cenariosService.trocarExercicio(String(request.params.id), para.data, usuario(request)));
+  },
+
   /** GET /cenarios/:id/contas-do-balancete?linha=<código> (13/11/2026): as contas do RM que caem numa conta da DRE. */
   async contasDoBalancete(request: Request, response: Response) {
     const linha = z.string().trim().min(1).max(200).safeParse(request.query.linha);
@@ -544,7 +559,7 @@ export const cenariosController = {
 
   criar(request: Request, response: Response) {
     const corpo = z
-      .object({ nome: nomeSchema, ano: anoSchema, descricao: descricaoSchema, copiarDe: idSchema.nullish().transform((x) => x ?? null), visualizacao: visualizacaoSchema, tipo: tipoSchema.default("SINTETICO") })
+      .object({ nome: nomeSchema, ano: anoSchema, descricao: descricaoSchema, copiarDe: idSchema.nullish().transform((x) => x ?? null), visualizacao: visualizacaoSchema, tipo: tipoSchema.default("SINTETICO"), exercicio: z.number().int().min(2000).max(2999).nullish() })
       .safeParse(request.body);
     if (!corpo.success) return response.status(400).json({ error: corpo.error.issues[0]?.message ?? "Dados inválidos." });
     return responder(response, () => cenariosService.criar(corpo.data, usuario(request)), 201);
