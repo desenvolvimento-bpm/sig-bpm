@@ -31,6 +31,43 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 15/12/2026, versão 1.23.0, pedidos do Adão de 15/12: o ícone da Reclassificação e o Criar Reclassificação na Classificação, as opções
+  // da aba Cenário na largura toda e a faixa da publicação só nas publicações.
+  {
+    publicada: "2026-12-15T18:45",
+    versao: "1.23.0",
+    processo: "Fechamento Mensal",
+    tela: "Classificação",
+    rota: "/competencias/0000-00/classificacao",
+    itens: [
+      "Na coluna Conta, a conta reclassificada mostra o número e a descrição da conta que vale, com o ícone da Reclassificação ao lado do número: o clique abre o modal com a conta original, a do balancete, e a nova, e diz de onde veio a reclassificação (Reclassificações por Conta, uma contestação ou uma Reclassificação por Contestação).",
+      "Nova coluna Ações na aba Pendências, para quem edita as Reclassificações por Conta: Criar Reclassificação abre o modal Nova Reclassificação por Conta com o Centro de Custo Original e a Conta Original do lançamento, que não se editam; escolha a Conta Reclassificada e, se o centro também muda, o Centro de Custo Reclassificado. Quando o centro e a conta do lançamento já têm uma reclassificação, a ação é Editar Reclassificação e abre a existente.",
+    ],
+  },
+  {
+    publicada: "2026-12-15T18:45",
+    versao: "1.23.0",
+    processo: "Cenários Analíticos",
+    tela: "Configurações",
+    rota: "/cenarios/analiticos/0/configuracoes",
+    itens: ["Na aba Cenário, as opções abaixo da Descrição (Visualização, Compartilhar, Edição das Configurações e Acesso às Informações) ocupam a largura toda do quadro, como a Descrição."],
+  },
+  {
+    publicada: "2026-12-15T18:45",
+    versao: "1.23.0",
+    processo: "Cenários Sintéticos",
+    tela: "Configurações",
+    rota: "/cenarios/sinteticos/0/configuracoes",
+    itens: ["Na aba Cenário, as opções abaixo da Descrição (Visualização, Compartilhar e Edição das Configurações) ocupam a largura toda do quadro, como a Descrição."],
+  },
+  {
+    publicada: "2026-12-15T18:45",
+    versao: "1.23.0",
+    processo: TODO_O_SIG,
+    itens: [
+      "A faixa amarela “Publicação em andamento” aparece só nas publicações: enquanto o servidor lê um arquivo grande (como uma lista na tela Importações), as telas esperam a resposta sem mostrar a faixa.",
+    ],
+  },
   // 15/12/2026, versão 1.22.0, pedidos do Adão de 14 e 15/12: os Exercícios dos Cadastros Gerais, o Editar das movimentações do Quadro de
   // Lotação e o Processar com a competência aberta nas Validações das Contestações de Gastos.
   {

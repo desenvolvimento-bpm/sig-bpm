@@ -130,6 +130,7 @@ export function ConfiguracoesCenario({ cenario, abaInicial = "cenario" }: { cena
         <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Seu perfil não tem acesso a nenhuma aba desta tela.</p>
       ) : aba === "cenario" ? (
         <section className="space-y-4 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white p-5">
+          {/* A grade do Nome, do Exercício e dos Cadastros Gerais; abaixo, a Descrição e as opções na largura toda do destaque (15/12/2026, pedido do Adão). */}
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem_15rem]">
             <div className="space-y-1.5">
               <Label htmlFor="cfg-nome">Nome</Label>
@@ -173,7 +174,7 @@ export function ConfiguracoesCenario({ cenario, abaInicial = "cenario" }: { cena
                 className="rounded-sm disabled:bg-gray-50 disabled:text-gray-700 disabled:opacity-100"
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-3">
               <CampoVisualizacao
                 valor={visualizacao}
                 onMudar={setVisualizacao}
@@ -184,7 +185,7 @@ export function ConfiguracoesCenario({ cenario, abaInicial = "cenario" }: { cena
             </div>
             {/* O Compartilhar do cenário particular (21/11/2026, pedido do Adão): os usuários convidados a vê-lo. */}
             {cenario.visualizacao === "PARTICULAR" ? (
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-3">
                 {visualizacao === "PARTICULAR" ? (
                   <CompartilharCenario id={cenario.id} />
                 ) : (
@@ -192,10 +193,10 @@ export function ConfiguracoesCenario({ cenario, abaInicial = "cenario" }: { cena
                 )}
               </div>
             ) : visualizacao === "PARTICULAR" ? (
-              <p className="rounded-sm border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 sm:col-span-2">Grave as configurações com a visualização Particular para compartilhar o cenário com outros usuários.</p>
+              <p className="rounded-sm border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 sm:col-span-3">Grave as configurações com a visualização Particular para compartilhar o cenário com outros usuários.</p>
             ) : null}
             {/* A Edição das Configurações (12/11/2026, pedido do Adão): quem altera esta tela, em todas as abas e ações. */}
-            <fieldset className="space-y-1.5 sm:col-span-2" disabled={!cenario.podeMudarVisualizacao || !edita("cenario")}>
+            <fieldset className="space-y-1.5 sm:col-span-3" disabled={!cenario.podeMudarVisualizacao || !edita("cenario")}>
               <legend className="text-sm leading-none font-medium">Edição das Configurações</legend>
               <div className="space-y-2 pt-1.5">
                 {(
@@ -226,7 +227,7 @@ export function ConfiguracoesCenario({ cenario, abaInicial = "cenario" }: { cena
             </fieldset>
             {/* O Acesso às Informações dos analíticos (12/11/2026, pedido do Adão): o que cada usuário vê das premissas e do histórico. */}
             {analitico ? (
-              <fieldset className="space-y-1.5 sm:col-span-2" disabled={!cenario.podeMudarVisualizacao || !edita("cenario")}>
+              <fieldset className="space-y-1.5 sm:col-span-3" disabled={!cenario.podeMudarVisualizacao || !edita("cenario")}>
                 <legend className="text-sm leading-none font-medium">Acesso às Informações</legend>
                 <div className="space-y-2 pt-1.5">
                   {(

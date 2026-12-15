@@ -40,7 +40,7 @@ export function IconeDaCorrecao({ campo, original, atual, origem }: { campo: "ce
           e.stopPropagation();
           setAberto(true);
         }}
-        title={`${nome} corrigido (${por}): clique para ver o original`}
+        title={`${nome} ${campo === "centro" ? "corrigido" : "corrigida"} (${por}): clique para ver ${campo === "centro" ? "o original" : "a original"}`}
         aria-label={`Ver ${campo === "centro" ? "o centro de custo" : "a conta"} original`}
         className="ml-1 inline-flex size-4 shrink-0 items-center justify-center rounded-sm align-text-bottom text-amber-700 hover:bg-amber-50"
       >
@@ -66,7 +66,10 @@ export function IconeDaCorrecao({ campo, original, atual, origem }: { campo: "ce
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
               <dt className="font-medium text-gray-600">Original</dt>
               <dd className="text-gray-900">{original}</dd>
-              <dt className="font-medium text-gray-600">{origem.tipo === "contestacao" ? "Corrigido" : origem.tipo === "redistribuicao" ? "Redistribuído" : "Reclassificado"}</dt>
+              {/* No gênero do campo (15/12/2026): o centro de custo corrigido, a conta corrigida. */}
+              <dt className="font-medium text-gray-600">
+                {(origem.tipo === "contestacao" ? "Corrigid" : origem.tipo === "redistribuicao" ? "Redistribuíd" : "Reclassificad") + (campo === "centro" ? "o" : "a")}
+              </dt>
               <dd className="font-semibold text-gray-900">{atual}</dd>
             </dl>
           </DialogContent>

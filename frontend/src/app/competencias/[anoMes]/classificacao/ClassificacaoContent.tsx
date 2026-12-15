@@ -4,19 +4,24 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight, RefreshCw } from "lucide-react";
+import { AlertTriangle, EllipsisVertical, PencilLine, RefreshCw, Shuffle } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAbaLembrada } from "@/hooks/useAbaLembrada";
 import { ExportarTabela } from "@/components/shared/ExportarTabela";
 import { BaldeBadge } from "@/components/shared/BaldeBadge";
 import { DataTable } from "@/components/shared/DataTable";
+import { IconeDaCorrecao } from "@/components/shared/IconeDaCorrecao";
 import { useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import { PermissionGuard } from "@/components/shared/PermissionGuard";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { usePermissions } from "@/context/PermissionContext";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { atualizarCompetencia } from "@/lib/atualizarCompetencia";
 import type { Coluna } from "@/lib/filtrosDeTabela";
+import { permissaoDoCadastro } from "@/lib/navigation-config";
+import { ReclassificacaoContaDialog } from "@/app/cadastros/reclassificacoes/ReclassificacaoContaDialog";
 
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { Abas } from "@/components/shared/Abas";
@@ -75,6 +80,54 @@ const COLUNAS: Coluna<LancamentoClassificado>[] = [
   { chave: "balde", rotulo: "Rateio", classe: "w-px", valor: (l) => l.balde },
   { chave: "valor", rotulo: "Valor", tipo: "numero", alinhamento: "direita", classe: "w-px", valor: (l) => Number(l.valorMovimento), texto: (l) => moeda(l.valorMovimento) },
 ];
+/** A aba Pendências, para quem edita as Reclassificações por Conta (15/12/2026, pedido do Adão): a coluna Ações, com o Criar Reclassificação. */
+const COLUNAS_COM_ACOES: Coluna<LancamentoClassificado>[] = [...COLUNAS, { chave: "acoes", rotulo: "Ações", semFiltro: true, classe: "w-px" }];
+
+/** Por que o lançamento não pode criar a Reclassificação por Conta (o cadastro exige o centro original no cadastro dos centros); nulo quando pode. */
+function semReclassificacao(l: LancamentoClassificado): string | null {
+  if (l.reclassificacaoContaId) return null;
+  if (!l.codigoCentroCusto) return "O lançamento não tem centro de custo: a Reclassificação por Conta parte do centro e da conta do balancete";
+  if (!l.centroCusto) {
+    return `O centro de custo ${l.codigoCentroCusto} não está no cadastro (Cadastros Gerais › Contábil › Centros de Custo): cadastre-o antes de criar a reclassificação`;
+  }
+  return null;
+}
+
+/**
+ * O menu Ações da aba Pendências: “Criar Reclassificação” abre o modal Nova Reclassificação por Conta com o centro e a conta do
+ * lançamento; com a regra do par já cadastrada (ativa ou não), “Editar Reclassificação” a abre para editar.
+ */
+function AcoesDoLancamento({ l, onReclassificar }: { l: LancamentoClassificado; onReclassificar: () => void }) {
+  const editar = l.reclassificacaoContaId !== null;
+  const motivo = semReclassificacao(l);
+  const nome = editar ? "Editar Reclassificação" : "Criar Reclassificação";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button type="button" size="icon" variant="outline" className="size-7 rounded-sm" aria-label={`Ações do lançamento ${l.codigoCentroCusto ?? ""} ${adotada(l).reduzido}`} title={`Ações: ${nome}`}>
+            <EllipsisVertical className="size-4" />
+          </Button>
+        }
+      />
+      <DropdownMenuContent align="end" className="w-auto min-w-44">
+        <DropdownMenuItem
+          disabled={!!motivo}
+          title={
+            motivo ??
+            (editar
+              ? "Já existe uma Reclassificação por Conta para o centro de custo e a conta deste lançamento: abri-la para editar (Cadastros Gerais › Contábil › Reclassificações por Conta)"
+              : "Criar a Reclassificação por Conta do centro de custo e da conta deste lançamento (Cadastros Gerais › Contábil › Reclassificações por Conta)")
+          }
+          onClick={onReclassificar}
+        >
+          {editar ? <PencilLine /> : <Shuffle />}
+          {nome}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 /**
  * Uma linha de texto cortada no fim da coluna (o texto inteiro fica no title).
@@ -113,17 +166,24 @@ function CelulaCentro({ l }: { l: LancamentoClassificado }) {
   );
 }
 
-/** Como o centro de custo: o número e, embaixo, a descrição em cinza. A reclassificada mostra a original riscada. */
+/**
+ * Como o centro de custo: o número e, embaixo, a descrição em cinza. A reclassificada (15/12/2026, pedido do Adão: no lugar da conta
+ * original riscada) traz, ao lado do número, o ícone da Reclassificação, que abre o modal com a conta original e a nova, como nos extratos.
+ */
 function CelulaConta({ l }: { l: LancamentoClassificado }) {
   const conta = adotada(l);
   return (
     <div>
-      {l.reclassificado ? (
-        <Cortada texto={`${l.contaResultado.reduzido} ${l.contaResultado.descricao}`} className="text-xs text-gray-400 line-through" />
-      ) : null}
-      <div className="flex items-center gap-1 font-medium text-gray-900">
-        {l.reclassificado ? <ArrowRight className="size-3.5 shrink-0 text-yellow-700" aria-label="reclassificada" /> : null}
+      <div className="flex items-center font-medium text-gray-900">
         {conta.reduzido}
+        {l.reclassificado ? (
+          <IconeDaCorrecao
+            campo="conta"
+            original={`${l.contaResultado.reduzido} · ${l.contaResultado.descricao}`}
+            atual={`${conta.reduzido} · ${conta.descricao}`}
+            origem={l.origemDaReclassificacao ?? { tipo: "reclassificacao" }}
+          />
+        ) : null}
       </div>
       <Cortada texto={conta.descricao} className="text-xs text-gray-600" />
     </div>
@@ -153,6 +213,10 @@ export function ClassificacaoContent() {
   const queryClient = useQueryClient();
 
   const [situacao, setSituacao] = useAbaLembrada<Situacao>("situacao", "PENDENCIAS", ["TODOS", "PENDENCIAS"]);
+  const { hasPermission } = usePermissions();
+  // A coluna Ações (o Criar Reclassificação) só na aba Pendências e para quem edita as Reclassificações por Conta.
+  const comAcoes = situacao === "PENDENCIAS" && hasPermission(permissaoDoCadastro("reclassificacoes", "editar"));
+  const [reclassificando, setReclassificando] = useState<LancamentoClassificado | null>(null);
 
   const apuracao = useQuery({ queryKey: ["apuracao", anoMes], queryFn: () => apuracaoService.situacao(anoMes) });
   const resumo = useQuery({
@@ -172,7 +236,7 @@ export function ClassificacaoContent() {
     enabled: periodo !== null,
     placeholderData: keepPreviousData,
   });
-  const tabela = useTabelaFiltravel(lista.data?.itens, COLUNAS, { porPaginaInicial: POR_PAGINA_INICIAL });
+  const tabela = useTabelaFiltravel(lista.data?.itens, comAcoes ? COLUNAS_COM_ACOES : COLUNAS, { porPaginaInicial: POR_PAGINA_INICIAL });
 
   const reclassificar = useMutation({
     mutationFn: () => classificacaoService.reclassificar(anoMes),
@@ -232,7 +296,19 @@ export function ClassificacaoContent() {
               só a unidade das Regras de Rateio do centro e da conta, com a &lt;UNI.!&gt; Unidade quando são diferentes.
             </li>
             <li>Use os filtros nos rótulos das colunas (centro de custo, conta, classificação…) para achar os lançamentos.</li>
+            <li>
+              Na coluna Conta, o ícone ao lado do número marca a conta reclassificada (pelas Reclassificações por Conta, por uma contestação validada ou
+              por uma Reclassificação por Contestação): o número e a descrição são os da conta que vale, e o clique no ícone abre o modal com a conta
+              original, a do balancete, e a nova.
+            </li>
             <li>Corrija a causa no cadastro (Centros de Custo, Contas de Resultado ou Reclassificações) e clique em “Reclassificar”.</li>
+            <li>
+              Na aba Pendências, quem edita Cadastros Gerais › Contábil › Reclassificações por Conta tem a coluna Ações. “Criar Reclassificação” abre
+              o modal Nova Reclassificação por Conta com o Centro de Custo Original e a Conta Original do lançamento (os do balancete), que não se
+              editam: escolha a Conta Reclassificada e, se o centro também muda, o Centro de Custo Reclassificado (ele começa igual ao original).
+              Quando já existe uma Reclassificação por Conta para o centro e a conta do lançamento, a ação se chama “Editar Reclassificação” e abre
+              a existente. Ao gravar, as competências ainda não apuradas são reclassificadas; a apurada só muda se for reapurada.
+            </li>
             <li>Sem pendências, siga para a tela Resultados e apure a competência.</li>
           </ul>
         }
@@ -330,7 +406,7 @@ export function ClassificacaoContent() {
                 ? "Todos os lançamentos têm destino e passaram na verificação."
                 : "Ajuste a busca ou o filtro."
             }
-            columns={["Filial", "Centro de custo", "Conta", "Classificação na DRE", "Verificação", "Rateio", "Valor"]}
+            columns={["Filial", "Centro de custo", "Conta", "Classificação na DRE", "Verificação", "Rateio", "Valor", ...(comAcoes ? ["Ações"] : [])]}
             renderRow={(l) => (
               <tr key={l.id} className="border-b border-gray-100 align-top hover:bg-gray-50">
                 <td className="px-4 py-3 text-sm text-gray-900">{l.filial}</td>
@@ -352,12 +428,24 @@ export function ClassificacaoContent() {
                 <td className="px-4 py-3 text-right text-sm whitespace-nowrap text-gray-900">
                   {moeda(l.valorMovimento)}
                 </td>
+                {comAcoes ? (
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <AcoesDoLancamento l={l} onReclassificar={() => setReclassificando(l)} />
+                  </td>
+                ) : null}
               </tr>
             )}
           />
           </QuadroTabela>
         </div>
       )}
+      {reclassificando?.codigoCentroCusto ? (
+        <ReclassificacaoContaDialog
+          id={reclassificando.reclassificacaoContaId}
+          origemFixa={{ codigoCentroCusto: reclassificando.codigoCentroCusto, contaOrigemId: reclassificando.contaResultadoId }}
+          onFechar={() => setReclassificando(null)}
+        />
+      ) : null}
     </div>
   );
 }

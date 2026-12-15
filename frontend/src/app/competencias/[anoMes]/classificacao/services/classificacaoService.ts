@@ -1,5 +1,7 @@
 import { api } from "@/lib/api";
 
+import type { OrigemDaCorrecao } from "@/components/shared/IconeDaCorrecao";
+
 import type { StatusCompetencia } from "../../../services/competenciasService";
 
 export type Validacao =
@@ -34,7 +36,13 @@ export type LancamentoClassificado = {
   balde: string | null;
   alocacao: "DIRETO" | "RATEIO" | null;
   etiqueta: string | null;
+  /** A conta do balancete (a Conta Original da ação Criar Reclassificação da aba Pendências). */
+  contaResultadoId: string;
+  /** A Reclassificação por Conta do centro e da conta do balancete, ativa ou não (a ação a abre para editar); nula sem ela. */
+  reclassificacaoContaId: string | null;
   reclassificado: boolean;
+  /** De onde veio a conta reclassificada (15/12/2026): o modal do ícone da Reclassificação; nulo sem reclassificação. */
+  origemDaReclassificacao: OrigemDaCorrecao | null;
   centroCusto: {
     nomeRM: string;
     departamento: string | null;

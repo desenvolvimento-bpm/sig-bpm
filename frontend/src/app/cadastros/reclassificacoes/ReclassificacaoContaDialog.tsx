@@ -37,7 +37,13 @@ const opcaoDaConta = (c: ContaDaLista): OpcaoDaBusca => ({
   detalhe: [c.departamento, c.atribuicao, c.linha?.descricao].filter(Boolean).join(" · ") || null,
 });
 
-/** Um campo do modal: o rótulo, a lista com busca e a lupa ao lado, e a ajuda embaixo. */
+/** O centro e a conta do lançamento (15/12/2026, a ação Criar Reclassificação da aba Pendências da Classificação): vêm preenchidos e não se editam. */
+export type OrigemFixa = { codigoCentroCusto: string; contaOrigemId: string };
+
+/**
+ * Um campo do modal: o rótulo, a lista com busca e a lupa ao lado, e a ajuda embaixo. O fixo (o centro e a conta originais vindos
+ * da Classificação) é só o texto da escolha, sem a lista e sem a lupa, como os campos que vêm da contestação na Reclassificação por Contestação.
+ */
 function CampoComLupa({
   id,
   rotulo,
@@ -48,6 +54,7 @@ function CampoComLupa({
   onLupa,
   tituloDaLupa,
   ajuda,
+  fixo = false,
 }: {
   id: string;
   rotulo: string;
@@ -58,7 +65,18 @@ function CampoComLupa({
   onLupa: () => void;
   tituloDaLupa: string;
   ajuda: string;
+  fixo?: boolean;
 }) {
+  if (fixo) {
+    const o = opcoes.find((x) => x.id === valor);
+    return (
+      <div className="space-y-1.5">
+        <Label htmlFor={id}>{rotulo}</Label>
+        <Input id={id} value={o ? `${o.codigo} — ${o.nome}` : valor} disabled title="Vem do lançamento da Classificação e não se edita" className="rounded-sm" />
+        <p className="text-xs text-gray-500">{ajuda}</p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>
@@ -78,11 +96,23 @@ function CampoComLupa({
   );
 }
 
-function Formulario({ opcoes, registro, onFechar }: { opcoes: OpcoesDasReclassificacoes; registro: Registro | null; onFechar: () => void }) {
+function Formulario({
+  opcoes,
+  registro,
+  origemFixa,
+  onFechar,
+}: {
+  opcoes: OpcoesDasReclassificacoes;
+  registro: Registro | null;
+  origemFixa: OrigemFixa | null;
+  onFechar: () => void;
+}) {
   const queryClient = useQueryClient();
-  const [original, setOriginal] = useState(String(registro?.codigoCentroCusto ?? ""));
-  const [reclassificado, setReclassificado] = useState(String(registro?.codigoCentroCustoDestino ?? ""));
-  const [contaOriginal, setContaOriginal] = useState(String(registro?.contaOrigemId ?? ""));
+  const fixa = origemFixa !== null;
+  // A nova vinda da Classificação começa com o centro e a conta do lançamento, e o reclassificado igual ao original (só a conta muda).
+  const [original, setOriginal] = useState(String(registro?.codigoCentroCusto ?? origemFixa?.codigoCentroCusto ?? ""));
+  const [reclassificado, setReclassificado] = useState(String(registro?.codigoCentroCustoDestino ?? origemFixa?.codigoCentroCusto ?? ""));
+  const [contaOriginal, setContaOriginal] = useState(String(registro?.contaOrigemId ?? origemFixa?.contaOrigemId ?? ""));
   const [contaReclassificada, setContaReclassificada] = useState(String(registro?.contaDestinoId ?? ""));
   const [motivo, setMotivo] = useState(String(registro?.motivo ?? ""));
   const [ativa, setAtiva] = useState(registro ? registro.ativo !== false : true);
@@ -159,7 +189,8 @@ function Formulario({ opcoes, registro, onFechar }: { opcoes: OpcoesDasReclassif
           placeholder="Código ou nome do centro de custo"
           onLupa={() => setConsulta("original")}
           tituloDaLupa="Ver todos os centros de custo e escolher o original"
-          ajuda="O centro de custo em que o RM lançou."
+          ajuda={fixa ? "O centro de custo em que o RM lançou: o do lançamento da Classificação." : "O centro de custo em que o RM lançou."}
+          fixo={fixa}
         />
         <CampoComLupa
           id="rc-reclassificado"
@@ -181,7 +212,8 @@ function Formulario({ opcoes, registro, onFechar }: { opcoes: OpcoesDasReclassif
           placeholder="Código ou nome da conta"
           onLupa={() => setConsulta("contaOriginal")}
           tituloDaLupa="Ver todas as contas de resultado e escolher a original"
-          ajuda="A conta em que o RM lançou: qualquer conta analítica."
+          ajuda={fixa ? "A conta em que o RM lançou: a do lançamento da Classificação, a do balancete." : "A conta em que o RM lançou: qualquer conta analítica."}
+          fixo={fixa}
         />
         <CampoComLupa
           id="rc-conta-reclassificada"
@@ -288,8 +320,12 @@ function Formulario({ opcoes, registro, onFechar }: { opcoes: OpcoesDasReclassif
  * (as do modal Contestar das Contestações de Gastos). A Conta Reclassificada é do departamento do Centro de Custo Reclassificado ou do
  * Extra-Operacional; a Conta Original é qualquer conta analítica (a do RM, que pode ser de outro departamento). Grava pela edição dos
  * cadastros (`reclassificacoes`), que confere tudo de novo e reclassifica as competências ainda não apuradas.
+ *
+ * Aberto pela ação Criar Reclassificação da aba Pendências da Classificação (15/12/2026, pedido do Adão), vem com a `origemFixa`: o
+ * Centro de Custo Original e a Conta Original são os do lançamento e não se editam; ficam para preencher o Centro de Custo
+ * Reclassificado (que começa igual ao original) e a Conta Reclassificada. Com a regra do par já cadastrada, a ação a abre para editar (o id).
  */
-export function ReclassificacaoContaDialog({ id, onFechar }: { id: string | null; onFechar: () => void }) {
+export function ReclassificacaoContaDialog({ id, origemFixa = null, onFechar }: { id: string | null; origemFixa?: OrigemFixa | null; onFechar: () => void }) {
   const opcoes = useQuery({ queryKey: ["cadastros", "reclassificacoes", "opcoes"], queryFn: cadastrosService.opcoesDasReclassificacoes, staleTime: 60_000 });
   const registro = useQuery({ queryKey: ["edicao", ENTIDADE, "registro", id], queryFn: () => edicaoService.ler(ENTIDADE, id!), enabled: id !== null });
   const pronto = opcoes.data && (id === null || registro.data);
@@ -302,10 +338,15 @@ export function ReclassificacaoContaDialog({ id, onFechar }: { id: string | null
           <DialogDescription>
             O lançamento do Centro de Custo Original na Conta Original vale no Centro de Custo Reclassificado e na Conta Reclassificada. A alteração fica no
             log de auditoria, com o antes e o depois.
+            {origemFixa ? " O Centro de Custo Original e a Conta Original vêm do lançamento da Classificação e não se editam." : ""}
           </DialogDescription>
         </DialogHeader>
         {erro ? <p className="text-sm text-red-700">{erro}</p> : null}
-        {pronto ? <Formulario opcoes={opcoes.data!} registro={id ? registro.data! : null} onFechar={onFechar} /> : erro ? null : <div className="h-40 animate-pulse rounded-sm bg-gray-100" />}
+        {pronto ? (
+          <Formulario opcoes={opcoes.data!} registro={id ? registro.data! : null} origemFixa={origemFixa} onFechar={onFechar} />
+        ) : erro ? null : (
+          <div className="h-40 animate-pulse rounded-sm bg-gray-100" />
+        )}
       </DialogContent>
     </Dialog>
   );
