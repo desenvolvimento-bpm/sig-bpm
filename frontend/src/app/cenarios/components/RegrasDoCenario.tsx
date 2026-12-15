@@ -21,29 +21,24 @@ import { Destaque, LinhaVazia, TabelaComDestaque, TD } from "./DestaqueDaAba";
 /**
  * A aba Regras de Rateio das Configurações dos cenários analíticos (21/11/2026, pedido do Adão; 03/12/2026, Etapa 3 da reformulação
  * dos rateios: no modelo das Regras de Rateio dos Cadastros Gerais): a cópia das regras com que o cenário calcula — o Rótulo, o Tipo
- * (Paramétrico, Resultados, Fixo ou Unidade), a vigência e a tabela do tipo —, no mesmo modal dos Cadastros Gerais (RegraDeRateioDialog
+ * (Paramétrico, Resultados, Fixo ou Unidade) e a tabela do tipo (sem a vigência desde 14/12/2026: a regra ativa vale em todos os meses do
+ * cenário, uma por chave) —, no mesmo modal dos Cadastros Gerais (RegraDeRateioDialog
  * com a fonte do cenário). "Nova Regra" inclui uma regra só no cenário; o clique numa linha abre a regra (quem não edita, só lê);
- * "Trazer Novos" inclui as regras que surgiram nos Cadastros Gerais. Cada mudança deixa a DRE do cenário pendente de recálculo.
+ * "Trazer Novos" inclui as regras que surgiram no exercício do cenário nos Cadastros Gerais. Cada mudança deixa a DRE do cenário pendente de
+ * recálculo.
  */
 
-/** "MM/AAAA" → "AAAA-MM", para a ordem das colunas de mês. */
-const ordemDoMes = (t: string | null) => {
-  const m = /^(\d{2})\/(\d{4})$/.exec(t ?? "");
-  return m ? `${m[2]}-${m[1]}` : t;
-};
 const origemDa = (r: RegraDoCenario) => (r.doCenario ? "Só no cenário" : "Cadastros Gerais");
 
 const COLUNAS: Coluna<RegraDoCenario>[] = [
   { chave: "rotulo", rotulo: "Rótulo", valor: (r) => r.nome },
   { chave: "tipo", rotulo: "Tipo", valor: (r) => NOMES_DO_TIPO[r.tipo] ?? r.tipo },
   { chave: "resumo", rotulo: "Resumo", valor: (r) => r.resumo },
-  { chave: "inicio", rotulo: "Início", tipo: "data", valor: (r) => ordemDoMes(r.inicioTexto), texto: (r) => r.inicioTexto },
-  { chave: "fim", rotulo: "Fim", tipo: "data", valor: (r) => ordemDoMes(r.fimTexto), texto: (r) => r.fimTexto },
   { chave: "centros", rotulo: "Centros", tipo: "numero", alinhamento: "direita", valor: (r) => r.centros },
   { chave: "ativo", rotulo: "Ativa", valor: (r) => (r.ativo ? "Sim" : "Não") },
   { chave: "origem", rotulo: "Origem", valor: origemDa },
 ];
-const LARGURAS = [300, 120, 380, 100, 100, 100, 80, 150];
+const LARGURAS = [300, 120, 580, 100, 80, 150];
 
 /** A fonte do modal das regras: a cópia das regras do cenário (as opções dos campos vêm com a lista). */
 function fonteDoCenario(id: string, dados: RegrasDoCenario, aoMudar: () => void): FonteDasRegras {
@@ -62,7 +57,7 @@ function fonteDoCenario(id: string, dados: RegrasDoCenario, aoMudar: () => void)
       excluida: "Regra de Rateio excluída do cenário.",
       emUso: (centros) => `Em uso por ${centros} ${plural(centros, "centro de custo", "centros de custo")} do cenário.`,
       daChave: (chave) =>
-        `Regra da chave ${chave}: o Tipo e a Chave não mudam. Os centros do cenário com ela seguem, em cada mês, a regra da chave vigente nele; as Paramétricas dividem pelas bases das premissas do cenário, e as Fixas, pelos percentuais.`,
+        `Regra da chave ${chave}: o Tipo e a Chave não mudam. Os centros do cenário com ela seguem a regra ativa da chave no cenário (uma por chave): marcar Ativa nesta inativa a outra, e os centros dela passam a esta. As Paramétricas dividem pelas bases das premissas do cenário, e as Fixas, pelos percentuais.`,
       unidade:
         "O custo de cada grupo de centros vai à unidade da filial dele: a filial em que os centros do grupo mais lançaram no realizado (a filial 1, a Matriz; a 2, a Filial).",
       semDestinoNaDRE:
@@ -141,8 +136,6 @@ export function RegrasDoCenarioAba({ id, podeEditar }: { id: string; podeEditar:
                 <td className={TD} title={r.resumo}>
                   {r.resumo}
                 </td>
-                <td className={TD}>{r.inicioTexto}</td>
-                <td className={TD}>{r.fimTexto ?? "—"}</td>
                 <td className={`${TD} text-right`}>{r.centros || "—"}</td>
                 <td className={TD}>{r.ativo ? "Sim" : "Não"}</td>
                 <td className={TD}>{origemDa(r)}</td>

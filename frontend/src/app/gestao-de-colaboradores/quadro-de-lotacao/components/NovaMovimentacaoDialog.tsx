@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
 import { mensagemDeErro } from "@/app/cadastros/services/edicaoService";
 
-import { quadroService, ROTULO_ORIGEM, type NovaMovimentacao } from "../../services/quadroService";
+import { quadroService, ROTULO_ORIGEM, type Movimentacao, type NovaMovimentacao } from "../../services/quadroService";
 import { ROTULO_DO_TIPO, TIPOS_DO_COLABORADOR, type TipoDoColaborador } from "../../services/tiposDoColaborador";
 import { rotuloDoMes } from "./CabecalhoDoQuadro";
 import { QuadroVigenteDialog } from "./QuadroVigenteDialog";
@@ -52,26 +52,65 @@ function Campo({ id, rotulo, obrigatorio, children, largura = 2 }: { id: string;
  * ficam bloqueados, salvo na Atualização (o Tipo de Movimentação do cadastro), em que vêm da matrícula e se editam. A Demissão e a
  * Atualização pedem uma matrícula do quadro; a Admissão, uma que não esteja nele (os três se escolhem). Nos tipos sem o Tipo de
  * Movimentação (as vagas), bloqueiam só se a matrícula estiver no quadro.
+ *
+ * Com `editando` (15/12/2026, pedido do Adão), o modal Editar Movimentação: os mesmos campos, preenchidos com os da movimentação, e as
+ * mesmas regras, com o Quadro de Lotação vigente sem ela; a movimentação, a classificação, o centro e o cargo dela ficam nas listas
+ * mesmo inativos.
  */
-export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; onFechar: () => void }) {
+export function NovaMovimentacaoDialog({ anoMes, editando, onFechar }: { anoMes: string; editando?: Movimentacao; onFechar: () => void }) {
   const queryClient = useQueryClient();
   const opcoes = useQuery({ queryKey: ["quadro", "opcoes"], queryFn: quadroService.opcoes });
-  const vigentes = useQuery({ queryKey: ["quadro", "vigentes", anoMes], queryFn: () => quadroService.vigentes(anoMes) });
+  const vigentes = useQuery({ queryKey: ["quadro", "vigentes", anoMes, editando?.id ?? null], queryFn: () => quadroService.vigentes(anoMes, editando?.id) });
   const [lupa, setLupa] = useState(false);
-  const [v, setV] = useState<NovaMovimentacao>({
-    tipoMovimentacaoId: "",
-    classificacaoId: null,
-    data: dataPadrao(anoMes),
-    centroCustoId: "",
-    vinculo: "CLT",
-    funcaoId: "",
-    motivo: null,
-    origem: null,
-    matricula: "",
-    dataAdmissao: null,
-  });
+  const [inicial] = useState<NovaMovimentacao>(() =>
+    editando
+      ? {
+          tipoMovimentacaoId: editando.tipoMovimentacaoId,
+          classificacaoId: editando.classificacaoId,
+          data: editando.data,
+          centroCustoId: editando.centroCustoId,
+          vinculo: editando.vinculo,
+          funcaoId: editando.funcaoId,
+          motivo: editando.motivo,
+          origem: editando.origem,
+          matricula: editando.matricula === null ? "" : String(editando.matricula),
+          dataAdmissao: editando.dataAdmissao,
+        }
+      : {
+          tipoMovimentacaoId: "",
+          classificacaoId: null,
+          data: dataPadrao(anoMes),
+          centroCustoId: "",
+          vinculo: "CLT",
+          funcaoId: "",
+          motivo: null,
+          origem: null,
+          matricula: "",
+          dataAdmissao: null,
+        },
+  );
+  const [v, setV] = useState<NovaMovimentacao>(inicial);
   const muda = (parte: Partial<NovaMovimentacao>) => setV((x) => ({ ...x, ...parte }));
-  const o = opcoes.data;
+  // As listas só têm os cadastros ativos: no Editar, a movimentação, a classificação, o centro e o cargo da movimentação entram nelas.
+  const o = opcoes.data
+    ? {
+        ...opcoes.data,
+        tipos: [
+          ...opcoes.data.tipos,
+          ...(editando && !opcoes.data.tipos.some((t) => t.id === editando.tipoMovimentacaoId)
+            ? [{ id: editando.tipoMovimentacaoId, nome: editando.tipo, contagem: editando.contagem, natureza: editando.natureza, aprovacao: editando.aprovacao }]
+            : []),
+        ],
+        classificacoes: [
+          ...opcoes.data.classificacoes,
+          ...(editando?.classificacaoId && editando.natureza && !opcoes.data.classificacoes.some((c) => c.id === editando.classificacaoId)
+            ? [{ id: editando.classificacaoId, nome: editando.classificacao ?? "", natureza: editando.natureza }]
+            : []),
+        ],
+        centros: [...opcoes.data.centros, ...(editando && !opcoes.data.centros.some((c) => c.id === editando.centroCustoId) ? [{ id: editando.centroCustoId, nome: editando.centroCusto }] : [])],
+        funcoes: [...opcoes.data.funcoes, ...(editando && !opcoes.data.funcoes.some((f) => f.id === editando.funcaoId) ? [{ id: editando.funcaoId, nome: editando.funcao }] : [])],
+      }
+    : undefined;
   const tipo = o?.tipos.find((t) => t.id === v.tipoMovimentacaoId);
   const natureza = tipo?.natureza ?? null;
   // A Origem e a Data de Admissão só se editam na Demissão (o Tipo de Movimentação do cadastro, 09/12/2026).
@@ -98,22 +137,36 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
   const funcoes = [...(o?.funcoes ?? []), ...(doQuadro && !o?.funcoes.some((f) => f.id === doQuadro.funcaoId) ? [{ id: doQuadro.funcaoId, nome: doQuadro.funcao }] : [])];
 
   const registrar = useMutation({
-    mutationFn: () =>
-      quadroService.registrar(anoMes, {
+    mutationFn: async () => {
+      const m: NovaMovimentacao = {
         ...v,
         centroCustoId,
         vinculo: (vinculo || v.vinculo) as TipoDoColaborador,
         funcaoId,
         origem: desligamento ? v.origem : null,
         dataAdmissao: desligamento ? v.dataAdmissao : null,
-      }),
-    onSuccess: () => {
-      toast.success(tipo?.aprovacao === "MANUAL" ? "Movimentação registrada como Pendente: aguarda a aprovação na aba Aprovações." : "Movimentação registrada e aprovada.");
+      };
+      if (editando) return (await quadroService.editarMovimentacao(editando.id, m)).status;
+      await quadroService.registrar(anoMes, m);
+      return null;
+    },
+    onSuccess: (status) => {
+      toast.success(
+        editando
+          ? status === "PENDENTE"
+            ? "Movimentação alterada e Pendente: aguarda a aprovação na aba Aprovações."
+            : "Movimentação alterada."
+          : tipo?.aprovacao === "MANUAL"
+            ? "Movimentação registrada como Pendente: aguarda a aprovação na aba Aprovações."
+            : "Movimentação registrada e aprovada.",
+      );
       void queryClient.invalidateQueries({ queryKey: ["quadro"] });
       onFechar();
     },
   });
-  const completo = v.tipoMovimentacaoId && v.data && centroCustoId && funcaoId && !aviso && (!desligamento || (v.origem && v.dataAdmissao));
+  // No Editar, o Gravar só com alguma mudança.
+  const alterado = !editando || JSON.stringify({ ...v, motivo: v.motivo?.trim() || null }) !== JSON.stringify({ ...inicial, motivo: inicial.motivo?.trim() || null });
+  const completo = v.tipoMovimentacaoId && v.data && centroCustoId && funcaoId && !aviso && (!desligamento || (v.origem && v.dataAdmissao)) && alterado;
   // Sem a Demissão, os dois campos ficam à mostra, desabilitados e vazios.
   const semTipo = !v.tipoMovimentacaoId;
   const classeBloqueavel = `${classeSelect} disabled:bg-gray-50 disabled:text-gray-500`;
@@ -123,10 +176,19 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
     <Dialog open onOpenChange={(aberto) => (!aberto ? onFechar() : undefined)}>
       <DialogContent avisoAoSair className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Nova Movimentação</DialogTitle>
+          <DialogTitle>{editando ? "Editar Movimentação" : "Nova Movimentação"}</DialogTitle>
           <DialogDescription>
-            A movimentação de {rotuloDoMes(anoMes)}. Com o modelo de aprovação Manual, ela fica Pendente até ser aprovada na aba Aprovações; com o Automático, vale
-            ao gravar.
+            {editando ? (
+              <>
+                A movimentação de {rotuloDoMes(anoMes)}, com as regras da Nova Movimentação. Na de aprovação Manual, a reprovada e a aprovada com outra movimentação,
+                matrícula, centro de custo, tipo ou cargo voltam a Pendente.
+              </>
+            ) : (
+              <>
+                A movimentação de {rotuloDoMes(anoMes)}. Com o modelo de aprovação Manual, ela fica Pendente até ser aprovada na aba Aprovações; com o Automático, vale ao
+                gravar.
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
         {opcoes.isPending ? (
@@ -284,7 +346,9 @@ export function NovaMovimentacaoDialog({ anoMes, onFechar }: { anoMes: string; o
             </Campo>
           </div>
         )}
-        {registrar.isError ? <p className="text-sm text-red-700">{mensagemDeErro(registrar.error, "Não foi possível registrar a movimentação.")}</p> : null}
+        {registrar.isError ? (
+          <p className="text-sm text-red-700">{mensagemDeErro(registrar.error, editando ? "Não foi possível alterar a movimentação." : "Não foi possível registrar a movimentação.")}</p>
+        ) : null}
         <DialogFooter>
           <Button type="button" variant="outline" className="rounded-sm" onClick={onFechar}>
             Cancelar

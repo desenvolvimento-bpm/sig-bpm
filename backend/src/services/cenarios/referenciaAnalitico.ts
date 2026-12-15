@@ -1,3 +1,4 @@
+import { TODOS_OS_EXERCICIOS } from "../../lib/exercicio.js";
 import { colunaDoCusto } from "../resultadosLinha/alocacaoNasLinhas.js";
 import { getPrismaClient } from "../../config/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
@@ -616,9 +617,14 @@ export async function referenciaDoRealizado(
   // Os grupos de centros de custo: as contas do grupo no cenário; o resto (os centros de estoque e de investimento e
   // as contas que o cenário não usa nos centros) fica de fora.
   const porGrupo = new Map(grupos.map((g) => [g.grupo, new Set(contasDoGrupo(est, g).map((l) => l.codigo))]));
-  // O grupo de cada centro dos Cadastros Gerais (20/11/2026): o da cópia dele no cenário (pelo centro de origem).
-  const grupoDaOrigem = new Map(grupos.flatMap((g) => g.centros.flatMap((c) => (c.origemId ? [[c.origemId, g.grupo] as const] : []))));
-  const grupoDoCentro = (centroCustoId: string | null) => (centroCustoId ? (grupoDaOrigem.get(centroCustoId) ?? null) : null);
+  // O grupo de cada centro dos Cadastros Gerais (20/11/2026): o da cópia dele no cenário (pelo centro de origem). Pela identidade do
+  // centro (14/12/2026, os Exercícios): o realizado de um ano entra no cenário de outro exercício pelo mesmo centro.
+  const raizDoCentro = new Map(
+    (await getPrismaClient().centroCusto.findMany({ where: TODOS_OS_EXERCICIOS, select: { id: true, identidade: true } })).map((c) => [c.id, c.identidade ?? c.id]),
+  );
+  const raiz = (id: string) => raizDoCentro.get(id) ?? id;
+  const grupoDaOrigem = new Map(grupos.flatMap((g) => g.centros.flatMap((c) => (c.origemId ? [[raiz(c.origemId), g.grupo] as const] : []))));
+  const grupoDoCentro = (centroCustoId: string | null) => (centroCustoId ? (grupoDaOrigem.get(raiz(centroCustoId)) ?? null) : null);
   const somaCentros = new Map<string, number>();
   // O que não cai num grupo do cenário vira movimentação fora dos padrões (abaixo, pelos lançamentos).
   const noGrupo = (grupo: string | null, codigo: string, competenciaId: string, v: number) => {

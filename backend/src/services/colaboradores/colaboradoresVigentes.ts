@@ -1,3 +1,4 @@
+import { centrosPelaIdentidade, unidadesPelaIdentidade } from "./cadastrosPelaIdentidade.js";
 import type { getPrismaClient } from "../../config/prisma.js";
 import type { NaturezaMovimentacao, VinculoColaborador } from "../../generated/prisma/enums.js";
 import { unidadesDoQuadro } from "./unidadeDoColaborador.js";
@@ -49,19 +50,21 @@ const rotuloDoCentro = (c: { codigoRM: string | null; nomeRM: string }) => `${c.
 
 /**
  * O quadro vigente no fim de uma competência do Quadro de Lotação: o Lançamento Inicial com as movimentações aprovadas das competências
- * até ela, com os nomes da unidade, do cargo e do centro, na ordem do Lançamento Inicial (o centro, o cargo e a matrícula).
+ * até ela, com os nomes da unidade, do cargo e do centro, na ordem do Lançamento Inicial (o centro, o cargo e a matrícula). Com
+ * `semMovimentacao` (15/12/2026, o Editar das movimentações): o quadro sem aquela movimentação, como se ela ainda não existisse.
  */
-export async function vigentesAte(db: Db, ano: number, mes: number) {
+export async function vigentesAte(db: Db, ano: number, mes: number, semMovimentacao?: string) {
   const [carga, competencias, centros] = await Promise.all([
     db.colaboradorCargaInicial.findMany({ select: { matricula: true, unidadeNegocioId: true, vinculo: true, funcaoId: true, centroCustoId: true } }),
     db.colaboradorCompetencia.findMany({ select: { id: true, ano: true, mes: true } }),
-    db.centroCusto.findMany({ select: { id: true, codigoRM: true, nomeRM: true, unidadeNegocioId: true } }),
+    // Pela identidade (14/12/2026, os Exercícios: cadastrosPelaIdentidade.ts).
+    centrosPelaIdentidade(db).then((m) => [...m.values()]),
   ]);
   const ate = competencias.filter((c) => ordem(c) <= ordem({ ano, mes }));
   const ordemDe = new Map(ate.map((c) => [c.id, ordem(c)]));
   const movs = (
     await db.colaboradorMovimentacao.findMany({
-      where: { competenciaId: { in: ate.map((c) => c.id) }, status: "APROVADA", matricula: { not: null } },
+      where: { competenciaId: { in: ate.map((c) => c.id) }, status: "APROVADA", matricula: { not: null }, ...(semMovimentacao ? { id: { not: semMovimentacao } } : {}) },
       select: { competenciaId: true, data: true, registradaEm: true, matricula: true, status: true, centroCustoId: true, vinculo: true, funcaoId: true, tipoMovimentacao: { select: { natureza: true } } },
     })
   ).sort((a, b) => ordemDe.get(a.competenciaId)! - ordemDe.get(b.competenciaId)! || a.data.getTime() - b.data.getTime() || a.registradaEm.getTime() - b.registradaEm.getTime());
@@ -72,7 +75,7 @@ export async function vigentesAte(db: Db, ano: number, mes: number) {
     unidadeDe,
   );
   const [unidades, funcoes] = await Promise.all([
-    db.unidadeNegocio.findMany({ select: { id: true, nome: true } }),
+    unidadesPelaIdentidade(db).then((m) => [...m.values()]),
     db.colaboradorFuncao.findMany({ where: { id: { in: [...new Set(vigentes.map((v) => v.funcaoId))] } }, select: { id: true, nome: true } }),
   ]);
   const centroDe = new Map(centros.map((c) => [c.id, c]));

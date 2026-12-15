@@ -1,3 +1,4 @@
+import { identidadesDe } from "../../lib/identidades.js";
 import { getPrismaClient } from "../../config/prisma.js";
 import type { MarcacaoCenario } from "../../generated/prisma/enums.js";
 import { calcularCenario, cenariosMarcados } from "../cenarios/indicadoresDoCenario.js";
@@ -37,12 +38,16 @@ async function cenarioDaMarcacao(marcacao: MarcacaoCenario) {
 /** Os colaboradores de cada centro em cada mês, na aba Quadro de Lotação do analítico; null sem linhas (ou num sintético). */
 export async function colaboradoresPorCentro(cenario: { id: string; tipo: string }, porFuncao = false) {
   if (cenario.tipo !== "ANALITICO") return null;
-  const linhas = await getPrismaClient().cenarioLotacao.findMany({ where: { cenarioId: cenario.id }, select: { centroCustoId: true, funcaoId: true, meses: true } });
+  const linhas = await getPrismaClient().cenarioLotacao.findMany({ where: { cenarioId: cenario.id }, select: { centroCustoId: true, funcaoId: true, meses: true, centroCusto: { select: { origemId: true } } } });
   if (!linhas.length) return null;
+  // O centro de cada linha no Quadro de Lotação (14/12/2026): a identidade do centro de origem da cópia do cenário (os Exercícios: o
+  // Quadro grava a identidade); a cópia sem origem fica com o id dela, fora dos centros do Quadro.
+  const identidade = await identidadesDe("centroCusto", linhas.flatMap((l) => (l.centroCusto.origemId ? [l.centroCusto.origemId] : [])));
+  const centroDa = (l: (typeof linhas)[number]) => (l.centroCusto.origemId ? (identidade.get(l.centroCusto.origemId) ?? l.centroCusto.origemId) : l.centroCustoId);
   // Por centro ("centroId") ou, com `porFuncao` (16/11/2026: a aba Realizado por função), por centro e função ("centroId|funcaoId").
   const porCentro = new Map<string, number[]>();
   for (const l of linhas) {
-    const chave = porFuncao ? `${l.centroCustoId}|${l.funcaoId}` : l.centroCustoId;
+    const chave = porFuncao ? `${centroDa(l)}|${l.funcaoId}` : centroDa(l);
     const s = porCentro.get(chave) ?? Array<number>(12).fill(0);
     mesesDaLinha(l.meses).forEach((m, k) => (s[k] += m.colaboradores));
     porCentro.set(chave, s);

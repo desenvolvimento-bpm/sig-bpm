@@ -5,13 +5,12 @@ import { Prisma } from "../../generated/prisma/client.js";
 import type { BaldeAlocacao, ResultadoRateio, TipoRateio } from "../../generated/prisma/enums.js";
 import { peloTexto } from "../../lib/ordemDoSqlite.js";
 import { plural } from "../../utils/plural.js";
-import { camposDoModalDasRegras, mesIso, mesTexto } from "../cadastros/edicao/definicoesCadastros.js";
+import { camposDoModalDasRegras } from "../cadastros/edicao/definicoesCadastros.js";
 import { nomeDaUnidade as nomeNoCadastro } from "../cadastros/nomesDasUnidades.js";
 import {
   baldeDosItens,
   camposDaLinhaDaChave,
   CHAVES,
-  dataDoMes,
   itensDaRegra,
   linhasDaChave,
   montarRegra,
@@ -26,21 +25,22 @@ import {
   type RegraCarregada,
 } from "../rateios/regrasDeRateio.js";
 import { avisosDosRateios, mesesDoAno, type RegraDoMes } from "../volumes/vigenciaDosRateios.js";
-import { conflitoDeVigencia, descreverVigencia, type RegraComVigencia } from "../volumes/vigenciasRateio.js";
+import { vigenciaDaSituacao } from "../volumes/vigenciasRateio.js";
 
 /**
  * As Regras de Rateio de cada cenário analítico (21/11/2026, pedido do Adão: a aba Regras de Rateio das Configurações; desde
  * 03/12/2026, a Etapa 3 da reformulação dos rateios, no modelo das Regras de Rateio unificadas dos Cadastros Gerais de 02/12/2026):
  * a cópia da aba Regras de Rateio dos Cadastros Gerais (só o escopo GERAL: o cenário não tem tarefas nem documentos), cada regra
- * com o Rótulo (único no cenário), o Tipo (Paramétrico, Resultados, Fixo ou Unidade), a vigência e os itens, editada pelo mesmo
+ * com o Rótulo (único no cenário), o Tipo (Paramétrico, Resultados, Fixo ou Unidade) e os itens (sem vigência desde 14/12/2026, os
+ * Exercícios: a regra ativa vale em todos os meses do cenário, e cada chave tem uma ativa), editada pelo mesmo
  * modal da aba dos Cadastros Gerais. Como lá, as regras das cinco chaves guardam os itens em cenarios_regras_rateio — de que o
  * cálculo do cenário (percentuaisPelasRegras) e os meses sem regra (Congelar, Reabrir, Criar Revisão) leem, como antes — e o Tipo e a
  * Chave delas não mudam; as demais guardam os itens em cenarios_rateios_itens e dão o balde dos centros pelo destino delas. Os
  * centros do cenário apontam a regra deles (cenarios_centros_custo.cenario_rateio_id), e o balde do centro é o da regra.
  *
  * A cópia é tirada na criação do cenário (a revisão e a cópia de um cenário levam as do cenário de origem; os de antes, na migração
- * de 03/12/2026) e o "Trazer Novos" traz as regras que surgiram depois nos Cadastros Gerais, menos a de chave cuja vigência se
- * sobrepõe à de outra regra da mesma chave no cenário (volta em `conflitos`, com o motivo).
+ * de 03/12/2026) e o "Trazer Novos" traz as regras que surgiram depois no exercício do cenário dos Cadastros Gerais; a de uma chave que
+ * já tem regra ativa no cenário vem inativa (volta em `conflitos`, com o motivo).
  */
 
 type Tx = Prisma.TransactionClient;
@@ -79,12 +79,16 @@ async function comoDoCenario<T>(f: () => T | Promise<T>): Promise<T> {
 export async function regrasDoCenario(db: Pick<Tx, "cenarioRegraRateio">, cenarioId: string): Promise<RegraDoMes[]> {
   const rs = await db.cenarioRegraRateio.findMany({
     where: { cenarioId },
-    select: { id: true, origemId: true, chave: true, destino: true, vigenciaInicio: true, vigenciaFim: true, percentualFixo: true, atualizadoEm: true },
+    select: { id: true, origemId: true, chave: true, destino: true, percentualFixo: true, atualizadoEm: true, cenarioRateio: { select: { ativo: true } } },
   });
-  // A ordem das de Cadastros Gerais (regrasDeRateio): o início, o id (o da origem) e a chave pelo texto.
+  // A ordem das de Cadastros Gerais (regrasDeRateio): o id (o da origem) e a chave pelo texto. A vigência vem da situação da regra
+  // (14/12/2026, os Exercícios): a ativa vale em todos os meses, a inativa em nenhum.
   return rs
-    .map(({ origemId, ...r }) => ({ ...r, id: origemId ?? r.id }))
-    .sort((a, b) => a.vigenciaInicio.getTime() - b.vigenciaInicio.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map(({ origemId, cenarioRateio, ...r }) => {
+      const v = vigenciaDaSituacao(cenarioRateio?.ativo ?? true);
+      return { ...r, id: origemId ?? r.id, vigenciaInicio: v.inicio, vigenciaFim: v.fim };
+    })
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .sort(peloTexto((r) => r.chave));
 }
 
@@ -112,7 +116,7 @@ async function nomesDasUnidadesDoCenario(db: Pick<Tx, "cenarioUnidade">, cenario
 }
 
 /**
- * A aba Regras de Rateio de um cenário: as regras (o Resumo, a vigência, os centros do cenário que as usam), as listas do modal (as
+ * A aba Regras de Rateio de um cenário: as regras (o Resumo, os centros do cenário que as usam), as listas do modal (as
  * mesmas da aba dos Cadastros Gerais) e os avisos dos meses do exercício (os sem regra e os conjuntos fixos que não somam 100%).
  */
 export async function abaDasRegras(db: Pick<Tx, "cenarioRateio" | "cenarioCentroCusto" | "cenarioUnidade" | "cenarioRegraRateio">, cenarioId: string, ano: number) {
@@ -134,8 +138,6 @@ export async function abaDasRegras(db: Pick<Tx, "cenarioRateio" | "cenarioCentro
       chave: r.chave,
       // O tipo Unidade no cenário (sem movimentos nem tarefas): a filial em que os centros do grupo mais lançaram (centrosCenario.ts).
       resumo: r.tipo === "UNIDADE" ? "A unidade da filial em que os centros do grupo mais lançaram" : resumoDaRegra(r, nomeDaUnidade),
-      inicioTexto: mesTexto(r.inicio),
-      fimTexto: mesTexto(r.fim),
       centros: nCentros.get(r.id) ?? 0,
       ativo: r.ativo,
       /** Incluída só no cenário (sem a regra de origem nos Cadastros Gerais). */
@@ -163,8 +165,6 @@ export async function lerRegra(db: Pick<Tx, "cenarioRateio" | "cenarioCentroCust
     resultado: r.resultado,
     chave: r.chave,
     balde: r.balde,
-    vigenciaInicio: mesIso(r.inicio),
-    vigenciaFim: mesIso(r.fim),
     ativo: r.ativo,
     parametrico: r.parametrico.map((i) => ({ unidadeId: idDa.get(i.unidade) ?? "", chave: i.chave, origemDoVolume: i.origem })),
     fixo: r.fixo.map((u) => ({
@@ -181,14 +181,14 @@ export async function lerRegra(db: Pick<Tx, "cenarioRateio" | "cenarioCentroCust
 }
 
 // ------------------------------------------------------------- a gravação
-/** O texto de uma regra no Histórico: o Rótulo, o Tipo (e a chave) e a vigência. */
-const descricaoDaRegra = (r: { nome: string; tipo: string; chave: string | null; inicio: Date; fim: Date | null }) =>
-  `${r.nome} (${NOME_DO_TIPO[r.tipo] ?? r.tipo}${r.chave ? ` de ${nomeDaChave(r.chave)}` : ""}, ${descreverVigencia({ inicio: r.inicio, fim: r.fim })})`;
+/** O texto de uma regra no Histórico: o Rótulo, o Tipo (e a chave) e a situação. */
+const descricaoDaRegra = (r: { nome: string; tipo: string; chave: string | null; ativo: boolean }) =>
+  `${r.nome} (${NOME_DO_TIPO[r.tipo] ?? r.tipo}${r.chave ? ` de ${nomeDaChave(r.chave)}` : ""}${r.ativo ? "" : ", inativa"})`;
 
 /**
  * Inclui (sem `regraId`) ou altera uma regra do cenário pelo corpo do modal da aba dos Cadastros Gerais ({ nome, tipo, resultado,
- * vigenciaInicio, vigenciaFim, ativo, parametrico, fixo }), com as regras de lá: o Rótulo único no cenário; nas regras de chave, o
- * Tipo e a Chave não mudam e os itens vão às cenarios_regras_rateio, conferidos com as outras regras da mesma chave no cenário; o
+ * ativo, parametrico, fixo }), com as regras de lá: o Rótulo único no cenário; nas regras de chave, o Tipo e a Chave não mudam, os
+ * itens vão às cenarios_regras_rateio e só uma regra da chave fica ativa no cenário (14/12/2026, sem a vigência); o
  * balde derivado dos itens; a regra em uso por centros do cenário não perde o balde nem se inativa, e os centros dela acompanham o
  * balde. Devolve o id, a descrição para o Histórico e os centros que mudaram de balde (`centros`: os grupos do cenário mudam).
  */
@@ -202,13 +202,15 @@ export async function gravarRegra(tx: Tx, cenarioId: string, regraId: string | n
   if (!NOME_DO_TIPO[tipo]) throw new RegraDoCenarioError(400, `Tipo ${tipo} desconhecido.`);
   const resultado = tipo === "RESULTADOS" ? exigir(v.resultado, "O Resultado") : null;
   if (resultado && !NOME_DO_RESULTADO[resultado]) throw new RegraDoCenarioError(400, `Resultado ${resultado} desconhecido.`);
-  const inicio = await comoDoCenario(() => dataDoMes(v.vigenciaInicio, "A Vigência: Início"));
-  const fim = await comoDoCenario(() => dataDoMes(v.vigenciaFim, "A Vigência: Fim", true));
-  if (!inicio) throw new RegraDoCenarioError(400, "A Vigência: Início é obrigatória.");
-  if (fim && fim < inicio) throw new RegraDoCenarioError(400, "A Vigência: Fim é anterior ao Início.");
   const ativo = v.ativo === undefined ? true : booleano(v.ativo);
   const centros = antes ? await tx.cenarioCentroCusto.count({ where: { cenarioId, cenarioRateioId: antes.id } }) : 0;
-  if (antes && !ativo && centros) throw new RegraDoCenarioError(400, `A regra está em ${centros} ${plural(centros, "centro", "centros")} de custo do cenário: troque a regra deles antes de inativá-la.`);
+  if (antes && !ativo && centros)
+    throw new RegraDoCenarioError(
+      400,
+      antes.chave
+        ? `A regra está em ${centros} ${plural(centros, "centro", "centros")} de custo do cenário: para trocar a regra da chave, ative a outra (ela fica no lugar desta, com os centros).`
+        : `A regra está em ${centros} ${plural(centros, "centro", "centros")} de custo do cenário: troque a regra deles antes de inativá-la.`,
+    );
   const chave = antes?.chave ?? null;
   // As unidades e as linhas são as dos Cadastros Gerais (lidas fora da transação, como no cadastro).
   const validados: ItensValidados = await comoDoCenario(() => validarItens(getPrismaClient(), tipo, { parametrico: v.parametrico as never, fixo: v.fixo as never }, chave));
@@ -225,11 +227,21 @@ export async function gravarRegra(tx: Tx, cenarioId: string, regraId: string | n
       400,
       `A regra está em ${centros} ${plural(centros, "centro", "centros")} de custo do cenário, e a DRE ainda não divide uma regra assim entre as unidades: troque a regra deles antes, ou deixe a regra numa unidade só.`,
     );
-  const campos = { nome, tipo: tipo as TipoRateio, resultado: resultado as ResultadoRateio | null, balde, vigenciaInicio: inicio, vigenciaFim: fim, ativo };
+  const campos = { nome, tipo: tipo as TipoRateio, resultado: resultado as ResultadoRateio | null, balde, ativo };
   const id = antes
     ? (await tx.cenarioRateio.update({ where: { id: antes.id }, data: campos, select: { id: true } })).id
     : (await tx.cenarioRateio.create({ data: { ...campos, cenarioId, origemId: null, chave: null, ordem: 100 + (await tx.cenarioRateio.count({ where: { cenarioId } })) }, select: { id: true } })).id;
-  if (chave) await gravarItensDaChave(tx, cenarioId, { id, chave, tipo, inicio, fim }, validados);
+  // Uma regra ativa por chave no cenário (14/12/2026, os Exercícios): ativar esta inativa a outra da chave, e os centros dela passam a esta.
+  let trocada: string | null = null;
+  if (chave && ativo) {
+    const outras = await tx.cenarioRateio.findMany({ where: { cenarioId, chave: chave as BaldeAlocacao, ativo: true, NOT: { id } }, select: { id: true, nome: true } });
+    if (outras.length) {
+      await tx.cenarioRateio.updateMany({ where: { id: { in: outras.map((o) => o.id) } }, data: { ativo: false } });
+      await tx.cenarioCentroCusto.updateMany({ where: { cenarioId, cenarioRateioId: { in: outras.map((o) => o.id) } }, data: { cenarioRateioId: id } });
+      trocada = outras.map((o) => o.nome).join(", ");
+    }
+  }
+  if (chave) await gravarItensDaChave(tx, cenarioId, { id, chave, tipo }, validados);
   else {
     await tx.cenarioRateioItem.deleteMany({ where: { cenarioRateioId: id } });
     const itens = itensDaRegra(tipo, validados);
@@ -239,7 +251,7 @@ export async function gravarRegra(tx: Tx, cenarioId: string, regraId: string | n
   const mudaram = balde ? (await tx.cenarioCentroCusto.updateMany({ where: { cenarioId, cenarioRateioId: id, OR: [{ balde: null }, { NOT: { balde } }] }, data: { balde } })).count : 0;
   return {
     id,
-    descricao: `Regras de Rateio do cenário (Configurações): ${antes ? "alterada" : "incluída"} a regra ${descricaoDaRegra({ nome, tipo, chave, inicio, fim })}${mudaram ? `; ${mudaram} ${plural(mudaram, "centro de custo passou", "centros de custo passaram")} ao destino novo` : ""}`,
+    descricao: `Regras de Rateio do cenário (Configurações): ${antes ? "alterada" : "incluída"} a regra ${descricaoDaRegra({ nome, tipo, chave, ativo })}${trocada ? `, no lugar de ${trocada} (inativa)` : ""}${mudaram ? `; ${mudaram} ${plural(mudaram, "centro de custo passou", "centros de custo passaram")} ao destino novo` : ""}`,
     centros: mudaram,
   };
 }
@@ -247,23 +259,11 @@ export async function gravarRegra(tx: Tx, cenarioId: string, regraId: string | n
 /**
  * Grava os itens de uma regra de chave do cenário nas cenarios_regras_rateio dela, como gravarItensDaChave nos Cadastros Gerais
  * (uma por destino no Paramétrico; os quatro destinos da chave no Fixo, com os percentuais por linha), atualizadas no lugar (a
- * origem da cópia fica). Recusa a vigência que vale junto com outra regra da mesma chave no cenário (o mesmo destino, ou a mistura
- * de Paramétrico e Fixo).
+ * origem da cópia fica).
  */
-async function gravarItensDaChave(tx: Tx, cenarioId: string, regra: { id: string; chave: string; tipo: string; inicio: Date; fim: Date | null }, validados: ItensValidados) {
-  const [existentes, outras] = await Promise.all([
-    tx.cenarioRegraRateio.findMany({ where: { cenarioId, cenarioRateioId: regra.id }, orderBy: { ordem: "asc" }, select: { id: true, destino: true, origemDoVolume: true } }),
-    tx.cenarioRegraRateio.findMany({
-      where: { cenarioId, chave: regra.chave as BaldeAlocacao, OR: [{ cenarioRateioId: null }, { cenarioRateioId: { not: regra.id } }] },
-      select: { id: true, chave: true, destino: true, vigenciaInicio: true, vigenciaFim: true, percentualFixo: true },
-    }),
-  ]);
-  const fixo = regra.tipo === "FIXO";
+async function gravarItensDaChave(tx: Tx, cenarioId: string, regra: { id: string; chave: string; tipo: string }, validados: ItensValidados) {
+  const existentes = await tx.cenarioRegraRateio.findMany({ where: { cenarioId, cenarioRateioId: regra.id }, orderBy: { ordem: "asc" }, select: { id: true, destino: true, origemDoVolume: true } });
   const novas = await comoDoCenario(() => linhasDaChave(regra.chave, regra.tipo, validados, (destino) => existentes.find((e) => e.destino === destino)?.origemDoVolume));
-  for (const n of novas) {
-    const conflito = conflitoDeVigencia({ chave: regra.chave, destino: n.destino, inicio: regra.inicio, fim: regra.fim, fixo }, outras.map(comVigencia), nomeDaChave);
-    if (conflito) throw new RegraDoCenarioError(409, conflito);
-  }
   const unidades = new Map((await tx.unidadeNegocio.findMany({ select: { id: true, codigo: true } })).map((u) => [u.codigo, u.id]));
   const ordem = await tx.cenarioRegraRateio.count({ where: { cenarioId } });
   const usadas = new Set<string>();
@@ -282,15 +282,6 @@ async function gravarItensDaChave(tx: Tx, cenarioId: string, regra: { id: string
   if (sair.length) await tx.cenarioRegraRateio.deleteMany({ where: { id: { in: sair.map((e) => e.id) } } });
 }
 
-const comVigencia = (r: { id: string; chave: string; destino: string; vigenciaInicio: Date; vigenciaFim: Date | null; percentualFixo: Prisma.Decimal | null }): RegraComVigencia => ({
-  id: r.id,
-  chave: r.chave,
-  destino: r.destino,
-  inicio: r.vigenciaInicio,
-  fim: r.vigenciaFim,
-  fixo: r.percentualFixo !== null,
-});
-
 /** Exclui uma regra do cenário (com os itens e, na de chave, as cenarios_regras_rateio dela); a regra em uso por centros fica. */
 export async function excluirRegra(tx: Tx, cenarioId: string, regraId: string): Promise<{ id: string; descricao: string }> {
   const r = await tx.cenarioRateio.findFirst({ where: { id: regraId, cenarioId } });
@@ -299,17 +290,17 @@ export async function excluirRegra(tx: Tx, cenarioId: string, regraId: string): 
   if (centros) throw new RegraDoCenarioError(409, `A regra está em ${centros} ${plural(centros, "centro", "centros")} de custo do cenário: troque a regra deles antes de excluí-la.`);
   await tx.cenarioRegraRateio.deleteMany({ where: { cenarioId, cenarioRateioId: r.id } });
   await tx.cenarioRateio.delete({ where: { id: r.id } });
-  return { id: r.id, descricao: `Regras de Rateio do cenário (Configurações): excluída a regra ${descricaoDaRegra({ nome: r.nome, tipo: r.tipo, chave: r.chave, inicio: r.vigenciaInicio, fim: r.vigenciaFim })}` };
+  return { id: r.id, descricao: `Regras de Rateio do cenário (Configurações): excluída a regra ${descricaoDaRegra({ nome: r.nome, tipo: r.tipo, chave: r.chave, ativo: r.ativo })}` };
 }
 
 // ------------------------------------------------------- as cópias e os centros
 /** Uma regra do cenário na escolha da regra de um centro. */
-export type RegraParaOCentro = { id: string; nome: string; chave: string | null; balde: string | null; ativo: boolean; ordem: number; inicio: Date; fim: Date | null };
+export type RegraParaOCentro = { id: string; nome: string; chave: string | null; balde: string | null; ativo: boolean; ordem: number };
 
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, "pt-BR");
 /**
- * A regra de um balde no cenário (o centro sem a cópia da regra de origem): numa chave, a regra da chave com a vigência mais
- * antiga; nos demais, a primeira regra ativa (na ordem) sem chave com esse balde.
+ * A regra de um balde no cenário (o centro sem a cópia da regra de origem): numa chave, a regra ativa da chave (sem ela, a primeira na
+ * ordem; 14/12/2026, sem a vigência); nos demais, a primeira regra ativa (na ordem) sem chave com esse balde.
  */
 export function regraDoBalde<T extends RegraParaOCentro>(regras: T[], balde: string | null): T | null {
   if (!balde) return null;
@@ -317,7 +308,7 @@ export function regraDoBalde<T extends RegraParaOCentro>(regras: T[], balde: str
     return (
       regras
         .filter((r) => r.chave === balde)
-        .sort((a, b) => a.inicio.getTime() - b.inicio.getTime() || (a.fim?.getTime() ?? Infinity) - (b.fim?.getTime() ?? Infinity) || a.ordem - b.ordem || porNome(a, b))[0] ?? null
+        .sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.ordem - b.ordem || porNome(a, b))[0] ?? null
     );
   return regras.filter((r) => !r.chave && r.ativo && r.balde === balde).sort((a, b) => a.ordem - b.ordem || porNome(a, b))[0] ?? null;
 }
@@ -338,9 +329,9 @@ export async function regrasParaOsCentros(db: Pick<Tx, "cenarioRateio">, cenario
   const rs = await db.cenarioRateio.findMany({
     where: { cenarioId },
     orderBy: [{ ordem: "asc" }, { nome: "asc" }],
-    select: { id: true, origemId: true, nome: true, chave: true, balde: true, ativo: true, ordem: true, vigenciaInicio: true, vigenciaFim: true },
+    select: { id: true, origemId: true, nome: true, chave: true, balde: true, ativo: true, ordem: true },
   });
-  return rs.map((r) => ({ id: r.id, origemId: r.origemId, nome: r.nome, chave: r.chave, balde: r.balde, ativo: r.ativo, ordem: r.ordem, inicio: r.vigenciaInicio, fim: r.vigenciaFim }));
+  return rs;
 }
 
 /**
@@ -379,7 +370,7 @@ type RegraGeral = Prisma.RateioGetPayload<{ include: { itens: true } }>;
 type LinhaGeral = Prisma.RegraRateioGetPayload<{ include: { linhas: true } }>;
 
 /** Cria no cenário a cópia das regras dos Cadastros Gerais (os nomes dados em `nomes`, ou o delas), com os itens e as linhas. */
-async function criarCopiasDasGerais(tx: Tx, cenarioId: string, gerais: RegraGeral[], mapa: Map<string, string>, nomes = new Map<string, string>()) {
+async function criarCopiasDasGerais(tx: Tx, cenarioId: string, gerais: RegraGeral[], mapa: Map<string, string>, nomes = new Map<string, string>(), inativas = new Set<string>()) {
   if (!gerais.length) return;
   for (const r of gerais) mapa.set(r.id, randomUUID());
   await tx.cenarioRateio.createMany({
@@ -392,9 +383,7 @@ async function criarCopiasDasGerais(tx: Tx, cenarioId: string, gerais: RegraGera
       resultado: r.resultado,
       chave: r.chave,
       balde: r.balde,
-      vigenciaInicio: r.vigenciaInicio,
-      vigenciaFim: r.vigenciaFim,
-      ativo: r.ativo,
+      ativo: r.ativo && !inativas.has(r.id),
       ordem: r.ordem,
     })),
   });
@@ -430,8 +419,6 @@ async function criarLinhasDasChaves(tx: Tx, cenarioId: string, linhas: LinhaGera
       rotulo: r.rotulo,
       baseFisica: r.baseFisica,
       origemDoVolume: r.origemDoVolume,
-      vigenciaInicio: r.vigenciaInicio,
-      vigenciaFim: r.vigenciaFim,
       percentualFixo: r.percentualFixo,
       ordem: r.ordem,
       atualizadoEm: r.atualizadoEm,
@@ -439,24 +426,6 @@ async function criarLinhasDasChaves(tx: Tx, cenarioId: string, linhas: LinhaGera
   });
   const porLinha = linhas.flatMap((r) => r.linhas.map((l) => ({ cenarioRegraRateioId: ids.get(r.id)!, linhaId: l.linhaId, percentual: l.percentual })));
   if (porLinha.length) await tx.cenarioRegraRateioLinha.createMany({ data: porLinha });
-}
-
-/**
- * Por que uma regra de chave dos Cadastros Gerais não vem ao cenário no Trazer Novos (nula se vem): a vigência de alguma linha dela
- * vale junto com a de outra regra da mesma chave no cenário (o mesmo destino, ou a mistura de Paramétrico e Fixo).
- */
-export function conflitoAoTrazer(
-  regra: { nome: string; chave: string | null; vigenciaInicio: Date; vigenciaFim: Date | null },
-  linhas: Array<{ destino: string; percentualFixo: unknown }>,
-  noCenario: RegraComVigencia[],
-): string | null {
-  if (!regra.chave) return null;
-  for (const l of linhas) {
-    const conflito = conflitoDeVigencia({ chave: regra.chave, destino: l.destino, inicio: regra.vigenciaInicio, fim: regra.vigenciaFim, fixo: l.percentualFixo !== null }, noCenario, nomeDaChave);
-    if (conflito)
-      return `A regra ${regra.nome} (${nomeDaChave(regra.chave)}, ${descreverVigencia({ inicio: regra.vigenciaInicio, fim: regra.vigenciaFim })}) não veio: a vigência dela se sobrepõe à de outra regra da chave no cenário. ${conflito.replace(/: encerre a vigência dela antes do início desta, ou ajuste as datas\.$/, "").replace(/\.$/, "")}. Ajuste a vigência no cenário e use Trazer Novos de novo.`;
-  }
-  return null;
 }
 
 /** Um Rótulo livre no cenário: o da regra, ou com " (2)", " (3)"… quando já há outro igual. */
@@ -469,37 +438,33 @@ export function nomeLivre(nome: string, usados: Set<string>) {
 }
 
 /**
- * O "Trazer Novos" das regras: as da aba Regras de Rateio dos Cadastros Gerais ainda sem cópia no cenário (pela origem), com os
- * itens e as linhas das chaves. A de chave cuja vigência vale junto com outra regra da mesma chave no cenário não vem: volta em
- * `conflitos`, com o motivo. Devolve os Rótulos das trazidas e os conflitos.
+ * O "Trazer Novos" das regras: as da aba Regras de Rateio do exercício do cenário nos Cadastros Gerais ainda sem cópia no cenário (pela
+ * origem), com os itens e as linhas das chaves. A ativa de uma chave que já tem regra ativa no cenário vem inativa (14/12/2026, sem a
+ * vigência: uma ativa por chave): volta em `conflitos`, com o motivo. Devolve os Rótulos das trazidas e os avisos.
  */
 export async function trazerNovasRegras(tx: Tx, cenarioId: string): Promise<{ regras: string[]; conflitos: string[] }> {
-  const [gerais, minhas, linhasDoCenario] = await Promise.all([
+  const [gerais, minhas] = await Promise.all([
     tx.rateio.findMany({ where: { escopo: "GERAL" }, orderBy: [{ ordem: "asc" }, { nome: "asc" }], include: { itens: true } }),
-    tx.cenarioRateio.findMany({ where: { cenarioId }, select: { origemId: true, nome: true } }),
-    tx.cenarioRegraRateio.findMany({ where: { cenarioId }, select: { id: true, chave: true, destino: true, vigenciaInicio: true, vigenciaFim: true, percentualFixo: true } }),
+    tx.cenarioRateio.findMany({ where: { cenarioId }, select: { origemId: true, nome: true, chave: true, ativo: true } }),
   ]);
   const copiadas = new Set(minhas.flatMap((r) => (r.origemId ? [r.origemId] : [])));
   const novas = gerais.filter((r) => !copiadas.has(r.id));
   if (!novas.length) return { regras: [], conflitos: [] };
-  const linhas = await tx.regraRateio.findMany({ where: { rateioId: { in: novas.filter((r) => r.chave).map((r) => r.id) } }, include: { linhas: true } });
-  const noCenario = linhasDoCenario.map(comVigencia);
+  // A regra ativa de cada chave no cenário (e as que vão chegando).
+  const ativaDaChave = new Map(minhas.flatMap((r) => (r.chave && r.ativo ? [[r.chave as string, r.nome] as const] : [])));
   const usados = new Set(minhas.map((r) => r.nome.toLocaleLowerCase("pt-BR")));
-  const trazer: RegraGeral[] = [];
   const nomes = new Map<string, string>();
+  const inativas = new Set<string>();
   const conflitos: string[] = [];
   for (const r of novas) {
-    const daRegra = linhas.filter((l) => l.rateioId === r.id);
-    const conflito = conflitoAoTrazer(r, daRegra, noCenario);
-    if (conflito) {
-      conflitos.push(conflito);
-      continue;
-    }
-    // As linhas desta valem nas conferências das próximas.
-    noCenario.push(...daRegra.map((l) => ({ id: `nova:${l.id}`, chave: l.chave, destino: l.destino, inicio: l.vigenciaInicio, fim: l.vigenciaFim, fixo: l.percentualFixo !== null })));
     nomes.set(r.id, nomeLivre(r.nome, usados));
-    trazer.push(r);
+    if (!r.chave || !r.ativo) continue;
+    const outra = ativaDaChave.get(r.chave);
+    if (outra) {
+      inativas.add(r.id);
+      conflitos.push(`A regra ${nomes.get(r.id)} (${nomeDaChave(r.chave)}) veio inativa: o cenário já tem a regra ${outra} ativa da chave. Para usá-la, marque Ativa nela em Configurações › Regras de Rateio: a ${outra} fica inativa, e os centros dela passam a esta.`);
+    } else ativaDaChave.set(r.chave, nomes.get(r.id)!);
   }
-  await criarCopiasDasGerais(tx, cenarioId, trazer, new Map(), nomes);
-  return { regras: trazer.map((r) => nomes.get(r.id) ?? r.nome), conflitos };
+  await criarCopiasDasGerais(tx, cenarioId, novas, new Map(), nomes, inativas);
+  return { regras: novas.map((r) => nomes.get(r.id) ?? r.nome), conflitos };
 }

@@ -203,7 +203,7 @@ export const conferenciaPlanilhaService = {
         }
         if (v.repeteLinha) observacoes.push(`Repete a linha ${v.repeteLinha} da aba.`);
         if (!s) {
-          const e = await prisma.linhaDRE.findUnique({ where: { codigo: v.codigo }, select: { tipo: true, grupo: true } });
+          const e = await prisma.linhaDRE.findFirst({ where: { codigo: v.codigo }, select: { tipo: true, grupo: true } });
           observacoes.push("A linha não tem valor apurado nesta visão da ferramenta.");
           s = { codigo: v.codigo, tipo: e?.tipo ?? "ITEM", grupo: e?.grupo ?? "", descricao: v.descricao, valor: null } as (typeof dre.linhas)[number];
         }

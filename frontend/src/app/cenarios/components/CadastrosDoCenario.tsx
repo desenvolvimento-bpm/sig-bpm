@@ -54,13 +54,13 @@ export function useTrazerNovos(id: string) {
       queryClient.invalidateQueries({ queryKey: ["cenarios"] });
       setConfirmando(false);
       const partes = textoDosTrazidos(r);
-      // As regras das chaves com a vigência sobreposta à de outra da mesma chave no cenário não vêm (03/12/2026): o aviso as lista.
+      // As regras das chaves que já têm regra ativa no cenário vêm inativas (14/12/2026, sem a vigência): o aviso as lista.
       const conflitos = r.conflitos ?? [];
       if (partes) toast.success(`Trazidos dos Cadastros Gerais: ${partes}.`);
       else if (!conflitos.length) toast.success("Nada novo nos Cadastros Gerais: o cenário já tem as unidades, os departamentos, os centros de custo, as regras de rateio e as redistribuições de lá.");
       if (conflitos.length)
         toast.warning(
-          `${plural(conflitos.length, "Regra de rateio não trazida", "Regras de rateio não trazidas")}, com a vigência sobreposta à de outra regra da mesma chave no cenário: ${listaDe(conflitos)}.`,
+          `${plural(conflitos.length, "Regra de rateio trazida inativa", "Regras de rateio trazidas inativas")}: ${listaDe(conflitos)}`,
           { duration: 15000 },
         );
     },

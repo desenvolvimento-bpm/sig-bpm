@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Globe, Lock } from "lucide-react";
 import { toast } from "sonner";
 
@@ -15,6 +15,7 @@ import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 import { cenariosService, rotuloDoCenario, type Cenario, type Visualizacao } from "../services/cenariosService";
 import { exerciciosDosCenarios } from "./exerciciosDosCenarios";
 import { useTipoDoCenario } from "./tipoDoCenario";
+import { exercicioPadrao, exerciciosService } from "@/app/cadastros/services/exerciciosService";
 
 export const botaoPrimario = "bg-bpm-primary hover:bg-bpm-primary-hover rounded-sm font-bold text-black shadow-sm";
 export const classeSelect = "h-9 w-full rounded-sm border border-gray-300 bg-white px-3 text-sm";
@@ -151,12 +152,17 @@ export function CenarioDialog({ cenario, cenarios, onFechar }: { cenario: Cenari
   const origem = cenarios.find((c) => c.id === copiarDe);
   // O cenário novo é do tipo da lista aberta (13/10/2026); "Copiar de" traz só os do mesmo tipo.
   const { tipo } = useTipoDoCenario();
+  // O exercício dos Cadastros Gerais do cenário novo (14/12/2026, o Exercício Escolhido): o escolhido; sem escolha, o do ano do cenário
+  // (se existe) ou o padrão; na cópia, o do cenário copiado.
+  const anos = useQuery({ queryKey: ["exercicios", "anos"], queryFn: exerciciosService.anos, enabled: !cenario });
+  const [escolhido, setEscolhido] = useState<number | null>(null);
+  const exercicio = origem?.exercicio ?? escolhido ?? (anos.data?.includes(Number(ano)) ? Number(ano) : exercicioPadrao(anos.data ?? []));
 
   const salvar = useMutation({
     mutationFn: () =>
       cenario
         ? cenariosService.atualizar(cenario.id, { nome: nome.trim(), descricao: descricao.trim() || null, visualizacao })
-        : cenariosService.criar({ nome: nome.trim(), ano: Number(ano), descricao: descricao.trim() || null, copiarDe: copiarDe || null, visualizacao, tipo }),
+        : cenariosService.criar({ nome: nome.trim(), ano: Number(ano), descricao: descricao.trim() || null, copiarDe: copiarDe || null, visualizacao, tipo, exercicio }),
     onSuccess: (c) => {
       queryClient.invalidateQueries({ queryKey: ["cenarios"] });
       toast.success(cenario ? "Cenário alterado." : `Cenário ${c.nome} criado.`);
@@ -172,7 +178,7 @@ export function CenarioDialog({ cenario, cenarios, onFechar }: { cenario: Cenari
           <DialogDescription>
             {cenario
               ? "O nome, a descrição e a visualização do cenário. A DRE e as metas mudam pela importação de um arquivo e pelos lançamentos manuais."
-              : "Um cenário vazio, num exercício, ou a cópia de outro cenário, com a DRE e as metas dele. Depois, importe um arquivo no cenário ou ajuste os lançamentos manuais."}
+              : "Um cenário vazio, num exercício, ou a cópia de outro cenário, com a DRE e as metas dele. Em Cadastros Gerais, o exercício dos cadastros que o cenário usa (a Estrutura da DRE e, nos analíticos, as cópias das Configurações). Depois, importe um arquivo no cenário ou ajuste os lançamentos manuais."}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -181,13 +187,14 @@ export function CenarioDialog({ cenario, cenarios, onFechar }: { cenario: Cenari
             <Input id="cenario-nome" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} className="rounded-sm" placeholder="Ex.: Cenário Adotado (REV02)" />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="cenario-descricao">Descrição (opcional)</Label>
+            <Label htmlFor="cenario-descricao">Descrição (Opcional)</Label>
             <Input id="cenario-descricao" value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={500} className="rounded-sm" />
           </div>
           {cenario ? null : (
             <>
-              <div className="space-y-1.5">
-                <Label htmlFor="cenario-copia">Copiar de (opcional)</Label>
+              {/* Na largura do modal; o Exercício e os Cadastros Gerais lado a lado, abaixo (15/12/2026, pedido do Adão). */}
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="cenario-copia">Copiar de (Opcional)</Label>
                 <select id="cenario-copia" value={copiarDe} onChange={(e) => setCopiarDe(e.target.value)} className={classeSelect}>
                   <option value="">Nenhum (cenário vazio)</option>
                   {/* Só os cenários congelados (08/12/2026, decisão do Adão), como as listas de escolha. */}
@@ -204,6 +211,23 @@ export function CenarioDialog({ cenario, cenarios, onFechar }: { cenario: Cenari
                   {exerciciosDosCenarios(atual).map((a) => (
                     <option key={a} value={a}>
                       {a}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="cenario-exercicio">Cadastros Gerais</Label>
+                <select
+                  id="cenario-exercicio"
+                  value={exercicio ?? ""}
+                  onChange={(e) => setEscolhido(Number(e.target.value))}
+                  disabled={!!origem}
+                  title={origem ? "Os do cenário copiado." : "O exercício dos Cadastros Gerais de onde vêm a Estrutura da DRE e as cópias das Configurações do cenário."}
+                  className={classeSelect}
+                >
+                  {(anos.data ?? (exercicio ? [exercicio] : [])).map((a) => (
+                    <option key={a} value={a}>
+                      Exercício {a}
                     </option>
                   ))}
                 </select>

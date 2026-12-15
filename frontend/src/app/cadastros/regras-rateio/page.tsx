@@ -17,7 +17,7 @@ export default function RegrasRateioPage() {
             <ul>
               <li>Use os filtros nos rótulos das colunas. Marque “Apenas Ativas”, ao lado dos botões, para ver só as regras ativas.</li>
               <li>
-                “Nova Regra” abre o modal: o Rótulo e, ao lado, o Tipo; a vigência (MM/AAAA); e a tabela do tipo. O lápis abre a regra para editar, e a
+                “Nova Regra” abre o modal: o Rótulo e, ao lado, o Tipo; e a tabela do tipo. O lápis abre a regra para editar, e a
                 exclusão fica dentro do modal. As colunas Centros e Contas dizem quantos centros de custo e quantas contas escolheram a regra.
               </li>
               <li>
@@ -51,20 +51,27 @@ export default function RegrasRateioPage() {
                 valem nas linhas; o modal avisa quando a regra é uma delas.
               </li>
               <li>
-                Nas regras das chaves de sempre, o Tipo e a Chave não mudam, e os centros e as contas seguem, em cada mês, a regra da chave vigente nele
-                (por exemplo, a de Produção de 2027). Duas regras da mesma chave não valem no mesmo mês, e o destino usado em apurações não sai: encerre a
-                vigência e crie outra regra.
+                As regras não têm vigência: valem no exercício aberto (o da barra do topo), em todos os meses dele. Cada exercício tem as suas regras
+                (Cadastros Gerais › Exercícios), e mudar uma regra aqui não muda a de outro exercício.
               </li>
               <li>
-                O quadro vermelho acima da tabela avisa as chaves com meses sem regra (até dezembro do ano que vem): nesses meses, os lançamentos de rateio
-                da chave não vão para nenhuma unidade. Sem regra no mês, a competência não se abre nem se fecha (Fechamento Mensal), e um cenário analítico
-                do exercício não se abre nem se fecha.
+                Nas regras das chaves de sempre, o Tipo e a Chave não mudam, e os centros e as contas seguem a regra ativa da chave no exercício: cada chave
+                tem uma regra ativa. Para trocar, marque Ativa na outra regra da chave e grave: a de antes fica inativa, e os centros e as contas dela
+                passam à nova. O destino usado em apurações não sai: crie outra regra da chave e ative-a.
               </li>
-              <li>Com um cenário analítico em aberto, editar uma regra de chave pede o “Recalcular” na tela Resultados do cenário: os rateios dele seguem as regras de cada mês.</li>
+              <li>
+                O quadro vermelho acima da tabela avisa as chaves sem regra ativa no exercício, as regras fixas que não somam 100% e as sem os
+                percentuais por linha. Sem a regra ativa de uma chave, os lançamentos de rateio dela não vão para nenhuma unidade, e as competências do
+                ano do exercício não se abrem nem se fecham (Fechamento Mensal).
+              </li>
+              <li>
+                Os cenários analíticos têm a cópia das regras deles (Configurações › Regras de Rateio): editar uma regra aqui não muda os cenários; o Trazer
+                Novos do cenário traz as regras novas do exercício dele.
+              </li>
               <li>Mudar este cadastro com uma competência apurada e ainda não fechada pede reapurar (vale para todos os Cadastros Gerais): até lá, ela não fecha, e a tela Resultados do mês mostra o aviso. Ao gravar, a mensagem diz quais competências reapurar.</li>
             </ul>
           }
-          descricao="As regras com que os custos dos centros de custo e das contas vão às unidades e às linhas: Paramétrico (pelo volume da chave nos destinos), Resultados (pela receita), Fixo (pelos percentuais digitados) ou Unidade (pela filial do movimento e pela tarefa), cada uma com a vigência."
+          descricao="As regras com que os custos dos centros de custo e das contas vão às unidades e às linhas: Paramétrico (pelo volume da chave nos destinos), Resultados (pela receita), Fixo (pelos percentuais digitados) ou Unidade (pela filial do movimento e pela tarefa). As regras valem no exercício aberto, em todos os meses dele."
         />
       </PermissionGuard>
     </ProtectedLayout>

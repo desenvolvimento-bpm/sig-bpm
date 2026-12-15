@@ -29,6 +29,13 @@ export function ConfiguracoesContent() {
         titulo="Configurações"
         comoUsar={
           <ul>
+            <li>
+              Na aba Cenário, Cadastros Gerais mostra o exercício dos Cadastros Gerais do cenário, o escolhido na criação (na cópia e na revisão, o do cenário de
+              origem): a Estrutura da DRE e, nos analíticos, as cópias das abas Unidades, Departamentos, Centros de Custo, Regras de Rateio e Redistribuições de
+              Gastos (e o Trazer Novos delas) vêm dele. “Trocar”, ao lado, passa o cenário a outro exercício: o modal mostra antes o que muda (as contas da DRE
+              sem par no exercício novo, cujos valores saem, e as cópias que ficam só no cenário, sem a origem nele); as edições do cenário ficam, e a DRE fica
+              pendente de recálculo. Só no cenário que não está marcado nem com a versão congelada, por quem altera as Configurações dele.
+            </li>
             <li>Na aba Cenário, mude o nome, a descrição, a visualização (Particular ou Pública) e a Edição das Configurações (Particular: só quem criou o cenário e os Administradores alteram esta tela; Pública: todos com permissão de editar as Configurações) e clique em “Gravar Configurações”; a visualização e a Edição das Configurações só mudam por quem criou o cenário ou pelo Administrador. Depois da primeira revisão, o nome fica travado: é o mesmo em todas as versões do cenário. Com o cenário marcado ou com a versão congelada, o nome e a descrição não mudam (a visualização, sim).</li>
             <li>
               Com a visualização Particular (gravada), o Compartilhar, logo abaixo dela, lista os usuários convidados a ver o cenário: quem criou
@@ -97,8 +104,8 @@ export function ConfiguracoesContent() {
                   As abas Unidades, Departamentos, Centros de Custo, Regras de Rateio e Redistribuições de Gastos, depois da Referência, são as cópias dos cadastros com que
                   o cenário calcula: a cópia é tirada na criação do cenário (a revisão e a cópia de um cenário levam as do cenário de origem) e não muda
                   com os Cadastros Gerais — “Trazer Novos”, nessas abas, inclui as unidades, os departamentos, os centros, as regras de rateio e as
-                  redistribuições que surgiram nos Cadastros Gerais depois da cópia, sem mexer no que foi editado no cenário (as regras de uma chave
-                  com a vigência sobreposta à de outra regra da mesma chave no cenário não vêm, e o aviso do resultado as lista). Nas cinco abas, os rótulos das colunas ordenam e filtram a tabela, como nas
+                  redistribuições que surgiram no exercício do cenário nos Cadastros Gerais depois da cópia, sem mexer no que foi editado no cenário (a
+                  regra de uma chave que já tem regra ativa no cenário vem inativa, e o aviso do resultado a lista). Nas cinco abas, os rótulos das colunas ordenam e filtram a tabela, como nas
                   outras tabelas do SIG (em Centros de Custo, a coluna Ativo filtra a situação), e o Exportar leva o que está filtrado. Em Unidades, clique
                   numa linha para mudar o Nome no Cenário, a Ordem e se está Ativa, ou em “Nova Unidade” para uma que vale só no cenário (o Nome no
                   Cenário, a Ordem — em branco, o fim da lista — e Ativa): sem código e com “Só no cenário” em Nome nos Cadastros Gerais, ela fica fora da
@@ -141,16 +148,17 @@ export function ConfiguracoesContent() {
                 <li>
                   Em Regras de Rateio, a cópia das Regras de Rateio dos Cadastros Gerais, com as incluídas só no cenário (coluna Origem): o cálculo do
                   cenário (e a conferência dos meses sem regra no Congelar, no Reabrir e no Criar Revisão) usa estas regras, e não as dos Cadastros
-                  Gerais. A tabela mostra o Rótulo, o Tipo, o Resumo da tabela do tipo, a vigência (Início e Fim), quantos Centros do cenário usam a
+                  Gerais. A tabela mostra o Rótulo, o Tipo, o Resumo da tabela do tipo, quantos Centros do cenário usam a
                   regra, se ela está Ativa (as inativas ficam em cinza) e a Origem. “Nova Regra” abre o modal das Regras de Rateio dos Cadastros
-                  Gerais: o Rótulo, o Tipo (Paramétrico, Resultados, Fixo ou Unidade), a vigência em MM/AAAA e a tabela do tipo; clique numa linha
+                  Gerais: o Rótulo, o Tipo (Paramétrico, Resultados, Fixo ou Unidade) e a tabela do tipo; clique numa linha
                   para abrir a regra (com a permissão de editar, para alterá-la ou excluí-la, com “Excluir” no modal; sem ela, só para ler). No
                   cálculo do cenário, os centros das cinco chaves (Projeto, Produção, Metalurgia, Armadura e Acompanhamento) se dividem pelas bases
                   das premissas do cenário, nas regras Paramétricas, ou pelos percentuais, nas Fixas; as regras de uma unidade só levam o custo a
                   ela; as de Resultados e as de várias unidades sem chave ainda não dividem a DRE, como nos Cadastros Gerais (o sinal de aviso antes
-                  do Rótulo e o aviso no modal mostram quais). Os Rateios sem Tarefa não entram no cenário, que não tem tarefas. Regras da mesma
-                  chave não podem ter vigências sobrepostas. Cada centro do cenário aponta a sua Regra de Rateio (aba Centros de Custo). Os avisos no
-                  destaque listam os meses do exercício sem regra. Cada mudança deixa a DRE do cenário pendente de recálculo e fica no Histórico (aba
+                  do Rótulo e o aviso no modal mostram quais). Os Rateios sem Tarefa não entram no cenário, que não tem tarefas. As regras não têm
+                  vigência: a ativa vale em todos os meses do cenário, e cada chave tem uma regra ativa (para trocar, marque Ativa na outra
+                  regra da chave: a de antes fica inativa, e os centros dela passam à nova). Cada centro do cenário aponta a sua Regra de Rateio (aba Centros de Custo). Os avisos no destaque listam as chaves sem regra
+                  ativa. Cada mudança deixa a DRE do cenário pendente de recálculo e fica no Histórico (aba
                   Alterações).
                 </li>
                 <li>

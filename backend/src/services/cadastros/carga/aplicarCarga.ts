@@ -6,6 +6,7 @@ import type { CadastrosPreparados } from "./prepararCadastros.js";
 import { nomeDaUnidade } from "../nomesDasUnidades.js";
 import { plural } from "../../../utils/plural.js";
 import { siglaNaTela } from "../../../lib/siglaNaTela.js";
+import { exercicioAtual } from "../../../lib/exercicio.js";
 
 type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
 
@@ -241,6 +242,8 @@ function linhasEmUso(codigos: string[], linhas: LinhaComUso[]) {
 
 /** Grava a planilha preparada. Tudo numa transação: ou entra inteira, ou nada. */
 export async function gravarCadastros(tx: Tx, planilha: CadastrosPreparados) {
+  // O exercício da carga (14/12/2026, os Exercícios): os cadastros do exercício aberto na tela.
+  const exercicio = await exercicioAtual();
   // O código das linhas renomeadas na planilha não muda (25/11/2026): a planilha passa a usar o do banco.
   const p = manterOsCodigos(
     planilha,
@@ -253,13 +256,13 @@ export async function gravarCadastros(tx: Tx, planilha: CadastrosPreparados) {
   const mantidosSemCodigo: string[] = [];
   for (const c of p.centros.alvos) {
     if (c.codigoRM) {
-      await tx.centroCusto.upsert({ where: { codigoRM: c.codigoRM }, create: { codigoRM: c.codigoRM, ...c.dados }, update: c.dados });
+      await tx.centroCusto.upsert({ where: { exercicio_codigoRM: { exercicio, codigoRM: c.codigoRM } }, create: { exercicio, codigoRM: c.codigoRM, ...c.dados }, update: c.dados });
       codigos.push(c.codigoRM);
     } else {
       const existente = semCodigo.find((x) => x.nomeRM === c.dados.nomeRM && !mantidosSemCodigo.includes(x.id));
       const id = existente
         ? (await tx.centroCusto.update({ where: { id: existente.id }, data: c.dados })).id
-        : (await tx.centroCusto.create({ data: { codigoRM: null, ...c.dados } })).id;
+        : (await tx.centroCusto.create({ data: { exercicio, codigoRM: null, ...c.dados } })).id;
       mantidosSemCodigo.push(id);
     }
   }
@@ -276,12 +279,12 @@ export async function gravarCadastros(tx: Tx, planilha: CadastrosPreparados) {
   const { count: centrosRemovidos } = await tx.centroCusto.deleteMany({ where: { id: { in: sairiam.map((c) => c.id).filter((id) => !emUso.includes(id)) } } });
 
   for (const c of p.contas.alvos) {
-    await tx.contaResultado.upsert({ where: { reduzido: c.reduzido }, create: { reduzido: c.reduzido, ...c.dados }, update: c.dados });
+    await tx.contaResultado.upsert({ where: { exercicio_reduzido: { exercicio, reduzido: c.reduzido } }, create: { exercicio, reduzido: c.reduzido, ...c.dados }, update: c.dados });
   }
 
   // A Regra de Rateio (02/12/2026) acompanha o Rateio da planilha (o balde, o destino na DRE): a do centro ou da conta continua se tem
   // o mesmo destino; senão, a primeira regra ativa com ele, na ordem da lista (sem nenhuma, fica sem regra).
-  const regras = await tx.rateio.findMany({ where: { escopo: "GERAL", ativo: true, balde: { not: null } }, orderBy: [{ ordem: "asc" }, { vigenciaInicio: "asc" }], select: { id: true, balde: true } });
+  const regras = await tx.rateio.findMany({ where: { escopo: "GERAL", ativo: true, balde: { not: null } }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { id: true, balde: true } });
   const baldeDaRegra = new Map(regras.map((r) => [r.id, r.balde as string]));
   const primeiraDoBalde = new Map<string, string>();
   for (const r of regras) if (!primeiraDoBalde.has(r.balde!)) primeiraDoBalde.set(r.balde!, r.id);
@@ -301,7 +304,7 @@ export async function gravarCadastros(tx: Tx, planilha: CadastrosPreparados) {
   const unidadePorCodigo = new Map(unidades.map((u) => [u.codigo, u.id]));
   const idPorCodigo = new Map<string, string>();
   for (const l of p.dre.linhas) {
-    const linha = await tx.linhaDRE.upsert({ where: { codigo: l.codigo }, create: { codigo: l.codigo, ...l.dados }, update: l.dados });
+    const linha = await tx.linhaDRE.upsert({ where: { exercicio_codigo: { exercicio, codigo: l.codigo } }, create: { exercicio, codigo: l.codigo, ...l.dados }, update: l.dados });
     idPorCodigo.set(l.codigo, linha.id);
     await tx.linhaDREUnidade.deleteMany({ where: { linhaDREId: linha.id } });
     for (const codigo of l.unidades) {
@@ -316,7 +319,7 @@ export async function gravarCadastros(tx: Tx, planilha: CadastrosPreparados) {
     const linhaDREId = codigo ? (idPorCodigo.get(codigo) ?? null) : null;
     if (linhaDREId) vinculadas++;
     // A linha da planilha vale sobre o Sem Resultado (13/11/2026); sem linha, a conta Sem Resultado continua assim.
-    await tx.contaResultado.update({ where: { reduzido }, data: linhaDREId ? { linhaDREId, semResultado: false } : { linhaDREId } });
+    await tx.contaResultado.update({ where: { exercicio_reduzido: { exercicio, reduzido } }, data: linhaDREId ? { linhaDREId, semResultado: false } : { linhaDREId } });
   }
 
   return {

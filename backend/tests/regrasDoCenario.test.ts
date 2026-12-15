@@ -2,30 +2,30 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { Prisma } from "../src/generated/prisma/client.js";
-import { conflitoAoTrazer, nomeLivre, regraDoBalde, regraDoCentro, type RegraParaOCentro } from "../src/services/cenarios/regrasDoCenario.js";
+import { nomeLivre, regraDoBalde, regraDoCentro, type RegraParaOCentro } from "../src/services/cenarios/regrasDoCenario.js";
 import { linhasDaChave, montarRegra, type ItensValidados, type RegraLida } from "../src/services/rateios/regrasDeRateio.js";
 
 /**
  * As Regras de Rateio dos cenários analíticos no modelo novo (03/12/2026, pedido do Adão: Etapa 3 da reformulação dos rateios): a
- * regra de cada centro (a cópia da regra de origem ou a do balde), o Trazer Novos (a regra de chave com a vigência sobreposta não
- * vem), o Rótulo livre e as linhas da chave (as mesmas dos Cadastros Gerais).
+ * regra de cada centro (a cópia da regra de origem ou a do balde), o Rótulo livre e as linhas da chave (as mesmas dos Cadastros
+ * Gerais). Sem a vigência desde 14/12/2026 (os Exercícios): numa chave, vale a regra ativa.
  */
-const jan = (ano: number) => new Date(Date.UTC(ano, 0, 1));
-const dez = (ano: number) => new Date(Date.UTC(ano, 11, 31));
-const regra = (x: Partial<RegraParaOCentro> & { id: string }): RegraParaOCentro => ({ nome: x.id, chave: null, balde: null, ativo: true, ordem: 0, inicio: jan(2026), fim: null, ...x });
+const regra = (x: Partial<RegraParaOCentro> & { id: string }): RegraParaOCentro => ({ nome: x.id, chave: null, balde: null, ativo: true, ordem: 0, ...x });
 
 describe("as Regras de Rateio do cenário (03/12/2026, Etapa 3 da reformulação dos rateios)", () => {
   const regras = [
-    regra({ id: "p27", nome: "Produção 01/2027", chave: "PRODUCAO", balde: "PRODUCAO", inicio: jan(2027), ordem: 22 }),
-    regra({ id: "p26", nome: "Produção", chave: "PRODUCAO", balde: "PRODUCAO", fim: dez(2026), ordem: 2 }),
+    regra({ id: "p27", nome: "Produção 01/2027", chave: "PRODUCAO", balde: "PRODUCAO", ativo: false, ordem: 2 }),
+    regra({ id: "p26", nome: "Produção", chave: "PRODUCAO", balde: "PRODUCAO", ordem: 22 }),
     regra({ id: "matriz-inativa", nome: "Matriz antiga", balde: "MATRIZ", ativo: false, ordem: 1 }),
     regra({ id: "estrutura", nome: "Estrutura", balde: "MATRIZ", ordem: 103 }),
     regra({ id: "matriz", nome: "Matriz", balde: "MATRIZ", ordem: 7 }),
     regra({ id: "varias", nome: "Matriz e Filial", balde: null, ordem: 120 }),
   ];
 
-  it("a regra do balde: numa chave, a de vigência mais antiga; nos demais, a primeira ativa sem chave, na ordem", () => {
+  it("a regra do balde: numa chave, a ativa (mesmo depois de uma inativa na ordem); nos demais, a primeira ativa sem chave, na ordem", () => {
     assert.equal(regraDoBalde(regras, "PRODUCAO")?.id, "p26");
+    // Sem nenhuma ativa na chave, a primeira na ordem.
+    assert.equal(regraDoBalde(regras.map((r) => ({ ...r, ativo: r.chave ? false : r.ativo })), "PRODUCAO")?.id, "p27");
     assert.equal(regraDoBalde(regras, "MATRIZ")?.id, "matriz");
     assert.equal(regraDoBalde(regras, "FILIAL"), null);
     assert.equal(regraDoBalde(regras, null), null);
@@ -38,24 +38,6 @@ describe("as Regras de Rateio do cenário (03/12/2026, Etapa 3 da reformulação
     assert.equal(regraDoCentro({ balde: "MATRIZ", regraDaOrigem: null }, regras), "matriz");
     assert.equal(regraDoCentro({ balde: "MATRIZ", regraDaOrigem: "nao-existe" }, regras), "matriz");
     assert.equal(regraDoCentro({ balde: null, regraDaOrigem: "estrutura" }, regras), null);
-  });
-
-  it("o Trazer Novos: a regra de chave com a vigência sobreposta à de outra da chave no cenário não vem, com o motivo", () => {
-    const noCenario = [
-      { id: "a", chave: "PRODUCAO", destino: "MATRIZ", inicio: jan(2027), fim: null, fixo: true },
-      { id: "b", chave: "PRODUCAO", destino: "FILIAL", inicio: jan(2027), fim: null, fixo: true },
-    ];
-    const nova = { nome: "Produção 01/2028", chave: "PRODUCAO", vigenciaInicio: jan(2028), vigenciaFim: null };
-    const motivo = conflitoAoTrazer(nova, [{ destino: "MATRIZ", percentualFixo: new Prisma.Decimal("0.5") }], noCenario);
-    assert.ok(motivo?.startsWith("A regra Produção 01/2028 (Produção, de JAN/2028 em diante) não veio"), motivo ?? "");
-    assert.ok(motivo?.includes("Já existe uma regra de Produção para este destino valendo de JAN/2027 em diante"), motivo ?? "");
-    // Com a regra do cenário encerrada antes, vem.
-    const encerradas = noCenario.map((r) => ({ ...r, fim: dez(2027) }));
-    assert.equal(conflitoAoTrazer(nova, [{ destino: "MATRIZ", percentualFixo: new Prisma.Decimal("0.5") }], encerradas), null);
-    // Paramétrico no período de um Fixo da chave: não vem (as regras de um período são todas de um tipo).
-    assert.ok(conflitoAoTrazer({ ...nova, vigenciaInicio: jan(2027) }, [{ destino: "MONTAGEM", percentualFixo: null }], noCenario)?.includes("percentual fixo"));
-    // Sem chave, sempre vem.
-    assert.equal(conflitoAoTrazer({ ...nova, chave: null }, [], noCenario), null);
   });
 
   it("o Rótulo livre no cenário: o repetido (sem diferença de maiúsculas) ganha (2), (3)…", () => {
@@ -100,8 +82,6 @@ describe("as Regras de Rateio do cenário (03/12/2026, Etapa 3 da reformulação
       resultado: null,
       chave: "PRODUCAO",
       balde: "PRODUCAO",
-      vigenciaInicio: jan(2027),
-      vigenciaFim: null,
       ativo: true,
       ordem: 22,
       itens: [],

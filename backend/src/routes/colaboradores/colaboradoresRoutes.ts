@@ -40,6 +40,7 @@ colaboradoresRoutes.get("/quadro/opcoes", autenticacao, pode("colaboradores_quad
 colaboradoresRoutes.get("/quadro/competencias/:anoMes/movimentacoes", autenticacao, pode("colaboradores_quadro.movimentacoes:ler"), asyncHandler(c.movimentacoes));
 colaboradoresRoutes.get("/quadro/competencias/:anoMes/vigentes", autenticacao, pode("colaboradores_quadro.movimentacoes:ler"), asyncHandler(c.vigentes));
 colaboradoresRoutes.post("/quadro/competencias/:anoMes/movimentacoes", autenticacao, pode("colaboradores_quadro.movimentacoes:editar"), asyncHandler(c.registrar));
+colaboradoresRoutes.put("/quadro/movimentacoes/:id", autenticacao, pode("colaboradores_quadro.movimentacoes:editar"), asyncHandler(c.editarMovimentacao));
 colaboradoresRoutes.delete("/quadro/movimentacoes/:id", autenticacao, pode("colaboradores_quadro.movimentacoes:editar"), asyncHandler(c.excluirMovimentacao));
 colaboradoresRoutes.get("/quadro/competencias/:anoMes/controle", autenticacao, pode("colaboradores_quadro.controle:ler"), asyncHandler(c.controle));
 colaboradoresRoutes.post("/quadro/movimentacoes/:id/decisao", autenticacao, pode("colaboradores_quadro.controle:editar"), asyncHandler(c.decidir));

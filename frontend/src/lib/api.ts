@@ -1,5 +1,6 @@
 import axios from "axios";
 
+import { exercicioDaTelaAberta } from "./exercicioDaRota";
 import { avisarPublicacao, CODIGO_DA_PUBLICACAO } from "./publicacao";
 
 export const api = axios.create({
@@ -8,6 +9,13 @@ export const api = axios.create({
     "Content-Type": "application/json",
   },
   withCredentials: true,
+});
+
+// O exercício dos Cadastros Gerais da tela aberta (14/12/2026, os Exercícios): o backend lê os cadastros dele.
+api.interceptors.request.use((config) => {
+  const ano = exercicioDaTelaAberta();
+  if (ano !== null && !config.headers.has("X-Exercicio")) config.headers.set("X-Exercicio", String(ano));
+  return config;
 });
 
 api.interceptors.response.use(

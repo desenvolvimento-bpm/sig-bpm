@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { env } from "./config/env.js";
 import { registerSwagger } from "./config/swagger.js";
 import { errorHandler } from "./middlewares/errorHandler.js";
+import { exercicioDaRequisicao } from "./middlewares/exercicio.js";
 import { auditoriaRoutes } from "./routes/auditoriaRoutes.js";
 import { authRoutes } from "./routes/authRoutes.js";
 import { cadastrosRoutes } from "./routes/cadastros/cadastrosRoutes.js";
@@ -67,6 +68,8 @@ app.use(
     credentials: true,
   }),
 );
+// O exercício dos Cadastros Gerais de cada requisição (14/12/2026, os Exercícios): o da competência, o do cenário ou o do cabeçalho.
+app.use(exercicioDaRequisicao);
 // O Exportar das tabelas (30/10/2026) lê o corpo com o limite dele (a tabela inteira de uma tela), antes do comum.
 app.use("/exportacoes", exportacoesRoutes);
 app.use(express.json({ limit: "1mb" }));

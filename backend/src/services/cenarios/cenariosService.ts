@@ -80,7 +80,7 @@ import {
 } from "./premissasCenario.js";
 import { contasDoGrupo, gruposDoCenario, RATEIOS, rateiosSemBase, type GrupoDoCenario } from "./centrosCenario.js";
 import { CHAVES_DE_RATEIO, NOME_DA_CHAVE } from "../volumes/rateiosService.js";
-import { descreverVigencia, valeNoMes } from "../volumes/vigenciasRateio.js";
+import { valeNoMes } from "../volumes/vigenciasRateio.js";
 import { apagarValoresDoGrupo, copiarCadastros, renomearValoresDoGrupo, trazerNovosDosCadastros } from "./cadastrosDoCenario.js";
 import { gruposQueLigam, juntarPelaLigacao, ligarGrupos } from "./ligacaoDosGrupos.js";
 import { juntarMediasDoGrupo, noGrupoDoCenario } from "./mediasDosGrupos.js";
@@ -220,6 +220,12 @@ import { nomeDoDestino, ORDEM_DOS_PASSOS, partesDaDREDoCenario, partesDoGrupo, R
 /** Uma linha do cadastro na aba Linhas dos Resultados (07/12/2026), como na de Resultados Empresariais. */
 const descricaoDaLinhaDoNegocio = (l: LinhaDoNegocio) => ({ id: l.id, codigo: l.codigo, nome: l.nome, unidade: l.unidade, nomeUnidade: nomeDaUnidadeDoCadastro(l.unidade), ativo: l.ativo });
 import { comNomesDosIndicadores, indicadoresParaReferencias, nomeDaReferencia, referenciaDoNome } from "../relatorios/referenciasDosIndicadores.js";
+import { anosDosExercicios, comExercicio, exercicioAtual } from "../../lib/exercicio.js";
+import { identidadesDe, linhasDREPeloCodigo } from "../../lib/identidades.js";
+import { centrosPelaIdentidade, unidadesPelaIdentidade } from "../colaboradores/cadastrosPelaIdentidade.js";
+import { esquecerExercicioDoCenario } from "../../middlewares/exercicio.js";
+import { previaDaTroca, trocarExercicioDoCenario } from "./exercicioDoCenario.js";
+import { traducaoPara } from "../../lib/traducaoDeExercicio.js";
 
 /**
  * Os cenários sintéticos (Criação de Cenários, 11/10/2026): a lista dos cenários gerados, a criação (vazio ou cópia
@@ -340,6 +346,12 @@ export const rotuloVersao = (v: number) => `VER${String(v).padStart(2, "0")}`;
 function exigirRateios(regras: RegraDoMes[], ano: number, acao: string, onde?: string) {
   const bloqueio = bloqueioPorRateios(regras, mesesDoAno(ano), acao, onde);
   if (bloqueio) throw new CenarioError(409, bloqueio);
+}
+
+/** O exercício de destino da troca: existe e é outro. */
+async function exigirOExercicio(para: number, atual: number) {
+  if (para === atual) throw new CenarioError(400, `O cenário já usa os Cadastros Gerais do Exercício ${para}.`);
+  if (!(await anosDosExercicios()).includes(para)) throw new CenarioError(400, `O exercício ${para} não existe nos Cadastros Gerais.`);
 }
 
 function exigirEditavel(c: { nome: string; marcacao: MarcacaoCenario | null; versao: number; versaoSalvaEm: Date | null }) {
@@ -1076,7 +1088,13 @@ async function colunaDoQuadroDe(detalhe: DetalheDaReferencia | null, cenarioId: 
   }
   const ql = await quadroRealizadoMaisRecente(prisma);
   if (!ql) return null;
-  const chave = (l: CadastrosDaLinhaDoQuadro) => chaveDaLinhaDoQuadro({ centroCustoId: doCentro.get(l.centroCustoId)?.origemId ?? "", vinculo: l.vinculo, funcaoId: l.funcaoId });
+  // Pela identidade do centro de origem (14/12/2026, os Exercícios: o Quadro de Lotação grava a do centro).
+  const identidadeDaOrigem = await identidadesDe("centroCusto", meus.flatMap((x) => (x.origemId ? [x.origemId] : [])));
+  const origemDe = (id: string) => {
+    const o = doCentro.get(id)?.origemId;
+    return o ? (identidadeDaOrigem.get(o) ?? o) : "";
+  };
+  const chave = (l: CadastrosDaLinhaDoQuadro) => chaveDaLinhaDoQuadro({ centroCustoId: origemDe(l.centroCustoId), vinculo: l.vinculo, funcaoId: l.funcaoId });
   return { rotulo: `QL Realizado (${String(ql.mes).padStart(2, "0")}/${ql.ano})`, daLinha: (l) => ql.final.get(chave(l)) ?? null };
 }
 
@@ -1193,8 +1211,10 @@ async function colaboradoresRealizados(ano: number, meses: number[], grupos: Gru
   const doPeriodo = quadros.filter((q) => q.ano === ano && meses.includes(q.mes));
   const r = new Map<number, Map<string, number>>();
   if (!doPeriodo.length) return r;
-  // O QL Realizado é dos centros dos Cadastros Gerais: o grupo da cópia de cada um no cenário (20/11/2026, pelo centro de origem).
-  const grupoDaOrigem = new Map(grupos.flatMap((g) => g.centros.flatMap((x) => (x.origemId ? [[x.origemId, g.grupo] as const] : []))));
+  // O QL Realizado é dos centros dos Cadastros Gerais: o grupo da cópia de cada um no cenário (20/11/2026, pelo centro de origem; desde
+  // 14/12/2026, os Exercícios, pela identidade dele, a que o Quadro de Lotação grava).
+  const identidade = await identidadesDe("centroCusto", grupos.flatMap((g) => g.centros.flatMap((x) => (x.origemId ? [x.origemId] : []))));
+  const grupoDaOrigem = new Map(grupos.flatMap((g) => g.centros.flatMap((x) => (x.origemId ? [[identidade.get(x.origemId) ?? x.origemId, g.grupo] as const] : []))));
   const vendaDo: Record<TipoDeColaborador, string> = {
     aprendizes: VENDA_LOTACAO_APRENDIZ,
     estagiarios: VENDA_LOTACAO_ESTAGIARIO,
@@ -1626,17 +1646,23 @@ async function quadroVigente(cenarioId: string) {
     cadastrosDoQuadro(cenarioId),
     // Os centros da cópia do cenário (20/11/2026): o QL Realizado é dos centros dos Cadastros Gerais e chega pelo de origem.
     prisma.cenarioCentroCusto.findMany({ where: { cenarioId }, select: { id: true, origemId: true, codigoRM: true, nomeRM: true, unidadeNegocioId: true } }),
-    prisma.centroCusto.findMany({ select: { id: true, codigoRM: true, nomeRM: true } }),
+    // Pela identidade (14/12/2026, os Exercícios: o Quadro de Lotação grava a do centro).
+    centrosPelaIdentidade(prisma).then((m) => [...m.values()]),
     prisma.unidadeNegocio.findMany({ select: { id: true, codigo: true } }),
     prisma.colaboradorFuncao.findMany({ select: { id: true, nome: true } }),
     prisma.cenarioLotacao.findMany({ where: { cenarioId }, select: { vinculo: true, funcaoId: true, centroCustoId: true, meses: true } }),
   ]);
-  const copiaDaOrigem = new Map(centros.flatMap((x) => (x.origemId ? [[x.origemId, x] as const] : [])));
-  const origemDaCopia = new Map(centros.map((x) => [x.id, x.origemId]));
+  const identidade = await identidadesDe("centroCusto", centros.flatMap((x) => (x.origemId ? [x.origemId] : [])));
+  const daOrigem = (origemId: string | null) => (origemId ? (identidade.get(origemId) ?? origemId) : null);
+  const copiaDaOrigem = new Map(centros.flatMap((x) => (x.origemId ? [[daOrigem(x.origemId)!, x] as const] : [])));
+  const origemDaCopia = new Map(centros.map((x) => [x.id, daOrigem(x.origemId)]));
   const geralDe = new Map(gerais.map((x) => [x.id, x]));
   const centroDe = new Map(centros.map((x) => [x.id, x]));
   const ativos = new Set(cad.centros.map((x) => x.id));
   const unidadeDoCodigo = new Map(unidades.map((u) => [u.codigo, u.id]));
+  // A unidade do Lançamento Inicial (a identidade dela, 14/12/2026) no exercício do cenário, pelo código.
+  const codigoDaUnidade = new Map([...(await unidadesPelaIdentidade(prisma)).values()].map((u) => [u.id, u.codigo]));
+  const unidadeNoCenario = (id: string | undefined) => (id ? unidadeDoCodigo.get(codigoDaUnidade.get(id) ?? -1) : undefined);
   const nomeDaFuncao = new Map(funcoes.map((f) => [f.id, f.nome]));
   // Os salários das linhas que o cenário já tinha, pelo centro de origem (a chave do QL Realizado).
   const salarios = new Map(existentes.map((l) => [chaveDaLinhaDoQuadro({ ...l, centroCustoId: origemDaCopia.get(l.centroCustoId) ?? l.centroCustoId }), mesesDaLinha(l.meses)]));
@@ -1656,7 +1682,7 @@ async function quadroVigente(cenarioId: string) {
     }
     const s = salarios.get(k);
     linhas.push({
-      unidadeNegocioId: ql.unidadeDaChave.get(k) ?? c.unidadeNegocioId ?? unidadeDoCodigo.get(g.unidade) ?? unidades[0].id,
+      unidadeNegocioId: unidadeNoCenario(ql.unidadeDaChave.get(k)) ?? c.unidadeNegocioId ?? unidadeDoCodigo.get(g.unidade) ?? unidades[0].id,
       vinculo: vinculo as TipoDoColaborador,
       funcaoId,
       centroCustoId: c.id,
@@ -1828,7 +1854,17 @@ export const cenariosService = {
    * Um cenário novo: vazio, no exercício dado, ou a cópia de outro do mesmo tipo (com a DRE e as metas dele, no
    * exercício dele).
    */
-  async criar(dados: { nome: string; ano: number; descricao: string | null; copiarDe: string | null; visualizacao?: VisualizacaoCenario; tipo?: TipoCenario }, usuario: Usuario) {
+  async criar(dados: { nome: string; ano: number; descricao: string | null; copiarDe: string | null; visualizacao?: VisualizacaoCenario; tipo?: TipoCenario; exercicio?: number | null }, usuario: Usuario) {
+    // O exercício dos Cadastros Gerais do cenário (14/12/2026, o Exercício Escolhido, decisão do Adão): o do cenário copiado; senão, o
+    // escolhido no Novo Cenário; senão, o da vez. As cópias das Configurações e as regras vêm dele.
+    const daOrigem = dados.copiarDe ? await obterOuFalhar(dados.copiarDe, usuario) : null;
+    const exercicio = daOrigem?.exercicio ?? dados.exercicio ?? (await exercicioAtual());
+    if (!(await anosDosExercicios()).includes(exercicio)) throw new CenarioError(400, `O exercício ${exercicio} não existe nos Cadastros Gerais.`);
+    return comExercicio(exercicio, () => this.criarNoExercicio(dados, usuario, exercicio));
+  },
+
+  /** O criar() já no exercício do cenário. */
+  async criarNoExercicio(dados: { nome: string; ano: number; descricao: string | null; copiarDe: string | null; visualizacao?: VisualizacaoCenario; tipo?: TipoCenario }, usuario: Usuario, exercicio: number) {
     const prisma = getPrismaClient();
     const tipo = dados.tipo ?? "SINTETICO";
     // Os analíticos usam as regras de rateio: sem regra vigente em algum mês do exercício, não se abrem (14/10/2026).
@@ -1849,6 +1885,7 @@ export const cenariosService = {
             nome: dados.nome,
             tipo,
             ano: origem?.ano ?? dados.ano,
+            exercicio,
             descricao: dados.descricao,
             visualizacao: dados.visualizacao ?? "PUBLICA",
             criadoPor: usuario.nome,
@@ -2036,6 +2073,8 @@ export const cenariosService = {
     const { ano, dre, metas } = lido;
 
     const agora = new Date();
+    // O exercício dos Cadastros Gerais do sintético novo (14/12/2026, o Exercício Escolhido): o da vez.
+    const exercicio = await exercicioAtual();
     const cenario = await prisma.$transaction(
       async (tx) => {
         const c = p.cenario
@@ -2044,6 +2083,7 @@ export const cenariosService = {
               data: {
                 nome: dados.nome!,
                 ano,
+                exercicio,
                 descricao: dados.descricao,
                 visualizacao: dados.visualizacao ?? "PUBLICA",
                 criadoPor: usuario.nome,
@@ -2552,10 +2592,14 @@ export const cenariosService = {
     }
     const nomeArquivo = nomes.join(" + ");
     const meses = [...new Set(preenchidos)].sort((a, b) => a - b);
+    // As linhas da DRE do exercício do cenário (14/12/2026, os Exercícios): a origem (outro cenário ou o realizado de outro ano) pode
+    // ter a Estrutura da DRE de outro exercício; as linhas se casam pelo código.
+    const linhaNoCenario = await linhasDREPeloCodigo(dre.map((r) => r.linhaDREId), c.exercicio);
+    const dreDoCenario = dre.flatMap((r) => (linhaNoCenario.has(r.linhaDREId) ? [{ ...r, linhaDREId: linhaNoCenario.get(r.linhaDREId)! }] : []));
     await prisma.$transaction(
       async (tx) => {
         await tx.cenarioResultado.deleteMany({ where: { cenarioId: id } });
-        await gravarEmLotes(dre, (lote) => tx.cenarioResultado.createMany({ data: lote.map((r) => ({ cenarioId: id, ...r })) }));
+        await gravarEmLotes(dreDoCenario, (lote) => tx.cenarioResultado.createMany({ data: lote.map((r) => ({ cenarioId: id, ...r })) }));
         await recalcular(tx, id, meses, UNIDADES);
         await tx.cenarioIndicador.deleteMany({ where: { cenarioId: id } });
         await gravarEmLotes(indicadores, (lote) => tx.cenarioIndicador.createMany({ data: lote.map((v) => ({ cenarioId: id, ...v, origem: "IMPORTADO" as const })) }));
@@ -2659,7 +2703,10 @@ export const cenariosService = {
         // valores, as premissas, o Centro de Custo dos investimentos e as realocações de cada grupo da origem vão para o grupo do
         // cenário com os mesmos centros (os que caem no mesmo somam; mediasDosGrupos.ts).
         const [daOrigem, doCenario, est] = await Promise.all([gruposDoCenario(origem.id, tx), gruposDoCenario(id, tx), estruturaDRE()]);
-        const ligar = noGrupoDoCenario(est, daOrigem, doCenario);
+        // A origem com os Cadastros Gerais de outro exercício (14/12/2026, os Exercícios): as contas pelo código e as unidades pela
+        // identidade (ou pelo código).
+        const outroExercicio = origem.exercicio !== c.exercicio ? await traducaoPara(c.exercicio, tx) : null;
+        const ligar = noGrupoDoCenario(est, daOrigem, doCenario, outroExercicio?.codigoDaLinhaDRE);
         // Mantendo os meses (11/11/2026), só as Médias de Referência (o mês 0) saem e vêm da origem. A mão de obra das médias do
         // cenário fica, e a da origem não vem (22/11/2026, pedido do Adão: os meses e o resultado não mudam; antes, os marcadores da
         // origem vinham com as médias e, nos grupos com o mesmo Quadro de Lotação, os Encargos passavam a sair da média): antes, o
@@ -2688,7 +2735,7 @@ export const cenariosService = {
               data: lote.map(({ id: _id, criadoEm: _c, atualizadoEm: _a, ...x }) => ({ ...x, cenarioId: id, centroCusto: x.centroCusto ? ligar.grupoNoCenario(x.centroCusto) : x.centroCusto })),
             }),
           );
-          await copiarQuadro(tx, origem.id, id);
+          await copiarQuadro(tx, origem.id, id, undefined, outroExercicio ? (u) => outroExercicio.unidade(u) : undefined);
         }
         const indicadores = await tx.cenarioIndicador.findMany({ where: { cenarioId: origem.id, ...soMedias } });
         await gravarEmLotes(indicadores, (lote) => tx.cenarioIndicador.createMany({ data: lote.map((r) => ({ ...r, cenarioId: id })) }));
@@ -2772,9 +2819,11 @@ export const cenariosService = {
       }
     }
     const antes = await prisma.correspondenciaTarefa.count();
+    // As do exercício aberto (14/12/2026, os Exercícios): as dos outros exercícios ficam.
+    const exercicio = await exercicioAtual();
     await prisma.$transaction(async (tx) => {
-      await tx.correspondenciaTarefa.deleteMany({});
-      for (const n of novos) await tx.correspondenciaTarefa.create({ data: n });
+      await tx.correspondenciaTarefa.deleteMany({ where: { exercicio } });
+      for (const n of novos) await tx.correspondenciaTarefa.create({ data: { ...n, exercicio } });
     });
     await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "ALTERACAO", entidade: "correspondencia_tarefa", entidadeId: "todas", antes: { itens: antes }, depois: { itens: novos.length } });
     return this.correspondencias();
@@ -2891,6 +2940,8 @@ export const cenariosService = {
           data: {
             nome: origem.nome,
             ano: origem.ano,
+            // O exercício dos Cadastros Gerais da versão de origem (14/12/2026).
+            exercicio: origem.exercicio,
             tipo: origem.tipo,
             descricao: origem.descricao,
             visualizacao: origem.visualizacao,
@@ -4332,15 +4383,20 @@ export const cenariosService = {
   /**
    * As Regras de Rateio do cenário num mês (13/12/2026, pedido do Adão: o botão Regras de Rateio da Composição do Valor, "com os rateios do
    * cenário para o mês em análise"), como as do extrato do realizado: em cada chave (Projeto, Produção, Metalurgia, Armadura e
-   * Acompanhamento), se a divisão é pelo volume das Premissas ou por percentuais fixos (as Regras de Rateio do cenário vigentes no mês), a
-   * vigência, os destinos com a base e o percentual do mês (os da aba Rateios das Premissas) e os grupos de centros com o rateio; e os
+   * Acompanhamento), se a divisão é pelo volume das Premissas ou por percentuais fixos (as Regras de Rateio ativas do cenário), a regra
+   * (o Rótulo; 14/12/2026, no lugar da vigência), os destinos com a base e o percentual do mês (os da aba Rateios das Premissas) e os grupos de centros com o rateio; e os
    * baldes diretos, com os grupos deles. No recorte do usuário, como a aba Rateios.
    */
   async regrasDeRateioDoMes(id: string, mes: number, usuario: Usuario = SISTEMA) {
     const c = await obterOuFalhar(id, usuario);
     exigirAnalitico(c);
     if (!Number.isInteger(mes) || mes < 1 || mes > 12) throw new CenarioError(400, "Mês inválido.");
-    const [doCenario, regras, grupos] = await Promise.all([this.rateios(id, usuario), regrasDeRateioDoCenario(getPrismaClient(), c.id), gruposDoCenario(id)]);
+    const [doCenario, regras, grupos, ativas] = await Promise.all([
+      this.rateios(id, usuario),
+      regrasDeRateioDoCenario(getPrismaClient(), c.id),
+      gruposDoCenario(id),
+      getPrismaClient().cenarioRateio.findMany({ where: { cenarioId: c.id, ativo: true, chave: { not: null } }, select: { chave: true, nome: true } }),
+    ]);
     const visiveis = gruposDoRecorte(recorteDoCenario(c, usuario), grupos);
     const k = mes - 1;
     const ehChave = (b: string | null) => !!b && (CHAVES_DE_RATEIO as readonly string[]).includes(b);
@@ -4357,7 +4413,8 @@ export const cenariosService = {
           chave,
           nome: NOME_DA_CHAVE[chave],
           fixo: vigentes.some((r) => r.percentualFixo !== null),
-          vigencias: [...new Set(vigentes.map((r) => descreverVigencia({ inicio: r.vigenciaInicio, fim: r.vigenciaFim })))],
+          // A regra ativa da chave no cenário (14/12/2026; antes, as vigências).
+          regras: ativas.filter((r) => r.chave === chave).map((r) => r.nome),
           grupos: nomesDosGrupos((g) => g.balde === chave),
           destinos: vigentes.length
             ? doCenario.rateios
@@ -6538,6 +6595,47 @@ export const cenariosService = {
     return { renomear: null, apagar: antes, juntarEm: novo };
   },
 
+  /**
+   * O exercício dos Cadastros Gerais do cenário (14/12/2026, o Exercício Escolhido; Configurações › Cenário): a prévia da troca para
+   * `para` (o que muda e o que sai) e a troca (exercicioDoCenario.ts). Só no cenário editável, por quem altera as Configurações dele.
+   */
+  async previaDoExercicio(id: string, para: number, usuario: Usuario) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirQuemCriou(c, usuario);
+    await exigirOExercicio(para, c.exercicio);
+    return previaDaTroca(getPrismaClient(), id, c.exercicio, para);
+  },
+
+  async trocarExercicio(id: string, para: number, usuario: Usuario) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirQuemCriou(c, usuario);
+    exigirEditavel(c);
+    await exigirOExercicio(para, c.exercicio);
+    const prisma = getPrismaClient();
+    let feito: Awaited<ReturnType<typeof trocarExercicioDoCenario>>;
+    try {
+      feito = await prisma.$transaction(
+        async (tx) => {
+          const r = await trocarExercicioDoCenario(tx, id, c.exercicio, para);
+          // A materialização das premissas (os encargos e as Remunerações dos grupos) já na Estrutura da DRE do exercício novo: a
+          // requisição chegou no exercício de antes.
+          await comExercicio(para, () => alteradoSemRecalcular(tx, id, "configuracoes"));
+          return r;
+        },
+        { timeout: 300_000, maxWait: 30_000 },
+      );
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith("UNIDADES:"))
+        throw new CenarioError(409, `O exercício ${para} não tem as unidades ${e.message.slice(9)} do cenário: inclua-as nos Cadastros Gerais de ${para} antes.`);
+      throw e;
+    }
+    esquecerExercicioDoCenario(id);
+    const saem = feito.contasQueSaem.length ? `; saíram os valores das contas sem par em ${para}: ${feito.contasQueSaem.slice(0, 20).join(", ")}${feito.contasQueSaem.length > 20 ? "…" : ""}` : "";
+    await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "ALTERACAO", entidade: "cenario", entidadeId: id, antes: { exercicio: c.exercicio }, depois: { exercicio: para }, metadados: { cenario: c.nome, ...feito } });
+    await this.registrarCadastroNoHistorico(id, usuario, `Cadastros Gerais do cenário (Configurações › Cenário): do Exercício ${c.exercicio} para o ${para}${saem}`);
+    return comExercicio(para, () => this.obter(id, usuario));
+  },
+
   /** A mudança nos cadastros do cenário no Histórico (aba Alterações): um recálculo do cenário inteiro, que todos veem. */
   async registrarCadastroNoHistorico(id: string, usuario: Usuario, descricao: string) {
     await getPrismaClient().cenarioReajuste.create({ data: { cenarioId: id, usuarioId: usuario.id || null, usuarioNome: usuario.nome, tipo: "RECALCULO", modo: "DIGITADO", descricao: descricao.slice(0, 900), contas: [] } });
@@ -6560,15 +6658,16 @@ export const cenariosService = {
     const { verificadas, linhas } = totaisDaDRE(est);
     const acimaDe = new Map(linhas.map((l) => [l.linha.codigo, l.acima]));
     const dasVisoes = linhasDasVisoes(est);
+    // Pelo código da conta (14/12/2026, os Exercícios): o cenário comparado pode ter os Cadastros Gerais de outro exercício.
     const [valores, comparados, gravadas] = await Promise.all([
-      prisma.cenarioResultado.findMany({ where: { cenarioId: id }, select: { visao: true, linhaDREId: true, mes: true, valor: true } }),
-      prisma.cenarioResultado.findMany({ where: { cenarioId: comparado.id }, select: { visao: true, linhaDREId: true, mes: true, valor: true } }),
-      prisma.cenarioJustificativa.findMany({ where: { cenarioId: id } }),
+      prisma.cenarioResultado.findMany({ where: { cenarioId: id }, select: { visao: true, mes: true, valor: true, linhaDRE: { select: { codigo: true } } } }),
+      prisma.cenarioResultado.findMany({ where: { cenarioId: comparado.id }, select: { visao: true, mes: true, valor: true, linhaDRE: { select: { codigo: true } } } }),
+      prisma.cenarioJustificativa.findMany({ where: { cenarioId: id }, include: { linhaDRE: { select: { codigo: true } } } }),
     ]);
     const mapa = (rs: typeof valores) => {
       const m = new Map<string, Map<number, number>>();
       for (const r of rs) {
-        const k = `${r.visao}|${r.linhaDREId}`;
+        const k = `${r.visao}|${r.linhaDRE.codigo}`;
         if (!m.has(k)) m.set(k, new Map());
         m.get(k)!.set(r.mes, Number(r.valor));
       }
@@ -6577,7 +6676,7 @@ export const cenariosService = {
     const doCenario = mapa(valores);
     const doComparado = mapa(comparados);
     const vazio = new Map<number, number>();
-    const justificativa = new Map(gravadas.map((j) => [`${j.visao}|${j.linhaDREId}`, j]));
+    const justificativa = new Map(gravadas.map((j) => [`${j.visao}|${j.linhaDRE.codigo}`, j]));
     // Com o Acesso às Informações Por Recorte (12/11/2026), só as contas dos departamentos do recorte (pela sigla do grupo).
     const recorte = recorteDoCenario(c, usuario);
     return {
@@ -6589,7 +6688,7 @@ export const cenariosService = {
           if (!veDepartamentos(recorte, departamentosDaConta(linha.codigo))) return [];
           const limite = doIndice ? limiteNaVisao(doIndice, linha.codigo, visao) : limiteDaLinha(variacoes, linha.codigo, acimaDe.get(linha.codigo) ?? []);
           if (typeof limite !== "number" || !dasVisoes.get(visao)!.has(linha.codigo)) return [];
-          const k = `${visao}|${linha.id}`;
+          const k = `${visao}|${linha.codigo}`;
           const meses = mesesAcima(doCenario.get(k) ?? vazio, doComparado.get(k) ?? vazio, limite);
           if (!meses.length) return [];
           const j = justificativa.get(k);
@@ -6618,7 +6717,7 @@ export const cenariosService = {
     const c = await obterOuFalhar(id, usuario);
     exigirEditavel(c);
     exigirNoRecorte(veDepartamentos(recorteDoCenario(c, usuario), departamentosDaConta(dados.linha)));
-    const linha = await prisma.linhaDRE.findUnique({ where: { codigo: dados.linha }, select: { id: true, descricao: true } });
+    const linha = await prisma.linhaDRE.findFirst({ where: { codigo: dados.linha }, select: { id: true, descricao: true } });
     if (!linha) throw new CenarioError(400, "Conta não encontrada na Estrutura da DRE.");
     const chave = { cenarioId_visao_linhaDREId: { cenarioId: id, visao: dados.visao, linhaDREId: linha.id } };
     const antes = await prisma.cenarioJustificativa.findUnique({ where: chave });

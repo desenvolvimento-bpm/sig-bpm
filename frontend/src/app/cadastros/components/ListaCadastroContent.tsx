@@ -98,7 +98,7 @@ type Props = {
   apenasAtivas?: boolean;
   /** Botões da tela antes do Novo (14/10/2026: a Correspondência Tarefa × Linha, na tela Linhas). */
   acoesExtras?: ReactNode;
-  /** Um aviso acima da tabela (14/10/2026: a verificação das vigências, na tela Regras de Rateio). */
+  /** Um aviso acima da tabela (14/10/2026: a verificação das regras, na tela Regras de Rateio). */
   aviso?: ReactNode;
   /**
    * A edição própria de alguns registros (14/10/2026: as regras de percentual fixo abrem o modal Percentuais Fixos): devolve

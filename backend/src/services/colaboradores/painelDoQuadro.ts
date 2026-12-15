@@ -1,4 +1,6 @@
+import { centrosPelaIdentidade, unidadesDoExercicio, ordemDosCentros } from "./cadastrosPelaIdentidade.js";
 import { getPrismaClient } from "../../config/prisma.js";
+import { noExercicioDoAno } from "../../lib/exercicio.js";
 import type { VinculoColaborador } from "../../generated/prisma/enums.js";
 import { acumular, type DadosDoMes, type Parte } from "../relatorios/indicadores.js";
 import { IND } from "../relatorios/indicadoresDoSistema.js";
@@ -104,12 +106,25 @@ const dadosDoQuadro = (v: Awaited<ReturnType<typeof valoresDeUmQuadro>>): DadosD
   movimentosQL: (t) => v.movimentos(t),
 });
 
+/** O ano do painel: o pedido ou o da competência mais recente do Quadro de Lotação (sem nenhuma, o de hoje). */
+async function anoDoPainel(pedido: number | undefined): Promise<number> {
+  if (pedido) return pedido;
+  const ultima = await getPrismaClient().colaboradorCompetencia.findFirst({ orderBy: [{ ano: "desc" }, { mes: "desc" }], select: { ano: true } });
+  return ultima?.ano ?? new Date().getFullYear();
+}
+
 export const painelDoQuadroService = {
   /**
    * O Painel de Bordo de um ano (sem ele, o da competência mais recente do Quadro de Lotação), com os filtros: os indicadores de cada
-   * mês da aba Resultados, os que estão ativos no cadastro, e os da aba Operação, com o valor e o acumulado de cada mês.
+   * mês da aba Resultados, os que estão ativos no cadastro, e os da aba Operação, com o valor e o acumulado de cada mês. Com os Cadastros
+   * Gerais do exercício do ano (14/12/2026, os Exercícios).
    */
   async painel(pedido: number | undefined, f: FiltrosDoPainel = SEM_FILTROS) {
+    return noExercicioDoAno(await anoDoPainel(pedido), () => this.painelNoExercicio(pedido, f));
+  },
+
+  /** O painel() já no exercício do ano. */
+  async painelNoExercicio(pedido: number | undefined, f: FiltrosDoPainel) {
     const db = getPrismaClient();
     const [competencias, cargaItens, movs, centros, cadastro, operacao] = await Promise.all([
       db.colaboradorCompetencia.findMany({ select: { id: true, ano: true, mes: true } }),
@@ -127,7 +142,8 @@ export const painelDoQuadroService = {
           tipoMovimentacao: { select: { contagem: true, nome: true, natureza: true } },
         },
       }),
-      db.centroCusto.findMany({ select: { id: true, unidadeNegocioId: true } }),
+      // Pela identidade (14/12/2026, os Exercícios: cadastrosPelaIdentidade.ts).
+      centrosPelaIdentidade(db).then((m) => [...m.values()]),
       db.indicadorEstrutura.findMany({ where: { id: { in: [IND.QUADRO_TOTAL, IND.TURNOVER, IND.CONTRATACOES] } }, select: { id: true, nome: true, sentido: true, ativo: true } }),
       indicadoresDaOperacao(db),
     ]);
@@ -196,11 +212,20 @@ export const painelDoQuadroService = {
     };
   },
 
-  /** As listas do Filtrar Resultados: as unidades, os centros de custo do Quadro de Lotação e as classificações das movimentações. */
-  async opcoesDosFiltros() {
+  /**
+   * As listas do Filtrar Resultados: as unidades, os centros de custo do Quadro de Lotação e as classificações das movimentações, com os
+   * Cadastros Gerais do exercício do ano do painel.
+   */
+  async opcoesDosFiltros(pedido?: number) {
+    return noExercicioDoAno(await anoDoPainel(pedido), () => this.opcoesDosFiltrosNoExercicio());
+  },
+
+  /** O opcoesDosFiltros() já no exercício do ano. */
+  async opcoesDosFiltrosNoExercicio() {
     const db = getPrismaClient();
     const [unidades, carga, movs, classificacoes] = await Promise.all([
-      db.unidadeNegocio.findMany({ orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { id: true, nome: true, codigo: true } }),
+      // Pela identidade (14/12/2026, os Exercícios).
+      unidadesDoExercicio(db).then((l) => l.sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, "pt-BR"))),
       db.colaboradorCargaInicial.findMany({ select: { centroCustoId: true, funcaoId: true, unidadeNegocioId: true } }),
       // Com os centros anteriores das Atualizações (10/12/2026).
       db.colaboradorMovimentacao.findMany({ select: { centroCustoId: true, centroCustoAnteriorId: true } }),
@@ -208,11 +233,10 @@ export const painelDoQuadroService = {
     ]);
     // Os centros que o Quadro de Lotação tem (o Lançamento Inicial e as movimentações): os outros não mudam nenhum número.
     const ids = [...new Set([...carga.map((c) => c.centroCustoId), ...movs.flatMap((m) => [m.centroCustoId, m.centroCustoAnteriorId ?? m.centroCustoId])])];
-    const centros = await db.centroCusto.findMany({
-      where: { id: { in: ids } },
-      orderBy: [{ codigoRM: "asc" }, { nomeRM: "asc" }],
-      select: { id: true, codigoRM: true, nomeRM: true, ativo: true, unidadeNegocioId: true },
-    });
+    const todos = await centrosPelaIdentidade(db);
+    const centros = ids
+      .flatMap((id) => (todos.has(id) ? [todos.get(id)!] : []))
+      .sort(ordemDosCentros);
     // A unidade de cada centro pela regra do filtro (a dos colaboradores do Lançamento Inicial; sem eles, a do cadastro).
     const unidadeDe = unidadesDoQuadro(carga, new Map(centros.map((c) => [c.id, c.unidadeNegocioId])));
     const nomeDaUnidade = new Map(unidades.map((u) => [u.id, u.nome]));

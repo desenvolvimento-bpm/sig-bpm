@@ -24,6 +24,7 @@ import { botaoPrimario, CampoVisualizacao, Erro, ExcluirCenarioDialog, OpcaoEmLi
 import { BeneficiosDoCenarioAba } from "./BeneficiosDoCenario";
 import { CenarioComparado, ComparativoCenario } from "./ComparativoCenario";
 import { CompartilharCenario } from "./CompartilharCenario";
+import { ExercicioDoCenario } from "./ExercicioDoCenario";
 import { IndicesDeComparacao, IndicesDeReajuste } from "./IndicesDoCenario";
 import { MarcarCenarioDialog } from "./MarcarCenarioDialog";
 import { ReferenciaAnalitica } from "./ReferenciaAnalitica";
@@ -129,7 +130,7 @@ export function ConfiguracoesCenario({ cenario, abaInicial = "cenario" }: { cena
         <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Seu perfil não tem acesso a nenhuma aba desta tela.</p>
       ) : aba === "cenario" ? (
         <section className="space-y-4 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white p-5">
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem_15rem]">
             <div className="space-y-1.5">
               <Label htmlFor="cfg-nome">Nome</Label>
               <Input
@@ -147,8 +148,22 @@ export function ConfiguracoesCenario({ cenario, abaInicial = "cenario" }: { cena
               <Label htmlFor="cfg-ano">Exercício</Label>
               <Input id="cfg-ano" value={String(cenario.ano)} readOnly className="rounded-sm bg-gray-50 text-gray-700" />
             </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="cfg-descricao">Descrição (opcional)</Label>
+            {/* O exercício dos Cadastros Gerais do cenário (14/12/2026, o Exercício Escolhido): de onde vêm a Estrutura da DRE e as cópias. */}
+            <ExercicioDoCenario
+              cenario={cenario}
+              podeTrocar={edita("cenario") && cenario.podeEditarConfiguracoes && !travado}
+              motivo={
+                !edita("cenario")
+                  ? "Seu perfil só lê os dados do cenário."
+                  : !cenario.podeEditarConfiguracoes
+                    ? "Só quem criou o cenário (ou o Administrador) altera as Configurações dele."
+                    : travado
+                      ? "O cenário marcado ou com a versão congelada não troca o exercício."
+                      : null
+              }
+            />
+            <div className="space-y-1.5 sm:col-span-3">
+              <Label htmlFor="cfg-descricao">Descrição (Opcional)</Label>
               <Input
                 id="cfg-descricao"
                 value={descricao}

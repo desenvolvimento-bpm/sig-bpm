@@ -175,6 +175,8 @@ export async function copiarQuadro(
   de: string,
   para: string,
   mapa?: Map<string, string>,
+  /** A unidade no exercício do cenário de destino (14/12/2026: a origem com os Cadastros Gerais de outro exercício); nula, a linha sai. */
+  unidadePara: (id: string) => string | null = (id) => id,
 ) {
   const linhas = await tx.cenarioLotacao.findMany({ where: { cenarioId: de }, include: { meses: true } });
   if (!linhas.length) return 0;
@@ -195,7 +197,8 @@ export async function copiarQuadro(
   }
   const novas = linhas.flatMap((l) => {
     const centroCustoId = centroPara.get(l.centroCustoId);
-    return centroCustoId ? [{ ...l, centroCustoId, novoId: randomUUID() }] : [];
+    const unidadeNegocioId = unidadePara(l.unidadeNegocioId);
+    return centroCustoId && unidadeNegocioId ? [{ ...l, centroCustoId, unidadeNegocioId, novoId: randomUUID() }] : [];
   });
   if (novas.length) {
     await tx.cenarioLotacao.createMany({

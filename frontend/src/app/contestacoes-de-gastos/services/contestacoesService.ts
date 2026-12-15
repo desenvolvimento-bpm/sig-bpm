@@ -3,6 +3,8 @@ import { api } from "@/lib/api";
 import type { ItensDoMovimento, SituacaoContestacao } from "@/app/competencias/[anoMes]/dre/services/dreService";
 
 export type { SituacaoContestacao };
+/** O Processamento da contestação (15/12/2026): pronta para o Processar, à espera do Importar, parcial, processada ou validada fora do SIG. */
+export type StatusDoProcessamento = "PRONTA" | "AGUARDA_IMPORTAR" | "PARCIAL" | "PROCESSADA" | "FORA_DO_SIG";
 
 /** Um movimento de uma contestação (30/10/2026): o contestado (o principal) ou um das anteriores e posteriores. */
 export type MovimentoDaContestacao = {
@@ -74,6 +76,18 @@ export type Contestacao = {
     paraLancamentos: number;
     valorParaLancamentos: string;
     competenciasParaLancamentos: string[];
+  };
+  /** O Processamento (15/12/2026, a coluna das Validações): onde a contestação está no Processar, pelos critérios dele. */
+  processamento: {
+    status: StatusDoProcessamento | null;
+    total: number;
+    /** Os movimentos que o Processar corrige agora (a competência deles aberta e eles no balancete). */
+    prontos: number;
+    /** Os que esperam o Importar dos Lançamentos (a competência fechada, ou fora do balancete reimportado). */
+    aguardam: number;
+    corrigidos: number;
+    competenciasQueAguardam: string[];
+    foraDoBalancete: number;
   };
   contaBalancete: string | null;
   /** A conta do balancete pelo código reduzido (10/11/2026). */
@@ -149,7 +163,7 @@ export type DestinoDoRateio = {
 export type RegrasDeRateioDoMes = {
   competencia: { ano: number; mes: number; status: string };
   apurado: boolean;
-  chaves: Array<{ chave: string; nome: string; centros: number; contas: number; baseFisica: string | null; fixo: boolean; vigencias: string[]; destinos: DestinoDoRateio[] }>;
+  chaves: Array<{ chave: string; nome: string; centros: number; contas: number; baseFisica: string | null; fixo: boolean; regras: string[]; destinos: DestinoDoRateio[] }>;
   diretos: Array<{ balde: string; centros: number; contas: number }>;
 };
 

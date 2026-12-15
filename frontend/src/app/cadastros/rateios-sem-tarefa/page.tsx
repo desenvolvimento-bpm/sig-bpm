@@ -25,10 +25,11 @@ export default function RateiosSemTarefaPage() {
               </li>
               <li>
                 A Origem diz quais movimentos cada rateio leva: Produção (os custos da Matriz e da Filial), Serviços (os custos de Serviços) ou Despesas (as
-                despesas variáveis de venda). Em cada mês vale o primeiro rateio ativo e vigente de cada Origem, na ordem da lista.
+                despesas variáveis de venda). Vale o primeiro rateio ativo de cada Origem, na ordem da lista, em todos os meses do exercício aberto (o da barra
+                do topo; cada exercício tem os seus rateios).
               </li>
               <li>
-                “Novo Rateio” abre o modal: o Rótulo, a Origem, o Tipo, a vigência (MM/AAAA) e a tabela do tipo, como nas Regras de Rateio: Paramétrico
+                “Novo Rateio” abre o modal: o Rótulo, a Origem, o Tipo e a tabela do tipo, como nas Regras de Rateio: Paramétrico
                 (Unidade, Chave e Destino: as linhas pelo volume da chave), Resultados (a Receita Bruta ou a Líquida de cada linha) ou Fixo (os
                 percentuais das unidades e das linhas). O lápis abre o rateio para editar, e a exclusão fica dentro do modal.
               </li>
@@ -40,7 +41,7 @@ export default function RateiosSemTarefaPage() {
               <li>Mudar este cadastro com uma competência apurada e ainda não fechada pede reapurar (vale para todos os Cadastros Gerais).</li>
             </ul>
           }
-          descricao="Os rateios dos movimentos dos centros de obra sem tarefa, pela Origem (Produção, Serviços ou Despesas): Paramétrico, Resultados ou Fixo, cada um com a vigência. Dividem o custo entre as linhas da unidade dele."
+          descricao="Os rateios dos movimentos dos centros de obra sem tarefa, pela Origem (Produção, Serviços ou Despesas): Paramétrico, Resultados ou Fixo, no exercício aberto. Dividem o custo entre as linhas da unidade dele."
         />
       </PermissionGuard>
     </ProtectedLayout>

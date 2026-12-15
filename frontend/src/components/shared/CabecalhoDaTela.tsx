@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { Info } from "lucide-react";
 
 import { Abas } from "@/components/shared/Abas";
 import { useAbasDaTela } from "@/components/shared/AbasDaTela";
 import { PainelInformacao, SecaoPainel, TextoPainel } from "@/components/shared/PainelInformacao";
+import { exercicioDaRota } from "@/lib/exercicioDaRota";
 
 type Props = {
   titulo: ReactNode;
@@ -37,6 +39,8 @@ type Props = {
 export function CabecalhoDaTela({ titulo, sobre, comoUsar, selo, acoes, exportar, comoExportar }: Props) {
   // Numa tela com abas (17/10/2026), o título é o nome da tela, e as abas vêm logo abaixo; o painel Sobre segue o da aba.
   const daTela = useAbasDaTela();
+  // Dentro de um exercício dos Cadastros Gerais (14/12/2026, os Exercícios): o Como Usar começa dizendo de qual exercício são os cadastros.
+  const exercicio = exercicioDaRota(usePathname());
   const ref = useRef<HTMLDivElement>(null);
   const [preso, setPreso] = useState(false);
   const [sobreAberto, setSobreAberto] = useState(false);
@@ -105,6 +109,14 @@ export function CabecalhoDaTela({ titulo, sobre, comoUsar, selo, acoes, exportar
         {sobre ? <TextoPainel>{sobre}</TextoPainel> : null}
         {comoUsar || exportar ? (
           <SecaoPainel titulo="Como Usar Esta Tela">
+            {exercicio !== null ? (
+              <ul className="mb-1.5">
+                <li>
+                  Os cadastros desta tela são os do Exercício {exercicio} (à direita da barra do topo). Cada exercício tem os seus: mudar um cadastro
+                  aqui não muda os dos outros exercícios. Para abrir outro exercício, clique em “Cadastros Gerais”, no início da barra do topo.
+                </li>
+              </ul>
+            ) : null}
             {comoUsar}
             {/* A largura das colunas (13/11/2026), nas telas com tabela (fora dos modais): antes do Exportar, que fica por último. */}
             {comTabela ? (

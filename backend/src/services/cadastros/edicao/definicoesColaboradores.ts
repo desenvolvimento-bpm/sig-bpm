@@ -1,3 +1,4 @@
+import { centrosPelaIdentidade, identidadeDaUnidade, identidadeDoCentro, unidadesPelaIdentidade, ordemDosCentros } from "../../colaboradores/cadastrosPelaIdentidade.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type { NaturezaMovimentacao } from "../../../generated/prisma/enums.js";
 import { plural } from "../../../utils/plural.js";
@@ -8,6 +9,7 @@ import type { Campo, DefinicaoCadastro, Opcao, Valores } from "./definicoesCadas
 import { RegraCadastroError } from "./erroCadastro.js";
 import { departamentoEUnidade } from "../../colaboradores/departamentoEUnidade.js";
 import { matriculaDoTexto } from "../../colaboradores/matricula.js";
+import { comExercicio, exercicioDoAno, noExercicioDoAno } from "../../../lib/exercicio.js";
 
 /**
  * Os cadastros da Gestão de Colaboradores (06/11/2026, pedido do Adão; a tela Cadastros dos Processos Administrativos), na
@@ -64,12 +66,28 @@ const opcoesSuperiores = async (db: Db): Promise<Opcao[]> =>
     rotulo: `${f.nome}${f.ativo ? "" : " (inativo)"}`,
     ...(f.ativo ? {} : { soSeEscolhida: true }),
   }));
-const opcoesUnidades = async (db: Db) => (await db.unidadeNegocio.findMany({ orderBy: { codigo: "asc" } })).map((u) => ({ valor: u.id, rotulo: u.nome }));
-const opcoesCentros = async (db: Db) =>
-  (await db.centroCusto.findMany({ orderBy: [{ codigoRM: "asc" }, { nomeRM: "asc" }], select: { id: true, codigoRM: true, nomeRM: true, ativo: true } })).map((c) => ({
-    valor: c.id,
-    rotulo: `${c.codigoRM ? `${c.codigoRM} · ` : ""}${c.nomeRM}${c.ativo ? "" : " (inativo)"}`,
-  }));
+/** O Lançamento Inicial com os Cadastros Gerais do exercício do ano dele (14/12/2026, os Exercícios); sem ele, os do exercício padrão. */
+async function noExercicioDaCarga<T>(db: Db, fn: () => Promise<T>): Promise<T> {
+  const c = await competenciaDaCarga(db);
+  return c ? noExercicioDoAno(c.ano, fn) : fn();
+}
+// As unidades e os centros pela identidade (14/12/2026, os Exercícios: cadastrosPelaIdentidade.ts), os do exercício do Lançamento
+// Inicial: ele grava a identidade, e o Quadro de Lotação passa de um exercício a outro. Os de fora do exercício, só no colaborador que
+// já os tem.
+const opcoesUnidades = (db: Db) =>
+  noExercicioDaCarga(db, async () =>
+    [...(await unidadesPelaIdentidade(db)).values()]
+      .sort((a, b) => a.codigo - b.codigo)
+      .map((u) => ({ valor: u.id, rotulo: u.nome, ...(u.doExercicio ? {} : { soSeEscolhida: true }) })),
+  );
+const opcoesCentros = (db: Db) =>
+  noExercicioDaCarga(db, async () =>
+    [...(await centrosPelaIdentidade(db)).values()].sort(ordemDosCentros).map((c) => ({
+      valor: c.id,
+      rotulo: `${c.codigoRM ? `${c.codigoRM} · ` : ""}${c.nomeRM}${c.ativo ? "" : " (inativo)"}`,
+      ...(c.doExercicio ? {} : { soSeEscolhida: true }),
+    })),
+  );
 
 // ------------------------------------------------------------------------------------------------------------- cargos
 /**
@@ -350,15 +368,62 @@ const lancamentoInicial: DefinicaoCadastro = {
     { nome: "funcaoId", rotulo: "Cargo", tipo: "opcao", obrigatorio: true, larguraInteira: true, opcoes: opcoesFuncoes },
     { nome: "centroCustoId", rotulo: "Centro de Custo", tipo: "opcao", obrigatorio: true, larguraInteira: true, opcoes: opcoesCentros },
   ],
-  async listar(db, busca) {
-    const [itens, du] = await Promise.all([
+  // Com os dados dos centros e das unidades do exercício do Lançamento Inicial (14/12/2026, os Exercícios).
+  listar: (db, busca) => noExercicioDaCarga(db, () => listarOLancamentoInicial(db, busca)),
+  ler: async (db, id) => {
+    const i = await db.colaboradorCargaInicial.findUnique({ where: { id } });
+    return i ? { ...i, competencia: mesAno(i.ano, i.mes) } : null;
+  },
+  async preparar(db, v, id) {
+    const atual = id ? await db.colaboradorCargaInicial.findUnique({ where: { id }, select: { ano: true, mes: true } }) : await competenciaDaCarga(db);
+    if (!atual) throw new RegraCadastroError(409, "Importe primeiro o Lançamento Inicial: a importação pede a competência do quadro.");
+    const vinculo = exigir(v.vinculo, "O tipo");
+    if (!(vinculo in ROTULO_VINCULO)) throw new RegraCadastroError(400, "Tipo inválido: CLT, PJ, Aprendiz ou Estagiário.");
+    const funcaoId = exigir(v.funcaoId, "O cargo");
+    // A identidade da unidade e do centro (14/12/2026, os Exercícios).
+    const [unidadeNegocioId, f, centroCustoId] = await Promise.all([
+      identidadeDaUnidade(db, exigir(v.unidadeNegocioId, "A unidade")),
+      db.colaboradorFuncao.findUnique({ where: { id: funcaoId }, select: { id: true } }),
+      identidadeDoCentro(db, exigir(v.centroCustoId, "O centro de custo")),
+    ]);
+    if (!unidadeNegocioId || !f || !centroCustoId) throw new RegraCadastroError(400, "Unidade, cargo ou centro de custo inexistente.");
+    // A unidade e o centro dos Cadastros Gerais do exercício do Lançamento Inicial (os de fora dele, só no colaborador que já os tem).
+    const exercicio = (await exercicioDoAno(atual.ano)) ?? atual.ano;
+    const [unidades, centros] = await comExercicio(exercicio, () => Promise.all([unidadesPelaIdentidade(db), centrosPelaIdentidade(db)]));
+    // Na edição, a unidade e o centro que o colaborador já tem.
+    const antes = id ? await db.colaboradorCargaInicial.findUnique({ where: { id }, select: { unidadeNegocioId: true, centroCustoId: true } }) : null;
+    const mantida = (campo: "unidadeNegocioId" | "centroCustoId", valor: string) => antes?.[campo] === valor;
+    if (!unidades.get(unidadeNegocioId)?.doExercicio && !mantida("unidadeNegocioId", unidadeNegocioId))
+      throw new RegraCadastroError(400, `A unidade não está nos Cadastros Gerais do Exercício ${exercicio}: escolha uma do exercício do Lançamento Inicial.`);
+    if (!centros.get(centroCustoId)?.doExercicio && !mantida("centroCustoId", centroCustoId))
+      throw new RegraCadastroError(400, `O centro de custo não está nos Cadastros Gerais do Exercício ${exercicio}: escolha um do exercício do Lançamento Inicial.`);
+    const matricula = matriculaDoTexto(v.matricula);
+    if (matricula === undefined) throw new RegraCadastroError(400, "A matrícula é um número inteiro, sem pontos nem letras.");
+    if (matricula !== null) {
+      const outro = await db.colaboradorCargaInicial.findFirst({ where: { matricula, ...(id ? { id: { not: id } } : {}) }, select: { id: true } });
+      if (outro) throw new RegraCadastroError(409, `A matrícula ${matricula} já está em outro colaborador do Lançamento Inicial.`);
+    }
+    return { ano: atual.ano, mes: atual.mes, unidadeNegocioId, vinculo, matricula, funcaoId, centroCustoId };
+  },
+  async gravar(db, d, id) {
+    const dados = d as Prisma.ColaboradorCargaInicialUncheckedCreateInput;
+    return id ? (await db.colaboradorCargaInicial.update({ where: { id }, data: dados })).id : (await db.colaboradorCargaInicial.create({ data: dados })).id;
+  },
+  remover: async (db, id) => void (await db.colaboradorCargaInicial.delete({ where: { id } })),
+};
+
+/** A lista do Lançamento Inicial (já no exercício dele): o centro com os dados do cadastro do exercício. */
+async function listarOLancamentoInicial(db: Db, busca: string | undefined) {
+    const [itens, du, centros] = await Promise.all([
       db.colaboradorCargaInicial.findMany({
         orderBy: [{ centroCusto: { codigoRM: "asc" } }, { funcao: { nome: "asc" } }, { linhaArquivo: "asc" }],
         include: { funcao: { select: { nome: true } }, centroCusto: { select: { codigoRM: true, nomeRM: true, departamento: true, departamentoSigla: true } } },
       }),
       departamentoEUnidade(db),
+      centrosPelaIdentidade(db),
     ]);
     return itens
+      .map((i) => ({ ...i, centroCusto: centros.get(i.centroCustoId) ?? i.centroCusto }))
       .filter((i) => contem(busca, i.funcao.nome, i.centroCusto.nomeRM, i.centroCusto.codigoRM, ROTULO_VINCULO[i.vinculo], i.matricula === null ? null : String(i.matricula)))
       .map(({ funcao: _f, centroCusto, ...i }) => {
         // O departamento (do cadastro Departamentos, pelo grupo da DRE do centro) e a unidade, para os quadros de destaque (18/11/2026).
@@ -374,38 +439,6 @@ const lancamentoInicial: DefinicaoCadastro = {
           ordemDaUnidade: u?.ordem ?? null,
         };
       });
-  },
-  ler: async (db, id) => {
-    const i = await db.colaboradorCargaInicial.findUnique({ where: { id } });
-    return i ? { ...i, competencia: mesAno(i.ano, i.mes) } : null;
-  },
-  async preparar(db, v, id) {
-    const atual = id ? await db.colaboradorCargaInicial.findUnique({ where: { id }, select: { ano: true, mes: true } }) : await competenciaDaCarga(db);
-    if (!atual) throw new RegraCadastroError(409, "Importe primeiro o Lançamento Inicial: a importação pede a competência do quadro.");
-    const vinculo = exigir(v.vinculo, "O tipo");
-    if (!(vinculo in ROTULO_VINCULO)) throw new RegraCadastroError(400, "Tipo inválido: CLT, PJ, Aprendiz ou Estagiário.");
-    const unidadeNegocioId = exigir(v.unidadeNegocioId, "A unidade");
-    const funcaoId = exigir(v.funcaoId, "O cargo");
-    const centroCustoId = exigir(v.centroCustoId, "O centro de custo");
-    const [u, f, c] = await Promise.all([
-      db.unidadeNegocio.findUnique({ where: { id: unidadeNegocioId }, select: { id: true } }),
-      db.colaboradorFuncao.findUnique({ where: { id: funcaoId }, select: { id: true } }),
-      db.centroCusto.findUnique({ where: { id: centroCustoId }, select: { id: true } }),
-    ]);
-    if (!u || !f || !c) throw new RegraCadastroError(400, "Unidade, cargo ou centro de custo inexistente.");
-    const matricula = matriculaDoTexto(v.matricula);
-    if (matricula === undefined) throw new RegraCadastroError(400, "A matrícula é um número inteiro, sem pontos nem letras.");
-    if (matricula !== null) {
-      const outro = await db.colaboradorCargaInicial.findFirst({ where: { matricula, ...(id ? { id: { not: id } } : {}) }, select: { id: true } });
-      if (outro) throw new RegraCadastroError(409, `A matrícula ${matricula} já está em outro colaborador do Lançamento Inicial.`);
-    }
-    return { ano: atual.ano, mes: atual.mes, unidadeNegocioId, vinculo, matricula, funcaoId, centroCustoId };
-  },
-  async gravar(db, d, id) {
-    const dados = d as Prisma.ColaboradorCargaInicialUncheckedCreateInput;
-    return id ? (await db.colaboradorCargaInicial.update({ where: { id }, data: dados })).id : (await db.colaboradorCargaInicial.create({ data: dados })).id;
-  },
-  remover: async (db, id) => void (await db.colaboradorCargaInicial.delete({ where: { id } })),
-};
+}
 
 export const DEFINICOES_COLABORADORES: DefinicaoCadastro[] = [funcoes, movimentacoes, classificacoes, lancamentoInicial];

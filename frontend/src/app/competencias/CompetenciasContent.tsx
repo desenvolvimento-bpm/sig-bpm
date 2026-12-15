@@ -170,10 +170,14 @@ export function CompetenciasContent() {
             <li>Clique na linha para abrir o mês; dentro dele, a barra de etapas leva de Importações até a Conferência e as Divergências.</li>
             <li>Na coluna Andamento, clique num passo (importado, classificado, apurado, fechado) para ir direto à etapa.</li>
             <li>A bola verde ao lado do mês pede reapuração: as entradas ou os Cadastros Gerais mudaram depois da apuração (os cadastros só contam nos meses ainda abertos), o mês anterior foi reapurado depois dele, ou ele recebeu dados importados a partir de outro mês. Reapure os meses em ordem, na tela Resultados de cada um.</li>
-            <li>Use “Abrir Competência” para começar um mês novo.</li>
             <li>
-              O aviso “Rateios sem Vigência” lista as competências em andamento com alguma chave de rateio sem regra vigente no mês: cadastre a regra em
-              Cadastros Gerais / Regras de Rateio. Sem ela, a competência não se abre nem se fecha.
+              Use “Abrir Competência” para começar um mês novo. A competência usa os Cadastros Gerais do exercício do ano dela: sem o exercício (Cadastros
+              Gerais › Exercícios), ela não se abre.
+            </li>
+            <li>
+              O aviso “Rateios sem Regra” lista as competências em andamento com alguma chave de rateio sem regra ativa no exercício do ano delas (ou sem
+              o exercício): ative ou cadastre a regra em Cadastros Gerais › Controladoria › Regras de Rateio, no exercício. Sem ela, a competência não se
+              abre nem se fecha.
             </li>
           </ul>
         }
@@ -191,20 +195,20 @@ export function CompetenciasContent() {
         }
       />
 
-      {/* Os rateios sem regra vigente nas competências em andamento (14/10/2026). */}
+      {/* Os rateios sem regra nas competências em andamento (14/10/2026; desde 14/12/2026, sem regra ativa no exercício do ano). */}
       {(() => {
-        const semRegra = (data?.itens ?? []).filter((c) => c.rateiosSemVigencia?.length);
+        const semRegra = (data?.itens ?? []).filter((c) => c.avisoDosRateios);
         return semRegra.length ? (
           <div className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
-            <p className="font-medium text-gray-900">Rateios sem Vigência</p>
+            <p className="font-medium text-gray-900">Rateios sem Regra</p>
             <ul className="mt-1 list-disc space-y-1 pl-5">
               {semRegra.map((c) => (
                 <li key={c.id}>
-                  {String(c.mes).padStart(2, "0")}/{c.ano}: {c.rateiosSemVigencia!.join(", ")} sem regra vigente no mês.
+                  {String(c.mes).padStart(2, "0")}/{c.ano}: {c.avisoDosRateios}
                 </li>
               ))}
             </ul>
-            <p className="mt-1">Cadastre as regras em Cadastros Gerais / Regras de Rateio: sem elas, a competência não se abre nem se fecha.</p>
+            <p className="mt-1">Ative ou cadastre as regras em Cadastros Gerais › Controladoria › Regras de Rateio, no exercício do ano: sem elas, a competência não se abre nem se fecha.</p>
           </div>
         ) : null;
       })()}

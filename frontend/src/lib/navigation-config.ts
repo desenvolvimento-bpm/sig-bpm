@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { comOExercicio, exercicioDaRota, semOExercicio } from "./exercicioDaRota";
 import {
   ArrowLeftRight,
   BadgeDollarSign,
@@ -80,7 +81,8 @@ export type NavItem = {
   emDesenvolvimento?: boolean;
   /**
    * A tela inicial de um processo com telas (12/11/2026: a lista das competências da Gestão de Colaboradores, como a do
-   * Fechamento Mensal), fora da barra das telas: o menu, o nome do processo na barra e o caminho do topo levam a ela.
+   * Fechamento Mensal; 14/12/2026: a dos Exercícios dos Cadastros Gerais), fora da barra das telas: o menu, o nome do processo na barra e o
+   * caminho do topo levam a ela.
    */
   inicio?: { href: string; permission: string };
   /** O nome curto da tela na barra (12/11/2026: "Colaboradores", a tela Gestão de Colaboradores dos Cadastros Auxiliares). */
@@ -310,7 +312,10 @@ export const navGrupos: NavGrupo[] = [
       },
       {
         title: "Cadastros Gerais",
-        href: "/cadastros/unidades",
+        // A lista dos Exercícios é o início do processo (14/12/2026, pedido do Adão, como as Competências do Fechamento Mensal): as telas
+        // Contábil, Controladoria e Analítico ficam dentro de um exercício (/cadastros/aaaa/<aba>; aqui, as abas sem o ano).
+        href: "/cadastros",
+        inicio: { href: "/cadastros", permission: "cadastro_exercicios:ler" },
         icon: Database,
         recurso: "CADASTROS_CONTROLADORIA",
         telas: [
@@ -385,7 +390,11 @@ export const navGrupos: NavGrupo[] = [
   },
 ];
 
-const naTela = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+// O endereço de um exercício dos Cadastros Gerais (/cadastros/aaaa/<aba>, 14/12/2026) vale como o da aba sem o ano, o da configuração.
+const naTela = (pathname: string, href: string) => {
+  const p = semOExercicio(pathname);
+  return p === href || p.startsWith(`${href}/`);
+};
 /** A tela aberta: a do endereço ou, numa tela com abas, a de uma das abas. */
 const naTelaOuAba = (pathname: string, t: NavItem) => (t.abas ? t.abas.some((a) => naTela(pathname, a.href)) : naTela(pathname, t.href));
 
@@ -428,7 +437,13 @@ export function grupoDaTela(pathname: string): { grupo: NavItem; tela: NavItem |
 export function abasDaTela(pathname: string, pode: (p: string) => boolean): { titulo: string; abas: NavItem[]; ativa: string } | null {
   const doGrupo = grupoDaTela(pathname);
   if (!doGrupo?.tela?.abas || !doGrupo.aba) return null;
-  return { titulo: doGrupo.tela.title, abas: doGrupo.tela.abas.filter((a) => !a.permission || pode(a.permission)), ativa: doGrupo.aba.href };
+  // Dentro de um exercício dos Cadastros Gerais (14/12/2026), as abas levam o ano dele.
+  const ano = exercicioDaRota(pathname);
+  return {
+    titulo: doGrupo.tela.title,
+    abas: doGrupo.tela.abas.filter((a) => !a.permission || pode(a.permission)).map((a) => ({ ...a, href: comOExercicio(a.href, ano) })),
+    ativa: comOExercicio(doGrupo.aba.href, ano),
+  };
 }
 
 /** O item do menu aceso: o da tela, ou o grupo de telas que a contém. */
@@ -463,6 +478,8 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   [/^\/cadastros\/rateios-sem-tarefa(\/|$)/, "cadastro_controladoria.rateios_sem_tarefa:ler"],
   [/^\/cadastros\/departamentos(\/|$)/, "cadastro_controladoria.departamentos:ler"],
   [/^\/cadastros\/estrutura-dre(\/|$)/, "cadastro_controladoria.estrutura_dre:ler"],
+  // A lista dos Exercícios (14/12/2026), o início dos Cadastros Gerais.
+  [/^\/cadastros\/?$/, "cadastro_exercicios:ler"],
   [/^\/cadastros(\/|$)/, "cadastros_controladoria:ler"],
   [/^\/usuarios(\/|$)/, "usuarios:ler"],
   [/^\/perfis(\/|$)/, "perfis:ler"],
@@ -537,7 +554,9 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   [/^\/competencias(\/|$)/, "fechamento:ler"],
 ];
 
-export function permissaoDaTela(pathname: string): string | null {
+export function permissaoDaTela(pathnameDaTela: string): string | null {
+  // Dentro de um exercício dos Cadastros Gerais (14/12/2026), a permissão da aba (o endereço sem o ano).
+  const pathname = semOExercicio(pathnameDaTela);
   const regra = PERMISSAO_DA_TELA.find(([r]) => r.test(pathname));
   // As das telas dos cenários levam o nome da tela no lugar de $1.
   return regra ? regra[1].replace("$1", regra[0].exec(pathname)?.[1] ?? "") : null;
@@ -641,6 +660,10 @@ export function migalhas(pathname: string, rotuloDaEtapa: (chave: string) => str
     return [{ rotulo: "Gestão de Colaboradores", href: "/gestao-de-colaboradores" }, { rotulo: `${quadro[2]}/${quadro[1]}` }, { rotulo: "Quadro de Lotação" }, { rotulo: aba }];
   }
   const doGrupo = grupoDaTela(pathname);
+  // Um exercício dos Cadastros Gerais (14/12/2026), como uma competência: "Cadastros Gerais › 2026 › Contábil › Unidades".
+  const exercicio = exercicioDaRota(pathname);
+  if (exercicio !== null && doGrupo?.tela)
+    return [{ rotulo: doGrupo.grupo.title, href: "/cadastros" }, { rotulo: String(exercicio) }, { rotulo: doGrupo.tela.title }, ...(doGrupo.aba ? [{ rotulo: doGrupo.aba.title }] : [])];
   // A tela inicial do processo (12/11/2026): só o nome dele.
   if (doGrupo && !doGrupo.tela) return [{ rotulo: doGrupo.grupo.title }];
   if (doGrupo?.tela)
@@ -648,7 +671,9 @@ export function migalhas(pathname: string, rotuloDaEtapa: (chave: string) => str
   return [{ rotulo: getPageTitle(pathname) }];
 }
 
-export function getPageTitle(pathname: string): string {
+export function getPageTitle(pathnameDaTela: string): string {
+  const pathname = semOExercicio(pathnameDaTela);
+  if (pathname === "/cadastros") return "Exercícios";
   if (pageTitles[pathname]) return pageTitles[pathname];
 
   const match = Object.entries(pageTitles).find(([path]) => pathname.startsWith(`${path}/`));

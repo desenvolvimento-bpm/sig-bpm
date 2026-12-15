@@ -46,7 +46,7 @@ function apresentar(l: {
 }
 
 async function unidadeId(codigo: number) {
-  const u = await getPrismaClient().unidadeNegocio.findUnique({ where: { codigo }, select: { id: true } });
+  const u = await getPrismaClient().unidadeNegocio.findFirst({ where: { codigo }, select: { id: true } });
   if (!u) throw new RegraReceitaError(400, `Unidade ${codigo} não cadastrada.`);
   return u.id;
 }

@@ -339,15 +339,15 @@ export type VerificacoesDoCenario = { editavel: boolean; pendentes: number; pend
 export type RedistribuicaoDoCenario = Omit<Redistribuicao, "competencias"> & { doCenario: boolean };
 export type RedistribuicoesDoCenario = { editavel: boolean; redistribuicoes: RedistribuicaoDoCenario[]; opcoes: OpcoesDaRedistribuicao };
 /**
- * O que o Trazer Novos dos Cadastros Gerais trouxe. `conflitos` (03/12/2026): as regras das chaves que não vieram, com a vigência
- * sobreposta à de outra regra da mesma chave no cenário.
+ * O que o Trazer Novos dos Cadastros Gerais trouxe. `conflitos` (03/12/2026; desde 14/12/2026, sem a vigência): as regras das chaves
+ * que vieram inativas, porque o cenário já tem a regra ativa da chave.
  */
 export type TrazidosDosCadastros = { unidades: string[]; departamentos: string[]; centros: string[]; redistribuicoes: string[]; regras: string[]; conflitos: string[] };
 export type TipoDaRegraDeRateio = "PARAMETRICO" | "RESULTADOS" | "FIXO" | "UNIDADE";
 /**
  * Uma regra da cópia das Regras de Rateio do cenário (03/12/2026, Etapa 3 da reformulação dos rateios: o modelo das Regras de
- * Rateio dos Cadastros Gerais): o Rótulo, o Tipo, a chave (nas regras das chaves de sempre), o resumo da tabela do tipo, a vigência
- * (MM/AAAA), quantos centros do cenário a usam; `doCenario`, sem origem nos Cadastros Gerais; `semEfeitoNaDRE`, por que a DRE ainda
+ * Rateio dos Cadastros Gerais): o Rótulo, o Tipo, a chave (nas regras das chaves de sempre), o resumo da tabela do tipo, quantos centros
+ * do cenário a usam; `doCenario`, sem origem nos Cadastros Gerais; `semEfeitoNaDRE`, por que a DRE ainda
  * não a divide entre as unidades (nula se divide).
  */
 export type RegraDoCenario = {
@@ -356,8 +356,6 @@ export type RegraDoCenario = {
   tipo: TipoDaRegraDeRateio;
   chave: string | null;
   resumo: string;
-  inicioTexto: string;
-  fimTexto: string | null;
   centros: number;
   ativo: boolean;
   doCenario: boolean;
@@ -443,7 +441,8 @@ export type RegrasDeRateioDoCenario = {
     chave: string;
     nome: string;
     fixo: boolean;
-    vigencias: string[];
+    /** A regra ativa da chave no cenário (o Rótulo; 14/12/2026, no lugar das vigências). */
+    regras: string[];
     grupos: string[];
     destinos: Array<{ destino: string; rotulo: string; base: string; quantidade: number; percentual: number }>;
   }>;
@@ -460,10 +459,26 @@ export const NOME_DO_DEPARTAMENTO: Record<string, string> = {
   ADMINISTRATIVO: "Administrativo",
   EXTRA: "Extra-Operacional",
 };
+/** O que muda na troca do exercício dos Cadastros Gerais de um cenário (14/12/2026). */
+export type PreviaDaTrocaDeExercicio = {
+  de: number;
+  para: number;
+  contasQueSaem: string[];
+  valoresQueSaem: number;
+  unidadesSemPar: string[];
+  centrosSoNoCenario: number;
+  departamentosSoNoCenario: number;
+  regrasSoNoCenario: number;
+  redistribuicoesSoNoCenario: number;
+  linhasQueSaemDasRegras: number;
+};
+
 export type Cenario = {
   id: string;
   nome: string;
   ano: number;
+  /** O exercício dos Cadastros Gerais do cenário (14/12/2026, o Exercício Escolhido): de onde vêm a Estrutura da DRE e as cópias. */
+  exercicio: number;
   tipo: TipoCenario;
   descricao: string | null;
   marcacao: MarcacaoCenario | null;
@@ -792,7 +807,11 @@ export const cenariosService = {
     (await api.put<{ data: { alteradas: number; meses: number[] } }>(`/proxy/cenarios/${id}/premissas`, { unidade, alteracoes, origem })).data.data,
   listar: async (tipo: TipoCenario = "SINTETICO") => (await api.get<{ data: Cenario[] }>("/proxy/cenarios", { params: { tipo } })).data.data,
   obter: async (id: string) => (await api.get<{ data: Cenario }>(`/proxy/cenarios/${id}`)).data.data,
-  criar: async (dados: { nome: string; ano: number; descricao: string | null; copiarDe: string | null; visualizacao: Visualizacao; tipo: TipoCenario }) => (await api.post<{ data: Cenario }>("/proxy/cenarios", dados)).data.data,
+  criar: async (dados: { nome: string; ano: number; descricao: string | null; copiarDe: string | null; visualizacao: Visualizacao; tipo: TipoCenario; exercicio: number | null }) => (await api.post<{ data: Cenario }>("/proxy/cenarios", dados)).data.data,
+  /** A prévia da troca do exercício dos Cadastros Gerais do cenário (14/12/2026, o Exercício Escolhido). */
+  previaDoExercicio: async (id: string, para: number) => (await api.get<{ data: PreviaDaTrocaDeExercicio }>(`/proxy/cenarios/${id}/exercicio/previa`, { params: { para } })).data.data,
+  /** Troca o exercício dos Cadastros Gerais do cenário. */
+  trocarExercicio: async (id: string, para: number) => (await api.put<{ data: Cenario }>(`/proxy/cenarios/${id}/exercicio`, { para })).data.data,
   atualizar: async (id: string, dados: { nome: string; descricao: string | null; visualizacao: Visualizacao; edicaoConfiguracoes?: Visualizacao; acessoInformacoes?: AcessoInformacoes }) => (await api.patch<{ data: Cenario }>(`/proxy/cenarios/${id}`, dados)).data.data,
   excluir: async (id: string) => {
     await api.delete(`/proxy/cenarios/${id}`);

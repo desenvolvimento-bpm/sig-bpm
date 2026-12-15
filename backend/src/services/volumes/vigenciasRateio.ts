@@ -10,6 +10,15 @@
 export type Vigencia = { inicio: Date; fim: Date | null };
 export type RegraComVigencia = Vigencia & { id?: string; chave: string; destino: string; fixo: boolean };
 
+/**
+ * A vigência das Regras de Rateio desde os Exercícios (14/12/2026, pedido do Adão: "Isso substitui as vigências dos rateios"): as
+ * regras não têm mais início e fim. Cada exercício dos Cadastros Gerais (e cada cenário) tem as suas, e a regra ativa vale em todos os
+ * meses; a inativa, em nenhum. O cálculo continua lendo a vigência (valeNoMes), que passa a vir daqui.
+ */
+export const VIGENCIA_SEMPRE: Vigencia = { inicio: new Date(Date.UTC(2000, 0, 1)), fim: null };
+export const VIGENCIA_NUNCA: Vigencia = { inicio: new Date(Date.UTC(2000, 0, 1)), fim: new Date(Date.UTC(1999, 11, 1)) };
+export const vigenciaDaSituacao = (ativo: boolean): Vigencia => (ativo ? VIGENCIA_SEMPRE : VIGENCIA_NUNCA);
+
 const mesDe = (d: Date) => d.getUTCFullYear() * 12 + d.getUTCMonth();
 /** O primeiro mês em que a regra vale (o do início, se começa no dia 1º; senão, o seguinte). */
 const primeiroMes = (v: Vigencia) => mesDe(v.inicio) + (v.inicio.getUTCDate() === 1 ? 0 : 1);

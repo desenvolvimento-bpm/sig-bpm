@@ -270,7 +270,7 @@ export function ContestarDialog({
             ) : null}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ct-motivo">Motivo (opcional)</Label>
+            <Label htmlFor="ct-motivo">Motivo (Opcional)</Label>
             <textarea
               id="ct-motivo"
               value={motivo}

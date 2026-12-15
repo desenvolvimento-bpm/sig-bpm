@@ -108,9 +108,9 @@ function CartaoDaChave({ c, apurado }: { c: Chave; apurado: boolean }) {
         <h3 className="text-sm font-bold text-gray-900">{c.nome}</h3>
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-700">
           <span className="rounded-sm border border-gray-200 bg-gray-50 px-1.5 py-0.5">{c.fixo ? "Percentuais Fixos" : `Pelo Volume (${c.baseFisica ? (BASE[c.baseFisica] ?? c.baseFisica) : "—"})`}</span>
-          {c.vigencias.map((v) => (
+          {c.regras.map((v) => (
             <span key={v} className="rounded-sm border border-gray-200 bg-gray-50 px-1.5 py-0.5">
-              Vigente {v}
+              Regra {v}
             </span>
           ))}
         </div>

@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { COOKIE_SESSAO } from "@/lib/cookieSessao";
+import { ehAbaSemOAno } from "@/lib/exercicioDaRota";
 import { NextResponse } from "next/server";
 
 const PUBLIC_PATHS = [
@@ -38,6 +39,14 @@ export function proxy(request: NextRequest) {
     const loginUrl = new URL("/auth/login", request.url);
     loginUrl.searchParams.set("from", pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  // Os Cadastros Gerais ficam dentro de um exercício desde 14/12/2026 (/cadastros/aaaa/<aba>): o endereço antigo de uma aba vai à lista
+  // dos Exercícios, que abre a aba no exercício padrão.
+  if (ehAbaSemOAno(pathname)) {
+    const lista = new URL("/cadastros", request.url);
+    lista.searchParams.set("aba", pathname.split("/")[2]);
+    return NextResponse.redirect(lista);
   }
 
   return NextResponse.next();

@@ -1,3 +1,4 @@
+import { centrosPelaIdentidade } from "./cadastrosPelaIdentidade.js";
 import { createHash } from "node:crypto";
 
 import { getPrismaClient } from "../../config/prisma.js";
@@ -53,11 +54,9 @@ async function quadroDoMes(db: Db, ano: number, mes: number): Promise<QuadroDoMe
 /** Os centros do quadro do fim do mês, com o grupo (o nome da controladoria) e os dados de cada um. */
 async function centrosDoQuadro(db: Db, q: QuadroDoMes) {
   const ids = [...new Set([...q.final.keys()].map((k) => k.split("|")[0]))];
-  const centros = await db.centroCusto.findMany({
-    where: { id: { in: ids } },
-    select: { id: true, codigoRM: true, nomeRM: true, nomeControladoria: true, departamento: true, atribuicao: true, unidadeNegocio: { select: { nome: true } } },
-  });
-  return new Map(centros.map((c) => [c.id, c]));
+  // Pela identidade (14/12/2026, os Exercícios: cadastrosPelaIdentidade.ts), com os dados do exercício da vez.
+  const todos = await centrosPelaIdentidade(db);
+  return new Map(ids.flatMap((id) => (todos.has(id) ? [[id, todos.get(id)!] as const] : [])));
 }
 
 /** Os indicadores do Administrativo do mês: os do quadro (Total, Turnover, Contratações) e os "Quadro de Lotação: MO …". */

@@ -3,7 +3,7 @@ import type { BaldeAlocacao } from "../../generated/prisma/enums.js";
 import { getPrismaClient } from "../../config/prisma.js";
 import { LINHAS_DE_MONTAGEM } from "../../lib/linhas.js";
 import { LINHAS_TOTAIS } from "../volumes/totaisOperacao.js";
-import { conflitoDeVigencia, descreverVigencia, valeNoMes } from "../volumes/vigenciasRateio.js";
+import { valeNoMes, vigenciaDaSituacao } from "../volumes/vigenciasRateio.js";
 import type { ItemDaReceita, Volume } from "../resultadosLinha/basesDasLinhas.js";
 
 /**
@@ -108,6 +108,10 @@ export type RegraCarregada = {
   resultado: "RECEITA_BRUTA" | "RECEITA_LIQUIDA" | null;
   chave: string | null;
   balde: string | null;
+  /**
+   * A vigência derivada da situação (14/12/2026, os Exercícios: as regras não têm mais início e fim): a ativa vale em todos os meses,
+   * a inativa em nenhum (vigenciaDaSituacao). O exercício (ou o cenário) já separa as regras de cada ano.
+   */
   inicio: Date;
   fim: Date | null;
   ativo: boolean;
@@ -131,8 +135,6 @@ export type RegraLida = {
   resultado: RegraCarregada["resultado"];
   chave: string | null;
   balde: string | null;
-  vigenciaInicio: Date;
-  vigenciaFim: Date | null;
   ativo: boolean;
   ordem: number;
   itens: Array<{ unidadeNegocio: { codigo: number }; chave: string | null; origemDoVolume: string | null; linhaId: string | null; percentual: Prisma.Decimal | null }>;
@@ -195,8 +197,7 @@ export function montarRegra(r: RegraLida): RegraCarregada {
     resultado: r.resultado,
     chave: r.chave,
     balde: r.balde,
-    inicio: r.vigenciaInicio,
-    fim: r.vigenciaFim,
+    ...(({ inicio, fim }) => ({ inicio, fim }))(vigenciaDaSituacao(r.ativo)),
     ativo: r.ativo,
     ordem: r.ordem,
     parametrico,
@@ -432,7 +433,7 @@ export function linhasDaChave(chave: string, tipo: string, validados: ItensValid
 }
 
 /** Os campos de uma linha de uma regra de chave em regras_rateio (e, desde 03/12/2026, em cenarios_regras_rateio). */
-export function camposDaLinhaDaChave(regra: { chave: string; inicio: Date; fim: Date | null }, n: LinhaDaChave, unidades: Map<number, string>) {
+export function camposDaLinhaDaChave(regra: { chave: string }, n: LinhaDaChave, unidades: Map<number, string>) {
   const total = LINHAS_TOTAIS.find((t) => t.codigo === n.origem);
   return {
     chave: regra.chave as BaldeAlocacao,
@@ -441,8 +442,6 @@ export function camposDaLinhaDaChave(regra: { chave: string; inicio: Date; fim: 
     rotulo: total?.rotulo ?? n.origem,
     baseFisica: BASE_DA_MEDIDA[total?.medida ?? "m³"],
     origemDoVolume: n.origem,
-    vigenciaInicio: regra.inicio,
-    vigenciaFim: regra.fim,
     percentualFixo: n.percentual === null ? null : new Prisma.Decimal((n.percentual / 100).toFixed(6)),
   };
 }
@@ -454,31 +453,22 @@ export function camposDaLinhaDaChave(regra: { chave: string; inicio: Date; fim: 
  */
 export async function gravarItensDaChave(
   tx: Prisma.TransactionClient,
-  regra: { id: string; chave: string; tipo: string; inicio: Date; fim: Date | null },
+  regra: { id: string; chave: string; tipo: string; ativo: boolean },
   validados: Awaited<ReturnType<typeof validarItens>>,
 ) {
   const existentes = await tx.regraRateio.findMany({ where: { rateioId: regra.id }, select: { id: true, destino: true, origemDoVolume: true, percentualFixo: true, _count: { select: { volumesOperacionais: true } } } });
-  // As outras regras da mesma chave não podem valer junto com esta.
-  const outras = await tx.regraRateio.findMany({ where: { chave: regra.chave as BaldeAlocacao, NOT: { rateioId: regra.id } }, select: { id: true, chave: true, destino: true, vigenciaInicio: true, vigenciaFim: true, percentualFixo: true } });
-  const fixo = regra.tipo === "FIXO";
   const novas = linhasDaChave(regra.chave, regra.tipo, validados, (destino) => existentes.find((e) => e.destino === destino)?.origemDoVolume);
-  for (const n of novas) {
-    const conflito = conflitoDeVigencia(
-      { chave: regra.chave, destino: n.destino, inicio: regra.inicio, fim: regra.fim, fixo },
-      outras.map((o) => ({ id: o.id, chave: o.chave, destino: o.destino, inicio: o.vigenciaInicio, fim: o.vigenciaFim, fixo: o.percentualFixo !== null })),
-      (c) => NOME_DA_CHAVE[c] ?? c,
-    );
-    if (conflito) throw new RegraDeRateioError(409, conflito);
-  }
   for (const e of existentes) {
     const nova = novas.find((n) => n.destino === e.destino);
     if (e._count.volumesOperacionais && (!nova || nova.origem !== e.origemDoVolume))
-      throw new RegraDeRateioError(409, `O destino ${DESTINOS_DO_PARAMETRICO.find((d) => d.codigo === e.origemDoVolume)?.rotulo ?? e.destino} já foi usado em apurações de rateio: não sai nem muda. Encerre a vigência desta regra e crie outra.`);
+      throw new RegraDeRateioError(409, `O destino ${DESTINOS_DO_PARAMETRICO.find((d) => d.codigo === e.origemDoVolume)?.rotulo ?? e.destino} já foi usado em apurações de rateio: não sai nem muda. Inative esta regra e crie outra para a chave.`);
   }
-  const unidades = new Map((await tx.unidadeNegocio.findMany({ select: { id: true, codigo: true } })).map((u) => [u.codigo, u.id]));
-  const ordem = await tx.regraRateio.count();
+  // As linhas ficam no exercício da regra (14/12/2026, os Exercícios), com as unidades dele.
+  const { exercicio } = await tx.rateio.findUniqueOrThrow({ where: { id: regra.id }, select: { exercicio: true } });
+  const unidades = new Map((await tx.unidadeNegocio.findMany({ where: { exercicio }, select: { id: true, codigo: true } })).map((u) => [u.codigo, u.id]));
+  const ordem = await tx.regraRateio.count({ where: { exercicio } });
   for (const [k, n] of novas.entries()) {
-    const dados = { ...camposDaLinhaDaChave(regra, n, unidades), rateioId: regra.id };
+    const dados = { ...camposDaLinhaDaChave(regra, n, unidades), rateioId: regra.id, exercicio };
     const e = existentes.find((x) => x.destino === n.destino);
     const id = e ? (await tx.regraRateio.update({ where: { id: e.id }, data: dados, select: { id: true } })).id : (await tx.regraRateio.create({ data: { ...dados, ordem: ordem + k + 1 }, select: { id: true } })).id;
     await tx.regraRateioLinha.deleteMany({ where: { regraRateioId: id } });
@@ -486,6 +476,22 @@ export async function gravarItensDaChave(
   }
   const sair = existentes.filter((e) => !novas.some((n) => n.destino === e.destino));
   if (sair.length) await tx.regraRateio.deleteMany({ where: { id: { in: sair.map((e) => e.id) } } });
+}
+
+/**
+ * A troca da regra ativa de uma chave (14/12/2026, os Exercícios: uma regra ativa por chave, sem a vigência): ativar a regra `id` da chave
+ * inativa a outra ativa da chave no exercício dela, e os centros e as contas que apontavam a outra passam a esta. Devolve o Rótulo da
+ * que ficou inativa (nulo sem outra).
+ */
+export async function trocarARegraAtivaDaChave(tx: Prisma.TransactionClient, chave: string, id: string): Promise<string | null> {
+  const { exercicio } = await tx.rateio.findUniqueOrThrow({ where: { id }, select: { exercicio: true } });
+  const outras = await tx.rateio.findMany({ where: { exercicio, escopo: "GERAL", chave: chave as BaldeAlocacao, ativo: true, NOT: { id } }, select: { id: true, nome: true } });
+  if (!outras.length) return null;
+  const ids = outras.map((o) => o.id);
+  await tx.rateio.updateMany({ where: { id: { in: ids } }, data: { ativo: false } });
+  await tx.centroCusto.updateMany({ where: { rateioId: { in: ids } }, data: { rateioId: id } });
+  await tx.contaResultado.updateMany({ where: { rateioId: { in: ids } }, data: { rateioId: id } });
+  return outras.map((o) => o.nome).join(", ");
 }
 
 /** Grava os itens de uma regra sem chave (rateios_itens), no lugar dos de antes. */
@@ -515,5 +521,4 @@ export function resumoDaRegra(r: RegraCarregada, nomeDaUnidade: (codigo: number)
   return r.parametrico.map((i) => DESTINOS_DO_PARAMETRICO.find((d) => d.codigo === i.origem)?.rotulo ?? i.origem).join(" · ");
 }
 
-/** A vigência no texto dos avisos. */
-export const vigenciaDaRegra = (r: { inicio: Date; fim: Date | null }) => descreverVigencia(r);
+

@@ -2,6 +2,7 @@ import { getPrismaClient } from "../../config/prisma.js";
 import { plural } from "../../utils/plural.js";
 import { auditar } from "../auditoriaService.js";
 import { classificacaoService } from "../classificacao/classificacaoService.js";
+import { exercicioAtual, vigenciaForaDoExercicio } from "../../lib/exercicio.js";
 import { LINHA_SEL, opcaoDaLinha, rotuloDaLinha, rotuloDaVigencia, textoDoMes, type LinhaDaRegra } from "../redistribuicoes/redistribuicoesService.js";
 
 /**
@@ -130,6 +131,10 @@ async function preparar(d: DadosDaReclassificacaoItem, id: string | null) {
   const inicio = mesDe(d.vigenciaInicio, "O início da vigência");
   const fim = d.vigenciaFim ? mesDe(d.vigenciaFim, "O fim da vigência") : null;
   if (fim && fim < inicio) throw new RegraReclassificacaoItemError(400, "O fim da vigência é anterior ao início.");
+  // Os meses do exercício aberto (14/12/2026, os Exercícios).
+  const exercicio = await exercicioAtual();
+  const fora = vigenciaForaDoExercicio(inicio, fim, exercicio);
+  if (fora) throw new RegraReclassificacaoItemError(400, fora);
   // Sem sobreposição: numa conta de origem em comum, com um produto em comum e na mesma época.
   if (d.ativo) {
     const outras = await prisma.reclassificacaoItem.findMany({
@@ -146,7 +151,7 @@ async function preparar(d: DadosDaReclassificacaoItem, id: string | null) {
       );
     }
   }
-  return { nome, linhasDREIds: ids, linhaDREDestinoId: destino.id, produtos, vigenciaInicio: inicio, vigenciaFim: fim, motivo: d.motivo?.trim() || null, ativo: d.ativo };
+  return { nome, linhasDREIds: ids, linhaDREDestinoId: destino.id, produtos, vigenciaInicio: inicio, vigenciaFim: fim, motivo: d.motivo?.trim() || null, ativo: d.ativo, exercicio };
 }
 
 /** As contas de origem para gravar, na ordem do modal. */

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { Prisma } from "../src/generated/prisma/client.js";
 import { departamentoDaLinha } from "../src/services/acesso/recorteDepartamento.js";
-import { agruparParaLancamentos, centroForaDaContestacao, contaCabeNoCentro } from "../src/services/contestacoes/contestacoesService.js";
+import { agruparParaLancamentos, centroForaDaContestacao, contaCabeNoCentro, processamentoDaContestacao } from "../src/services/contestacoes/contestacoesService.js";
 
 describe("Contestações de Gastos: a conta no departamento do centro (30/10/2026)", () => {
   // A linha pelo código (25/11/2026: a DVV pela descrição de origem, a última parte do código).
@@ -78,5 +78,43 @@ describe("Contestações de Gastos: os lançamentos das anteriores e posteriores
     );
     // A do movimento inteiro: sem itens.
     assert.equal(agruparParaLancamentos([m(1, "c1", "k1", "512.82", 2026, 9)])[0].itens, 0);
+  });
+});
+
+describe("Contestações de Gastos: o Processamento das Validações (15/12/2026)", () => {
+  type Mov = Parameters<typeof processamentoDaContestacao>[0]["movimentos"][number];
+  const mov = (mes: number, status: "ABERTA" | "EM_CONFERENCIA" | "FECHADA", o: Partial<Mov> = {}): Mov => ({
+    formaValidacao: null,
+    lancamentoContabilId: "l",
+    valorMovimento: null,
+    competencia: { ano: 2026, mes, status },
+    ...o,
+  });
+
+  it("a acatada da competência fechada aguarda o Importar; reaberta, fica pronta para o Processar", () => {
+    const fechada = processamentoDaContestacao({ situacao: "ACATADA", movimentos: [mov(10, "FECHADA")] });
+    assert.equal(fechada.status, "AGUARDA_IMPORTAR");
+    assert.deepEqual(fechada.competenciasQueAguardam, ["10/2026"]);
+    assert.equal(processamentoDaContestacao({ situacao: "ACATADA", movimentos: [mov(10, "ABERTA")] }).status, "PRONTA");
+    assert.equal(processamentoDaContestacao({ situacao: "ACATADA", movimentos: [mov(10, "EM_CONFERENCIA")] }).status, "PRONTA");
+    // A de itens, com a competência aberta, também (vira os lançamentos na competência dela).
+    assert.equal(processamentoDaContestacao({ situacao: "ACATADA", movimentos: [mov(10, "ABERTA", { valorMovimento: new Prisma.Decimal(10) })] }).prontos, 1);
+  });
+
+  it("com movimentos nas duas situações, pronta (o Processar corrige uma parte); só o resto à espera, parcial", () => {
+    const misto = processamentoDaContestacao({ situacao: "ACATADA", movimentos: [mov(9, "FECHADA"), mov(10, "ABERTA")] });
+    assert.deepEqual([misto.status, misto.prontos, misto.aguardam], ["PRONTA", 1, 1]);
+    const parcial = processamentoDaContestacao({ situacao: "ACATADA", movimentos: [mov(9, "FECHADA"), mov(10, "ABERTA", { formaValidacao: "NO_BALANCETE" })] });
+    assert.deepEqual([parcial.status, parcial.corrigidos, parcial.aguardam], ["PARCIAL", 1, 1]);
+    // Fora do balancete reimportado, com a competência aberta: espera o Importar.
+    const fora = processamentoDaContestacao({ situacao: "ACATADA", movimentos: [mov(10, "ABERTA", { lancamentoContabilId: null })] });
+    assert.deepEqual([fora.status, fora.foraDoBalancete], ["AGUARDA_IMPORTAR", 1]);
+  });
+
+  it("a validada: processada com correção no SIG, fora do SIG sem ela; a pendente e a recusada não se processam", () => {
+    assert.equal(processamentoDaContestacao({ situacao: "VALIDADA", movimentos: [mov(10, "FECHADA", { formaValidacao: "LANCAMENTO_MANUAL" })] }).status, "PROCESSADA");
+    assert.equal(processamentoDaContestacao({ situacao: "VALIDADA", movimentos: [mov(10, "FECHADA")] }).status, "FORA_DO_SIG");
+    assert.equal(processamentoDaContestacao({ situacao: "PENDENTE", movimentos: [mov(10, "ABERTA")] }).status, null);
+    assert.equal(processamentoDaContestacao({ situacao: "RECUSADA", movimentos: [mov(10, "FECHADA")] }).status, null);
   });
 });

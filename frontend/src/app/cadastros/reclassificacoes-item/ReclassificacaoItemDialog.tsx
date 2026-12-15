@@ -396,7 +396,7 @@ export function ReclassificacaoItemDialog({
             <CampoMesAno id="ri-inicio" valor={mesDoInicio} onChange={setInicio} disabled={!pode} title="A reclassificação vale a partir deste mês (MM/AAAA)" />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ri-fim">Vigência: Fim (opcional)</Label>
+            <Label htmlFor="ri-fim">Vigência: Fim (Opcional)</Label>
             <CampoMesAno
               id="ri-fim"
               valor={mesDoFim}
@@ -408,7 +408,7 @@ export function ReclassificacaoItemDialog({
           </div>
           <p className="-mt-2 text-xs text-gray-500 sm:col-span-2">A vigência é por mês (MM/AAAA): digite o mês ou escolha no calendário; vale do primeiro ao último dia de cada mês.</p>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="ri-motivo">Motivo (opcional)</Label>
+            <Label htmlFor="ri-motivo">Motivo (Opcional)</Label>
             <Input id="ri-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={500} disabled={!pode} className="rounded-sm" />
           </div>
           <label className="flex h-9 items-center gap-2 text-sm text-gray-900">

@@ -111,7 +111,7 @@ export async function volumesDaLinha(ano: number, mes: number, codigoLinha: stri
   const prisma = getPrismaClient();
   const [competencia, linhaDRE] = await Promise.all([
     prisma.competencia.findUnique({ where: { ano_mes: { ano, mes } }, select: { id: true } }),
-    prisma.linhaDRE.findUnique({ where: { codigo: codigoLinha }, select: { descricao: true, grupoSigla: true } }),
+    prisma.linhaDRE.findFirst({ where: { codigo: codigoLinha }, select: { descricao: true, grupoSigla: true } }),
   ]);
   if (!competencia) throw new RegraDREError(404, "Competência não encontrada.");
   if (!linhaDRE || (linhaDRE.grupoSigla !== "P" && linhaDRE.grupoSigla !== "S")) throw new RegraDREError(400, "A linha não é de volume.");

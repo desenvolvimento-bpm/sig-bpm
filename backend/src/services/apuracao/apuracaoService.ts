@@ -8,12 +8,13 @@ import { rateiosService } from "../volumes/rateiosService.js";
 import { resultadosLinhaService } from "../resultadosLinha/resultadosLinhaService.js";
 import { auditar } from "../auditoriaService.js";
 import { divergenciasService } from "../divergencias/divergenciasService.js";
-import { assinaturaDosCadastros, assinaturaParaGravar, cadastrosMudados, fraseDosCadastros } from "./assinaturaCadastros.js";
+import { assinaturaDosCadastros, assinaturaParaGravar, cadastrosMudados, fraseDosCadastros, type AssinaturaCadastros } from "./assinaturaCadastros.js";
 import { TIPOS_FORA_DA_APURACAO } from "../importacoes/indicadores/leituraIndicadores.js";
 import { SEM_REGISTROS_NO_MES } from "../importacoes/listas/processarLista.js";
 import { plural } from "../../utils/plural.js";
 import { chavesSemRegra, regrasDeRateio } from "../volumes/vigenciaDosRateios.js";
 import { NOME_DA_CHAVE as NOME_DA_CHAVE_RATEIO } from "../volumes/rateiosService.js";
+import { anosDosExercicios, comExercicio } from "../../lib/exercicio.js";
 
 /**
  * Apuração congelada, fechamento e reabertura da competência (Passo 21).
@@ -321,10 +322,15 @@ async function congelar(competenciaId: string, congelado: boolean) {
 async function desatualizadas(competencias: { id: string; ano: number; mes: number; status: string; apuradaEm: Date | null }[]): Promise<Set<string>> {
   const prisma = getPrismaClient();
   const apuradaEm = new Map(competencias.map((c) => [`${c.ano}-${c.mes}`, c.apuradaEm]));
-  const cadastros = await assinaturaDosCadastros();
+  // A assinatura dos cadastros do exercício de cada competência (14/12/2026, os Exercícios); sem o exercício, nenhuma.
+  const anos = await anosDosExercicios();
+  const assinaturas = new Map<number, AssinaturaCadastros>();
+  for (const ano of new Set(competencias.filter((c) => c.apuradaEm && c.status !== "FECHADA").map((c) => c.ano)))
+    if (anos.includes(ano)) assinaturas.set(ano, await comExercicio(ano, () => assinaturaDosCadastros()));
   const r = new Set<string>();
   for (const c of competencias) {
     if (!c.apuradaEm || c.status === "FECHADA") continue;
+    const cadastros = assinaturas.get(c.ano) ?? {};
     const { entradasApuradas, cadastrosAssinatura } = await prisma.competencia.findUniqueOrThrow({ where: { id: c.id }, select: { entradasApuradas: true, cadastrosAssinatura: true } });
     // Os Cadastros Gerais alterados depois da apuração (17/10/2026) também pedem reapurar.
     let desatualizada = cadastrosMudados(cadastrosAssinatura, cadastros).length > 0 || mudancas(entradasApuradas as Retrato | null, await retratoEntradas(c.id)).length > 0;
@@ -492,6 +498,12 @@ export const apuracaoService = {
    * retrato anterior já foi em parte refeito — e o erro diz em qual etapa parou.
    */
   async apurar(ano: number, mes: number, usuarioId: string) {
+    // Com os Cadastros Gerais do ano da competência (14/12/2026, os Exercícios), seja quem for que chame.
+    return comExercicio(ano, () => this.apurarNoExercicio(ano, mes, usuarioId));
+  },
+
+  /** O apurar() já no exercício da competência. */
+  async apurarNoExercicio(ano: number, mes: number, usuarioId: string) {
     const prisma = getPrismaClient();
     const c = await competenciaPorAnoMes(ano, mes);
     if (c.status === "FECHADA") throw new RegraApuracaoError(409, `A competência ${rotulo(ano, mes)} está fechada. Reapurar exige reabri-la.`);

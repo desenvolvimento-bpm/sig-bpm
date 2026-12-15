@@ -39,6 +39,11 @@ export default function LancamentoInicialPage() {
               </li>
               <li>No menu Ações de cada linha, Editar muda o colaborador e Excluir o tira do Lançamento Inicial, depois da confirmação.</li>
               <li>
+                As unidades e os centros de custo são os dos Cadastros Gerais do exercício do ano da competência do Lançamento Inicial (Cadastros Gerais
+                / Exercícios): o modal e a importação só aceitam esses. Na edição, o colaborador que já tem uma unidade ou um centro de fora do
+                exercício pode mantê-los.
+              </li>
+              <li>
                 Com alguma competência fechada no Quadro de Lotação, o Lançamento Inicial não se edita: o Novo, o Importar e o menu Ações somem (para mudar o
                 quadro inicial, reabra as competências fechadas no Quadro de Lotação). A importação dos Cargos que apagaria o Lançamento Inicial também é recusada.
               </li>

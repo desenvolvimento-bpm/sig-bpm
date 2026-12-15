@@ -69,7 +69,7 @@ function noRecorte(acesso: Acesso, m: Pick<Movimento, "linhaDRE" | "centroCusto"
 async function contaDaPesquisa(termo: string) {
   const prisma = getPrismaClient();
   const codigo = termo.split(" · ")[0].trim();
-  const exata = await prisma.contaResultado.findUnique({ where: { reduzido: codigo }, select: { id: true, reduzido: true, descricao: true } });
+  const exata = await prisma.contaResultado.findFirst({ where: { reduzido: codigo }, select: { id: true, reduzido: true, descricao: true } });
   if (exata) return exata;
   const porNome = await prisma.contaResultado.findMany({ where: { descricao: { contains: termo, mode: "insensitive" } }, select: { id: true, reduzido: true, descricao: true }, take: 3 });
   if (porNome.length === 1) return porNome[0];

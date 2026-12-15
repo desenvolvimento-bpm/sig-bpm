@@ -22,10 +22,10 @@ import { plural } from "@/lib/texto";
 
 import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
 import { ItensDoMovimentoDialog } from "@/app/competencias/[anoMes]/dre/components/ItensDoMovimentoDialog";
-import { AvisoDoFechamentoAberto, motivoDoFechamentoAberto, useFechamentoAberto } from "./FechamentoAberto";
+import { AvisoDoFechamentoAberto, useFechamentoAberto } from "./FechamentoAberto";
 import { moeda } from "@/app/competencias/[anoMes]/utils/formatacao";
 
-import { contestacoesService, mensagemDeErro, quemResponde, ROTULO_SITUACAO, type Contestacao, type SituacaoContestacao } from "../services/contestacoesService";
+import { contestacoesService, mensagemDeErro, quemResponde, ROTULO_SITUACAO, type Contestacao, type SituacaoContestacao, type StatusDoProcessamento } from "../services/contestacoesService";
 import { ReclassificacaoContestacaoDialog, type OrigemDaReclassificacao } from "@/app/cadastros/reclassificacoes-contestacao/ReclassificacaoContestacaoDialog";
 import { EditarContestacaoDialog } from "./EditarContestacaoDialog";
 
@@ -97,30 +97,94 @@ const ESTILO_SITUACAO: Record<SituacaoContestacao, string> = {
 };
 
 /**
- * O detalhe da correção, pelos movimentos: no balancete, pelos lançamentos (e de que competência), os que esperam o Importar
- * — com mais de um movimento, quantos de cada.
+ * O detalhe da correção, pelos movimentos: no balancete, pelos lançamentos (e de que competência) — com mais de um movimento,
+ * quantos de cada.
  */
-function detalheDaCorrecao(c: Contestacao, comParaLancamentos: boolean) {
+function detalheDaCorrecao(c: Contestacao) {
   const n = c.movimentos.length;
-  const { noBalancete, porLancamentos, paraLancamentos } = c.correcao;
+  const { noBalancete, porLancamentos } = c.correcao;
   const quantos = (k: number) => (n > 1 ? ` (${k})` : "");
   const balancete = noBalancete ? `No balancete${quantos(noBalancete)}` : null;
   const lancamentos = porLancamentos ? `Lançamentos de ${c.lancadaEm ?? "—"}${quantos(porLancamentos)}` : null;
   if (c.situacao === "VALIDADA") return [balancete, lancamentos].filter(Boolean).join("; ") || "Sem correção pelo SIG";
   if (c.situacao !== "ACATADA") return null;
-  const espera = comParaLancamentos && paraLancamentos ? `Para os Lançamentos${quantos(paraLancamentos)}` : null;
-  return [balancete, lancamentos, espera].filter(Boolean).join("; ") || null;
+  return [balancete, lancamentos].filter(Boolean).join("; ") || null;
 }
 
 /**
- * A situação, com o detalhe da validação (no balancete, pelos lançamentos ou fora do SIG); nas abas Solicitadas e
- * Recebidas, sem os movimentos que esperam o Importar (o que é da Controladoria).
+ * A situação, com o detalhe da validação (no balancete, pelos lançamentos ou fora do SIG), nas abas Solicitadas e Recebidas; na
+ * tela Validações, sem o detalhe (a coluna Processamento mostra onde cada contestação está).
  */
-function Situacao({ c, comParaLancamentos = true }: { c: Contestacao; comParaLancamentos?: boolean }) {
-  const detalhe = detalheDaCorrecao(c, comParaLancamentos);
+function Situacao({ c, comDetalhe = true }: { c: Contestacao; comDetalhe?: boolean }) {
+  const detalhe = comDetalhe ? detalheDaCorrecao(c) : null;
   return (
     <span className="inline-flex flex-col gap-0.5">
       <span className={`inline-block w-fit rounded-sm border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${ESTILO_SITUACAO[c.situacao]}`}>{ROTULO_SITUACAO[c.situacao]}</span>
+      {detalhe ? <span className="text-[11px] text-gray-500">{detalhe}</span> : null}
+    </span>
+  );
+}
+
+/** O Processamento (15/12/2026, pedido do Adão: a coluna das Validações), pelos critérios do Processar. */
+const ROTULO_PROCESSAMENTO: Record<StatusDoProcessamento, string> = {
+  PRONTA: "Pronta para Processar",
+  AGUARDA_IMPORTAR: "Aguarda Importar",
+  PARCIAL: "Parcial",
+  PROCESSADA: "Processada",
+  FORA_DO_SIG: "Fora do SIG",
+};
+const ESTILO_PROCESSAMENTO: Record<StatusDoProcessamento, string> = {
+  PRONTA: "border-blue-200 bg-blue-50 text-blue-700",
+  AGUARDA_IMPORTAR: "border-yellow-200 bg-yellow-50 text-yellow-800",
+  PARCIAL: "border-yellow-200 bg-yellow-50 text-yellow-800",
+  PROCESSADA: "border-green-200 bg-green-50 text-green-700",
+  FORA_DO_SIG: "border-gray-200 bg-gray-50 text-gray-600",
+};
+/** O Processamento em texto (a coluna, o filtro e o Exportar); a pendente e a recusada não se processam. */
+const rotuloDoProcessamento = (c: Contestacao) => (c.processamento.status ? ROTULO_PROCESSAMENTO[c.processamento.status] : null);
+
+/**
+ * O detalhe do Processamento: a competência aberta da pronta; a fechada (ou o balancete reimportado) da que aguarda o Importar;
+ * quantos movimentos estão corrigidos na parcial; onde ficou a correção da processada.
+ */
+function detalheDoProcessamento(c: Contestacao): string | null {
+  const p = c.processamento;
+  const movimentos = (n: number) => `${n} ${plural(n, "movimento", "movimentos")}`;
+  const fechadas = p.foraDoBalancete === p.aguardam ? "fora do balancete reimportado" : `${emLista(p.competenciasQueAguardam)} ${plural(p.competenciasQueAguardam.length, "fechada", "fechadas")}`;
+  switch (p.status) {
+    case "PRONTA":
+      return [
+        p.total > 1 ? `${movimentos(p.prontos)} de ${p.total} com a competência aberta` : `${c.competencias[0] ?? "—"} aberta`,
+        p.aguardam ? `${movimentos(p.aguardam)} ${plural(p.aguardam, "aguarda", "aguardam")} o Importar (${fechadas})` : null,
+      ]
+        .filter(Boolean)
+        .join("; ");
+    case "AGUARDA_IMPORTAR":
+      return p.foraDoBalancete === p.aguardam ? "Fora do balancete reimportado" : `${emLista(p.competenciasQueAguardam)} ${plural(p.competenciasQueAguardam.length, "fechada", "fechadas")}`;
+    case "PARCIAL":
+      return `${p.corrigidos} de ${movimentos(p.total)} ${plural(p.corrigidos, "corrigido", "corrigidos")}; ${p.aguardam} ${plural(p.aguardam, "aguarda", "aguardam")} o Importar (${fechadas})`;
+    case "PROCESSADA":
+      return detalheDaCorrecao(c);
+    case "FORA_DO_SIG":
+      return "Validada pelo Alterar Status";
+    default:
+      return null;
+  }
+}
+
+/** A célula do Processamento: a etiqueta do status e o detalhe; a pendente e a recusada, um traço. */
+function Processamento({ c }: { c: Contestacao }) {
+  const s = c.processamento.status;
+  if (!s)
+    return (
+      <span className="text-gray-400" title={c.situacao === "PENDENTE" ? "Só a contestação acatada se processa" : "A contestação recusada não se processa"}>
+        —
+      </span>
+    );
+  const detalhe = detalheDoProcessamento(c);
+  return (
+    <span className="inline-flex flex-col gap-0.5">
+      <span className={`inline-block w-fit rounded-sm border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${ESTILO_PROCESSAMENTO[s]}`}>{ROTULO_PROCESSAMENTO[s]}</span>
       {detalhe ? <span className="text-[11px] text-gray-500">{detalhe}</span> : null}
     </span>
   );
@@ -147,8 +211,9 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
   // As abas Solicitadas e Recebidas (30/10/2026, pedido do Adão): a tabela enxuta, com o Motivo, a Justificativa, os
   // movimentos e a resposta no menu da coluna Ações.
   const enxuta = aba !== "validacoes";
-  // Com uma competência do Fechamento Mensal aberta (23/11/2026, pedido do Adão), somente leitura: sem Acatar, Recusar, Editar,
-  // Alterar Status e Processar, com o destaque.
+  // Com uma competência do Fechamento Mensal aberta (23/11/2026, pedido do Adão), somente leitura: sem Acatar, Recusar, Editar e
+  // Alterar Status, com o destaque. O Processar continua (15/12/2026, pedido do Adão): no reprocessamento, a competência reaberta
+  // recebe as acatadas no próprio balancete.
   const aberta = useFechamentoAberto();
   const podeResponder = (c: Contestacao) =>
     !aberta && aba === "recebidas" && c.situacao === "PENDENTE" && c.souResponsavel && hasPermission("contestacoes.recebidas:editar");
@@ -192,6 +257,8 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
           { chave: "solicitante", rotulo: "Solicitante", valor: (c) => c.solicitante },
           { chave: "situacao", rotulo: "Situação", valor: (c) => ROTULO_SITUACAO[c.situacao] },
           { chave: "responsavel", rotulo: "Responsável", valor: responsavel },
+          // O Processamento (15/12/2026, pedido do Adão): onde cada contestação está no Processar.
+          { chave: "processamento", rotulo: "Processamento", valor: rotuloDoProcessamento },
           { chave: "acoes", rotulo: "Ações", semFiltro: true },
         ] as Coluna<Contestacao>[]
       ).map((c) => ({ ...c, classe: "px-2!" }));
@@ -203,7 +270,13 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
   ];
   const colunasDoExportar: Coluna<Contestacao>[] = enxuta
     ? [...colunas, ...doMovimento]
-    : [...colunas, ...doMovimento, { chave: "motivo", rotulo: "Motivo", valor: (c) => c.motivo }, { chave: "justificativa", rotulo: "Justificativa", valor: (c) => c.justificativa }];
+    : [
+        ...colunas,
+        { chave: "detalheDoProcessamento", rotulo: "Detalhe do Processamento", valor: detalheDoProcessamento },
+        ...doMovimento,
+        { chave: "motivo", rotulo: "Motivo", valor: (c) => c.motivo },
+        { chave: "justificativa", rotulo: "Justificativa", valor: (c) => c.justificativa },
+      ];
   const tabela = useTabelaFiltravel(consulta.data, colunas);
   const acatadas = (consulta.data ?? []).filter((c) => c.situacao === "ACATADA");
   const diretos = acatadas.reduce((s, c) => s + c.correcao.diretos, 0);
@@ -219,7 +292,7 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
     validacoes: {
       titulo: "Validações",
       sobre:
-        "Todas as contestações, de todos os usuários e de todas as competências: processe as acatadas, edite o centro e a conta novos das pendentes e das acatadas, mude a situação de qualquer uma e crie, a partir da contestação de um movimento inteiro, a reclassificação que vale nos fechamentos seguintes.",
+        "Todas as contestações, de todos os usuários e de todas as competências: processe as acatadas e veja, na coluna Processamento, onde cada uma está; edite o centro e a conta novos das pendentes e das acatadas, mude a situação de qualquer uma e crie, a partir da contestação de um movimento inteiro, a reclassificação que vale nos fechamentos seguintes.",
     },
   };
 
@@ -281,7 +354,16 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
                   dos Lançamentos, para virar o estorno e o lançamento novo numa competência aberta (com rateio, divididos entre as unidades pelos
                   percentuais da competência do movimento). A contestação de itens vira o estorno e o lançamento novo, com o valor dos itens, nos
                   lançamentos da competência do movimento (a aba Contestações dos Lançamentos; com ela fechada, também fica para o Importar), e o balancete
-                  não muda. A contestação fica validada quando todos os movimentos dela estão corrigidos; o detalhe da situação mostra onde estão.
+                  não muda. A contestação fica validada quando todos os movimentos dela estão corrigidos. O Processar funciona também com uma
+                  competência do Fechamento Mensal aberta: para levar ao balancete de um mês fechado as acatadas dele, reabra a competência no Fechamento
+                  Mensal, clique em “Processar”, apure e feche de novo.
+                </li>
+                <li>
+                  A coluna Processamento mostra onde cada contestação está: Pronta para Processar (o Processar corrige agora os movimentos dela, com a
+                  competência aberta), Aguarda Importar (a competência do movimento está fechada: ele vai pelo Importar da aba Contestações dos
+                  Lançamentos de uma competência aberta, ou pelo Processar com a competência dele reaberta), Parcial (parte dos movimentos corrigida, o
+                  resto à espera do Importar), Processada (no balancete ou pelos lançamentos, com a competência deles) e Fora do SIG (validada pelo
+                  Alterar Status, sem correção no SIG). A pendente e a recusada ficam com um traço. O Exportar leva também o detalhe.
                 </li>
                 <li>
                   No menu da coluna Ações, “Editar” troca o novo centro de custo e/ou a nova conta de resultado de uma contestação pendente ou acatada,
@@ -308,9 +390,9 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
             ) : null}
             <li>
               Com uma competência do Fechamento Mensal aberta ou em conferência, as Contestações de Gastos ficam somente leitura até ela ser
-              fechada: o destaque Somente Leitura, com a borda esquerda vermelha, diz qual é a competência, e Acatar, Recusar, Editar, Alterar Status,
-              Processar e o Contestar dos extratos ficam indisponíveis (a consulta, os movimentos e os itens continuam). A Importação das
-              contestações na aba Contestações dos Lançamentos Manuais, que faz parte do fechamento, continua, e o Criar Reclassificação também (ele
+              fechada: o destaque Somente Leitura, com a borda esquerda vermelha, diz qual é a competência, e Acatar, Recusar, Editar, Alterar Status
+              e o Contestar dos extratos ficam indisponíveis (a consulta, os movimentos e os itens continuam). Continuam o Processar das Validações e a
+              Importação das contestações na aba Contestações dos Lançamentos Manuais, que fazem parte do fechamento, e o Criar Reclassificação (ele
               grava no cadastro das Reclassificações por Contestação).
             </li>
             <li>Use os filtros nos rótulos das colunas.</li>
@@ -322,9 +404,9 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
               <Button
                 type="button"
                 className={botaoPrimario}
-                disabled={!acatadas.length || !!aberta}
+                disabled={!acatadas.length}
                 onClick={() => setProcessando(true)}
-                title={aberta ? motivoDoFechamentoAberto(aberta) : acatadas.length ? "Corrigir as contestações acatadas" : "Nenhuma contestação acatada"}
+                title={acatadas.length ? "Corrigir as contestações acatadas" : "Nenhuma contestação acatada"}
               >
                 <Cog className="size-4" />
                 Processar
@@ -488,7 +570,7 @@ function LinhaDaValidacao({
         <div className="whitespace-nowrap text-gray-500">{dataHora(c.solicitadaEm)}</div>
       </td>
       <td className="px-2 py-2">
-        <Situacao c={c} />
+        <Situacao c={c} comDetalhe={false} />
       </td>
       <td className="px-2 py-2">
         {c.situacao === "PENDENTE" ? (
@@ -503,6 +585,9 @@ function LinhaDaValidacao({
         ) : (
           <span className="text-gray-400">—</span>
         )}
+      </td>
+      <td className="min-w-32 px-2 py-2">
+        <Processamento c={c} />
       </td>
       <td className="px-2 py-2 whitespace-nowrap">
         <DropdownMenu>
@@ -652,7 +737,7 @@ function LinhaEnxuta({
         </td>
       )}
       <td className="px-2 py-2">
-        <Situacao c={c} comParaLancamentos={false} />
+        <Situacao c={c} />
       </td>
       <td className="px-2 py-2 whitespace-nowrap">
         <DropdownMenu>
@@ -752,8 +837,8 @@ function MovimentosDialog({ c, aba, onFechar }: { c: Contestacao; aba: AbaDasCon
         : ROTULO_CORRECAO[m.formaValidacao]
       : c.situacao === "ACATADA"
         ? m.competenciaFechada || !m.comItem
-          ? "Para os Lançamentos"
-          : "Para o Processar"
+          ? "Aguarda Importar"
+          : "Pronta para Processar"
         : "—";
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
@@ -914,7 +999,7 @@ function RecusarDialog({ c, pendente, onFechar, onRecusar }: { c: Contestacao; p
         </DialogHeader>
         <DeEPara c={c} />
         <div className="space-y-1.5">
-          <Label htmlFor="rc-justificativa">Justificativa (opcional)</Label>
+          <Label htmlFor="rc-justificativa">Justificativa (Opcional)</Label>
           <textarea id="rc-justificativa" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} rows={3} className="w-full rounded-sm border border-gray-300 px-3 py-2 text-sm" />
         </div>
         <DialogFooter>
