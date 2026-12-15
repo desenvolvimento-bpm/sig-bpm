@@ -579,6 +579,11 @@ export const classificacaoService = {
           etiqueta: true,
           contaResultadoId: true,
           contaAdotadaId: true,
+          // De onde veio a conta reclassificada (15/12/2026, o ícone da Reclassificação no lugar da conta riscada): a contestação
+          // aplicada ou a Reclassificação por Contestação; sem elas, o cadastro (Reclassificações por Conta).
+          contestacaoId: true,
+          reclassificacaoContestacaoId: true,
+          reclassificacaoContestacao: { select: { contestacao: { select: { numero: true } } } },
           centroCusto: {
             select: { nomeRM: true, departamento: true, atribuicao: true },
           },
@@ -589,17 +594,40 @@ export const classificacaoService = {
       }),
       prisma.lancamentoContabil.count({ where }),
     ]);
+    // As contestações aplicadas da página que trocaram a conta (o número, para o modal da Reclassificação).
+    const contestacoes = await prisma.contestacao.findMany({
+      where: { id: { in: [...new Set(itens.flatMap((l) => (l.contestacaoId ? [l.contestacaoId] : [])))] }, contaNovaId: { not: null } },
+      select: { id: true, numero: true },
+    });
+    const numeroDaContestacao = new Map(contestacoes.map((x) => [x.id, x.numero]));
+    // As Reclassificações por Conta do exercício da competência (15/12/2026, a ação Criar Reclassificação da aba Pendências): a do centro
+    // e da conta do balancete de cada lançamento, ativa ou não, para a ação abri-la em vez de criar outra (o par é único no cadastro).
+    const regras = await prisma.reclassificacaoConta.findMany({ select: { id: true, codigoCentroCusto: true, contaOrigemId: true } });
+    const regraDoPar = new Map(regras.map((x) => [`${x.codigoCentroCusto}|${x.contaOrigemId}`, x.id]));
 
     return {
       competencia,
       total,
       pagina: filtro.pagina,
       porPagina: filtro.porPagina,
-      itens: itens.map(({ contaResultadoId, contaAdotadaId, valorMovimento, ...l }) => ({
-        ...l,
-        valorMovimento: valorMovimento.toFixed(2),
-        reclassificado: contaAdotadaId !== null && contaAdotadaId !== contaResultadoId,
-      })),
+      itens: itens.map(({ contaResultadoId, contaAdotadaId, valorMovimento, contestacaoId, reclassificacaoContestacaoId, reclassificacaoContestacao, ...l }) => {
+        const reclassificado = contaAdotadaId !== null && contaAdotadaId !== contaResultadoId;
+        const contestacao = contestacaoId ? numeroDaContestacao.get(contestacaoId) : undefined;
+        return {
+          ...l,
+          valorMovimento: valorMovimento.toFixed(2),
+          contaResultadoId,
+          reclassificacaoContaId: l.codigoCentroCusto ? (regraDoPar.get(`${l.codigoCentroCusto}|${contaResultadoId}`) ?? null) : null,
+          reclassificado,
+          origemDaReclassificacao: !reclassificado
+            ? null
+            : reclassificacaoContestacaoId
+              ? { tipo: "reclassificacaoContestacao" as const, numero: reclassificacaoContestacao?.contestacao?.numero ?? null }
+              : contestacao !== undefined
+                ? { tipo: "contestacao" as const, numero: contestacao }
+                : { tipo: "reclassificacao" as const },
+        };
+      }),
     };
   },
 };

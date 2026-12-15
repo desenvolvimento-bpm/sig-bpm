@@ -97,6 +97,10 @@ export function ReclassificacoesContent() {
             Reclassificado e a Conta Reclassificada (o que vale na DRE). O lápis edita, e a exclusão fica dentro da edição.
           </li>
           <li>
+            A reclassificação também se cria pela aba Pendências da Classificação (Fechamento Mensal), na coluna Ações: “Criar Reclassificação”
+            abre este modal com o Centro de Custo Original e a Conta Original do lançamento, que não se editam.
+          </li>
+          <li>
             No modal, cada campo tem a busca (digite parte do código ou do nome) e a lupa, que abre a lista inteira dos centros de custo ou das
             contas de resultado; clicar num item o escolhe.
           </li>
