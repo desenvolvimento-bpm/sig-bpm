@@ -13,6 +13,7 @@ import { siglaNaTela } from "@/lib/siglaNaTela";
 import { BaldeBadge } from "@/components/shared/BaldeBadge";
 import { CadastroShell } from "../components/CadastroShell";
 import { useEdicaoCadastro } from "../components/EdicaoCadastro";
+import { ConsultarRm } from "../components/ConsultarRm";
 import { RecarregarPlanilha } from "../components/RecarregarPlanilha";
 import {
   cadastrosService,
@@ -70,6 +71,11 @@ export function CentrosCustoContent() {
             “Recarregar da Planilha” mostra o que muda em relação ao arquivo enviado antes de gravar. O que impede a recarga (uma linha da DRE em uso que
             sairia, uma conta que nenhuma aba de resultado leria) aparece num quadro vermelho, e a confirmação fica bloqueada até a planilha ser corrigida.
           </li>
+          <li>
+            “Consultar RM” lê o cadastro do TOTVS RM (só lê) e lista as diferenças com o deste exercício: o que falta no SIG, o que falta no RM e os
+            campos diferentes, com o valor de cada lado. Ligados pelo Código RM; o centro sem código acha o do RM de mesmo nome (o código vem do RM). Ficam de fora os centros de obra (1.98 e 1.99), os de outras coligadas e os inativos no RM que o SIG não tem. O lápis (ou o +, no que falta no SIG) abre a edição com os valores do RM
+            destacados: confira e grave. Depois de gravar, a consulta se refaz. O botão aparece para quem edita o cadastro.
+          </li>
           <li>Marque “Apenas Ativas”, ao lado dos botões, para esconder os registros inativos.</li>
           <li>Com movimentos (lançamentos, valores apurados, registros das listas), o Código RM e a exclusão ficam bloqueados: o código liga o cadastro a outras telas. O motivo aparece na edição; os demais campos continuam editáveis.</li>
           <li>
@@ -84,6 +90,7 @@ export function CentrosCustoContent() {
       descricao="Os centros de custo, editáveis aqui. O departamento é o do cadastro; a sigla vem dele."
       acoes={
         <div className="flex items-center gap-2">
+          {edicao.pode ? <ConsultarRm entidade="centros-custo" /> : null}
           <RecarregarPlanilha />
           {edicao.botaoNovo}
         </div>

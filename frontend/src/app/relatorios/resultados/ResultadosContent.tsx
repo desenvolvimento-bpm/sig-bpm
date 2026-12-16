@@ -1179,13 +1179,13 @@ export function ResultadosContent() {
               Estacas e Montagem, o R$/m³ da unidade dela. A lista traz só as
               linhas das unidades (Matriz, Filial e Serviços) que o seu perfil lê. Os valores são os gravados na etapa Linhas do Fechamento Mensal; uma
               competência fechada antes da etapa aparece sem valor até alguém gravar as linhas dela lá. O valor de um mês (menos os volumes) abre o Extrato
-              da Linha: os movimentos que o formaram, por conta, centro de custo e filial, com o passo de cada um. No extrato, “Balancete” (na coluna Ações) abre os movimentos do
-              balancete da conta, no centro de custo e na filial do grupo, como nos extratos das demais abas: com os Itens e o Contestar, pelas regras das
+              da Linha: os movimentos que o formaram, por conta, centro de custo e filial, com o passo de cada um. No extrato, “Cubo Contábil” (na coluna Ações) abre os movimentos do
+              Cubo Contábil da conta, no centro de custo e na filial do grupo, como nos extratos das demais abas: com os Itens e o Contestar, pelas regras das
               Contestações de Gastos. O extrato segue o recorte do seu perfil: os itens fora dele não abrem, e os totais mostram só os movimentos que você
               consulta (um destaque avisa). Nas linhas de Serviços, a Receita Bruta e a Líquida de Serviços (e os totais delas) abrem, na Vedação e nas
               complementares, a tabela das medições da linha na Receita Prévia (a obra, o tipo de faturamento, o andamento e as receitas bruta e líquida
               de cada uma) e, na Montagem, o saldo: os lançamentos de serviços de montagem, menos os impostos (na receita líquida), a Vedação e as
-              complementares (cada uma com o valor dela), conferido com o valor da linha, e os lançamentos, cuja conta abre o Balancete. A
+              complementares (cada uma com o valor dela), conferido com o valor da linha, e os lançamentos, cuja conta abre o Cubo Contábil. A
               comparação é a da tela, como no Consolidado: a mesma linha no cenário da Comparação Padrão (o orçado e as variações) ou em cada
               cenário da PROVA (com a Diferença e o Atingimento), a DRE da linha nele, como a aba Linhas dos Resultados dos cenários analíticos (o %
               sobre a receita da linha no cenário). Um cenário sintético não tem linhas: ele fica fora da tabela, e um destaque avisa.
@@ -1193,9 +1193,9 @@ export function ResultadosContent() {
             <li>
               Em Centros de Custo, a lista começa pelos agrupadores sem centro de custo, em maiúsculas e negrito — S/ CENTRO DE CUSTO (MATRIZ), (FILIAL),
               (DVV MATRIZ), (DVV FILIAL), (SERVIÇOS), (LOGÍSTICA), (TÉCNICO), (COMERCIAL) e (ADMINISTRATIVO), só os que têm lançamento no período —: os
-              lançamentos do balancete que deveriam ter um centro de custo e não têm um do cadastro, pela regra da referência dos cenários analíticos (os
+              lançamentos do Cubo Contábil que deveriam ter um centro de custo e não têm um do cadastro, pela regra da referência dos cenários analíticos (os
               das contas de mão de obra direta e indireta e de gastos gerais diretos, indiretos e comerciais; os de obra, nos centros 1.98 e 1.99, também
-              entram), pelo departamento da conta na DRE e, na produção (Matriz e Filial) e na DVV, pela filial do lançamento. Clique no valor de um mês para ver os lançamentos; no Balancete de um lançamento sem centro de custo, só os movimentos da
+              entram), pelo departamento da conta na DRE e, na produção (Matriz e Filial) e na DVV, pela filial do lançamento. Clique no valor de um mês para ver os lançamentos; no Cubo Contábil de um lançamento sem centro de custo, só os movimentos da
               conta sem centro (os dos outros centros ficam de fora; desmarque a caixa para ver todos). Os Gastos Gerais
               Variáveis ficam de fora (nos cenários, vêm das premissas). “Exportar” baixa o agrupador na tela (Centro de Custo Atual) ou todos (Todos os S/ Centro de Custo: um por aba no Excel, um por página no PDF); o Coordenador não vê esses agrupadores.
               Os agrupadores S/ Centro de Custo são só do realizado: ficam sem a comparação, com um destaque que avisa. Nos grupos de centros, a
@@ -1252,19 +1252,19 @@ export function ResultadosContent() {
               botão não aparece.
             </li>
             <li>
-              No extrato, clique na conta de um lançamento contábil para ver o balancete dela no mês (o modal Balancete): os movimentos do
-              balancete importado no fechamento, com a emissão, o cliente ou fornecedor e o histórico de cada um. Abre no centro
+              No extrato, clique na conta de um lançamento contábil para ver o Cubo Contábil dela no mês (o modal Cubo Contábil): os movimentos do
+              Cubo Contábil importado no fechamento, com a emissão, o cliente ou fornecedor e o histórico de cada um. Abre no centro
               de custo e na filial do lançamento, com a soma ao lado do valor dele; desmarque a caixa para ver a conta inteira.
             </li>
             <li>
-              No Balancete, a coluna ID mostra o ID do movimento no RM (a coluna ID do Balancete (Lista)), e o botão Itens, na coluna Ações, abre os itens
+              No Cubo Contábil, a coluna ID mostra o ID do movimento no RM (a coluna ID do Balancete (Lista)), e o botão Itens, na coluna Ações, abre os itens
               da requisição ou da nota fiscal com esse ID (as abas Requisições (Lista) e Notas Fiscais (Lista) importadas): o produto, o centro de custo, a
               conta, a quantidade e os valores. Abre com os itens do centro de custo e da conta do movimento, que somam o valor dele; desmarque a caixa para
               ver o documento inteiro, com os do movimento em amarelo. Quem contesta marca os itens do movimento e clica em “Contestar Selecionados” (no
               rodapé, à direita): a contestação leva só o valor deles para o novo centro de custo e/ou a nova conta (o item já contestado mostra o número
-              da contestação). Quando nenhum item está na conta e no centro de custo do movimento (a nota ou a requisição lançada no balancete em outra
+              da contestação). Quando nenhum item está na conta e no centro de custo do movimento (a nota ou a requisição lançada no Cubo Contábil em outra
               conta, como num pagamento a fornecedor), os itens ficam sem a caixa, e um aviso diz onde eles estão: conteste o movimento inteiro no
-              Balancete. “Voltar aos Movimentos” (à esquerda) volta ao Balancete. “Exportar”, no canto de baixo, à direita, baixa em Excel os itens que
+              Cubo Contábil. “Voltar aos Movimentos” (à esquerda) volta ao Cubo Contábil. “Exportar”, no canto de baixo, à direita, baixa em Excel os itens que
               o modal mostra: as notas fiscais numa aba e as requisições em outra, com o total.
             </li>
             <li>
@@ -1274,16 +1274,16 @@ export function ResultadosContent() {
             </li>
             <li>
               “Exportar”, no pé do extrato, baixa um Excel com a aba Movimentações (os lançamentos do extrato, por bloco, com o valor e a parcela na
-              linha) e a aba Detalhes (os movimentos do balancete de cada lançamento, item a item: a emissão, o cliente ou fornecedor e o histórico). No
-              Balancete, o “Exportar” baixa só a conta: o lançamento numa aba e os movimentos que o modal mostra (no recorte da caixa) na outra.
+              linha) e a aba Detalhes (os movimentos do Cubo Contábil de cada lançamento, item a item: a emissão, o cliente ou fornecedor e o histórico). No
+              Cubo Contábil, o “Exportar” baixa só a conta: o lançamento numa aba e os movimentos que o modal mostra (no recorte da caixa) na outra.
             </li>
             <li>
-              No extrato e no balancete, o centro de custo e a conta são os que valem na DRE. Os corrigidos — pela reclassificação por conta ou por fornecedor (Cadastros
-              Gerais / Contábil) ou por uma contestação validada (Contestações de Gastos) — têm um ícone ao lado, que abre o original (o do balancete do
+              No extrato e no Cubo Contábil, o centro de custo e a conta são os que valem na DRE. Os corrigidos — pela reclassificação por conta ou por fornecedor (Cadastros
+              Gerais / Contábil) ou por uma contestação validada (Contestações de Gastos) — têm um ícone ao lado, que abre o original (o do Cubo Contábil do
               RM) e o corrigido.
             </li>
             <li>
-              Com uma competência do Fechamento Mensal aberta ou em conferência, as Contestações de Gastos ficam somente leitura: no Balancete, nos Itens e no Pesquisar, o destaque Somente Leitura (com a borda esquerda vermelha) diz qual é a competência, e o Contestar e o Contestar Selecionados ficam indisponíveis até ela ser fechada. No balancete, a coluna Ações tem “Contestar” (de quem edita Contestações de Gastos › Contestações › Solicitadas): o modal sugere o novo centro
+              Com uma competência do Fechamento Mensal aberta ou em conferência, as Contestações de Gastos ficam somente leitura: no Cubo Contábil, nos Itens e no Pesquisar, o destaque Somente Leitura (com a borda esquerda vermelha) diz qual é a competência, e o Contestar e o Contestar Selecionados ficam indisponíveis até ela ser fechada. No Cubo Contábil, a coluna Ações tem “Contestar” (de quem edita Contestações de Gastos › Contestações › Solicitadas): o modal sugere o novo centro
               de custo (os de um departamento da DRE, com o código de três níveis, como 1.01.00000001) e/ou a nova conta de resultado (as do departamento do centro e as do Extra-Operacional) do movimento
               (as listas buscam por código ou nome) e, se quiser, o motivo. Com um centro novo de outro departamento, a conta do movimento não serve, e a nova
               conta é obrigatória. “Contestar Anteriores” e “Contestar Posteriores” levam junto os movimentos do
@@ -1295,11 +1295,11 @@ export function ResultadosContent() {
               “Pesquisar”, antes do “Exportar”, abre o modal Pesquisar nos Resultados Empresariais: escolha Fornecedor ou Cliente ou Conta de Resultado
               e, na lista, o fornecedor ou cliente ou a conta (a lista traz todos os que têm movimentos no período e o seu perfil vê; digite para
               filtrar pelo nome, ou pelo código da conta; vale a conta da DRE, com a reclassificação e a contestação). A escolha já pesquisa (o botão
-              Pesquisar repete a pesquisa), só com os movimentos do fornecedor ou cliente (pelo nome exato) ou da conta escolhidos. Vêm os movimentos do balancete das competências fechadas do exercício até o mês
-              escolhido, só os que o seu perfil vê (os departamentos, os centros de custo e as informações sensíveis, como no Balancete): o Mês, o Centro
+              Pesquisar repete a pesquisa), só com os movimentos do fornecedor ou cliente (pelo nome exato) ou da conta escolhidos. Vêm os movimentos do Cubo Contábil das competências fechadas do exercício até o mês
+              escolhido, só os que o seu perfil vê (os departamentos, os centros de custo e as informações sensíveis, como no Cubo Contábil): o Mês, o Centro
               de Custo, a Atribuição, a Conta do DRE (a linha), a Conta de Resultado (na pesquisa por fornecedor) ou o Fornecedor/Cliente (na pesquisa
               por conta) e o Valor, com a soma; passe o mouse na linha para ver a emissão, a filial e o histórico. Os rótulos das colunas filtram. Na
-              coluna Ações, como no Balancete, “Itens” abre os itens da requisição ou da nota fiscal do movimento (com o “Contestar Selecionados”) e
+              coluna Ações, como no Cubo Contábil, “Itens” abre os itens da requisição ou da nota fiscal do movimento (com o “Contestar Selecionados”) e
               “Contestar” (de quem edita Contestações de Gastos › Contestações › Solicitadas) abre o modal Contestar; o movimento em contestação mostra
               o número e a situação dela. Mais de 2.000 ocorrências: a tabela mostra as primeiras (a soma é a de todas); refine a pesquisa.
             </li>
@@ -1315,9 +1315,9 @@ export function ResultadosContent() {
               e os cenários da PROVA não vão ao arquivo). Em Excel, também um arquivo por centro de
               custo, num ZIP, com o departamento e o centro no nome de cada arquivo. Ainda em Excel, marque “Incluir a Aba Detalhes” antes de
               escolher a opção: no fim do arquivo (em cada arquivo, no ZIP) vem a aba Detalhes, como no Exportar dos extratos — os movimentos do
-              balancete de cada aba exportada, item a item, em cada competência fechada (a emissão, o cliente ou fornecedor e o histórico), com a
+              Cubo Contábil de cada aba exportada, item a item, em cada competência fechada (a emissão, o cliente ou fornecedor e o histórico), com a
               parte que vai à aba (nos rateios, pelo percentual do destino). A receita prévia e os lançamentos manuais não são movimentos do
-              balancete e ficam fora; a aba Linhas não abre os lançamentos. Em Imagem, a Tabela Atual baixa a tabela da tela num PNG, do jeito que
+              Cubo Contábil e ficam fora; a aba Linhas não abre os lançamentos. Em Imagem, a Tabela Atual baixa a tabela da tela num PNG, do jeito que
               está (os níveis e os grupos abertos ou fechados, os meses recolhidos ou não), mas inteira: todas as linhas e colunas, sem os botões.
             </li>
           </ul>
@@ -1357,7 +1357,7 @@ export function ResultadosContent() {
               Nas linhas, a DRE de cada unidade dividida entre as linhas dela pela etapa Linhas da apuração (a Receita Prévia nas receitas; nos custos, a tarefa
               das requisições e das notas fiscais e as Regras de Rateio), gravada e congelada com o fechamento: a soma das linhas de uma unidade é a
               DRE dela até a Margem de Contribuição. Na receita de montagem de Serviços, a Vedação fica
-              com as medições dela, e a Montagem, com o resto (a diferença entre o balancete e as medições).
+              com as medições dela, e a Montagem, com o resto (a diferença entre o Cubo Contábil e as medições).
             </p>
             <p>
               Nos custos, cada lançamento vai às linhas da unidade dele por esta ordem: a tarefa das requisições e das notas fiscais, pela linha da coluna

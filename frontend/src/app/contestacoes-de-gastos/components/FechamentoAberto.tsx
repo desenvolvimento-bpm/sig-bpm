@@ -40,7 +40,7 @@ export function AvisoDoFechamentoAberto({ competencia, onde }: { competencia: Co
       <p className="mt-0.5">
         A competência {descricaoDa(competencia)} no Fechamento Mensal.{" "}
         {onde === "tela"
-          ? "Até ela ser fechada, as Contestações de Gastos ficam somente leitura: nada se acata, recusa, edita ou altera. O Processar das Validações continua: ele corrige no balancete os movimentos da competência aberta."
+          ? "Até ela ser fechada, as Contestações de Gastos ficam somente leitura: nada se acata, recusa, edita ou altera. O Processar das Validações continua: ele corrige no Cubo Contábil os movimentos da competência aberta."
           : "Até ela ser fechada, as Contestações de Gastos ficam somente leitura: o Contestar e o Contestar Selecionados ficam indisponíveis."}
       </p>
     </div>

@@ -96,17 +96,17 @@ export function ReclassificacoesContestacaoContent() {
             mouse sobre o valor para ver quantos movimentos e quais competências; o Exportar traz as competências numa coluna).
           </li>
           <li>
-            Na classificação de cada competência da vigência (a importação do balancete, a apuração e a reapuração), os movimentos do fornecedor
-            (o nome do balancete, sem diferença de maiúsculas e minúsculas) no centro de custo antigo e na conta de resultado antiga — os do
-            balancete do RM, antes das reclassificações — vão para o centro de custo novo e a conta de resultado nova. A regra vale por cima das
-            abas Reclassificações por Conta e Reclassificações por Fornecedor, como uma contestação validada no balancete.
+            Na classificação de cada competência da vigência (a importação do Cubo Contábil, a apuração e a reapuração), os movimentos do fornecedor
+            (o nome do Cubo Contábil, sem diferença de maiúsculas e minúsculas) no centro de custo antigo e na conta de resultado antiga — os do
+            Cubo Contábil do RM, antes das reclassificações — vão para o centro de custo novo e a conta de resultado nova. A regra vale por cima das
+            abas Reclassificações por Conta e Reclassificações por Fornecedor, como uma contestação validada no Cubo Contábil.
           </li>
           <li>
             A Redistribuição de Gastos vale por cima: um movimento redistribuído não se reclassifica por contestação. Um movimento com uma
             contestação própria (fora a recusada) também não: vale a contestação dele, como os movimentos da contestação que originou a regra.
           </li>
           <li>
-            Movimentos reclassificados por contestação não podem ser contestados: no Balancete e na Pesquisa, a coluna Ações mostra a etiqueta
+            Movimentos reclassificados por contestação não podem ser contestados: no Cubo Contábil e na Pesquisa, a coluna Ações mostra a etiqueta
             Reclassificação por Contestação, e o ícone ao lado do centro e da conta corrigidos abre os originais. Para mudar esses movimentos, edite
             a regra.
           </li>

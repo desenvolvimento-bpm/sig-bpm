@@ -199,7 +199,7 @@ export function ResultadosDaObraContent() {
             </li>
             <li>
               Clique no valor de um mês (ou na descrição, para o último mês) para consultar os movimentos, como em Resultados Empresariais: nas contas e nos
-              impostos, o extrato dos lançamentos dos centros da obra, com o balancete de cada conta; nos volumes, as listas da venda. No alto do extrato, a
+              impostos, o extrato dos lançamentos dos centros da obra, com o Cubo Contábil de cada conta; nos volumes, as listas da venda. No alto do extrato, a
               composição do valor da célula: os lançamentos da obra, o rateio da linha e os Créditos de Impostos (o extrato traz só os lançamentos da obra,
               e, nas abas das linhas, os de todas as linhas). No centro do rodapé do extrato e das listas, “&lt; Maio” e “Julho &gt;” abrem a mesma
               consulta no mês anterior e no seguinte (só os meses com valor na linha e com a consulta).

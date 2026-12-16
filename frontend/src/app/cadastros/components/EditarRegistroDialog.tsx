@@ -43,7 +43,25 @@ function formatarDoIndicador(v: number | null, unidade?: string) {
   return `${formatarValorDoItem(v * fatorDaEscalaDa(unidade ?? ""), false)}${unidade ? ` ${unidade}` : ""}`;
 }
 
-type Props = { entidade: string; id: string | null; onFechar: () => void };
+/**
+ * `sugeridos` (15/12/2026, o Consultar RM dos Centros de Custo e das Contas de Resultado): valores de fora (os do TOTVS RM) que o
+ * formulário abre no lugar dos gravados, destacados para conferir e gravar; `origemDosSugeridos` diz de onde vêm.
+ */
+type Props = {
+  entidade: string;
+  id: string | null;
+  onFechar: () => void;
+  sugeridos?: Record<string, unknown>;
+  origemDosSugeridos?: string;
+};
+
+/** O valor de um campo como a tela o mostra, para dizer o que estava gravado: Sim/Não, o rótulo da opção ou o texto. */
+function textoDoValor(c: Campo, v: unknown) {
+  if (c.tipo === "booleano") return v === false ? "Não" : "Sim";
+  if (v === null || v === undefined || v === "") return "—";
+  if (c.tipo === "opcao") return c.opcoes?.find((o) => o.valor === v)?.rotulo ?? String(v);
+  return String(v);
+}
 
 /** "A, B e C". */
 const emLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}` : (xs[0] ?? ""));
@@ -308,10 +326,35 @@ function CampoForm({
   );
 }
 
-function Formulario({ def, registro, entidade, onFechar }: { def: DefinicaoCadastro; registro: Registro | null; entidade: string; onFechar: () => void }) {
+function Formulario({
+  def,
+  registro,
+  entidade,
+  onFechar,
+  sugeridos,
+  origemDosSugeridos,
+}: {
+  def: DefinicaoCadastro;
+  registro: Registro | null;
+  entidade: string;
+  onFechar: () => void;
+  sugeridos?: Record<string, unknown>;
+  origemDosSugeridos?: string;
+}) {
   const queryClient = useQueryClient();
+  const sugerido = (nome: string) => !!sugeridos && Object.hasOwn(sugeridos, nome);
+  const gravadoOuPadrao = (c: Campo) => (registro ? registro[c.nome] : (c.padrao ?? (c.tipo === "booleano" ? true : undefined)));
   const [valores, setValores] = useState<Record<string, unknown>>(() =>
-    Object.fromEntries(def.campos.map((c) => [c.nome, paraTela(c, registro ? registro[c.nome] : (c.padrao ?? (c.tipo === "booleano" ? true : undefined)))])),
+    Object.fromEntries(def.campos.map((c) => [c.nome, paraTela(c, sugerido(c.nome) ? sugeridos![c.nome] : gravadoOuPadrao(c))])),
+  );
+  // Os campos que os sugeridos mudam (15/12/2026, o Consultar RM): o destaque e o valor que estava gravado (no Novo, nenhum).
+  const [destacados] = useState(
+    () =>
+      new Map(
+        def.campos
+          .filter((c) => sugerido(c.nome) && JSON.stringify(paraTela(c, sugeridos![c.nome])) !== JSON.stringify(paraTela(c, gravadoOuPadrao(c))))
+          .map((c) => [c.nome, registro ? textoDoValor(c, registro[c.nome]) : null]),
+      ),
   );
   const [confirmaExclusao, setConfirmaExclusao] = useState(false);
   // A troca do nome de um indicador ou de um card (19/11/2026): confirmada antes, com o que ela atualiza.
@@ -375,8 +418,7 @@ function Formulario({ def, registro, entidade, onFechar }: { def: DefinicaoCadas
       else toast.error(mensagemDeErro(e, "Não foi possível gravar."));
     },
   });
-  /** Um campo do formulário; `rotulo`: o rótulo no lugar do do campo (na Matriz, o nível). */
-  const campo = (c: Campo, extra?: { rotulo?: string; rotuloClasse?: string }) => (
+  const campoSemDestaque = (c: Campo, extra?: { rotulo?: string; rotuloClasse?: string }) => (
     <CampoForm
       c={c}
       valor={c.soma ? valorDaSoma(c, valores) : valores[c.nome]}
@@ -404,6 +446,21 @@ function Formulario({ def, registro, entidade, onFechar }: { def: DefinicaoCadas
       }}
     />
   );
+  /** Um campo do formulário; `rotulo`: o rótulo no lugar do do campo (na Matriz, o nível). O que vem de fora, destacado. */
+  const campo = (c: Campo, extra?: { rotulo?: string; rotuloClasse?: string }) => {
+    const elemento = campoSemDestaque(c, extra);
+    if (!destacados.has(c.nome)) return elemento;
+    const antes = destacados.get(c.nome);
+    return (
+      <div className="space-y-1 rounded-sm border-l-4 border-l-bpm-primary bg-bpm-primary/10 py-1.5 pr-2 pl-2">
+        {elemento}
+        <p className="text-xs text-gray-600">
+          Do RM{antes !== null && antes !== undefined ? ` (no SIG: ${antes})` : ""}
+          {travas?.campos.includes(c.nome) ? ". Não muda: o registro tem movimentos." : "."}
+        </p>
+      </div>
+    );
+  };
   const excluir = useMutation({
     mutationFn: () => edicaoService.excluir(entidade, registro!.id),
     onSuccess: (r) => concluir(`${def.titulo} excluído.`, r),
@@ -415,6 +472,15 @@ function Formulario({ def, registro, entidade, onFechar }: { def: DefinicaoCadas
 
   return (
     <>
+      {destacados.size ? (
+        <div className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-2.5 text-sm text-gray-700">
+          <p className="font-medium text-gray-900">Dados do TOTVS RM</p>
+          <p>
+            {destacados.size > 1 ? "Os campos destacados trazem" : "O campo destacado traz"} o valor do RM{origemDosSugeridos ? ` (${origemDosSugeridos})` : ""}
+            {registro ? ", no lugar do gravado. Confira e grave; o Cancelar não muda nada." : ". Complete os demais campos, confira e grave; o Cancelar não inclui nada."}
+          </p>
+        </div>
+      ) : null}
       {travas?.movimentos ? (
         <div className="rounded-sm border border-l-4 border-gray-200 border-l-yellow-600 bg-white px-4 py-2.5 text-sm text-gray-700">
           <p className="font-medium text-gray-900">Registro com movimentos.</p>
@@ -584,7 +650,7 @@ function Formulario({ def, registro, entidade, onFechar }: { def: DefinicaoCadas
 }
 
 /** Edição de um registro de qualquer cadastro, pelo que a definição dele declara (Passo 25). */
-export function EditarRegistroDialog({ entidade, id, onFechar }: Props) {
+export function EditarRegistroDialog({ entidade, id, onFechar, sugeridos, origemDosSugeridos }: Props) {
   const def = useQuery({ queryKey: ["edicao", entidade, "definicao"], queryFn: () => edicaoService.definicao(entidade) });
   const reg = useQuery({ queryKey: ["edicao", entidade, "registro", id], queryFn: () => edicaoService.ler(entidade, id!), enabled: id !== null });
   const pronto = def.data && (id === null || reg.data);
@@ -598,7 +664,18 @@ export function EditarRegistroDialog({ entidade, id, onFechar }: Props) {
           <DialogDescription>{def.data?.explicacao ?? "A alteração fica no log de auditoria, com o antes e o depois."}</DialogDescription>
         </DialogHeader>
         {def.isError || reg.isError ? <p className="text-sm text-red-700">{mensagemDeErro(def.error ?? reg.error, "Erro ao carregar o cadastro.")}</p> : null}
-        {pronto ? <Formulario def={def.data!} registro={id ? reg.data! : null} entidade={entidade} onFechar={onFechar} /> : <div className="h-40 animate-pulse rounded-sm bg-gray-100" />}
+        {pronto ? (
+          <Formulario
+            def={def.data!}
+            registro={id ? reg.data! : null}
+            entidade={entidade}
+            onFechar={onFechar}
+            sugeridos={sugeridos}
+            origemDosSugeridos={origemDosSugeridos}
+          />
+        ) : (
+          <div className="h-40 animate-pulse rounded-sm bg-gray-100" />
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -1,6 +1,6 @@
 import { Prisma } from "../../../generated/prisma/client.js";
 import type { TipoImportacao } from "../../../generated/prisma/enums.js";
-import type { LinhaPlanilha } from "../../../lib/xlsx.js";
+import type { LinhaPlanilha, ValorCelula } from "../../../lib/xlsx.js";
 import {
   codigoDaLinhaDeObra,
   data,
@@ -14,6 +14,7 @@ import {
   texto,
   vazia,
   type CodigoUnidade,
+  type Resultado,
   type LeituraLista,
   type RegistroLista,
 } from "./leituraListas.js";
@@ -95,6 +96,97 @@ function totalPorUnidade(
 const valor = (r: RegistroLista) => r.campos.valor as Decimal | null;
 const creditos = (r: RegistroLista) => r.campos.creditos as Decimal | null;
 
+/**
+ * Os campos de uma nota de devolução ou de saída, item a item: os da aba (Lista) da planilha ou, desde 14/12/2026, os do
+ * TOTVS RM (BPM.CONTR.005 e BPM.CONTR.001.X), que vão direto para os registros pelas mesmas regras.
+ */
+export type CamposDaNota = Record<
+  "dataEmissao" | "notaFiscal" | "projeto" | "filial" | "codigoProduto" | "descricao" | "quantidade" | "total" | "movimento" | "nomeMovimento" | "icms" | "pis" | "cofins",
+  ValorCelula | undefined
+>;
+
+/** A devolução do item: a Linha pela descrição e pela filial e os Créditos (R$), como as colunas calculadas da planilha. */
+export function registroDaDevolucao(n: CamposDaNota, linhaArquivo: number, ano: number, mes: number): Resultado {
+  if (vazia(n.dataEmissao ?? null)) return { tipo: "vazia" };
+  const projeto = texto(n.projeto);
+  // Período: sem projeto, a linha fica de fora (coluna Período vazia).
+  if (!projeto) return { tipo: "semEfeito" };
+  const d = data(n.dataEmissao);
+  if (!d) return rejeitar(linhaArquivo, "DATA_INVALIDA", `Data de emissão "${n.dataEmissao}" inválida.`);
+  if (!mesmoMes(d, ano, mes)) return { tipo: "outroMes" };
+  const filial = numero(n.filial);
+  const descricao = texto(n.descricao);
+  const linha = linhaDaDevolucao(descricao, filial ? filial.toNumber() : null);
+  if (!linha) return { tipo: "semEfeito" };
+  const [qtd, total, icms, pis, cofins] = [n.quantidade, n.total, n.icms, n.pis, n.cofins].map((v) => numero(v));
+  if (!qtd || !total || !icms || !pis || !cofins) return rejeitar(linhaArquivo, "VALOR_INVALIDO", "Quantidade, valor ou imposto não é número.");
+  return {
+    tipo: "registros",
+    registros: [{
+      linhaArquivo,
+      obra: obraDe(projeto, null),
+      unidade: linha === "ESTRUTURA" ? 1 : 2,
+      linha: { tipo: "PRODUTO", codigo: linha },
+      quantidade: qtd,
+      campos: {
+        data: d,
+        notaFiscal: texto(n.notaFiscal),
+        filial: filial ? filial.toNumber() : null,
+        codigoProduto: texto(n.codigoProduto),
+        descricao,
+        movimento: texto(n.movimento),
+        nomeMovimento: texto(n.nomeMovimento),
+        valor: total,
+        // Créditos (R$): em obra de venda global, zero.
+        creditos: ehGlobal(projeto) ? new Decimal(0) : soma(icms, pis, cofins),
+        unidadeMedida: "UND",
+      },
+    }],
+  };
+}
+
+/** A saída do item: luva de estaca e sucata entram na receita; os Créditos (R$), zero em obra global e sem projeto. */
+export function registroDaSaida(n: CamposDaNota, linhaArquivo: number, ano: number, mes: number): Resultado {
+  if (vazia(n.dataEmissao ?? null)) return { tipo: "vazia" };
+  const projeto = texto(n.projeto);
+  const descricao = texto(n.descricao);
+  const sucata = normalizar(descricao).includes("SUCATA");
+  // Período: a sucata entra mesmo sem projeto; o resto, só com projeto.
+  if (!sucata && !projeto) return { tipo: "semEfeito" };
+  const d = data(n.dataEmissao);
+  if (!d) return rejeitar(linhaArquivo, "DATA_INVALIDA", `Data de emissão "${n.dataEmissao}" inválida.`);
+  if (!mesmoMes(d, ano, mes)) return { tipo: "outroMes" };
+  const linha = linhaDaSaida(descricao);
+  if (!linha) return { tipo: "semEfeito" };
+  const [qtd, total, icms, pis, cofins] = [n.quantidade, n.total, n.icms, n.pis, n.cofins].map((v) => numero(v));
+  if (!qtd || !total || !icms || !pis || !cofins) return rejeitar(linhaArquivo, "VALOR_INVALIDO", "Quantidade, valor ou imposto não é número.");
+  const filial = numero(n.filial);
+  return {
+    tipo: "registros",
+    registros: [{
+      linhaArquivo,
+      obra: obraDe(projeto, null),
+      // A sucata é da metalurgia, na Matriz; a luva de estaca, da Filial.
+      unidade: linha === "METALÚRGICA" ? 1 : 2,
+      linha: { tipo: "PRODUTO", codigo: linha },
+      quantidade: qtd,
+      campos: {
+        data: d,
+        notaFiscal: texto(n.notaFiscal),
+        filial: filial ? filial.toNumber() : null,
+        codigoProduto: texto(n.codigoProduto),
+        descricao,
+        movimento: texto(n.movimento),
+        nomeMovimento: texto(n.nomeMovimento),
+        valor: total,
+        // Créditos (R$): zero em obra global e sem projeto.
+        creditos: !projeto || ehGlobal(projeto) ? new Decimal(0) : soma(icms, pis, cofins),
+        unidadeMedida: "UND",
+      },
+    }],
+  };
+}
+
 // ---------------------------------------------------------------------------
 
 const devolucoes: DefinicaoListaReceita = {
@@ -112,44 +204,28 @@ const devolucoes: DefinicaoListaReceita = {
     );
     if ("erro" in cab) return { ok: false, motivo: cab.erro };
     const k = cab.col;
-    return percorrer(linhas, cab.numero, (l, c) => {
-      if (vazia(c(k["DATA EMISSÃO"]))) return { tipo: "vazia" };
-      const projeto = texto(c(k.PROJETO));
-      // Período: sem projeto, a linha fica de fora (coluna Período vazia).
-      if (!projeto) return { tipo: "semEfeito" };
-      const d = data(c(k["DATA EMISSÃO"]));
-      if (!d) return rejeitar(l.numero, "DATA_INVALIDA", `Data de emissão "${c(k["DATA EMISSÃO"])}" inválida.`);
-      if (!mesmoMes(d, ano, mes)) return { tipo: "outroMes" };
-      const filial = numero(c(k.FILIAL));
-      const descricao = texto(c(k["DESCRIÇÃO"]));
-      const linha = linhaDaDevolucao(descricao, filial ? filial.toNumber() : null);
-      if (!linha) return { tipo: "semEfeito" };
-      const [qtd, total, icms, pis, cofins] = ["QUANTIDADE", "VLR. TOTAL", "VLR. ICMS", "VLR. PIS", "VLR. COFINS"].map((n) => numero(c(k[n])));
-      if (!qtd || !total || !icms || !pis || !cofins) return rejeitar(l.numero, "VALOR_INVALIDO", "Quantidade, valor ou imposto não é número.");
-      return {
-        tipo: "registros",
-        registros: [{
-          linhaArquivo: l.numero,
-          obra: obraDe(projeto, null),
-          unidade: linha === "ESTRUTURA" ? 1 : 2,
-          linha: { tipo: "PRODUTO", codigo: linha },
-          quantidade: qtd,
-          campos: {
-            data: d,
-            notaFiscal: texto(c(k["NOTA FISCAL"])),
-            filial: filial ? filial.toNumber() : null,
-            codigoProduto: texto(c(k["CÓD. PRODUTO"])),
-            descricao,
-            movimento: texto(c(k.MOVIMENTO)),
-            nomeMovimento: texto(c(k["TIPO MOVIMENTO"])),
-            valor: total,
-            // Créditos (R$): em obra de venda global, zero.
-            creditos: ehGlobal(projeto) ? new Decimal(0) : soma(icms, pis, cofins),
-            unidadeMedida: "UND",
-          },
-        }],
-      };
-    });
+    return percorrer(linhas, cab.numero, (l, c) =>
+      registroDaDevolucao(
+        {
+          dataEmissao: c(k["DATA EMISSÃO"]),
+          notaFiscal: c(k["NOTA FISCAL"]),
+          projeto: c(k.PROJETO),
+          filial: c(k.FILIAL),
+          codigoProduto: c(k["CÓD. PRODUTO"]),
+          descricao: c(k["DESCRIÇÃO"]),
+          quantidade: c(k.QUANTIDADE),
+          total: c(k["VLR. TOTAL"]),
+          movimento: c(k.MOVIMENTO),
+          nomeMovimento: c(k["TIPO MOVIMENTO"]),
+          icms: c(k["VLR. ICMS"]),
+          pis: c(k["VLR. PIS"]),
+          cofins: c(k["VLR. COFINS"]),
+        },
+        l.numero,
+        ano,
+        mes,
+      ),
+    );
   },
   totalizar: (r) => [...totalPorUnidade(r, valor, "Valor", "R$"), ...totalPorUnidade(r, creditos, "Deduções", "R$")],
 };
@@ -169,46 +245,28 @@ const saidas: DefinicaoListaReceita = {
     );
     if ("erro" in cab) return { ok: false, motivo: cab.erro };
     const k = cab.col;
-    return percorrer(linhas, cab.numero, (l, c) => {
-      if (vazia(c(k.DATA_EMISSAO))) return { tipo: "vazia" };
-      const projeto = texto(c(k.PROJETO));
-      const descricao = texto(c(k.DESCRICAO_ITEM));
-      const sucata = normalizar(descricao).includes("SUCATA");
-      // Período: a sucata entra mesmo sem projeto; o resto, só com projeto.
-      if (!sucata && !projeto) return { tipo: "semEfeito" };
-      const d = data(c(k.DATA_EMISSAO));
-      if (!d) return rejeitar(l.numero, "DATA_INVALIDA", `Data de emissão "${c(k.DATA_EMISSAO)}" inválida.`);
-      if (!mesmoMes(d, ano, mes)) return { tipo: "outroMes" };
-      const linha = linhaDaSaida(descricao);
-      if (!linha) return { tipo: "semEfeito" };
-      const [qtd, total, icms, pis, cofins] = ["QTD", "VLR_TOTAL", "ICMS_VLR", "PIS_VLR", "COFINS_VLR"].map((n) => numero(c(k[n])));
-      if (!qtd || !total || !icms || !pis || !cofins) return rejeitar(l.numero, "VALOR_INVALIDO", "Quantidade, valor ou imposto não é número.");
-      const filial = numero(c(k.FILIAL));
-      return {
-        tipo: "registros",
-        registros: [{
-          linhaArquivo: l.numero,
-          obra: obraDe(projeto, null),
-          // A sucata é da metalurgia, na Matriz; a luva de estaca, da Filial.
-          unidade: linha === "METALÚRGICA" ? 1 : 2,
-          linha: { tipo: "PRODUTO", codigo: linha },
-          quantidade: qtd,
-          campos: {
-            data: d,
-            notaFiscal: texto(c(k.NF)),
-            filial: filial ? filial.toNumber() : null,
-            codigoProduto: texto(c(k.CD_PRODUTO)),
-            descricao,
-            movimento: texto(c(k.MOVIMENTO)),
-            nomeMovimento: texto(c(k.NM_TIPO_MOV)),
-            valor: total,
-            // Créditos (R$): zero em obra global e sem projeto.
-            creditos: !projeto || ehGlobal(projeto) ? new Decimal(0) : soma(icms, pis, cofins),
-            unidadeMedida: "UND",
-          },
-        }],
-      };
-    });
+    return percorrer(linhas, cab.numero, (l, c) =>
+      registroDaSaida(
+        {
+          dataEmissao: c(k.DATA_EMISSAO),
+          notaFiscal: c(k.NF),
+          projeto: c(k.PROJETO),
+          filial: c(k.FILIAL),
+          codigoProduto: c(k.CD_PRODUTO),
+          descricao: c(k.DESCRICAO_ITEM),
+          quantidade: c(k.QTD),
+          total: c(k.VLR_TOTAL),
+          movimento: c(k.MOVIMENTO),
+          nomeMovimento: c(k.NM_TIPO_MOV),
+          icms: c(k.ICMS_VLR),
+          pis: c(k.PIS_VLR),
+          cofins: c(k.COFINS_VLR),
+        },
+        l.numero,
+        ano,
+        mes,
+      ),
+    );
   },
   totalizar: (r) => [...totalPorUnidade(r, valor, "Valor", "R$"), ...totalPorUnidade(r, creditos, "Deduções", "R$")],
 };

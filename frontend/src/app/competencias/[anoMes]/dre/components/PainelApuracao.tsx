@@ -319,7 +319,7 @@ function ExcluirCompetencia({ anoMes, ano, mes, paraExcluir, onFechar }: { anoMe
   const p = paraExcluir;
   const itens = [
     p.importacoes ? `${p.importacoes} ${plural(p.importacoes, "importação", "importações")} (Em Vigor e Histórico)` : null,
-    p.lancamentos ? `${p.lancamentos.toLocaleString("pt-BR")} ${plural(p.lancamentos, "lançamento", "lançamentos")} do balancete, com a classificação` : null,
+    p.lancamentos ? `${p.lancamentos.toLocaleString("pt-BR")} ${plural(p.lancamentos, "lançamento", "lançamentos")} do Cubo Contábil, com a classificação` : null,
     p.manuais ? `${p.manuais} ${plural(p.manuais, "lançamento manual", "lançamentos manuais")}` : null,
     p.divergencias ? `${p.divergencias} ${plural(p.divergencias, "divergência", "divergências")}` : null,
   ].filter((x): x is string => x !== null);

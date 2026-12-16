@@ -109,7 +109,7 @@ export function ReclassificacoesContent() {
             departamento do Centro de Custo Reclassificado ou do Extra-Operacional; a Conta Original pode ser qualquer conta analítica.
           </li>
           <li>
-            A reclassificação vale pelo centro do balancete do RM, também nos movimentos que vão para o centro imperativo do fornecedor (aba
+            A reclassificação vale pelo centro do Cubo Contábil do RM, também nos movimentos que vão para o centro imperativo do fornecedor (aba
             Reclassificações por Fornecedor): neles, a conta muda, e o centro imperativo vale no lugar do reclassificado. A contestação validada
             e a regra da aba Reclassificações por Contestação continuam por cima.
           </li>

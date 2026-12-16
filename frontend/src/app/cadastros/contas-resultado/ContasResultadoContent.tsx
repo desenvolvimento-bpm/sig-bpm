@@ -13,6 +13,7 @@ import type { Coluna } from "@/lib/filtrosDeTabela";
 import { BaldeBadge } from "@/components/shared/BaldeBadge";
 import { CadastroShell } from "../components/CadastroShell";
 import { useEdicaoCadastro } from "../components/EdicaoCadastro";
+import { ConsultarRm } from "../components/ConsultarRm";
 import { RecarregarPlanilha } from "../components/RecarregarPlanilha";
 import {
   cadastrosService,
@@ -104,6 +105,11 @@ export function ContasResultadoContent() {
             não se confirma se deixar uma conta numa combinação que nenhuma aba lê (o quadro vermelho diz as combinações permitidas, para corrigir a
             planilha); a conta que já estava assim e não muda aparece entre os avisos.
           </li>
+          <li>
+            “Consultar RM” lê o cadastro do TOTVS RM (só lê) e lista as diferenças com o deste exercício: o que falta no SIG, o que falta no RM e os
+            campos diferentes, com o valor de cada lado. Ligadas pelo Reduzido; do RM sem conta no SIG, só as do grupo 3 (as da DRE). A descrição do SIG pode ser um nome da controladoria, de propósito: nesse caso, feche a edição sem gravar. O lápis (ou o +, no que falta no SIG) abre a edição com os valores do RM
+            destacados: confira e grave. Depois de gravar, a consulta se refaz. O botão aparece para quem edita o cadastro.
+          </li>
           <li>Marque “Apenas Ativas”, ao lado dos botões, para esconder os registros inativos.</li>
           <li>Com movimentos (lançamentos, valores apurados, registros das listas), o Reduzido e a exclusão ficam bloqueados: essas informações ligam o cadastro a outras telas. O motivo aparece na edição; os demais campos continuam editáveis.</li>
           <li>Mudar este cadastro com uma competência apurada e ainda não fechada pede reapurar (vale para todos os Cadastros Gerais): até lá, ela não fecha, e a tela Resultados do mês mostra o aviso. Ao gravar, a mensagem diz quais competências reapurar.</li>
@@ -112,6 +118,7 @@ export function ContasResultadoContent() {
       descricao="As contas de resultado, editáveis aqui. O departamento escolhe o grupo da DRE; a atribuição vem da linha de destino; o Tipo de Verificação diz o que a Classificação confere entre o centro e a conta."
       acoes={
         <div className="flex items-center gap-2">
+          {edicao.pode ? <ConsultarRm entidade="contas-resultado" /> : null}
           <RecarregarPlanilha />
           {edicao.botaoNovo}
         </div>

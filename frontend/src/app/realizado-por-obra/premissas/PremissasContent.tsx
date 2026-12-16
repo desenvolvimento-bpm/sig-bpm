@@ -109,7 +109,7 @@ export function PremissasContent() {
             </li>
             <li>
               Clique no valor de um mês (menos os volumes) para abrir o Extrato do Rateio: os movimentos rateados que formaram o valor, por conta,
-              centro de custo e filial, com o passo da etapa Linhas de cada um. “Balancete”, na coluna Ações, abre os movimentos do balancete da conta,
+              centro de custo e filial, com o passo da etapa Linhas de cada um. “Cubo Contábil”, na coluna Ações, abre os movimentos do Cubo Contábil da conta,
               no centro de custo e na filial do grupo, com os Itens e o Contestar, pelas regras das Contestações de Gastos. O extrato segue o recorte do
               seu perfil (os departamentos, os centros de custo e as informações sensíveis, em Controle de Usuários / Perfis): os itens fora dele não
               abrem, e os totais mostram só os movimentos que você consulta (um destaque avisa). No centro do rodapé do extrato, “&lt; Maio” e

@@ -41,6 +41,10 @@ conectividadeRoutes.put("/bloqueios", autenticacao, verificarAlgumaPermissao("bi
  */
 const usaPlanejamento = verificarPermissao("conectividade_externo.planejamento:ler");
 conectividadeRoutes.get("/externo/planejamento", autenticacao, usaPlanejamento, x.situacao);
+// A aba TOTVS RM (14/12/2026): a conexão e as sentenças que o SIG usa, e o Testar Conexão.
+const usaTotvsRm = verificarPermissao("conectividade_externo.totvs_rm:ler");
+conectividadeRoutes.get("/externo/totvs-rm", autenticacao, usaTotvsRm, x.situacaoRm);
+conectividadeRoutes.get("/externo/totvs-rm/teste", autenticacao, usaTotvsRm, asyncHandler(x.testarRm));
 conectividadeRoutes.get("/externo/planejamento/chave", autenticacao, usaPlanejamento, asyncHandler(x.testarChave));
 conectividadeRoutes.get("/externo/planejamento/simulacoes", autenticacao, usaPlanejamento, asyncHandler(x.simulacoes));
 conectividadeRoutes.get("/externo/planejamento/simulacoes/:id", autenticacao, usaPlanejamento, asyncHandler(x.simulacao));

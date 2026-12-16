@@ -399,8 +399,16 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
     telas: [
       { codigo: "biblioteca_apis", nome: "APIs" },
       { codigo: "conectividade_acessos", nome: "Acessos", abas: [{ codigo: "apis", nome: "APIs" }] },
-      // A tela Externo (27/11/2026, pedido do Adão): os sistemas de fora que o SIG lê; a aba Ferramenta de Planejamento.
-      { codigo: "conectividade_externo", nome: "Externo", abas: [{ codigo: "planejamento", nome: "Ferramenta de Planejamento" }] },
+      // A tela Externo (27/11/2026, pedido do Adão): os sistemas de fora que o SIG lê; a aba Ferramenta de Planejamento e, desde
+      // 14/12/2026, a TOTVS RM (a conexão com o RM e as sentenças das importações do Fechamento Mensal).
+      {
+        codigo: "conectividade_externo",
+        nome: "Externo",
+        abas: [
+          { codigo: "planejamento", nome: "Ferramenta de Planejamento" },
+          { codigo: "totvs_rm", nome: "TOTVS RM" },
+        ],
+      },
     ],
   },
   {

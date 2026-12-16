@@ -65,7 +65,7 @@ export function ReclassificacoesFornecedorContent() {
           </li>
           <li>
             Na classificação do mês, todos os movimentos do fornecedor vão para o centro imperativo, seja qual for o centro em que o RM os lançou.
-            Muda só o centro: as reclassificações da aba Reclassificações por Conta continuam valendo pelo centro do balancete do RM (a conta
+            Muda só o centro: as reclassificações da aba Reclassificações por Conta continuam valendo pelo centro do Cubo Contábil do RM (a conta
             reclassificada vale, e o centro imperativo fica no lugar do centro reclassificado). A contestação validada e a regra da aba
             Reclassificações por Contestação continuam por cima das duas.
           </li>
@@ -73,7 +73,7 @@ export function ReclassificacoesFornecedorContent() {
             Ao gravar, as competências ainda não apuradas são reclassificadas; as apuradas só mudam se forem reapuradas, e as fechadas ficam como
             foram fechadas. As colunas Competências Abertas e Competências Fechadas mostram quantos movimentos do fornecedor há em cada uma.
           </li>
-          <li>Nos modais dos movimentos, o centro corrigido tem um ícone ao lado, que abre o centro original (o do balancete do RM).</li>
+          <li>Nos modais dos movimentos, o centro corrigido tem um ícone ao lado, que abre o centro original (o do Cubo Contábil do RM).</li>
         </ul>
       }
       descricao="Todos os movimentos do fornecedor vão para o centro de custo imperativo. Corrige os gastos de um fornecedor lançados em centros de custo diferentes."

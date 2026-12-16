@@ -24,9 +24,11 @@ export type TipoListaOperacional = TipoListaRateio | TipoListaReceita;
 export function ehListaOperacional(tipo: TipoImportacao): tipo is TipoListaOperacional {
   return ehListaRateio(tipo) || ehListaReceita(tipo);
 }
-import type { RegistroLista } from "./leituraListas.js";
+import type { LeituraLista, RegistroLista } from "./leituraListas.js";
 import { garantirObras } from "./obras.js";
 import { chaveDaLinha, linhasPorChave } from "../../../lib/linhas.js";
+import { lerListaDoRm } from "../rm/fontesRm.js";
+import { ehRetratoDoRm, lerRetrato, origemDoRetrato } from "../rm/retratoDoRm.js";
 
 export type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
 
@@ -173,16 +175,30 @@ export async function processarLista(importacaoId: string): Promise<void> {
     const mesAno = `${String(competencia.mes).padStart(2, "0")}/${competencia.ano}`;
 
     const conteudo = await readFile(caminhoDoArquivo(importacao.hashArquivo));
-    const aba = lerAba(conteudo, escolherAba(def.abas));
+    // A origem (14/12/2026): o retrato do TOTVS RM (as devoluções e as saídas, direto nos registros) ou a aba da planilha.
+    let origem: string;
+    let descricaoDaOrigem: string;
+    let leitura: LeituraLista;
+    if (ehRetratoDoRm(conteudo)) {
+      const parte = tipo === "DEVOLUCAO" || tipo === "SAIDA" ? lerRetrato(conteudo, importacao.hashArquivo).tipos[tipo] : undefined;
+      if (!parte) throw new ArquivoRecusado(`A busca no TOTVS RM não trouxe as ${def.rotulo.toLowerCase()}.`);
+      origem = origemDoRetrato(parte);
+      descricaoDaOrigem = `O ${origem}`;
+      leitura = lerListaDoRm(tipo as "DEVOLUCAO" | "SAIDA", parte.linhas, competencia.ano, competencia.mes);
+    } else {
+      const aba = lerAba(conteudo, escolherAba(def.abas));
+      origem = aba.nome;
+      descricaoDaOrigem = `A aba "${aba.nome}"`;
+      leitura = def.interpretar(aba.linhas, competencia.ano, competencia.mes);
+    }
     await registrarProgresso(importacaoId, 30);
 
-    const leitura = def.interpretar(aba.linhas, competencia.ano, competencia.mes);
     if (!leitura.ok) throw new ArquivoRecusado(leitura.motivo);
     const linhasIgnoradas = leitura.ignoradas.vazias + leitura.ignoradas.outrosMeses + (leitura.ignoradas.semEfeito ?? 0);
     if (leitura.registros.length === 0 && leitura.rejeicoes.length === 0) {
       await recusarImportacao(
         importacaoId,
-        `A aba "${aba.nome}" ${SEM_REGISTROS_NO_MES} ${mesAno}.`,
+        `${descricaoDaOrigem} ${SEM_REGISTROS_NO_MES} ${mesAno}.`,
         { linhasLidas: leitura.linhasLidas, linhasIgnoradas },
       );
       return;
@@ -235,7 +251,7 @@ export async function processarLista(importacaoId: string): Promise<void> {
             linhasIgnoradas,
             relatorioErros: leitura.rejeicoes,
             resumo: {
-              aba: aba.nome,
+              aba: origem,
               lista: def.rotulo,
               registros: leitura.registros.length,
               ignoradas: leitura.ignoradas,

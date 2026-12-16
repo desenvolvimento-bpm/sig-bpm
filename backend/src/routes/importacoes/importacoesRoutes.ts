@@ -41,6 +41,27 @@ importacoesDaCompetenciaRoutes.post(
   asyncHandler(importacoesController.importarLote),
 );
 
+// A busca no TOTVS RM (Fase 2, 14/12/2026): os tipos que se buscam, o início da busca e a situação dela (com a prévia).
+importacoesDaCompetenciaRoutes.get(
+  "/rm",
+  autenticacao,
+  verificarPermissao("importacao:editar"),
+  asyncHandler(importacoesController.rmDisponivel),
+);
+importacoesDaCompetenciaRoutes.post(
+  "/rm",
+  autenticacao,
+  verificarPermissao("importacao:editar"),
+  express.json(),
+  asyncHandler(importacoesController.buscarNoRm),
+);
+importacoesDaCompetenciaRoutes.get(
+  "/rm/:id",
+  autenticacao,
+  verificarPermissao("importacao:editar"),
+  asyncHandler(importacoesController.situacaoDaBuscaNoRm),
+);
+
 /** Uma importação pelo id: montado em /importacoes. */
 export const importacoesRoutes = Router();
 

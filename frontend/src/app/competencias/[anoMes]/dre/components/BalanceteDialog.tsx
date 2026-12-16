@@ -264,7 +264,7 @@ export function BalanceteDialog({
         <DialogHeader>
           <DialogTitle>
             {/* A conta como veio do cadastro (em <span>, para o título não mudar a caixa dela). */}
-            Balancete ·{" "}
+            Cubo Contábil ·{" "}
             <span>
               {lancamento.conta.reduzido} · {d?.conta.descricao || lancamento.conta.descricao}
             </span>
@@ -272,7 +272,7 @@ export function BalanceteDialog({
           <DialogDescription>
             {rotuloMes ?? anoMes}
             {soDoLancamento ? ` · Filial ${lancamento.filial}${temCentro ? ` · ${lancamento.centro!.codigoRM} · ${lancamento.centro!.nome ?? ""}` : lancamento.centro ? "" : " · sem centro de custo"}` : " · todas as filiais e centros de custo"}. Os
-            movimentos da conta no balancete do mês (aba Balancete (Lista) do LISTAS REALIZADO (RESULTADOS)): a emissão, o cliente ou fornecedor e o histórico de
+            movimentos da conta no Cubo Contábil do mês (aba Balancete (Lista) do LISTAS REALIZADO (RESULTADOS)): a emissão, o cliente ou fornecedor e o histórico de
             cada um{comId ? "; o botão Itens abre os itens da requisição ou da nota fiscal com o ID do movimento" : ""}.
             {lancamento.contaAdotada ? ` Na DRE, a conta é a ${lancamento.contaAdotada.reduzido}.` : ""}
           </DialogDescription>
@@ -298,13 +298,13 @@ export function BalanceteDialog({
         </div>
         {d && !d.detalhado ? (
           <p className="shrink-0 rounded-sm border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900">
-            O balancete deste mês foi importado sem o detalhe dos movimentos (as colunas CLI_FORN, EMISSAO e HISTORICO): cada linha é a soma da filial, do centro de
+            O Cubo Contábil deste mês foi importado sem o detalhe dos movimentos (as colunas CLI_FORN, EMISSAO e HISTORICO): cada linha é a soma da filial, do centro de
             custo e da conta. Importe o LISTAS REALIZADO (RESULTADOS) atualizado em Importações.
           </p>
         ) : null}
 
         {consulta.isError ? (
-          <p className="text-sm text-red-700">{mensagemDeErro(consulta.error, "Erro ao carregar o balancete da conta.")}</p>
+          <p className="text-sm text-red-700">{mensagemDeErro(consulta.error, "Erro ao carregar o Cubo Contábil da conta.")}</p>
         ) : !d ? (
           <div className="h-40 animate-pulse rounded-sm bg-gray-100" />
         ) : d.linhas.length === 0 ? (

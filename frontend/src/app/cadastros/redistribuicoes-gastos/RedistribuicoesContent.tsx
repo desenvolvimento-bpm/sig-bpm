@@ -98,7 +98,7 @@ export function RedistribuicoesContent() {
             entre os centros, pelos percentuais: cada parte vai à Conta da DRE do centro dela, à unidade e ao rateio dele. As partes não passam
             pela verificação de departamento e atribuição. A redistribuição vale por cima das reclassificações e das contestações.
           </li>
-          <li>Movimentos redistribuídos não podem ser contestados: no balancete e na Pesquisa, a coluna Ações mostra a etiqueta Redistribuição, com os destinos (o centro, a conta e o percentual de cada parte).</li>
+          <li>Movimentos redistribuídos não podem ser contestados: no Cubo Contábil e na Pesquisa, a coluna Ações mostra a etiqueta Redistribuição, com os destinos (o centro, a conta e o percentual de cada parte).</li>
           <li>
             Ao gravar, as competências ainda não apuradas da vigência são reclassificadas; as apuradas só mudam se forem reapuradas, e as fechadas
             ficam como foram fechadas. Numa mesma conta, duas redistribuições ativas com um departamento em comum (ou uma delas em Todos) não podem ter

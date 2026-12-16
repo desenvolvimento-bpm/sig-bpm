@@ -61,7 +61,7 @@ export const ROTULO_REJEICAO: Record<string, string> = {
 };
 
 export const ROTULO_TIPO: Record<string, string> = {
-  BALANCETE: "Balancete",
+  BALANCETE: "Cubo Contábil",
   PROJETO: "Projetos",
   PRODUCAO: "Produção (m³)",
   PRODUCAO_PISTA: "Produção (Pistas)",

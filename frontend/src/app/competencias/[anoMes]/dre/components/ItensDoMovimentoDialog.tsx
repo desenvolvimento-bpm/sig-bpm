@@ -161,13 +161,13 @@ export function ItensDoMovimentoDialog({
     const foraDaConta = !!movimento.conta && !todos.some((i) => i.contaContabil === movimento.conta);
     const foraDoCentro = !!movimento.centro && !todos.some((i) => i.codigoCentroCusto === movimento.centro);
     const partes = [
-      foraDaConta ? `na conta ${[...new Set(todos.map(conta))].join(", ")}, não na conta do movimento no balancete (${movimento.rotuloDaConta ?? movimento.conta})` : null,
+      foraDaConta ? `na conta ${[...new Set(todos.map(conta))].join(", ")}, não na conta do movimento no Cubo Contábil (${movimento.rotuloDaConta ?? movimento.conta})` : null,
       foraDoCentro ? `no centro de custo ${[...new Set(todos.map(centro))].join(", ")}, não no do movimento (${movimento.rotuloDoCentro ?? movimento.centro})` : null,
     ].filter(Boolean);
     const documento = !d?.requisicoes.length ? "desta nota fiscal" : !d.notas.length ? "desta requisição" : "destes documentos";
     const um = todos.length === 1;
     const onde = partes.length ? `${um ? "está" : "estão"} ${partes.join(" e ")}` : `não ${um ? "está" : "estão"} ao mesmo tempo na conta e no centro de custo do movimento`;
-    return `${um ? "O item" : "Os itens"} ${documento} ${onde}. Só os itens da conta e do centro de custo do movimento se contestam aqui: conteste o movimento inteiro no balancete (o botão Contestar da linha dele).`;
+    return `${um ? "O item" : "Os itens"} ${documento} ${onde}. Só os itens da conta e do centro de custo do movimento se contestam aqui: conteste o movimento inteiro no Cubo Contábil (o botão Contestar da linha dele).`;
   })();
   const motivoDoBotao = contestar?.bloqueio ?? avisoSemItens ?? (escolhidos.length ? undefined : "Marque os itens do movimento a contestar");
 

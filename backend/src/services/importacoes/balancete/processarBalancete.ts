@@ -16,7 +16,10 @@ import {
   type LinhaBalancete,
   type Rejeicao,
 } from "./leiauteBalancete.js";
-import { compararBalancete } from "../../divergencias/divergenciasService.js";
+import { compararBalancete, compararLancamentos } from "../../divergencias/divergenciasService.js";
+import { lerBalanceteDoRm } from "../rm/fontesRm.js";
+import { ehRetratoDoRm, lerRetrato, origemDoRetrato } from "../rm/retratoDoRm.js";
+import type { LinhaPlanilha } from "../../../lib/xlsx.js";
 
 const Decimal = Prisma.Decimal;
 type Decimal = Prisma.Decimal;
@@ -45,10 +48,23 @@ export async function processarBalancete(importacaoId: string): Promise<void> {
     const { competencia } = importacao;
 
     const conteudo = await readFile(caminhoDoArquivo(importacao.hashArquivo));
-    const aba = lerAba(conteudo, escolherAba([ABA_BALANCETE]));
+    // A origem (14/12/2026): o retrato do TOTVS RM (a CUBO.0001 do mês, direto nos lançamentos) ou a aba da planilha. Só a
+    // planilha traz o exercício inteiro, com os outros meses para comparar com as competências fechadas.
+    let origem: string;
+    let linhasDaPlanilha: LinhaPlanilha[] | null = null;
+    let leitura: ReturnType<typeof interpretarBalancete>;
+    if (ehRetratoDoRm(conteudo)) {
+      const parte = lerRetrato(conteudo, importacao.hashArquivo).tipos.BALANCETE;
+      if (!parte) throw new ArquivoRecusado("A busca no TOTVS RM não trouxe o Cubo Contábil.");
+      origem = origemDoRetrato(parte);
+      leitura = lerBalanceteDoRm(parte.linhas);
+    } else {
+      const aba = lerAba(conteudo, escolherAba([ABA_BALANCETE]));
+      origem = aba.nome;
+      linhasDaPlanilha = aba.linhas;
+      leitura = interpretarBalancete(aba.linhas, competencia.ano, competencia.mes);
+    }
     await progresso(importacaoId, 30);
-
-    const leitura = interpretarBalancete(aba.linhas, competencia.ano, competencia.mes);
     if (!leitura.ok) throw new ArquivoRecusado(leitura.motivo);
 
     const contagemLeitura = {
@@ -63,7 +79,7 @@ export async function processarBalancete(importacaoId: string): Promise<void> {
     }
     // Competência fechada: só a comparação com o gravado (Passo 24).
     if (importacao.comparacao) {
-      const r = await compararBalancete(aba.linhas, competencia, importacaoId);
+      const r = linhasDaPlanilha ? await compararBalancete(linhasDaPlanilha, competencia, importacaoId) : await compararLancamentos(leitura.lancamentos, competencia, importacaoId);
       await prisma.importacao.update({
         where: { id: importacaoId },
         data: {
@@ -75,7 +91,7 @@ export async function processarBalancete(importacaoId: string): Promise<void> {
           linhasRejeitadas: leitura.rejeicoes.length,
           linhasIgnoradas: contagemLeitura.linhasIgnoradas,
           relatorioErros: leitura.rejeicoes,
-          resumo: { aba: aba.nome, modo: "COMPARACAO", divergencias: r?.registradas ?? 0, diferenca: r?.diferenca ?? "0.00", somaArquivo: leitura.somaArquivo.toFixed(2) },
+          resumo: { aba: origem, modo: "COMPARACAO", divergencias: r?.registradas ?? 0, diferenca: r?.diferenca ?? "0.00", somaArquivo: leitura.somaArquivo.toFixed(2) },
         },
       });
       logger("info", "Balancete comparado com competência fechada", { importacaoId, ...r });
@@ -86,7 +102,7 @@ export async function processarBalancete(importacaoId: string): Promise<void> {
         importacaoId,
         `O arquivo não tem movimentação em ` +
           `${String(competencia.mes).padStart(2, "0")}/${competencia.ano}. ` +
-          "Confira se o balancete do mês já foi exportado do RM.",
+          "Confira se o Cubo Contábil do mês já foi exportado do RM.",
         contagemLeitura,
       );
       return;
@@ -229,7 +245,7 @@ export async function processarBalancete(importacaoId: string): Promise<void> {
             linhasIgnoradas: contagemLeitura.linhasIgnoradas,
             relatorioErros: rejeicoes,
             resumo: {
-              aba: aba.nome,
+              aba: origem,
               somaArquivo: leitura.somaArquivo.toFixed(2),
               totalGeral: leitura.totalGeral?.toFixed(2) ?? null,
               valorAceito: somar(aceitos.map((a) => a.valorMovimento)).toFixed(2),
@@ -275,8 +291,8 @@ export async function processarBalancete(importacaoId: string): Promise<void> {
         orderBy: { mes: "asc" },
       });
       const retroativas: Array<{ competencia: string; divergencias: number; diferenca: string }> = [];
-      for (const f of fechadas) {
-        const r = await compararBalancete(aba.linhas, f, importacaoId);
+      for (const f of linhasDaPlanilha ? fechadas : []) {
+        const r = await compararBalancete(linhasDaPlanilha!, f, importacaoId);
         if (r) retroativas.push({ competencia: `${String(f.mes).padStart(2, "0")}/${f.ano}`, divergencias: r.registradas, diferenca: r.diferenca });
       }
       if (retroativas.length) {

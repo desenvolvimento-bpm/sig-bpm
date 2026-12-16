@@ -80,16 +80,16 @@ export function ReclassificacoesItemContent() {
           </li>
           <li>
             Na classificação de cada competência da vigência, os itens de cada movimento das contas de origem são os das requisições e das notas
-            fiscais com o ID dele (a data perto da emissão), no centro de custo e na conta do balancete. O movimento se divide: a Conta de Destino leva
+            fiscais com o ID dele (a data perto da emissão), no centro de custo e na conta do Cubo Contábil. O movimento se divide: a Conta de Destino leva
             o valor do movimento × (os itens dos produtos marcados ÷ todos os itens do movimento), e o resto fica na conta dele. O centro, a unidade,
             o rateio e a alocação não mudam. Um movimento sem itens dos produtos fica como está.
           </li>
           <li>
             A Redistribuição de Gastos vale por cima: um movimento redistribuído não se reclassifica por item. Um movimento com contestação em andamento
-            (fora a validada no balancete) também não.
+            (fora a validada no Cubo Contábil) também não.
           </li>
           <li>
-            Movimentos reclassificados por item não podem ser contestados: no Balancete e na Pesquisa, a coluna Ações mostra a etiqueta Reclassificação
+            Movimentos reclassificados por item não podem ser contestados: no Cubo Contábil e na Pesquisa, a coluna Ações mostra a etiqueta Reclassificação
             por Item, com as partes (a conta, o percentual e o valor de cada uma). Nos extratos, cada parte aparece na sua conta, com a marca Por Item.
           </li>
           <li>

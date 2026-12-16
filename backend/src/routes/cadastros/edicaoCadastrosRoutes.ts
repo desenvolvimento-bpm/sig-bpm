@@ -1,5 +1,6 @@
 import { Router } from "express";
 
+import { consultaRm } from "../../controllers/cadastros/consultaRmController.js";
 import { edicaoCadastrosController as c } from "../../controllers/cadastros/edicaoCadastrosController.js";
 import { autenticacao } from "../../middlewares/autenticacao.js";
 import { verificarPermissaoDoCadastro } from "../../middlewares/verificarPermissao.js";
@@ -22,6 +23,8 @@ edicaoCadastrosRoutes.get("/:entidade/valores-da-metodologia", autenticacao, ler
 edicaoCadastrosRoutes.post("/:entidade/testar", autenticacao, ler, asyncHandler(c.testar));
 // O Reordenar (07/12/2026: os Indicadores, arrastando as linhas da tabela): a ordem nova dos IDs de um departamento.
 edicaoCadastrosRoutes.post("/:entidade/reordenar", autenticacao, editar, asyncHandler(c.reordenar));
+// O Consultar RM (15/12/2026: os Centros de Custo e as Contas de Resultado): só lê o RM, para quem edita o cadastro; antes do /:id.
+edicaoCadastrosRoutes.get("/:entidade/consulta-rm", autenticacao, editar, asyncHandler(consultaRm));
 edicaoCadastrosRoutes.get("/:entidade/:id", autenticacao, ler, asyncHandler(c.ler));
 edicaoCadastrosRoutes.post("/:entidade", autenticacao, editar, asyncHandler(c.criar));
 edicaoCadastrosRoutes.put("/:entidade/:id", autenticacao, editar, asyncHandler(c.atualizar));

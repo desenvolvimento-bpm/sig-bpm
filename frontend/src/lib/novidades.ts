@@ -31,6 +31,46 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 16/12/2026, versão 1.24.0, pedidos do Adão de 14 a 16/12: a Fase 2 do SIG (o TOTVS RM nas Importações, a aba TOTVS RM da Central de
+  // Conectividade e o Consultar RM dos Cadastros Gerais) e o Cubo Contábil no lugar do balancete; sem o Saldo do Estoque pelo RM.
+  {
+    publicada: "2026-12-16T10:08",
+    versao: "1.24.0",
+    processo: "Fechamento Mensal",
+    tela: "Importações",
+    rota: "/competencias/0000-00/importar",
+    itens: [
+      "O botão Importar Arquivo passa a se chamar Importar Dados. Ele e o Importar ou Reimportar da linha do Cubo Contábil, das Requisições, das Notas Fiscais, das Devoluções e das Saídas têm a Origem dos Dados: Arquivo Excel ou TOTVS RM. Com o TOTVS RM, “Buscar” traz os dados do mês direto do RM, pelas mesmas sentenças de onde as abas das planilhas saem, e mostra a mesma prévia; confirmada, a importação passa pelas mesmas regras da planilha e aparece no Histórico como “TOTVS RM -”. A origem TOTVS RM aparece quando a conexão com o RM está configurada no servidor.",
+    ],
+  },
+  {
+    publicada: "2026-12-16T10:08",
+    versao: "1.24.0",
+    processo: TODO_O_SIG,
+    itens: [
+      "O balancete passa a se chamar Cubo Contábil, o nome dele no RM, em todas as telas: nas Importações, na DRE e nos Resultados (o modal da conta e o extrato), nas Contestações de Gastos, nos Cadastros Gerais e nas exportações (a coluna Conta do Cubo Contábil).",
+    ],
+  },
+  {
+    publicada: "2026-12-16T10:08",
+    versao: "1.24.0",
+    processo: "Central de Conectividade",
+    tela: "Externo",
+    rota: "/central-de-conectividade/externo",
+    itens: [
+      "Nova aba TOTVS RM, com a permissão própria (Externo › TOTVS RM, na tela Perfis): em Informações Gerais, os dados da conexão com o RM (a senha nunca aparece) e o Testar Conexão; abaixo, as sentenças das importações do Fechamento Mensal e das sincronizações dos cadastros.",
+    ],
+  },
+  {
+    publicada: "2026-12-16T10:08",
+    versao: "1.24.0",
+    processo: "Cadastros Gerais",
+    tela: "Contábil",
+    rota: "/cadastros/centros-custo",
+    itens: [
+      "Nas abas Centros de Custo e Contas de Resultado, o botão Consultar RM (de quem edita o cadastro) lê o cadastro do TOTVS RM e lista as diferenças com o do exercício: o que falta no SIG, o que falta no RM e os campos diferentes, com o valor de cada lado. Em cada linha, a edição abre com os valores do RM destacados, para conferir e gravar. A consulta funciona quando a conexão com o RM está configurada no servidor.",
+    ],
+  },
   // 15/12/2026, versão 1.23.0, pedidos do Adão de 15/12: o ícone da Reclassificação e o Criar Reclassificação na Classificação, as opções
   // da aba Cenário na largura toda e a faixa da publicação só nas publicações.
   {

@@ -66,7 +66,7 @@ type Retrato = Record<string, { rotulo: string; n: number; soma: string; ultima?
  * fechamento daqui em diante; o que já está fechado fica como está.
  */
 const LISTAS_OBRIGATORIAS: Array<[TipoImportacao, string]> = [
-  ["BALANCETE", "Balancete"],
+  ["BALANCETE", "Cubo Contábil"],
   ["PROJETO", "Projetos"],
   ["PRODUCAO", "Produção (m³)"],
   ["PRODUCAO_PISTA", "Produção (pistas)"],
@@ -144,7 +144,7 @@ export async function retratoEntradas(competenciaId: string): Promise<Retrato> {
   const NOMES = ["projetos", "produção (m³)", "produção (pistas)", "produção de armadura", "produção da metalurgia", "expedição", "montagem", "acompanhamentos", "medições", "devoluções", "saídas"];
   const r: Retrato = {
     contabeis: {
-      rotulo: "lançamentos do balancete",
+      rotulo: "lançamentos do Cubo Contábil",
       n: contabeis._count,
       soma: q(contabeis._sum.valorMovimento),
       ultima: d(

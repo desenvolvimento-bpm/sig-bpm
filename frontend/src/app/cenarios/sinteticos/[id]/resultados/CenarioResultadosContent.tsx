@@ -461,7 +461,7 @@ export function CenarioResultadosContent() {
             {analitico ? <li>No cenário analítico, a DRE é calculada a partir das premissas e não se edita aqui: os valores mudam com as premissas.</li> : null}
             {analitico ? (
               <li>
-                Em todas as abas, o botão ao lado do nome de cada conta abre as Contas do Balancete: as contas do RM que caem nela (as que têm essa Linha da
+                Em todas as abas, o botão ao lado do nome de cada conta abre as Contas do Cubo Contábil: as contas do RM que caem nela (as que têm essa Linha da
                 DRE em Cadastros Gerais › Contábil › Contas de Resultado), com o Reduzido, a Conta, a Descrição, o Departamento, o Rateio e a
                 situação.
               </li>
@@ -522,7 +522,7 @@ export function CenarioResultadosContent() {
                 Despesas de Logística, Técnicas, Comerciais ou Administrativas), como na DRE do cenário (com os reajustes, quando ela os aplica). O
                 resto da Depreciação do Patrimônio das Despesas Administrativas (a Depreciação Base de Despesas e os investimentos sem Centro de Custo
                 nela) entra no grupo pela participação dele na mesma conta do realizado da Referência do cenário (Configurações / Referência; os
-                centros em que o balancete lança a depreciação), sobre o valor da conta na DRE do cenário; assim, a soma dos grupos dá a conta da DRE.
+                centros em que o Cubo Contábil traz a depreciação), sobre o valor da conta na DRE do cenário; assim, a soma dos grupos dá a conta da DRE.
                 A Depreciação Base do maquinário e os investimentos sem Centro de Custo do maquinário e da Logística, do Técnico e do Comercial ficam
                 fora dos grupos. A lista soma a depreciação no total de cada grupo. A lista traz só os grupos do recorte do seu perfil: todos, os dos seus
                 departamentos ou os que têm algum centro de custo seu, qualquer que seja o Acesso às Informações do cenário. Com um cenário comparado

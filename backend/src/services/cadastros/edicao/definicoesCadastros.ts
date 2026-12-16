@@ -370,7 +370,7 @@ const centros: DefinicaoCadastro = {
   excluir: true,
   reclassifica: true,
   campos: [
-    { nome: "codigoRM", rotulo: "Código RM", tipo: "texto", travaComMovimento: true, ajuda: "A chave do balancete. Vazio só para centros mantidos fora do RM." },
+    { nome: "codigoRM", rotulo: "Código RM", tipo: "texto", travaComMovimento: true, ajuda: "A chave do Cubo Contábil. Vazio só para centros mantidos fora do RM." },
     { nome: "coligada", rotulo: "Coligada", tipo: "inteiro" },
     { nome: "nomeRM", rotulo: "Nome no RM", tipo: "texto", obrigatorio: true },
     // Desde 24/11/2026 (pedido do Adão), muda também com movimentos: o realizado se liga ao centro pelo ID, e os cenários, pelo
@@ -479,7 +479,7 @@ const centros: DefinicaoCadastro = {
       db.lancamentoManual.count({ where: { centroCustoId: id } }),
       db.resultadoApurado.count({ where: { centroCustoId: id } }),
     ]);
-    return l + m + r > 0 ? `O centro tem ${l} ${plural(l, "lançamento", "lançamentos")} do balancete, ${m} ${plural(m, "manual", "manuais")} e ${r} ${plural(r, "valor apurado", "valores apurados")}.` : null;
+    return l + m + r > 0 ? `O centro tem ${l} ${plural(l, "lançamento", "lançamentos")} do Cubo Contábil, ${m} ${plural(m, "manual", "manuais")} e ${r} ${plural(r, "valor apurado", "valores apurados")}.` : null;
   },
   async impedimentoExclusao(db, id) {
     if ((await db.regraRateio.findUnique({ where: { id }, select: { percentualFixo: true } }))?.percentualFixo != null) return "Esta regra é de percentual fixo: exclua-a em “Percentuais Fixos”, com os outros destinos da chave.";
@@ -537,7 +537,7 @@ const contas: DefinicaoCadastro = {
   excluir: true,
   reclassifica: true,
   campos: [
-    { nome: "reduzido", rotulo: "Reduzido", tipo: "texto", obrigatorio: true, somenteNaCriacao: true, travaComMovimento: true, ajuda: "A chave do balancete." },
+    { nome: "reduzido", rotulo: "Reduzido", tipo: "texto", obrigatorio: true, somenteNaCriacao: true, travaComMovimento: true, ajuda: "A chave do Cubo Contábil." },
     { nome: "conta", rotulo: "Conta", tipo: "texto", obrigatorio: true },
     { nome: "descricao", rotulo: "Descrição", tipo: "texto", obrigatorio: true },
     { nome: "tipoConta", rotulo: "Tipo", tipo: "opcao", obrigatorio: true, opcoes: opcoesFixas([["ANALITICA", "Analítica"], ["SINTETICA", "Sintética"]]) },
@@ -656,7 +656,7 @@ const contas: DefinicaoCadastro = {
       db.lancamentoManual.count({ where: { contaResultadoId: id } }),
       db.reclassificacaoConta.count({ where: { OR: [{ contaOrigemId: id }, { contaDestinoId: id }] } }),
     ]);
-    return l + a + m + r > 0 ? `A conta é usada por ${l + a} ${plural(l + a, "lançamento", "lançamentos")} do balancete, ${m} ${plural(m, "manual", "manuais")} e ${r} ${plural(r, "reclassificação", "reclassificações")}: inative-a em vez de excluir.` : null;
+    return l + a + m + r > 0 ? `A conta é usada por ${l + a} ${plural(l + a, "lançamento", "lançamentos")} do Cubo Contábil, ${m} ${plural(m, "manual", "manuais")} e ${r} ${plural(r, "reclassificação", "reclassificações")}: inative-a em vez de excluir.` : null;
   },
   async movimentos(db, id) {
     const [l, a, m] = await Promise.all([
@@ -664,7 +664,7 @@ const contas: DefinicaoCadastro = {
       db.lancamentoContabil.count({ where: { contaAdotadaId: id } }),
       db.lancamentoManual.count({ where: { contaResultadoId: id } }),
     ]);
-    return l + a + m > 0 ? `A conta é usada por ${l + a} ${plural(l + a, "lançamento", "lançamentos")} do balancete e ${m} ${plural(m, "manual", "manuais")}.` : null;
+    return l + a + m > 0 ? `A conta é usada por ${l + a} ${plural(l + a, "lançamento", "lançamentos")} do Cubo Contábil e ${m} ${plural(m, "manual", "manuais")}.` : null;
   },
   remover: async (db, id) => void (await db.contaResultado.delete({ where: { id } })),
 };
@@ -936,7 +936,7 @@ const estrutura: DefinicaoCadastro = {
       db.lancamentoContabil.count({ where: { linhaDREId: id } }),
     ]);
     return contasN + resultados + manuais + lancamentos > 0
-      ? `A linha tem ${contasN} ${plural(contasN, "conta vinculada", "contas vinculadas")}, ${lancamentos} ${plural(lancamentos, "lançamento", "lançamentos")} do balancete, ${manuais} ${plural(manuais, "manual", "manuais")} e ${resultados} ${plural(resultados, "valor apurado", "valores apurados")}.`
+      ? `A linha tem ${contasN} ${plural(contasN, "conta vinculada", "contas vinculadas")}, ${lancamentos} ${plural(lancamentos, "lançamento", "lançamentos")} do Cubo Contábil, ${manuais} ${plural(manuais, "manual", "manuais")} e ${resultados} ${plural(resultados, "valor apurado", "valores apurados")}.`
       : null;
   },
   async impedimentoExclusao(db, id) {

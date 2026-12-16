@@ -243,7 +243,7 @@ const SemApuracao = () => (
 /** Centros de Custo (com os S/ Centro de Custo) e Obras saem dos lançamentos desde a importação do balancete. */
 const SemLancamento = ({ oQue }: { oQue: string }) => (
   <div className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">
-    {oQue} Esta aba se consulta desde a importação do balancete, antes da apuração, com os lançamentos já classificados.
+    {oQue} Esta aba se consulta desde a importação do Cubo Contábil, antes da apuração, com os lançamentos já classificados.
   </div>
 );
 
@@ -564,7 +564,7 @@ export function DREContent() {
               abas que o seu perfil lê (Controle de Usuários / Perfis).
             </li>
             <li>
-              Centros de Custo e Obras saem dos lançamentos do balancete: consultam-se desde a importação, antes da apuração (com o que já está
+              Centros de Custo e Obras saem dos lançamentos do Cubo Contábil: consultam-se desde a importação, antes da apuração (com o que já está
               classificado). Depois da apuração, os centros de custo mostram os valores apurados.
             </li>
             <li>
@@ -601,19 +601,19 @@ export function DREContent() {
               colunas da aba.
             </li>
             <li>
-              No extrato, clique na conta de um lançamento contábil para ver o balancete dela no mês (o modal Balancete): os movimentos da aba
+              No extrato, clique na conta de um lançamento contábil para ver o Cubo Contábil dela no mês (o modal Cubo Contábil): os movimentos da aba
               Balancete (Lista) do LISTAS REALIZADO (RESULTADOS), com a emissão, o cliente ou fornecedor e o histórico de cada um. Abre no centro
               de custo e na filial do lançamento, com a soma ao lado do valor dele; desmarque a caixa para ver a conta inteira.
             </li>
             <li>
-              No Balancete, a coluna ID mostra o ID do movimento no RM (a coluna ID do Balancete (Lista)), e o botão Itens, na coluna Ações, abre os itens
+              No Cubo Contábil, a coluna ID mostra o ID do movimento no RM (a coluna ID do Balancete (Lista)), e o botão Itens, na coluna Ações, abre os itens
               da requisição ou da nota fiscal com esse ID (as abas Requisições (Lista) e Notas Fiscais (Lista) importadas): o produto, o centro de custo, a
               conta, a quantidade e os valores. Abre com os itens do centro de custo e da conta do movimento, que somam o valor dele; desmarque a caixa para
               ver o documento inteiro, com os do movimento em amarelo. Quem contesta marca os itens do movimento e clica em “Contestar Selecionados” (no
               rodapé, à direita): a contestação leva só o valor deles para o novo centro de custo e/ou a nova conta (o item já contestado mostra o número
-              da contestação). Quando nenhum item está na conta e no centro de custo do movimento (a nota ou a requisição lançada no balancete em outra
+              da contestação). Quando nenhum item está na conta e no centro de custo do movimento (a nota ou a requisição lançada no Cubo Contábil em outra
               conta, como num pagamento a fornecedor), os itens ficam sem a caixa, e um aviso diz onde eles estão: conteste o movimento inteiro no
-              Balancete. “Voltar aos Movimentos” (à esquerda) volta ao Balancete. “Exportar”, no canto de baixo, à direita, baixa em Excel os itens que
+              Cubo Contábil. “Voltar aos Movimentos” (à esquerda) volta ao Cubo Contábil. “Exportar”, no canto de baixo, à direita, baixa em Excel os itens que
               o modal mostra: as notas fiscais numa aba e as requisições em outra, com o total.
             </li>
             <li>
@@ -623,16 +623,16 @@ export function DREContent() {
             </li>
             <li>
               “Exportar”, no pé do extrato, baixa um Excel com a aba Movimentações (os lançamentos do extrato, por bloco, com o valor e a parcela na
-              linha) e a aba Detalhes (os movimentos do balancete de cada lançamento, item a item: a emissão, o cliente ou fornecedor e o histórico). No
-              Balancete, o “Exportar” baixa só a conta: o lançamento numa aba e os movimentos que o modal mostra (no recorte da caixa) na outra.
+              linha) e a aba Detalhes (os movimentos do Cubo Contábil de cada lançamento, item a item: a emissão, o cliente ou fornecedor e o histórico). No
+              Cubo Contábil, o “Exportar” baixa só a conta: o lançamento numa aba e os movimentos que o modal mostra (no recorte da caixa) na outra.
             </li>
             <li>
-              No extrato e no balancete, o centro de custo e a conta são os que valem na DRE. Os corrigidos — pela reclassificação por conta ou por fornecedor (Cadastros
-              Gerais / Contábil) ou por uma contestação validada (Contestações de Gastos) — têm um ícone ao lado, que abre o original (o do balancete do
+              No extrato e no Cubo Contábil, o centro de custo e a conta são os que valem na DRE. Os corrigidos — pela reclassificação por conta ou por fornecedor (Cadastros
+              Gerais / Contábil) ou por uma contestação validada (Contestações de Gastos) — têm um ícone ao lado, que abre o original (o do Cubo Contábil do
               RM) e o corrigido.
             </li>
             <li>
-              No balancete, a coluna Ações tem “Contestar” (de quem edita Contestações de Gastos › Contestações › Solicitadas): o modal sugere o novo centro
+              No Cubo Contábil, a coluna Ações tem “Contestar” (de quem edita Contestações de Gastos › Contestações › Solicitadas): o modal sugere o novo centro
               de custo (os de um departamento da DRE, com o código de três níveis, como 1.01.00000001) e/ou a nova conta de resultado (as do departamento do centro e as do Extra-Operacional) do movimento
               (as listas buscam por código ou nome) e, se quiser, o motivo. Com um centro novo de outro departamento, a conta do movimento não serve, e a nova
               conta é obrigatória. “Contestar Anteriores” e “Contestar Posteriores” levam junto os movimentos do
@@ -693,7 +693,7 @@ export function DREContent() {
             <NotaCustosDeServicosAgrupados />
             <p>
               Os resultados do mês: a DRE consolidada, a de cada unidade e a de cada centro de custo, a partir da classificação, dos rateios, da
-              receita prévia e dos lançamentos manuais, e a de cada obra, com os lançamentos do balancete nos centros de custo de obra (1.98 e 1.99),
+              receita prévia e dos lançamentos manuais, e a de cada obra, com os lançamentos do Cubo Contábil nos centros de custo de obra (1.98 e 1.99),
               a receita prévia de frete e complementar da obra e, em Produção e Serviços (PS), os volumes da obra nas Listas Operacionais. O lançamento é
               da obra pelo centro de custo que vale para ele: o que uma contestação ou uma reclassificação (por conta ou por fornecedor) levou a outro centro, e o
               redistribuído, não entram na obra.
@@ -727,7 +727,7 @@ export function DREContent() {
               Em Linhas, a DRE de cada unidade (Matriz, Filial e Serviços) dividida entre as linhas de produto e de obra, da receita à Margem de
               Contribuição. A apuração grava as linhas por último, depois da DRE, e o fechamento as congela: mudar as Regras de Rateio, as tarefas
               das linhas ou os documentos depois de apurar pede reapurar, como os outros cadastros e entradas. A receita vem da Receita Prévia das
-              linhas; em Serviços, a receita de montagem da DRE é o balancete menos as complementares (a Vedação fica com as medições dela, e a
+              linhas; em Serviços, a receita de montagem da DRE é o Cubo Contábil menos as complementares (a Vedação fica com as medições dela, e a
               Montagem, com o resto). Os custos e as despesas variáveis de venda vêm dos lançamentos que formaram cada valor da unidade, e cada
               lançamento vai às linhas por esta ordem: a tarefa das requisições e das notas fiscais (Cadastros Gerais › Linhas › Tarefas), na linha
               da coluna do custo; no resto, a Regra de Rateio do centro de custo; nos centros de obra, o Rateio sem Tarefa da Origem (só entre as

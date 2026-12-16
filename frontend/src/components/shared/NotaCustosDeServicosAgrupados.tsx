@@ -23,7 +23,7 @@ export function NotaCustosDeServicosAgrupados({ exportar = true }: { exportar?: 
       alocações e a apuração continuam com o CSM, o CSC e as duas receitas
       {exportar ? "; os arquivos do Exportar (Excel e PDF) saem agrupados, como a tela, e só a aba Detalhes, que traz os lançamentos, fica com as linhas de origem" : ""}
       . O valor de uma linha agrupada abre o extrato com os lançamentos das linhas de origem somados, sem dizer de qual delas é cada um; o
-      Balancete e o Contestar de cada lançamento funcionam como nas outras linhas, e, nos cenários, as Contas do Balancete mostram as contas
+      Cubo Contábil e o Contestar de cada lançamento funcionam como nas outras linhas, e, nos cenários, as Contas do Cubo Contábil mostram as contas
       das duas linhas de origem. Na edição da DRE de Serviços dos cenários sintéticos, as linhas agrupadas se editam como as outras, e o valor
       gravado vai às contas de origem.
     </p>
