@@ -118,10 +118,10 @@ export function ImportarContent() {
   const periodo = lerAnoMes(anoMes);
   const [aba, setAba] = useAbaLembrada<"vigor" | "historico">("aba", "vigor", ["vigor", "historico"]);
   const [aberta, setAberta] = useState<string | null>(null);
-  // Importar ou Reimportar um tipo (da linha da tabela): o diálogo do Importar Arquivo, só com a aba dele. Fechado, guarda o tipo,
-  // para o diálogo reabrir com o andamento (como o do Importar Arquivo); outro tipo começa do zero.
+  // Importar ou Reimportar um tipo (da linha da tabela): o diálogo do Importar Dados, só com a aba dele. Fechado, guarda o tipo,
+  // para o diálogo reabrir com o andamento (como o do Importar Dados); outro tipo começa do zero.
   const [doTipo, setDoTipo] = useState<{ tipo: string; titulo: string; aberto: boolean } | null>(null);
-  // "Importar Arquivo": o arquivo inteiro, aba por aba.
+  // "Importar Dados": o arquivo inteiro, aba por aba, ou (origem TOTVS RM) todos os tipos que vêm do RM.
   const [lote, setLote] = useState(false);
 
   const { data, isPending, isError, error } = useQuery({
@@ -167,22 +167,34 @@ export function ImportarContent() {
           fechada ? (
             <span
               className="inline-flex items-center gap-1 rounded-sm border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs text-gray-600"
-              title="Competência fechada: só recebe o balancete, para comparar com o que está gravado. As diferenças viram divergências e a competência não muda. Para substituir dados, ela precisa ser reaberta."
+              title="Competência fechada: só recebe o Cubo Contábil, para comparar com o que está gravado. As diferenças viram divergências e a competência não muda. Para substituir dados, ela precisa ser reaberta."
             >
               <Lock className="size-3" />
-              Fechada · só comparação do balancete
+              Fechada · só comparação do Cubo Contábil
             </span>
           ) : null
         }
         comoUsar={
           <ul>
-            <li>Clique em “Importar Arquivo” e escolha a planilha (.xlsx); o diálogo lista os arquivos e as abas que servem. A ferramenta reconhece as abas pelo nome, confere a estrutura de cada uma e mostra a prévia: o que muda, mês a mês. Nada é importado antes de você clicar em “Importar”; aí as abas certas entram na fila, uma por vez, e uma aba com erro é avisada, sem parar as próximas.</li>
+            <li>Clique em “Importar Dados”, mantenha a origem Arquivo Excel e escolha a planilha (.xlsx); o diálogo lista os arquivos e as abas que servem. A ferramenta reconhece as abas pelo nome, confere a estrutura de cada uma e mostra a prévia: o que muda, mês a mês. Nada é importado antes de você clicar em “Importar”; aí as abas certas entram na fila, uma por vez, e uma aba com erro é avisada, sem parar as próximas.</li>
             <li>Uma aba sem diferença em relação à importação em vigor fica “Sem mudança” e não se importa de novo, a menos que nada tenha mudado no arquivo: aí “Importar” continua valendo e reimporta o mês atual assim mesmo (os meses anteriores ficam como estão). Um arquivo com vários meses atualiza todos eles; os meses já apurados que mudarem ganham a bola verde e pedem reapuração.</li>
-            <li>A lista do arquivo avisa quando a importação muda competências fechadas (o balancete do ano inteiro, os preços da DRE do Comercial); as diferenças vão para Divergências.</li>
+            <li>A lista do arquivo avisa quando a importação muda competências fechadas (o Cubo Contábil do ano inteiro, os preços da DRE do Comercial); as diferenças vão para Divergências.</li>
             <li>
-              Para importar só um tipo, use “Importar” (ou “Reimportar”) na linha dele (também na DRE do Comercial): abre o mesmo diálogo, só com a aba
-              daquele tipo. Escolha o arquivo completo ou uma pasta de trabalho só com essa aba; a prévia mostra só essa aba, mês a mês, e nada é importado
+              Para importar só um tipo, use “Importar” (ou “Reimportar”) na linha dele (também na DRE do Comercial e no saldo inicial do estoque): abre o
+              mesmo diálogo, só com a aba daquele tipo. Escolha o arquivo completo ou uma pasta de trabalho só com essa aba; a prévia mostra só essa aba, mês a mês, e nada é importado
               antes de você confirmar.
+            </li>
+            <li>
+              O Importar Dados e o Importar ou Reimportar da linha do Cubo Contábil, das Requisições, das Notas Fiscais, das Devoluções e das Saídas têm
+              duas origens dos dados: o Arquivo Excel e o TOTVS RM. Com o TOTVS RM, “Buscar” traz os dados do mês direto do RM, pelas mesmas sentenças de
+              onde as abas das planilhas saem (com os mesmos tipos de movimento e, no Cubo Contábil, as contas de resultado), e mostra a mesma prévia, um
+              tipo por linha. No Importar Dados, a busca traz de uma vez esses cinco tipos (os demais tipos só vêm da
+              planilha); na linha, só o tipo dela. As listas levam de segundos a uns 2 minutos; o Cubo Contábil, uns 6 minutos (uma consulta por dia do mês),
+              e o diálogo mostra o andamento. A
+              prévia diz quantas linhas vieram do RM, quantas entram e o que ficou fora. Confirmada, os dados vão direto para o SIG, pelas mesmas regras
+              da planilha, e a importação aparece no Histórico como “TOTVS RM -”, o tipo (ou Dados do Mês), o mês e a data e a hora da busca. Os valores
+              do RM podem mudar depois do fechamento (o custo recalculado, uma conta reclassificada): a importação guarda o que o RM tinha na hora da
+              busca.
             </li>
             <li>
               No Quadro de Lotação e nos Indicadores do Administrativo, o diálogo da linha tem também o “Apurar”: os valores do mês saem da competência do
@@ -197,19 +209,26 @@ export function ImportarContent() {
               arquivo recusado por não ter registros do mês (o mês sem movimento daquela lista) aparece como Sem Registros no Mês e conta como entregue.
             </li>
             <li>A aba Histórico guarda todas as importações, inclusive as recusadas e as substituídas.</li>
-            <li>Em mês fechado, o balancete só é comparado com o gravado; as diferenças vão para Divergências.</li>
-            <li>Depois de importar o balancete, confira a Classificação.</li>
+            <li>Em mês fechado, o Cubo Contábil só é comparado com o gravado; as diferenças vão para Divergências.</li>
+            <li>Depois de importar o Cubo Contábil, confira a Classificação.</li>
           </ul>
         }
         sobre={
           <>
             <p>
-              O balancete (LISTAS REALIZADO (RESULTADOS)), as listas operacionais — as abas (Resumo), Produção (Armaduras), Produção
+              O Cubo Contábil (a aba Balancete (Lista) do LISTAS REALIZADO (RESULTADOS)), as listas operacionais — as abas (Resumo), Produção (Armaduras), Produção
               (Metalúrgica) e as demais do LISTAS REALIZADO (OPERAÇÃO) —, o Quadro de Lotação por centro de custo (a referência do
               quadro de lotação dos Cenários Analíticos, fora da apuração), os Créditos de Impostos (a aba Impostos (Lista) do LISTAS REALIZADO (RESULTADOS): o
               Creditado e o Estornado de cada conta da Matriz e da Filial, para a aba Impostos de Resultados, fora da apuração), os indicadores do Administrativo e do Comercial, a DRE do Comercial
-              e o saldo inicial do estoque entram por aqui (o balancete é detalhado: um movimento por linha, com o cliente ou fornecedor, a emissão, o histórico e o ID do movimento no RM, que o extrato de uma conta na DRE abre no modal Balancete; nas abas Requisições (Lista) e Notas Fiscais (Lista), a tarefa dos itens leva os custos às linhas, na etapa Linhas da apuração, e o IDENTIFICADOR liga os itens ao ID do movimento do balancete, para o botão Itens dos extratos e das Contestações de Gastos) (as metas do orçamento ficam nos cenários: Análises Gerenciais / Cenários Sintéticos). Reimportar um tipo substitui o
+              e o saldo inicial do estoque entram por aqui (o Cubo Contábil é detalhado: um movimento por linha, com o cliente ou fornecedor, a emissão, o histórico e o ID do movimento no RM, que o extrato de uma conta na DRE abre no modal Balancete; nas abas Requisições (Lista) e Notas Fiscais (Lista), a tarefa dos itens leva os custos às linhas, na etapa Linhas da apuração, e o IDENTIFICADOR liga os itens ao ID do movimento do balancete, para o botão Itens dos extratos e das Contestações de Gastos) (as metas do orçamento ficam nos cenários: Análises Gerenciais / Cenários Sintéticos). Reimportar um tipo substitui o
               lote anterior por inteiro.
+            </p>
+            <p>
+              O Cubo Contábil, as Requisições, as Notas Fiscais, as Devoluções e as Saídas também vêm direto do TOTVS RM (origem TOTVS RM, no Importar
+              Dados ou no Importar da linha): o RM devolve os dados do mês pelas mesmas sentenças de onde as abas das planilhas saem (o cubo contábil
+              CUBO.0001, BPM.CONTR.004, BPM.CONTR.002, BPM.CONTR.005 e BPM.CONTR.001.X), e a ferramenta leva os dados direto para o SIG (o Cubo Contábil,
+              as contas de resultado do mês, um lançamento por movimento, centro de custo e conta, como no cubo contábil). A planilha continua valendo:
+              as duas origens passam pelas mesmas regras e conferências.
             </p>
             <p>
               &quot;Em vigor&quot; mostra o arquivo que vale para cada tipo neste mês. O histórico guarda toda importação, inclusive as recusadas e
@@ -221,7 +240,7 @@ export function ImportarContent() {
           data && podeImportar ? (
             <Button type="button" className={botaoPrimario} onClick={() => setLote(true)}>
               <Upload className="size-4" />
-              {fechada ? "Comparar Balancete" : "Importar Arquivo"}
+              {fechada ? "Comparar Cubo Contábil" : "Importar Dados"}
             </Button>
           ) : null
         }
@@ -297,8 +316,8 @@ export function ImportarContent() {
                       )}
                     </td>
                     <td className="px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                      {/* A DRE do Comercial também tem o Importar da linha (06/11/2026); o saldo inicial, só pelo Importar Arquivo. */}
-                      {podeEnviar(tipo) && (TIPOS_DO_MES.includes(tipo) || tipo === "DRE_COMERCIAL") ? (
+                      {/* Todos os tipos têm o Importar da linha: o mesmo diálogo, só com o tipo dele (com a origem TOTVS RM, nos que vêm do RM). */}
+                      {podeEnviar(tipo) && (TIPOS_DO_MES.includes(tipo) || TIPOS_EVENTUAIS.includes(tipo)) ? (
                         <Button
                           type="button"
                           variant="outline"
@@ -333,7 +352,7 @@ export function ImportarContent() {
           {isPending ? (
             <Carregando linhas={6} />
           ) : itens.length === 0 ? (
-            <Vazio titulo="Nenhuma importação nesta competência" dica={podeImportar ? "Use o botão Importar Arquivo." : undefined} />
+            <Vazio titulo="Nenhuma importação nesta competência" dica={podeImportar ? "Use o botão Importar Dados." : undefined} />
           ) : (
             <table className="tabela-sig w-full border-collapse">
               {historico.cabecalho}

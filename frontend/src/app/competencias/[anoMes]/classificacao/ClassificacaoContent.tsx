@@ -86,7 +86,7 @@ const COLUNAS_COM_ACOES: Coluna<LancamentoClassificado>[] = [...COLUNAS, { chave
 /** Por que o lançamento não pode criar a Reclassificação por Conta (o cadastro exige o centro original no cadastro dos centros); nulo quando pode. */
 function semReclassificacao(l: LancamentoClassificado): string | null {
   if (l.reclassificacaoContaId) return null;
-  if (!l.codigoCentroCusto) return "O lançamento não tem centro de custo: a Reclassificação por Conta parte do centro e da conta do balancete";
+  if (!l.codigoCentroCusto) return "O lançamento não tem centro de custo: a Reclassificação por Conta parte do centro e da conta do Cubo Contábil";
   if (!l.centroCusto) {
     return `O centro de custo ${l.codigoCentroCusto} não está no cadastro (Cadastros Gerais › Contábil › Centros de Custo): cadastre-o antes de criar a reclassificação`;
   }
@@ -299,12 +299,12 @@ export function ClassificacaoContent() {
             <li>
               Na coluna Conta, o ícone ao lado do número marca a conta reclassificada (pelas Reclassificações por Conta, por uma contestação validada ou
               por uma Reclassificação por Contestação): o número e a descrição são os da conta que vale, e o clique no ícone abre o modal com a conta
-              original, a do balancete, e a nova.
+              original, a do Cubo Contábil, e a nova.
             </li>
             <li>Corrija a causa no cadastro (Centros de Custo, Contas de Resultado ou Reclassificações) e clique em “Reclassificar”.</li>
             <li>
               Na aba Pendências, quem edita Cadastros Gerais › Contábil › Reclassificações por Conta tem a coluna Ações. “Criar Reclassificação” abre
-              o modal Nova Reclassificação por Conta com o Centro de Custo Original e a Conta Original do lançamento (os do balancete), que não se
+              o modal Nova Reclassificação por Conta com o Centro de Custo Original e a Conta Original do lançamento (os do Cubo Contábil), que não se
               editam: escolha a Conta Reclassificada e, se o centro também muda, o Centro de Custo Reclassificado (ele começa igual ao original).
               Quando já existe uma Reclassificação por Conta para o centro e a conta do lançamento, a ação se chama “Editar Reclassificação” e abre
               a existente. Ao gravar, as competências ainda não apuradas são reclassificadas; a apurada só muda se for reapurada.
@@ -314,7 +314,7 @@ export function ClassificacaoContent() {
         }
         sobre={
           <p>
-            Destino de cada lançamento do balancete na DRE e a verificação da coluna LANÇ. OK?. A correção é sempre no cadastro — depois
+            Destino de cada lançamento do Cubo Contábil na DRE e a verificação da coluna LANÇ. OK?. A correção é sempre no cadastro — depois
             dela, reclassifique.
           </p>
         }
@@ -360,7 +360,7 @@ export function ClassificacaoContent() {
         <div className="border border-gray-200 bg-white rounded-sm py-12 text-center">
           <p className="text-sm font-medium text-gray-900">Nenhum lançamento nesta competência</p>
           <p className="mt-1 text-sm text-gray-600">
-            Importe o balancete em{" "}
+            Importe o Cubo Contábil em{" "}
             <Link href={`/competencias/${anoMes}/importar`} className="underline">
               Importações
             </Link>

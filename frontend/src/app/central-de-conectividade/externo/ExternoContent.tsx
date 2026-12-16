@@ -9,10 +9,14 @@ import { Abas } from "@/components/shared/Abas";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { Button } from "@/components/ui/button";
 import { useAbaLembrada } from "@/hooks/useAbaLembrada";
+import { usePermissions } from "@/context/PermissionContext";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { plural } from "@/lib/texto";
 
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
+
+import { BotaoCopiar, Secao } from "./pecas";
+import { TotvsRm } from "./TotvsRm";
 import { botaoPrimario, classeSelect, Erro } from "@/app/cenarios/components/CenarioDialog";
 
 import {
@@ -26,8 +30,11 @@ import {
   type SituacaoDaFerramenta,
 } from "../services/conectividadeService";
 
-/** As abas da tela (27/11/2026): um sistema de fora por aba; por ora, a Ferramenta de Planejamento. */
-const ABAS = [{ chave: "planejamento", rotulo: "Ferramenta de Planejamento" }] as const;
+/** As abas da tela (27/11/2026): um sistema de fora por aba, cada uma com a sua permissão (desde 14/12/2026, também o TOTVS RM). */
+const ABAS = [
+  { chave: "planejamento", rotulo: "Ferramenta de Planejamento", permissao: "conectividade_externo.planejamento:ler" },
+  { chave: "totvs_rm", rotulo: "TOTVS RM", permissao: "conectividade_externo.totvs_rm:ler" },
+] as const;
 type ChaveDaAba = (typeof ABAS)[number]["chave"];
 
 const quando = (x: string | null | undefined) => (x ? new Date(x).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
@@ -41,7 +48,9 @@ const numero = (v: unknown) => (typeof v === "number" ? v.toLocaleString("pt-BR"
  */
 export function ExternoContent() {
   useRegistrarAcessoTela("/central-de-conectividade/externo");
-  const [aba, setAba] = useAbaLembrada<ChaveDaAba>("aba", "planejamento", ABAS.map((a) => a.chave));
+  const { hasPermission } = usePermissions();
+  const abas = ABAS.filter((a) => hasPermission(a.permissao));
+  const [aba, setAba] = useAbaLembrada<ChaveDaAba>("aba", abas[0]?.chave ?? "planejamento", abas.map((a) => a.chave));
   return (
     <div className="space-y-6">
       <CabecalhoDaTela
@@ -64,6 +73,12 @@ export function ExternoContent() {
               certificado válido e só da rede interna; o SIG confere o certificado e não segue redirecionamentos), com a chave de API da conta de serviço do
               SIG, que fica só no servidor: ninguém digita aqui um login da Ferramenta, e a tela só diz se a chave está configurada. Toda chamada leva a
               origem (X-Origem): “teste” fora da produção e “sig” na produção, para o registro de uso da Ferramenta.
+            </p>
+            <p>
+              TOTVS RM: o ERP da BPM. O SIG lê dele, pelas sentenças SQL cadastradas no RM, os dados do mês da origem TOTVS RM das importações do
+              Fechamento Mensal (Cubo Contábil, Requisições, Notas Fiscais, Devoluções e Saídas) e, quando ligadas, as sincronizações dos cadastros do TI.
+              O endereço, o usuário e a senha da integração ficam só no .env do servidor, como a chave da Ferramenta: a tela mostra o endereço e o usuário,
+              diz se a senha está configurada (nunca a mostra) e lista as sentenças que o SIG usa.
             </p>
           </>
         }
@@ -89,6 +104,14 @@ export function ExternoContent() {
             </li>
             <li>Código: as chamadas em curl, para usar a API fora do SIG, com o botão de copiar (com a chave de API de quem as usar, nunca a do SIG).</li>
             <li>
+              Aba TOTVS RM: em Informações Gerais, os endereços (wsConsultaSQL e wsDataServer), o usuário, se a senha está configurada no servidor (Sim
+              ou Não; a senha nunca aparece), a coligada e o sistema padrão. “Testar Conexão” roda uma sentença leve (as devoluções de hoje, BPM.CONTR.005)
+              e mostra em quanto tempo o RM atendeu e quantas linhas vieram, ou o motivo da recusa (o usuário ou a senha recusados, sem licença livre, o
+              RM fora do ar). Abaixo, as sentenças das importações do Fechamento Mensal (com o sistema, a coligada da chave, os parâmetros e quantas
+              consultas por mês: o Cubo Contábil, uma por dia), as das sincronizações dos cadastros (ligadas ou não neste servidor) e o código da chamada em
+              curl. A aba pede a permissão Externo › TOTVS RM (Central de Conectividade, na tela Perfis).
+            </li>
+            <li>
               Para usar a aba e o botão Do Planejamento do Importar Valores (Cenários Analíticos / Premissas), o perfil precisa da permissão Externo ›
               Ferramenta de Planejamento (Central de Conectividade, na tela Perfis); o Do Planejamento pede também Editar numa das abas Matriz, Filial,
               Serviços ou Indicadores Manuais dos Cenários Analíticos.
@@ -96,32 +119,10 @@ export function ExternoContent() {
           </ul>
         }
       />
-      <Abas rotulo="Abas de Externo" ativa={aba} onMudar={(a) => setAba(a as ChaveDaAba)} abas={[...ABAS]} />
-      {aba === "planejamento" ? <FerramentaDePlanejamento /> : null}
+      <Abas rotulo="Abas de Externo" ativa={aba} onMudar={(a) => setAba(a as ChaveDaAba)} abas={abas.map(({ chave, rotulo }) => ({ chave, rotulo }))} />
+      {aba === "planejamento" && hasPermission(ABAS[0].permissao) ? <FerramentaDePlanejamento /> : null}
+      {aba === "totvs_rm" && hasPermission(ABAS[1].permissao) ? <TotvsRm /> : null}
     </div>
-  );
-}
-
-function BotaoCopiar({ texto, rotulo }: { texto: string; rotulo: string }) {
-  return (
-    <button
-      type="button"
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-sm text-gray-600 hover:bg-gray-200 hover:text-gray-900"
-      title={`Copiar ${rotulo}`}
-      aria-label={`Copiar ${rotulo}`}
-      onClick={() => void copiarTexto(texto).then(() => toast.success("Copiado."))}
-    >
-      <Copy className="size-4" />
-    </button>
-  );
-}
-
-function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <section className="space-y-3 rounded-sm border border-gray-200 bg-white p-5">
-      <h2 className="text-base font-bold text-gray-900">{titulo}</h2>
-      {children}
-    </section>
   );
 }
 

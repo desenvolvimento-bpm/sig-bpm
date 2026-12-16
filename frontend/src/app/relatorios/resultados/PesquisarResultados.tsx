@@ -261,7 +261,7 @@ function PesquisarDialog({ ano, ate, onFechar }: { ano: number; ate: number; onF
         <DialogHeader>
           <DialogTitle>Pesquisar nos Resultados Empresariais</DialogTitle>
           <DialogDescription>
-            Os movimentos do balancete de {ate > 1 ? `01/${ano} a ${String(ate).padStart(2, "0")}/${ano}` : `01/${ano}`} (as competências fechadas do exercício até o
+            Os movimentos do Cubo Contábil de {ate > 1 ? `01/${ano} a ${String(ate).padStart(2, "0")}/${ano}` : `01/${ano}`} (as competências fechadas do exercício até o
             mês escolhido) do fornecedor ou cliente ou da conta de resultado escolhido na lista — só os que o seu perfil vê.
           </DialogDescription>
         </DialogHeader>

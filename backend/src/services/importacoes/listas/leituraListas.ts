@@ -177,14 +177,21 @@ export function percorrer(
   ler: (l: LinhaPlanilha, c: (i: number) => ValorCelula) => Resultado,
   avisos: string[] = [],
 ): LeituraLista {
+  return contabilizar(
+    linhas.filter((l) => l.numero > cabecalho).map((l) => ler(l, (i) => (i < 0 ? null : (l.celulas[i] ?? null)))),
+    avisos,
+  );
+}
+
+/**
+ * A leitura a partir do resultado de cada linha, venha ela da planilha (percorrer) ou de outra origem (14/12/2026: as
+ * linhas do TOTVS RM, que vão direto para os registros, sem passar por uma aba).
+ */
+export function contabilizar(resultados: Resultado[], avisos: string[] = []): LeituraLista {
   const registros: RegistroLista[] = [];
   const rejeicoes: RejeicaoLista[] = [];
   const ignoradas = { vazias: 0, outrosMeses: 0, semEfeito: 0 };
-  let linhasLidas = 0;
-  for (const l of linhas) {
-    if (l.numero <= cabecalho) continue;
-    linhasLidas++;
-    const r = ler(l, (i) => (i < 0 ? null : (l.celulas[i] ?? null)));
+  for (const r of resultados) {
     if (r.tipo === "vazia") ignoradas.vazias++;
     else if (r.tipo === "outroMes") ignoradas.outrosMeses++;
     else if (r.tipo === "semEfeito") ignoradas.semEfeito++;
@@ -192,7 +199,7 @@ export function percorrer(
     else if (r.registros.length === 0) ignoradas.vazias++;
     else registros.push(...r.registros);
   }
-  return { ok: true, linhasLidas, registros, rejeicoes, ignoradas, avisos };
+  return { ok: true, linhasLidas: resultados.length, registros, rejeicoes, ignoradas, avisos };
 }
 
 export const rejeitar = (linha: number, codigo: RejeicaoLista["codigo"], mensagem: string): Resultado => ({

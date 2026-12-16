@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDownToLine, Calculator, CheckCircle2, Circle, Loader2, MinusCircle, Upload, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, Calculator, CheckCircle2, Circle, Database, FileSpreadsheet, Loader2, MinusCircle, Upload, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -21,6 +21,7 @@ import {
   type MesDaAba,
   type PreviaLote,
   type ResumoBalancete,
+  type ResumoDoRm,
   type ResumoDreComercial,
 } from "../services/importacoesService";
 
@@ -165,6 +166,31 @@ function Mes({ anoMes, m, onAbrirRelatorio }: { anoMes: string; m: MesDaAba; onA
   );
 }
 
+/** O que veio do TOTVS RM em cada tipo: as linhas da sentença, as que foram para o arquivo e o que ficou fora (ou o erro). */
+function DoRm({ resumos }: { resumos: ResumoDoRm[] }) {
+  return (
+    <div className="space-y-1 text-xs text-gray-600">
+      {resumos.map((r) => (
+        <div key={r.tipo}>
+          {r.erro ? (
+            <p className="text-red-700">
+              <span className="font-medium">{r.rotulo}</span> (sentença {r.sentenca}): não veio do RM, e o tipo ficou fora da importação. {r.erro}
+            </p>
+          ) : (
+            <p>
+              <span className="font-medium text-gray-900">{r.rotulo}</span>, sentença {r.sentenca} ({inteiro(r.segundos)} s): {inteiro(r.linhas)}{" "}
+              {plural(r.linhas, "linha", "linhas")} do RM, {inteiro(r.entram)} na importação.
+              {r.fora.length
+                ? ` Fora da importação, como na planilha: ${r.fora.map((f) => `${f.motivo} (${inteiro(f.linhas)} ${plural(f.linhas, "linha", "linhas")})`).join("; ")}.`
+                : null}
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Uma aba: os meses que mudam, um por linha, e os sem mudança numa linha só. */
 function Aba({ anoMes, a, onAbrirRelatorio }: { anoMes: string; a: AbaLote; onAbrirRelatorio: (id: string) => void }) {
   const semMudanca = a.meses.filter((m) => m.acao === "SEM_MUDANCA" && !m.importacaoId);
@@ -207,7 +233,7 @@ function Aba({ anoMes, a, onAbrirRelatorio }: { anoMes: string; a: AbaLote; onAb
 }
 
 /**
- * "Importar Arquivo": o usuário escolhe uma planilha .xlsx; a ferramenta lê o
+ * "Importar Dados": o usuário escolhe uma planilha .xlsx; a ferramenta lê o
  * arquivo inteiro e mostra a prévia — as abas que reconheceu e, em cada uma,
  * o que muda no mês da competência e nos meses anteriores ainda abertos. Com
  * "Importar", os meses que mudaram entram na fila, um por vez; um erro é
@@ -216,6 +242,9 @@ function Aba({ anoMes, a, onAbrirRelatorio }: { anoMes: string; a: AbaLote; onAb
  *
  * Com `tipo` (o Importar ou Reimportar da linha do tipo, 06/11/2026), o mesmo
  * diálogo só com a aba dele: na lista dos arquivos, na prévia e na importação.
+ * Origem dos Dados (14/12/2026): o Arquivo Excel ou o TOTVS RM. Com o TOTVS RM, a
+ * busca leva os dados do RM direto aos registros e devolve a mesma prévia: no Importar
+ * Dados, de todos os tipos que vêm do RM; na linha, só do tipo dela (se ele vem do RM).
  */
 /** Os arquivos que a importação lê, com as abas de cada um e o tipo de cada aba (o reconhecimento é pelo nome da aba). */
 const ARQUIVOS_DE_IMPORTACAO: Array<{ arquivo: string; abas: Record<string, string> }> = [
@@ -262,7 +291,7 @@ export function ImportarLoteDialog({
   fechada: boolean;
   /** O Importar da linha de um tipo: só a aba dele. */
   tipo?: string;
-  /** O título no Importar da linha ("Reimportar Projetos"); sem ele, o do Importar Arquivo. */
+  /** O título no Importar da linha ("Reimportar Projetos"); sem ele, o do Importar Dados. */
   titulo?: string;
   onFechar: () => void;
   onAbrirRelatorio: (id: string) => void;
@@ -274,6 +303,59 @@ export function ImportarLoteDialog({
   const [previa, setPrevia] = useState<PreviaLote | null>(null);
   const [importado, setImportado] = useState<PreviaLote | null>(null);
   const [apurando, setApurando] = useState(false);
+  // A Origem dos Dados (Fase 2, 14/12/2026): o arquivo Excel ou o TOTVS RM. No Importar Dados, o RM traz todos os tipos que
+  // vêm dele (em competência fechada, só o balancete, para comparar); na linha, só o tipo dela, se ele vem do RM. A busca roda
+  // no servidor; pronta, traz a prévia do arquivo montado com as sentenças, e daí tudo segue como no Excel.
+  const [origem, setOrigem] = useState<"ARQUIVO" | "RM">("ARQUIVO");
+  const [buscaId, setBuscaId] = useState<string | null>(null);
+  const rm = useQuery({
+    queryKey: ["importacoes-rm", anoMes],
+    queryFn: () => importacoesService.rmDisponivel(anoMes),
+    enabled: aberto,
+    staleTime: 5 * 60_000,
+  });
+  // No Importar Dados, os tipos de todo mês (o saldo inicial do estoque, eventual, só pela linha dele).
+  const tiposRm = rm.data?.configurado ? rm.data.tipos.filter((t) => (tipo ? t.tipo === tipo : !t.eventual && (!fechada || t.tipo === "BALANCETE"))) : [];
+  const fonteRm = tipo ? tiposRm[0] : undefined;
+  const temRm = tiposRm.length > 0;
+  // O tipo sem planilha (o Saldo do Estoque, 15/12/2026): só a origem TOTVS RM, sem a escolha.
+  const semPlanilha = !!tipo && !ARQUIVOS_DE_IMPORTACAO.some((a) => Object.values(a.abas).includes(tipo));
+  const doRm = temRm && (origem === "RM" || semPlanilha);
+  // O estoque vem da posição das peças acabadas: no fim do mês ou, no saldo inicial, na véspera do primeiro mês.
+  const doEstoque = tipo === "ESTOQUE" || tipo === "ESTOQUE_INICIAL";
+  // "o Balancete, as Requisições e as Notas Fiscais": os tipos da busca, para os textos.
+  const listaRm = tiposRm.map((t) => t.rotulo).join(", ").replace(/, ([^,]*)$/, " e $1");
+  const duracaoRm = tiposRm.some((t) => t.porDia)
+    ? tiposRm.length > 1
+      ? "uns 10 minutos (o Cubo Contábil é uma consulta por dia do mês)"
+      : "uns 6 minutos (uma consulta por dia do mês)"
+    : tiposRm.length > 1
+      ? "uns 5 minutos"
+      : "de segundos a uns 2 minutos";
+  const buscar = useMutation({
+    mutationFn: () => {
+      setImportado(null);
+      return importacoesService.buscarNoRm(anoMes, tipo);
+    },
+    onSuccess: (b) => setBuscaId(b.id),
+  });
+  const busca = useQuery({
+    queryKey: ["busca-rm", anoMes, buscaId],
+    queryFn: () => importacoesService.situacaoDaBuscaNoRm(anoMes, buscaId!),
+    enabled: !!buscaId,
+    refetchInterval: (q) => (q.state.data && q.state.data.situacao !== "BUSCANDO" ? false : 2000),
+  });
+  const buscaPronta = doRm && busca.data?.situacao === "PRONTA" ? busca.data : null;
+  const buscando = buscar.isPending || (!!buscaId && (!busca.data || busca.data.situacao === "BUSCANDO") && !busca.isError);
+  const erroDaBusca = buscar.isError
+    ? mensagemDoErro(buscar.error, "Não foi possível buscar no TOTVS RM.")
+    : busca.isError
+      ? mensagemDoErro(busca.error, "Não foi possível acompanhar a busca no TOTVS RM.")
+      : busca.data?.situacao === "ERRO"
+        ? (busca.data.mensagem ?? "Não foi possível buscar no TOTVS RM.")
+        : null;
+  // A prévia em uso: a do arquivo escolhido ou a da busca no RM.
+  const previaEmUso = doRm ? (buscaPronta?.previa ?? null) : previa;
   const analisar = useMutation({
     mutationFn: (arquivo: File) => {
       setEnvio(0);
@@ -284,7 +366,7 @@ export function ImportarLoteDialog({
     onSuccess: setPrevia,
   });
   const importar = useMutation({
-    mutationFn: () => importacoesService.importarLote(anoMes, previa!, reimportar, tipo),
+    mutationFn: () => importacoesService.importarLote(anoMes, previaEmUso!, reimportar, tipo),
     onSuccess: (r) => {
       setImportado(r);
       // As importações novas (na fila) já entram no Histórico, no Em Vigor e nos sinais das competências.
@@ -295,14 +377,20 @@ export function ImportarLoteDialog({
   const recomecar = () => {
     analisar.reset();
     importar.reset();
+    buscar.reset();
+    setBuscaId(null);
     setPrevia(null);
     setImportado(null);
     setEscolhido(null);
     if (campo.current) campo.current.value = "";
   };
+  const escolherOrigem = (o: "ARQUIVO" | "RM") => {
+    recomecar();
+    setOrigem(o);
+  };
 
-  const exibida = importado ?? previa;
-  const meses = (previa?.abas ?? []).flatMap((a) => a.meses);
+  const exibida = importado ?? previaEmUso;
+  const meses = (previaEmUso?.abas ?? []).flatMap((a) => a.meses);
   const aImportar = meses.filter((m) => m.acao === "IMPORTAR" || m.acao === "COMPARAR");
   const anteriores = aImportar.filter((m) => !m.atual);
   const naFila = (importado?.abas ?? []).flatMap((a) => a.meses).filter((m) => m.importacaoId).length;
@@ -335,9 +423,26 @@ export function ImportarLoteDialog({
       {/* O topo (título, descrição, resumo do arquivo e rótulos da tabela) e os botões ficam fixos; só as linhas da tabela rolam. */}
       <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden rounded-sm sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>{titulo ?? (fechada ? "Comparar Balancete" : "Importar Arquivo")}</DialogTitle>
+          <DialogTitle>{titulo ?? (fechada ? "Comparar Cubo Contábil" : "Importar Dados")}</DialogTitle>
           <DialogDescription>
-            {tipo ? (
+            {tipo && fonteRm && semPlanilha ? (
+              <>
+                O {fonteRm.rotulo} vem do TOTVS RM: a posição das peças acabadas no último dia de {rotuloDoMes(anoMes)}, pela sentença {fonteRm.sentenca},
+                por obra e linha, com o valor de custo do RM. A ferramenta compara com o que está importado; nada é importado antes de você confirmar.
+              </>
+            ) : tipo && fonteRm ? (
+              <>
+                Escolha a origem dos dados: a planilha (.xlsx) com a aba {abaDoTipo} ou o TOTVS RM, que traz os dados do mês pela sentença{" "}
+                {fonteRm.sentenca}, direto para o SIG. A ferramenta confere os dados e compara com o que está importado; nada é importado antes de você
+                confirmar.
+              </>
+            ) : !tipo && temRm ? (
+              <>
+                Escolha a origem dos dados: uma planilha (.xlsx), que a ferramenta lê inteira e reconhece as abas pelo nome (Balancete (Lista), Projetos
+                (Resumo), DRE…), ou o TOTVS RM, que traz {listaRm} do mês. A ferramenta confere a estrutura e compara, mês a mês, com o que está
+                importado — o mês desta competência e os meses anteriores ainda abertos. Nada é importado antes de você confirmar.
+              </>
+            ) : tipo ? (
               <>
                 Escolha a planilha (.xlsx) com a aba {abaDoTipo}: o arquivo completo ou uma pasta de trabalho só com essa aba. A ferramenta confere a
                 estrutura e compara, mês a mês, com o que está importado — o mês desta competência e os meses anteriores ainda abertos. Só essa aba é lida,
@@ -355,6 +460,90 @@ export function ImportarLoteDialog({
 
         {!exibida ? (
           <div className="min-h-0 space-y-3 overflow-y-auto">
+            {temRm && !semPlanilha ? (
+              <fieldset className="space-y-1.5">
+                <legend className="text-sm leading-none font-medium">Origem dos Dados</legend>
+                <div className="grid gap-2 pt-1.5 sm:grid-cols-2">
+                  {(
+                    [
+                      {
+                        o: "ARQUIVO",
+                        rotulo: "Arquivo Excel",
+                        detalhe: tipo ? `A planilha (.xlsx) com a aba ${abaDoTipo}.` : "As planilhas do fechamento (.xlsx), com as abas que a ferramenta importa.",
+                        Icone: FileSpreadsheet,
+                      },
+                      {
+                        o: "RM",
+                        rotulo: "TOTVS RM",
+                        detalhe: fonteRm
+                          ? `Os dados de ${rotuloDoMes(anoMes)}, pela sentença ${fonteRm.sentenca}.`
+                          : `${listaRm} de ${rotuloDoMes(anoMes)}, direto do RM.`,
+                        Icone: Database,
+                      },
+                    ] as const
+                  ).map(({ o, rotulo, detalhe, Icone }) => (
+                    <label
+                      key={o}
+                      className={`flex items-start gap-2 rounded-sm border px-3 py-2 text-sm ${buscando || analisar.isPending ? "cursor-default" : "cursor-pointer hover:bg-gray-50"} ${origem === o ? "border-gray-900 bg-gray-50" : "border-gray-200"}`}
+                    >
+                      <input
+                        type="radio"
+                        name="origem-dos-dados"
+                        className="mt-1 accent-black"
+                        disabled={buscando || analisar.isPending}
+                        checked={origem === o}
+                        onChange={() => escolherOrigem(o)}
+                      />
+                      <span className="min-w-0">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-gray-900">
+                          <Icone className="size-3.5" />
+                          {rotulo}
+                        </span>
+                        <span className="block text-xs text-gray-600">{detalhe}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : null}
+            {doRm ? (
+              <div className="space-y-3">
+                <p className="text-sm text-gray-700">
+                  {doEstoque
+                    ? `A ferramenta busca no TOTVS RM a posição das peças acabadas ${tipo === "ESTOQUE_INICIAL" ? "na véspera do primeiro mês" : `no último dia de ${rotuloDoMes(anoMes)}`} (por obra e linha, com o volume e o valor de custo do RM; as estacas no depósito M9999) e mostra a prévia. Confirmada, o saldo vai direto para o SIG.`
+                    : fonteRm?.porDia
+                    ? `A ferramenta busca no TOTVS RM o cubo contábil de ${rotuloDoMes(anoMes)}, uma consulta por dia do mês (as contas de resultado do mês, um lançamento por movimento, centro de custo e conta), e mostra a prévia. Confirmada, os lançamentos vão direto para o SIG.`
+                    : fonteRm
+                      ? `A ferramenta busca no TOTVS RM os movimentos de ${rotuloDoMes(anoMes)} (com os mesmos tipos de movimento da planilha) e mostra a prévia. Confirmada, os dados vão direto para o SIG.`
+                      : `A ferramenta busca no TOTVS RM ${listaRm} de ${rotuloDoMes(anoMes)} e mostra a prévia de cada tipo; confirmada, os dados vão direto para o SIG.${fechada ? " Na competência fechada, só o Cubo Contábil, para comparar com o gravado." : " Os demais tipos (Projetos, Produção, Expedição, Montagem, Medições, Quadro de Lotação, indicadores…) só vêm da planilha."}`}{" "}
+                  A busca leva {duracaoRm}.
+                </p>
+                <div className="flex items-center justify-end gap-3">
+                  {buscando ? (
+                    <p className="flex items-center gap-2 text-sm text-gray-700">
+                      <Loader2 className="size-4 animate-spin" />
+                      Buscando no TOTVS RM… {busca.data?.andamento ? `${busca.data.andamento} · ` : ""}
+                      {inteiro(busca.data?.segundos ?? 0)} s
+                    </p>
+                  ) : null}
+                  <Button
+                    type="button"
+                    onClick={() => buscar.mutate()}
+                    disabled={buscando}
+                    className="bg-bpm-primary hover:bg-bpm-primary-hover rounded-sm font-bold text-black shadow-sm"
+                  >
+                    {buscando ? <Loader2 className="size-4 animate-spin" /> : <Database className="size-4" />}
+                    Buscar
+                  </Button>
+                </div>
+                {erroDaBusca && !buscando ? <p className="text-sm text-red-700">{erroDaBusca}</p> : null}
+              </div>
+            ) : semPlanilha ? (
+              <p className="text-sm text-gray-700">
+                {rm.isPending ? "Carregando a conexão com o TOTVS RM…" : "Este tipo vem só do TOTVS RM, que não está configurado neste servidor (a conexão fica no .env do backend)."}
+              </p>
+            ) : (
+              <>
             <CampoArquivo
               ref={campo}
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -389,6 +578,8 @@ export function ImportarLoteDialog({
                 ))}
               </ul>
             </div>
+              </>
+            )}
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -404,6 +595,7 @@ export function ImportarLoteDialog({
                     ? "nada a importar: o arquivo é igual ao que está importado."
                     : `${aImportar.length} ${plural(aImportar.length, "mês", "meses")} a importar${anteriores.length ? `, dos quais ${anteriores.length} ${plural(anteriores.length, "de mês anterior ainda aberto", "de meses anteriores ainda abertos")}` : ""}.`}
             </p>
+            {buscaPronta?.rm?.length ? <DoRm resumos={buscaPronta.rm} /> : null}
             {anteriores.length ? (
               <p className="flex items-center gap-2 text-xs text-gray-600">
                 <SinalDadosNovos titulo="Bola verde" />
@@ -417,7 +609,7 @@ export function ImportarLoteDialog({
               <table className="tabela-sig w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 text-left text-xs font-bold text-gray-900">
-                    <th className="w-56 px-3 py-2">Aba</th>
+                    <th className="w-56 px-3 py-2">{doRm ? "Tipo" : "Aba"}</th>
                     <th className="px-3 py-2">Meses e Situação</th>
                   </tr>
                 </thead>
@@ -436,7 +628,7 @@ export function ImportarLoteDialog({
               {importado ? (
                 <>
                   <Button type="button" variant="outline" className="rounded-sm" onClick={recomecar}>
-                    Importar Outro Arquivo
+                    {doRm ? "Voltar" : "Importar Outro Arquivo"}
                   </Button>
                   <Button type="button" className="rounded-sm" onClick={() => (onFechar(), recomecar())}>
                     Fechar
@@ -445,7 +637,7 @@ export function ImportarLoteDialog({
               ) : (
                 <>
                   <Button type="button" variant="outline" className="rounded-sm" onClick={recomecar} disabled={importar.isPending}>
-                    Escolher Outro Arquivo
+                    {doRm ? "Voltar" : "Escolher Outro Arquivo"}
                   </Button>
                   {botaoApurar}
                   <Button

@@ -178,7 +178,7 @@ export function TabelaLancamentos({ lancamentos, multiplica, onDocumentos }: { l
                     <button
                       type="button"
                       onClick={() => onDocumentos(l)}
-                      title="Ver o balancete da conta no mês"
+                      title="Ver o Cubo Contábil da conta no mês"
                       className="inline-flex items-start gap-1 text-left underline decoration-gray-300 underline-offset-2 hover:decoration-gray-900"
                     >
                       <FileSearch className="mt-px size-3.5 shrink-0 text-gray-400" />

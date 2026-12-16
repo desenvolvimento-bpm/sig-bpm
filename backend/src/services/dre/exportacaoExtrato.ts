@@ -152,7 +152,7 @@ const COLUNAS_MOVIMENTACOES: Array<[string, number, boolean?]> = [
   ["Nome do Centro de Custo", 34],
   ["Conta", 10],
   ["Descrição da Conta", 36],
-  ["Conta do Balancete", 12],
+  ["Conta do Cubo Contábil", 12],
   ["Balde", 15],
   ["Observação", 36],
   ["Valor", 16, true],
@@ -167,7 +167,7 @@ const COLUNAS_DETALHES: Array<[string, number, boolean?]> = [
   ["Nome do Centro de Custo", 34],
   ["Conta", 10],
   ["Descrição da Conta", 36],
-  ["Conta do Balancete", 12],
+  ["Conta do Cubo Contábil", 12],
   ["Balde", 15],
   ["Emissão", 11],
   ["Cliente/Fornecedor", 36],
@@ -238,8 +238,8 @@ export async function exportarExtrato(ano: number, mes: number, linha: string, v
 
   // --- Detalhes ----------------------------------------------------------------------------------------------------
   const detalhes: Celula[][] = [
-    [{ valor: recorte ? `Balancete da Conta ${recorte.conta} · ${titulo}` : `Detalhes · ${titulo}`, estilo: ESTILO.titulo }],
-    [{ valor: "Os movimentos do balancete do mês (aba Balancete (Lista) do LISTAS REALIZADO (RESULTADOS)) de cada lançamento das Movimentações, item a item.", estilo: ESTILO.informacao }],
+    [{ valor: recorte ? `Cubo Contábil da Conta ${recorte.conta} · ${titulo}` : `Detalhes · ${titulo}`, estilo: ESTILO.titulo }],
+    [{ valor: "Os movimentos do Cubo Contábil do mês (aba Balancete (Lista) do LISTAS REALIZADO (RESULTADOS)) de cada lançamento das Movimentações, item a item.", estilo: ESTILO.informacao }],
     [{ valor: geracao, estilo: ESTILO.informacao }],
     [],
   ];
@@ -247,9 +247,9 @@ export async function exportarExtrato(ano: number, mes: number, linha: string, v
   let colunasDetalhes = COLUNAS_DETALHES;
   if (recorte) {
     // Os movimentos que o modal Balancete mostra: a conta do balancete no mês, no centro e na filial, quando vêm.
-    colunasDetalhes = COLUNAS_DETALHES.filter(([n]) => !["Bloco", "Conta do Balancete", "Balde", "Na Linha"].includes(n));
+    colunasDetalhes = COLUNAS_DETALHES.filter(([n]) => !["Bloco", "Conta do Cubo Contábil", "Balde", "Na Linha"].includes(n));
     const b = await documentosService.listar(ano, mes, { linha, conta: recorte.conta, centro: recorte.centro, filial: recorte.filial, semCentro: recorte.semCentro }, acesso);
-    if (!b.detalhado) detalhes.splice(3, 0, [{ valor: "O balancete deste mês foi importado sem o detalhe dos movimentos: cada linha é a soma da filial, do centro de custo e da conta.", estilo: ESTILO.aviso }]);
+    if (!b.detalhado) detalhes.splice(3, 0, [{ valor: "O Cubo Contábil deste mês foi importado sem o detalhe dos movimentos: cada linha é a soma da filial, do centro de custo e da conta.", estilo: ESTILO.aviso }]);
     linhaCabecalhoDet = detalhes.length + 1;
     detalhes.push(cabecalho(colunasDetalhes));
     let soma = new Decimal(0);
@@ -294,7 +294,7 @@ export async function exportarExtrato(ano: number, mes: number, linha: string, v
     }
     detalhes.push(total("Soma", colunasDetalhes.length - 2, [soma, somaNaLinha.toDecimalPlaces(2)]));
     if (!algumDetalhe && detalhes.length > linhaCabecalhoDet + 1) {
-      detalhes.splice(3, 0, [{ valor: "O balancete deste mês foi importado sem o detalhe dos movimentos: cada linha é a soma da filial, do centro de custo e da conta.", estilo: ESTILO.aviso }]);
+      detalhes.splice(3, 0, [{ valor: "O Cubo Contábil deste mês foi importado sem o detalhe dos movimentos: cada linha é a soma da filial, do centro de custo e da conta.", estilo: ESTILO.aviso }]);
       linhaCabecalhoDet++;
     }
   }
@@ -305,7 +305,7 @@ export async function exportarExtrato(ano: number, mes: number, linha: string, v
   ];
   const mesArquivo = `${String(mes).padStart(2, "0")}-${ano}`;
   const nomeArquivo = recorte
-    ? `Balancete ${recorte.conta} - ${extrato.linha.descricao} - ${mesArquivo}.xlsx`
+    ? `Cubo Contábil ${recorte.conta} - ${extrato.linha.descricao} - ${mesArquivo}.xlsx`
     : `Extrato ${extrato.visao} - ${extrato.linha.descricao} - ${mesArquivo}.xlsx`;
   return {
     nomeArquivo: nomeArquivo.replace(/[\\/:*?"<>|]/g, "-"),

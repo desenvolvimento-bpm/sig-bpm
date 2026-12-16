@@ -199,7 +199,7 @@ export function PerfilDialog({ opcoes, editando, onFechar }: Props) {
                 Acesso a Informações Sensíveis
                 <span className="text-gray-500">
                   : o usuário vê as movimentações das linhas de Mão de Obra Direta e Indireta (Remunerações CLT e PJ, Horas Extras, Multas Rescisórias,
-                  Encargos e Benefícios e Pró Labore Diretoria); sem ele, vê os valores dessas linhas, mas não os extratos, os balancetes e a aba Detalhes
+                  Encargos e Benefícios e Pró Labore Diretoria); sem ele, vê os valores dessas linhas, mas não os extratos, o Cubo Contábil das contas e a aba Detalhes
                   do Exportar delas
                 </span>
               </span>

@@ -5,7 +5,9 @@ import { ArquivoInvalidoError, lerAba } from "../../../lib/xlsx.js";
 import { logger } from "../../../utils/logger.js";
 import { caminhoDoArquivo } from "../arquivosImportados.js";
 import { escolherAba, recusarImportacao, registrarProgresso } from "../statusImportacao.js";
-import { DEFINICOES_DOCUMENTOS, lerDocumentos, type TipoDocumentos } from "./leituraDocumentos.js";
+import { DEFINICOES_DOCUMENTOS, lerDocumentos, type ItemNotaFiscal, type ItemRequisicao, type LeituraDocumentos, type TipoDocumentos } from "./leituraDocumentos.js";
+import { lerDocumentosDoRm } from "../rm/fontesRm.js";
+import { ehRetratoDoRm, lerRetrato, origemDoRetrato } from "../rm/retratoDoRm.js";
 
 class ArquivoRecusado extends Error {}
 const LOTE = 500;
@@ -14,7 +16,8 @@ const LOTE = 500;
  * Importa os itens do mês das requisições ou das notas fiscais (abas Requisições (Lista) e Notas Fiscais (Lista) do
  * LISTAS REALIZADO (RESULTADOS)), substituindo a importação anterior do mesmo tipo na competência. Desde 26/10/2026, a
  * tarefa dos itens leva os custos às linhas na etapa Linhas da apuração: importar depois de apurar pede reapuração (o
- * retrato das entradas), e a competência fechada não recebe documentos.
+ * retrato das entradas), e a competência fechada não recebe documentos. Desde 14/12/2026, também do TOTVS RM: o retrato da busca
+ * guardado no lugar do arquivo, com as linhas levadas direto aos itens (lerDocumentosDoRm).
  */
 export async function processarDocumentos(importacaoId: string): Promise<void> {
   const prisma = getPrismaClient();
@@ -25,12 +28,27 @@ export async function processarDocumentos(importacaoId: string): Promise<void> {
     });
     const tipo = importacao.tipo as TipoDocumentos;
     const def = DEFINICOES_DOCUMENTOS[tipo];
-    const aba = lerAba(await readFile(caminhoDoArquivo(importacao.hashArquivo)), escolherAba([def.aba]));
-    await registrarProgresso(importacaoId, 40);
+    const conteudo = await readFile(caminhoDoArquivo(importacao.hashArquivo));
     const { ano, mes } = importacao.competencia;
-    const leitura = tipo === "REQUISICOES" ? lerDocumentos("REQUISICOES", aba.linhas, ano, mes) : lerDocumentos("NOTAS_FISCAIS", aba.linhas, ano, mes);
+    // A origem: o retrato do TOTVS RM (as linhas direto nos itens) ou a aba da planilha.
+    let origem: string;
+    let semItens: string;
+    let leitura: LeituraDocumentos<ItemRequisicao | ItemNotaFiscal>;
+    if (ehRetratoDoRm(conteudo)) {
+      const parte = lerRetrato(conteudo, importacao.hashArquivo).tipos[tipo];
+      if (!parte) throw new ArquivoRecusado(`A busca no TOTVS RM não trouxe as ${def.rotulo.toLowerCase()}.`);
+      origem = origemDoRetrato(parte);
+      semItens = `O TOTVS RM (${parte.sentenca}) não tem nenhum item do mês.`;
+      leitura = tipo === "REQUISICOES" ? lerDocumentosDoRm("REQUISICOES", parte.linhas) : lerDocumentosDoRm("NOTAS_FISCAIS", parte.linhas);
+    } else {
+      const aba = lerAba(conteudo, escolherAba([def.aba]));
+      origem = aba.nome;
+      semItens = `A aba "${aba.nome}" não tem nenhum item do mês.`;
+      leitura = tipo === "REQUISICOES" ? lerDocumentos("REQUISICOES", aba.linhas, ano, mes) : lerDocumentos("NOTAS_FISCAIS", aba.linhas, ano, mes);
+    }
+    await registrarProgresso(importacaoId, 40);
     if (!leitura.ok) throw new ArquivoRecusado(leitura.motivo);
-    if (leitura.itens.length === 0) throw new ArquivoRecusado(`A aba "${aba.nome}" não tem nenhum item do mês.`);
+    if (leitura.itens.length === 0) throw new ArquivoRecusado(semItens);
     await registrarProgresso(importacaoId, 60);
 
     const competenciaId = importacao.competenciaId;
@@ -63,7 +81,7 @@ export async function processarDocumentos(importacaoId: string): Promise<void> {
             linhasRejeitadas: leitura.rejeicoes.length,
             linhasIgnoradas: leitura.foraDoMes,
             relatorioErros: leitura.rejeicoes,
-            resumo: { aba: aba.nome, itens: leitura.itens.length, contas: new Set(leitura.itens.map((i) => i.contaContabil)).size, total: total.toFixed(2), foraDoMes: leitura.foraDoMes },
+            resumo: { aba: origem, itens: leitura.itens.length, contas: new Set(leitura.itens.map((i) => i.contaContabil)).size, total: total.toFixed(2), foraDoMes: leitura.foraDoMes },
           },
         });
       },

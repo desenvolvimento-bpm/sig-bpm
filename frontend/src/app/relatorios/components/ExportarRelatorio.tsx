@@ -120,7 +120,7 @@ export function ExportarRelatorio({
                 onCheckedChange={setComDetalhes}
                 closeOnClick={false}
                 className="pl-6"
-                title="Acrescenta, no fim do arquivo, a aba Detalhes: os movimentos do balancete de cada aba, item a item"
+                title="Acrescenta, no fim do arquivo, a aba Detalhes: os movimentos do Cubo Contábil de cada aba, item a item"
               >
                 Incluir a Aba Detalhes
               </DropdownMenuCheckboxItem>

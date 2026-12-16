@@ -194,7 +194,7 @@ export const documentosService = {
       where: { id: lancamentoId, ...ondeDoBalancete(c.id, filtro) },
       select: { idMovimento: true, emissao: true },
     });
-    if (!l) throw new RegraDREError(404, "O movimento não está no balancete da conta.");
+    if (!l) throw new RegraDREError(404, "O movimento não está no Cubo Contábil da conta.");
     if (!l.idMovimento) throw new RegraDREError(404, "O movimento não tem o ID do RM (a coluna ID do Balancete (Lista)).");
     const lista = await itensDoMovimentoService.listar({ idMovimento: l.idMovimento, emissao: l.emissao, ano, mes });
     return { ...lista, contestados: await contestacoesService.itensContestados(lancamentoId, lista) };

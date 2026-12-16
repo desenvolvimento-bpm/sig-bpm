@@ -171,7 +171,7 @@ export const dreService = {
       select: { filial: true, centroCustoId: true, linhaDREId: true, balde: true, alocacao: true, valorMovimento: true },
     });
     const daApuracao = [...lancamentos, ...partes];
-    if (daApuracao.length === 0) throw new RegraDREError(409, `A competência ${rotulo(ano, mes)} não tem balancete importado.`);
+    if (daApuracao.length === 0) throw new RegraDREError(409, `A competência ${rotulo(ano, mes)} não tem Cubo Contábil importado.`);
     if (pendentes > 0) throw new RegraDREError(409, `Há ${pendentes} ${plural(pendentes, "lançamento", "lançamentos")} sem classificação. Classifique a competência antes de apurar.`);
     if (volumes.length === 0) throw new RegraDREError(409, `Os rateios de ${rotulo(ano, mes)} não foram apurados.`);
     if (receitas.length === 0) throw new RegraDREError(409, `A receita prévia de ${rotulo(ano, mes)} não foi apurada.`);

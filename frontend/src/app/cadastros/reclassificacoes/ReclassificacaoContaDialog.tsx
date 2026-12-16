@@ -212,7 +212,7 @@ function Formulario({
           placeholder="Código ou nome da conta"
           onLupa={() => setConsulta("contaOriginal")}
           tituloDaLupa="Ver todas as contas de resultado e escolher a original"
-          ajuda={fixa ? "A conta em que o RM lançou: a do lançamento da Classificação, a do balancete." : "A conta em que o RM lançou: qualquer conta analítica."}
+          ajuda={fixa ? "A conta em que o RM lançou: a do lançamento da Classificação, a do Cubo Contábil." : "A conta em que o RM lançou: qualquer conta analítica."}
           fixo={fixa}
         />
         <CampoComLupa

@@ -448,7 +448,7 @@ export function PremissasContent() {
               Todos os Meses”, “Reajustar Marcados” e “Replicar Referências”) valem só para a tabela dele.
             </li>
             <li>
-              Na aba Centros de Custo, o botão ao lado do nome de cada conta abre as Contas do Balancete: as contas do RM que caem nela (as que têm essa Linha
+              Na aba Centros de Custo, o botão ao lado do nome de cada conta abre as Contas do Cubo Contábil: as contas do RM que caem nela (as que têm essa Linha
               da DRE em Cadastros Gerais › Contábil › Contas de Resultado), com o Reduzido, a Conta, a Descrição, o Departamento, o Rateio e a
               situação.
             </li>

@@ -142,7 +142,7 @@ export function ReclassificacaoContestacaoDialog({
           <DialogTitle>{registro ? "Reclassificação por Contestação" : "Criar Reclassificação"}</DialogTitle>
           <DialogDescription>
             {numero ? `Da contestação nº ${numero}. ` : ""}Nas competências da vigência, os movimentos do fornecedor no centro de custo antigo e na conta de
-            resultado antiga (os do balancete do RM) vão para o centro de custo novo e a conta de resultado nova, a cada fechamento ou reapuração.
+            resultado antiga (os do Cubo Contábil do RM) vão para o centro de custo novo e a conta de resultado nova, a cada fechamento ou reapuração.
             {" "}O fornecedor, o centro de custo antigo e a conta de resultado antiga vêm da contestação e não se editam.
             {registro ? "" : " Ao gravar, a regra vai para a aba Reclassificações por Contestação (Cadastros Gerais › Contábil)."}
           </DialogDescription>
@@ -156,12 +156,12 @@ export function ReclassificacaoContestacaoDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="rc-fornecedor">Fornecedor</Label>
-              <Input id="rc-fornecedor" value={fornecedor} disabled title="O fornecedor da contestação, como no balancete do RM" className="rounded-sm" />
+              <Input id="rc-fornecedor" value={fornecedor} disabled title="O fornecedor da contestação, como no Cubo Contábil do RM" className="rounded-sm" />
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="rc-centro-antigo">Centro de Custo Antigo</Label>
-              <Input id="rc-centro-antigo" value={textoDoCentro(centroAntigoId, registro?.centroAntigo)} disabled title="O centro de custo do balancete do RM, o da contestação" className="rounded-sm" />
+              <Input id="rc-centro-antigo" value={textoDoCentro(centroAntigoId, registro?.centroAntigo)} disabled title="O centro de custo do Cubo Contábil do RM, o da contestação" className="rounded-sm" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rc-centro-novo">Centro de Custo Novo</Label>
@@ -184,7 +184,7 @@ export function ReclassificacaoContestacaoDialog({
 
             <div className="space-y-1.5">
               <Label htmlFor="rc-conta-antiga">Conta de Resultado Antiga</Label>
-              <Input id="rc-conta-antiga" value={textoDaConta(contaAntigaId, registro?.contaAntiga)} disabled title="A conta do balancete do RM, a da contestação" className="rounded-sm" />
+              <Input id="rc-conta-antiga" value={textoDaConta(contaAntigaId, registro?.contaAntiga)} disabled title="A conta do Cubo Contábil do RM, a da contestação" className="rounded-sm" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rc-conta-nova">Conta de Resultado Nova</Label>

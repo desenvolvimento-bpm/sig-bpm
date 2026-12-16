@@ -94,10 +94,10 @@ async function preparar(d: DadosDaReclassificacaoContestacao, id: string | null)
   const contaAntiga = contas.find((c) => c.id === d.contaAntigaId);
   const contaNova = contas.find((c) => c.id === d.contaNovaId);
   if (!centroAntigo) throw new RegraReclassificacaoContestacaoError(400, "Escolha o centro de custo antigo.");
-  if (!centroAntigo.codigoRM?.trim()) throw new RegraReclassificacaoContestacaoError(400, `O centro de custo antigo (${centroAntigo.nomeRM}) não tem o código do RM: a regra compara o centro do balancete pelo código.`);
+  if (!centroAntigo.codigoRM?.trim()) throw new RegraReclassificacaoContestacaoError(400, `O centro de custo antigo (${centroAntigo.nomeRM}) não tem o código do RM: a regra compara o centro do Cubo Contábil pelo código.`);
   if (!centroNovo) throw new RegraReclassificacaoContestacaoError(400, "Escolha o centro de custo novo.");
   if (!contaAntiga) throw new RegraReclassificacaoContestacaoError(400, "Escolha a conta de resultado antiga.");
-  if (contaAntiga.tipoConta !== "ANALITICA") throw new RegraReclassificacaoContestacaoError(400, `A conta antiga ${contaAntiga.reduzido} não é uma conta analítica (a do balancete).`);
+  if (contaAntiga.tipoConta !== "ANALITICA") throw new RegraReclassificacaoContestacaoError(400, `A conta antiga ${contaAntiga.reduzido} não é uma conta analítica (a do Cubo Contábil).`);
   if (!contaNova) throw new RegraReclassificacaoContestacaoError(400, "Escolha a conta de resultado nova.");
   if (centroNovo.id === centroAntigo.id && contaNova.id === contaAntiga.id) {
     throw new RegraReclassificacaoContestacaoError(400, "O centro de custo novo e a conta de resultado nova são os antigos: a reclassificação não mudaria nada.");

@@ -619,7 +619,7 @@ async function exigirContestacao(id: string) {
 
 async function exigirLancamento(id: string) {
   const l = await getPrismaClient().lancamentoContabil.findUnique({ where: { id }, select: LANCAMENTO_SEL });
-  if (!l) throw new RegraContestacaoError(404, "Movimento não encontrado no balancete.");
+  if (!l) throw new RegraContestacaoError(404, "Movimento não encontrado no Cubo Contábil.");
   // Como os reflexos dos rateios, o movimento redistribuído (13/11/2026) não se contesta: a redistribuição vale sempre.
   if (l.redistribuicaoId) {
     throw new RegraContestacaoError(409, "O movimento é redistribuído (Cadastros Gerais / Redistribuições de Gastos) e não pode ser contestado.");
@@ -777,7 +777,7 @@ async function itensEscolhidos(l: LancamentoDoMovimento, escolhidos: Array<{ ori
   const todos = [...ns.map((x) => ({ ...x, origem: "NOTA_FISCAL" as const })), ...rs.map((x) => ({ ...x, origem: "REQUISICAO" as const }))];
   for (const x of todos) {
     if (x.identificador !== l.idMovimento || x.contaContabil !== l.contaResultado.reduzido || (!!l.codigoCentroCusto && x.codigoCentroCusto !== l.codigoCentroCusto)) {
-      throw new RegraContestacaoError(400, `O item ${[x.codigoProduto, x.descricaoItem].filter(Boolean).join(" ")} não é do movimento (do ID, do centro de custo e da conta dele no balancete).`);
+      throw new RegraContestacaoError(400, `O item ${[x.codigoProduto, x.descricaoItem].filter(Boolean).join(" ")} não é do movimento (do ID, do centro de custo e da conta dele no Cubo Contábil).`);
     }
   }
   const lista = await itensDoMovimentoService.listar({ idMovimento: l.idMovimento, emissao: l.emissao, ano: l.competencia.ano, mes: l.competencia.mes });
@@ -1056,7 +1056,7 @@ export const contestacoesService = {
     const desfaz = d.situacao !== "VALIDADA" && c.movimentos.some((m) => m.formaValidacao);
     const noBalanceteFechado = desfaz ? c.movimentos.find((m) => m.formaValidacao === "NO_BALANCETE" && m.competencia.status === "FECHADA") : undefined;
     if (noBalanceteFechado) {
-      throw new RegraContestacaoError(409, `A correção da contestação nº ${c.numero} está no balancete de ${rotulo(noBalanceteFechado.competencia.ano, noBalanceteFechado.competencia.mes)}, fechada: reabra a competência antes.`);
+      throw new RegraContestacaoError(409, `A correção da contestação nº ${c.numero} está no Cubo Contábil de ${rotulo(noBalanceteFechado.competencia.ano, noBalanceteFechado.competencia.mes)}, fechada: reabra a competência antes.`);
     }
     const manuais = desfaz ? await prisma.lancamentoManual.findMany({ where: { contestacaoId: id }, select: { id: true, competencia: { select: { ano: true, mes: true, status: true } } } }) : [];
     const fechada = manuais.find((m) => m.competencia.status === "FECHADA");
@@ -1311,7 +1311,7 @@ export const contestacoesService = {
             formaValidacao: null,
             validadaPorId: null,
             validadaEm: null,
-            justificativa: "Um movimento não está no balancete reimportado: a correção dele no balancete foi desfeita.",
+            justificativa: "Um movimento não está no Cubo Contábil reimportado: a correção dele no Cubo Contábil foi desfeita.",
             justificadaPorId: null,
             justificadaEm: agora,
           },

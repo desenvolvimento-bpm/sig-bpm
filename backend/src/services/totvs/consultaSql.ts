@@ -15,7 +15,8 @@ const SOAP_ACTION_CONSULTA = "http://www.totvs.com/IwsConsultaSQL/RealizarConsul
 const TENTATIVAS = 3;
 const ESPERA_MS = 3000;
 const ESPERA_LICENCA_MS = 5000;
-const ERROS_DE_CONEXAO = ["socket hang up", "ECONNRESET", "ETIMEDOUT"];
+// Também a falha passageira do DNS (14/12/2026: "getaddrinfo ENOTFOUND" no meio das 30 consultas do balancete, com o RM no ar).
+const ERROS_DE_CONEXAO = ["socket hang up", "ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN"];
 const TIMEOUT_PADRAO_MS = 60_000;
 
 /** Licença esgotada no RM ("Não foi possível consumir a licença… Excedeu numero de licenças"). */
@@ -115,6 +116,11 @@ export type OpcoesConsultaSql = {
   parametros?: ParametrosSentenca;
   /** Tempo máximo da chamada. Padrão: 60 s; consultas de mês inteiro levam mais (90 s no teste). */
   timeoutMs?: number;
+  /**
+   * A coligada da chave da sentença no RM. Padrão: TOTVS_CODCOLIGADA. A sentença global (cadastrada na coligada 0, como a
+   * CUBO.0001) só é achada com 0; a coligada dos dados, nela, vai num parâmetro (CODCOLIGADA).
+   */
+  codColigada?: number;
 };
 
 /**
@@ -185,7 +191,7 @@ export function realizarConsultaSql(codSentenca: string, opcoes: OpcoesConsultaS
     if (!env.TOTVS_CONSULTA_SQL_URL || !env.TOTVS_USER || !env.TOTVS_PASSWORD) {
       throw new Error("TOTVS RM: configure TOTVS_CONSULTA_SQL_URL, TOTVS_USER e TOTVS_PASSWORD no .env");
     }
-    const envelope = montarEnvelope(codSentenca, env.TOTVS_CODCOLIGADA, opcoes.codSistema ?? env.TOTVS_CODSISTEMA, opcoes.parametros, env.TOTVS_USER);
+    const envelope = montarEnvelope(codSentenca, opcoes.codColigada ?? env.TOTVS_CODCOLIGADA, opcoes.codSistema ?? env.TOTVS_CODSISTEMA, opcoes.parametros, env.TOTVS_USER);
     const bruto = await enviarSoap({
       url: env.TOTVS_CONSULTA_SQL_URL,
       soapAction: SOAP_ACTION_CONSULTA,

@@ -222,13 +222,14 @@ publicada na versão 1.11.0, com o script dos dados rodado na produção logo de
 ### A base teste Manutenção e Locação em GGI
 
 Um quinto teste (pedido do Adão, 09/12/2026), com a automação das mudanças de atribuição (abaixo), que fica fora das publicações
-(pedido do Adão, 10/12/2026): para simular mudanças na Estrutura da DRE sobre os dados da produção. Usa o código da pasta
-`sig-bpm-ggi`, ao lado da `sig-bpm`: a versão publicada (a tag da produção) com a automação. A `sig-bpm-ggi` é um worktree do git
-(branch local `feature/base-ggi-automacao`, sem commits, na tag v1.20.0), com os `node_modules` da `sig-bpm` por ligações; o `git
-diff` de lá é só a automação. Para levar à 3600 uma versão nova: `git checkout -f -B feature/base-ggi-automacao vX.Y.Z` na
-`sig-bpm-ggi`, o kit `aplicar-automacao.mjs` (pasta `ggi/automacao` do back-up de 09/12 abaixo; com qualquer trecho fora do lugar, não
-grava nada; se a versão nova trouxer outra regra pelo código da conta, acrescentar a troca no `trocas.json`), `npx prisma generate`,
-as migrações novas no esquema `ggi` e o `ggi:construir`.
+(pedido do Adão, 10/12/2026): para simular mudanças na Estrutura da DRE. Usa o código da pasta `sig-bpm-ggi`, ao lado da
+`sig-bpm`: o código da base teste 3200 (a cópia de trabalho da `sig-bpm`) com a automação. A `sig-bpm-ggi` é um worktree do git
+(branch local `feature/base-ggi-automacao`, sem commits, na tag da produção), com os `node_modules` da `sig-bpm` por ligações: o
+que a `sig-bpm` tem além da tag fica marcado no índice (`git add`), e o `git diff` de lá é só a automação. Para levar à 3600 o código
+de agora da 3200: `git checkout -f -B feature/base-ggi-automacao vX.Y.Z` (a tag da produção) na `sig-bpm-ggi`, a cópia dos arquivos
+da `sig-bpm` que diferem da tag, marcados no índice, o kit `aplicar-automacao.mjs` (pasta `ggi/automacao` do back-up de 09/12
+abaixo; com qualquer trecho fora do lugar, não grava nada; se o código novo trouxer outra regra pelo código da conta, acrescentar a
+troca no `trocas.json`), `npx prisma generate`, as migrações novas no esquema `ggi` e o `ggi:construir`.
 
 | | Manutenção e Locação em GGI |
 |---|---|
@@ -239,16 +240,16 @@ as migrações novas no esquema `ggi` e o `ggi:construir`.
 | Marca | borda e etiqueta azul-céu (Manutenção e Locação em GGI) |
 | Cookie da sessão | `bpm_token_ggi` |
 
-- Os dados: o back-up lógico da produção de 14/12/2026 15:45 (versão 1.20.0, já com a Manutenção do Maquinário e os Equipamentos
-  Locados do CP nos GGI, códigos `CPP.GGI.…`), restaurado no esquema criado pelas migrações do worktree (116 tabelas iguais à
-  produção; pasta `Backups/2026-12-14 back-up da produção (15h45, para a base teste 3600)`, com o LEIA-ME). Os arquivos: uma cópia
-  antiga da `backend/uploads-teste` em `sig-bpm-ggi/backend/uploads-ggi` (não atualizada). O login é o da produção. O backend lê o
-  `backend/.env.ggi` (fora do git): o do teste com `PORT=3601`, `schema=ggi`, `CORS_ORIGIN=http://localhost:3600` e
-  `UPLOAD_DIR=./uploads-ggi`.
+- Os dados: a cópia do banco da base teste 3200 (o esquema `teste`) de 15/12/2026 20:46, restaurada no esquema criado pelas
+  migrações do worktree (117 tabelas iguais às da 3200; pasta `Backups/2026-12-15 base teste 3600 (cópia da base 3200)`, com o
+  LEIA-ME). Os arquivos: `sig-bpm-ggi/backend/uploads-ggi`, iguais aos da `backend/uploads-teste`. O login é o da 3200 (o da
+  produção). O backend lê o `backend/.env.ggi` (fora do git): o da 3200 com `PORT=3601`, `schema=ggi`,
+  `CORS_ORIGIN=http://localhost:3600` e `UPLOAD_DIR=./uploads-ggi`.
 - A automação das mudanças de atribuição (só nesta base, fora das publicações): as regras seguem a Atribuição da Estrutura da DRE, e
   não a parte do código da conta; a Estrutura da DRE troca a Atribuição de uma conta também com movimentos (a conta muda de subtotal
   e as contas contábeis dela, de atribuição) e mostra as Pendências: as competências apuradas a reapurar (a fechada é reaberta,
-  apurada e fechada de novo) e os cenários com valores na conta (Atualizar, Refazer Subtotais ou Manter).
+  apurada e fechada de novo) e os cenários com valores na conta (Atualizar, Refazer Subtotais ou Manter). A mudança fica nas linhas
+  do exercício da conta (a Estrutura da DRE é de cada exercício).
 
 De 15 a 20/10/2026 a ferramenta rodou no notebook em dois ambientes separados, com bancos separados.
 
@@ -380,7 +381,8 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | 1.20.0 | 14/12/2026 11:58 | #27 | `5db590cb` | Novidades: a Criar Reclassificação das Validações das Contestações de Gastos e a aba Reclassificações por Contestação (Cadastros Gerais › Contábil), aplicada na classificação das competências da vigência; o Voltar ao Topo no centro do alto, abaixo da parte fixa; os Créditos e Estornos das contas das Reclassificações por Item divididos entre a origem e o destino (a aba Impostos e o Realizado por Obra); os textos da aba Contestações dos Lançamentos. 1 migração (20261214120000_reclassificacao_por_contestacao) |
 | 1.21.0 | 14/12/2026 17:05 | #28 | `9d9f4923` | Novidades: os Gráficos dos Relatórios Executivos e dos Painéis de Bordo (Barras, Área c/ Linhas, Radar, Pizza/Rosca e Atingimento, com os Dados do SIG ou uma Tabela, e o Colar como Gráfico de uma tabela do Excel); os sete indicadores do Cálculo do Sistema em fórmulas, com os mesmos valores, e sem o aviso de reordenar das tabelas dos cadastros; o Tipo de Verificação Por Unidade das Contas de Resultado (e a pendência <UNI.!> Unidade na Classificação), com o Total renomeado para Departamento e Atribuição; o Valor Recalculado em cinza e a máscara #.##0,00 no Editar Valor dos cenários; os exercícios dos cenários desde 2024. 3 migrações (20261214150000_verificacao_por_unidade, 20261214160000_atingimentos_por_formula, 20261214170000_calculos_do_sistema_por_formula) |
 | 1.22.0 | 15/12/2026 12:45 | #29 | `f8715e0c` | Novidades: os Exercícios dos Cadastros Gerais (a tela Exercícios, cada ano com a sua cópia dos cadastros, os atuais no Exercício 2026; as Regras de Rateio sem vigência; o exercício de cada cenário, com o Trocar; a Gestão de Colaboradores pelo exercício da competência); o Editar das movimentações do Quadro de Lotação; o Processar com a competência aberta e a coluna Processamento nas Validações das Contestações de Gastos; o "(Opcional)" com a inicial maiúscula nos rótulos. 1 migração (20261214180000_exercicios). Fora: a importação pelo TOTVS RM (o tipo ESTOQUE e a migração 20261215100000 ficam para quando o Adão liberar) |
-| 1.23.0 | 15/12/2026 (no merge) | #30 | (no merge) | Novidades: na Classificação do Fechamento Mensal, o ícone da Reclassificação na coluna Conta (o modal com a conta original e a nova) e, na aba Pendências, a coluna Ações com o Criar Reclassificação (o modal Nova Reclassificação por Conta com o centro e a conta do lançamento; Editar Reclassificação quando a regra já existe); na aba Cenário das Configurações dos cenários, as opções abaixo da Descrição na largura toda; a faixa da publicação só nas publicações (não mais com o backend ocupado lendo um arquivo grande). Sem migração. Fora: a importação pelo TOTVS RM e a aba Estornos de Créditos (até o Adão liberar) |
+| 1.23.0 | 15/12/2026 20:37 | #30 | `77e5365f` | Novidades: na Classificação do Fechamento Mensal, o ícone da Reclassificação na coluna Conta (o modal com a conta original e a nova) e, na aba Pendências, a coluna Ações com o Criar Reclassificação (o modal Nova Reclassificação por Conta com o centro e a conta do lançamento; Editar Reclassificação quando a regra já existe); na aba Cenário das Configurações dos cenários, as opções abaixo da Descrição na largura toda; a faixa da publicação só nas publicações (não mais com o backend ocupado lendo um arquivo grande). Sem migração. Fora: a importação pelo TOTVS RM e a aba Estornos de Créditos (até o Adão liberar) |
+| 1.24.0 | 16/12/2026 (no merge) | #31 | (no merge) | Novidades: a Fase 2 do SIG — a Origem dos Dados TOTVS RM no Importar Dados (o ex-Importar Arquivo) e no Importar da linha do Cubo Contábil, das Requisições, das Notas Fiscais, das Devoluções e das Saídas (o retrato da busca guardado como o arquivo); a aba TOTVS RM da Central de Conectividade › Externo; o Consultar RM dos Centros de Custo e das Contas de Resultado; o balancete com o nome Cubo Contábil em todas as telas. Sem migração. Fora: o Saldo do Estoque pelo RM (o valor ESTOQUE e a migração 20261215100000, até o Adão validar a tela) e a aba Estornos de Créditos (a migração 20261215140000). Produção sem as credenciais do RM no .env (com o TI): a origem TOTVS RM não aparece e o Consultar RM avisa que não consultou |
 
 ## Publicar uma alteração (desde 20/10/2026)
 

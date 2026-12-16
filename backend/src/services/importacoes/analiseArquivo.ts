@@ -17,6 +17,11 @@ import { escolherAba } from "./statusImportacao.js";
 import { DEFINICOES_DOCUMENTOS, lerDocumentos, type TipoDocumentos } from "./documentos/leituraDocumentos.js";
 import { ABA_CREDITOS, lerCreditos, ROTULO_CREDITOS } from "./impostos/leituraCreditos.js";
 import { plural } from "../../utils/plural.js";
+import { FONTES_RM, lerBalanceteDoRm, lerDocumentosDoRm, lerListaDoRm, type LinhaRm, type TipoDoRm } from "./rm/fontesRm.js";
+import { ehRetratoDoRm, lerRetrato, origemDoRetrato, type RetratoDoRm } from "./rm/retratoDoRm.js";
+import type { LeituraLista } from "./listas/leituraListas.js";
+import type { LeituraDocumentos } from "./documentos/leituraDocumentos.js";
+import type { LeituraBalancete } from "./balancete/leiauteBalancete.js";
 
 /**
  * A leitura prévia de um arquivo com várias abas (importação em lote): associa
@@ -65,6 +70,8 @@ type Tipo = {
   alcance: "POR_MES" | "GLOBAL" | "PRIMEIRO_MES";
   /** Lê o mês; null quando não há nada dele. Lança AbaInvalida com o motivo. */
   ler: (linhas: LinhaPlanilha[], ano: number, mes: number) => Leitura;
+  /** O mesmo, com as linhas de um retrato do TOTVS RM (14/12/2026), nos tipos que vêm dele. */
+  lerRm?: (linhas: LinhaRm[], ano: number, mes: number) => Leitura;
 };
 
 class AbaInvalida extends Error {}
@@ -77,21 +84,51 @@ function assinar(itens: unknown[]): string {
   return createHash("sha256").update(textos.join("\n")).digest("hex");
 }
 
+const avisosDasRecusas = (n: number) => (n ? [`${n} ${plural(n, "linha com erro, que não será gravada", "linhas com erro, que não serão gravadas")}.`] : []);
+
+/** O mês de uma lista, venha ela da planilha ou do TOTVS RM: os registros, a assinatura do conteúdo e os avisos. */
+function resumirLista(l: LeituraLista): Leitura {
+  if (!l.ok) throw new AbaInvalida(l.motivo);
+  if (l.registros.length === 0 && l.rejeicoes.length === 0) return null;
+  return {
+    registros: l.registros.length,
+    assinatura: assinar([...l.registros, ...l.rejeicoes.map((r) => ({ codigo: r.codigo, mensagem: r.mensagem }))]),
+    avisos: avisosDasRecusas(l.rejeicoes.length),
+  };
+}
+
+/** O mês das requisições ou das notas fiscais, da planilha ou do TOTVS RM. */
+function resumirDocumentos(l: LeituraDocumentos<unknown>): Leitura {
+  if (!l.ok) throw new AbaInvalida(l.motivo);
+  if (l.itens.length === 0) return null;
+  return {
+    registros: l.itens.length,
+    assinatura: assinar([...l.itens, ...l.rejeicoes.map((r) => ({ codigo: r.codigo, mensagem: r.mensagem }))]),
+    avisos: avisosDasRecusas(l.rejeicoes.length),
+  };
+}
+
+/** O mês do balancete, da planilha ou do TOTVS RM, com a conferência da Total Geral (a do arquivo, quando há). */
+function resumirBalancete(l: LeituraBalancete): Leitura {
+  if (!l.ok) throw new AbaInvalida(l.motivo);
+  if (l.lancamentos.length === 0 && l.rejeicoes.length === 0) return null;
+  const total = conferirTotal(l.somaArquivo, l.totalGeral, l.tabelasDoMes);
+  if (total) throw new AbaInvalida(total);
+  return {
+    registros: l.lancamentos.length,
+    assinatura: assinar([...l.lancamentos, ...l.rejeicoes.map((r) => ({ codigo: r.codigo, mensagem: r.mensagem }))]),
+    avisos: avisosDasRecusas(l.rejeicoes.length),
+  };
+}
+
 const listas: Tipo[] = [...Object.values(DEFINICOES_LISTAS), ...Object.values(DEFINICOES_LISTAS_RECEITA)].map((def) => ({
   tipo: def.tipo as TipoImportacao,
   rotulo: def.rotulo,
   abas: def.abas,
   alcance: "POR_MES",
-  ler(linhas, ano, mes) {
-    const l = def.interpretar(linhas, ano, mes);
-    if (!l.ok) throw new AbaInvalida(l.motivo);
-    if (l.registros.length === 0 && l.rejeicoes.length === 0) return null;
-    return {
-      registros: l.registros.length,
-      assinatura: assinar([...l.registros, ...l.rejeicoes.map((r) => ({ codigo: r.codigo, mensagem: r.mensagem }))]),
-      avisos: l.rejeicoes.length ? [`${l.rejeicoes.length} ${plural(l.rejeicoes.length, "linha com erro, que não será gravada", "linhas com erro, que não serão gravadas")}.`] : [],
-    };
-  },
+  ler: (linhas, ano, mes) => resumirLista(def.interpretar(linhas, ano, mes)),
+  // As devoluções e as saídas também vêm do TOTVS RM (14/12/2026).
+  lerRm: def.tipo === "DEVOLUCAO" || def.tipo === "SAIDA" ? (linhas, ano, mes) => resumirLista(lerListaDoRm(def.tipo as "DEVOLUCAO" | "SAIDA", linhas, ano, mes)) : undefined,
 }));
 
 /** Os indicadores do mês (abas Indicadores (Admin.) e (Comercial)): sem a coluna do mês, nada do mês. */
@@ -125,37 +162,21 @@ const documentos: Tipo[] = (Object.keys(DEFINICOES_DOCUMENTOS) as TipoDocumentos
   rotulo: DEFINICOES_DOCUMENTOS[tipo].rotulo,
   abas: [DEFINICOES_DOCUMENTOS[tipo].aba],
   alcance: "POR_MES",
-  ler(linhas, ano, mes) {
-    const l = tipo === "REQUISICOES" ? lerDocumentos("REQUISICOES", linhas, ano, mes) : lerDocumentos("NOTAS_FISCAIS", linhas, ano, mes);
-    if (!l.ok) throw new AbaInvalida(l.motivo);
-    if (l.itens.length === 0) return null;
-    return {
-      registros: l.itens.length,
-      assinatura: assinar([...l.itens, ...l.rejeicoes.map((r) => ({ codigo: r.codigo, mensagem: r.mensagem }))]),
-      avisos: l.rejeicoes.length ? [`${l.rejeicoes.length} ${plural(l.rejeicoes.length, "linha com erro, que não será gravada", "linhas com erro, que não serão gravadas")}.`] : [],
-    };
-  },
+  ler: (linhas, ano, mes) => resumirDocumentos(tipo === "REQUISICOES" ? lerDocumentos("REQUISICOES", linhas, ano, mes) : lerDocumentos("NOTAS_FISCAIS", linhas, ano, mes)),
+  // Também do TOTVS RM (14/12/2026): a sentença já é do mês.
+  lerRm: (linhas) => resumirDocumentos(tipo === "REQUISICOES" ? lerDocumentosDoRm("REQUISICOES", linhas) : lerDocumentosDoRm("NOTAS_FISCAIS", linhas)),
 }));
 
 /** Os tipos que a importação em lote reconhece, na ordem em que entram na fila. */
 const TIPOS: Tipo[] = [
   {
     tipo: "BALANCETE",
-    rotulo: "Balancete (TOTVS RM)",
+    rotulo: "Cubo Contábil (TOTVS RM)",
     abas: [ABA_BALANCETE],
     alcance: "POR_MES",
-    ler(linhas, ano, mes) {
-      const l = interpretarBalancete(linhas, ano, mes);
-      if (!l.ok) throw new AbaInvalida(l.motivo);
-      if (l.lancamentos.length === 0 && l.rejeicoes.length === 0) return null;
-      const total = conferirTotal(l.somaArquivo, l.totalGeral, l.tabelasDoMes);
-      if (total) throw new AbaInvalida(total);
-      return {
-        registros: l.lancamentos.length,
-        assinatura: assinar([...l.lancamentos, ...l.rejeicoes.map((r) => ({ codigo: r.codigo, mensagem: r.mensagem }))]),
-        avisos: l.rejeicoes.length ? [`${l.rejeicoes.length} ${plural(l.rejeicoes.length, "linha com erro, que não será gravada", "linhas com erro, que não serão gravadas")}.`] : [],
-      };
-    },
+    ler: (linhas, ano, mes) => resumirBalancete(interpretarBalancete(linhas, ano, mes)),
+    // Também do TOTVS RM (14/12/2026): a CUBO.0001 do mês.
+    lerRm: (linhas) => resumirBalancete(lerBalanceteDoRm(linhas)),
   },
   ...listas,
   // Os colaboradores do mês por centro de custo (19/10/2026): a referência do quadro de lotação dos cenários analíticos.
@@ -244,8 +265,18 @@ async function assinaturaEmVigor(t: Tipo, c: Competencia, cache: Map<string, Lin
     select: { hashArquivo: true, resumo: true },
   });
   if (!vigente) return null;
-  // Em vigor uma importação de outra aba (a Lista, antes do Resumo de 09/10/2026): não há o que comparar, o mês se importa.
   const abaVigente = (vigente.resumo as { aba?: unknown } | null)?.aba;
+  // Em vigor uma importação do TOTVS RM (14/12/2026, o resumo diz "TOTVS RM (sentença)"): as linhas do retrato guardado.
+  if (typeof abaVigente === "string" && abaVigente.startsWith("TOTVS RM (")) {
+    if (!t.lerRm) return null;
+    try {
+      const parte = (await lerRetratoGuardado(vigente.hashArquivo))?.tipos[t.tipo as TipoDoRm];
+      return parte ? (t.lerRm(parte.linhas, c.ano, c.mes)?.assinatura ?? null) : null;
+    } catch {
+      return null;
+    }
+  }
+  // Em vigor uma importação de outra aba (a Lista, antes do Resumo de 09/10/2026): não há o que comparar, o mês se importa.
   if (typeof abaVigente === "string" && !t.abas.some((a) => mesmaAba(a, abaVigente))) return null;
   const chave = `${vigente.hashArquivo}|${t.tipo}`;
   if (!cache.has(chave)) {
@@ -264,14 +295,32 @@ async function assinaturaEmVigor(t: Tipo, c: Competencia, cache: Map<string, Lin
   }
 }
 
+/** O retrato do TOTVS RM guardado pelo hash; null quando o arquivo guardado é uma planilha (ou não existe mais). */
+async function lerRetratoGuardado(hash: string): Promise<RetratoDoRm | null> {
+  let conteudo: Buffer;
+  try {
+    conteudo = await readFile(caminhoDoArquivo(hash));
+  } catch {
+    return null;
+  }
+  return ehRetratoDoRm(conteudo) ? lerRetrato(conteudo, hash) : null;
+}
+
 /** De onde a análise tira as competências e o que está em vigor (o banco; nos testes, dados fixos). */
 export type FontesAnalise = {
   /** As competências do ano até o mês do envio, em ordem. */
   doAno: (origem: Competencia) => Promise<Competencia[]>;
   /** O primeiro mês da ferramenta, que guarda o saldo inicial do estoque. */
   primeira: () => Promise<Competencia | null>;
-  /** A assinatura do conteúdo em vigor do tipo no mês, ou null. */
-  assinaturaEmVigor: (tipo: TipoImportacao, c: Competencia, ler: (linhas: LinhaPlanilha[], ano: number, mes: number) => Leitura, abas: string[], global: boolean) => Promise<string | null>;
+  /** A assinatura do conteúdo em vigor do tipo no mês, ou null. `lerRm`: a leitura do retrato do TOTVS RM, nos tipos que vêm dele. */
+  assinaturaEmVigor: (
+    tipo: TipoImportacao,
+    c: Competencia,
+    ler: (linhas: LinhaPlanilha[], ano: number, mes: number) => Leitura,
+    abas: string[],
+    global: boolean,
+    lerRm?: (linhas: LinhaRm[], ano: number, mes: number) => Leitura,
+  ) => Promise<string | null>;
 };
 
 const fontesDoBanco = (): FontesAnalise => {
@@ -284,8 +333,8 @@ const fontesDoBanco = (): FontesAnalise => {
         orderBy: { mes: "asc" },
       }),
     primeira: () => getPrismaClient().competencia.findFirst({ orderBy: [{ ano: "asc" }, { mes: "asc" }], select: { id: true, ano: true, mes: true, status: true } }),
-    assinaturaEmVigor: (tipo, c, ler, abas, global) =>
-      assinaturaEmVigor({ tipo, rotulo: "", abas, alcance: global ? "GLOBAL" : "POR_MES", ler }, c, cache),
+    assinaturaEmVigor: (tipo, c, ler, abas, global, lerRm) =>
+      assinaturaEmVigor({ tipo, rotulo: "", abas, alcance: global ? "GLOBAL" : "POR_MES", ler, lerRm }, c, cache),
   };
 };
 
@@ -367,12 +416,12 @@ export async function analisarArquivo(
       if (!leitura) continue; // nada deste mês no arquivo
       const mes: MesDaAba = { anoMes: anoMesDe(c), atual, acao: "IMPORTAR", registros: leitura.registros, avisos: leitura.avisos };
       if (atual && fechada) mes.acao = "COMPARAR";
-      else if ((await fontes.assinaturaEmVigor(t.tipo, c, t.ler, t.abas, t.alcance === "GLOBAL")) === leitura.assinatura) mes.acao = "SEM_MUDANCA";
+      else if ((await fontes.assinaturaEmVigor(t.tipo, c, t.ler, t.abas, t.alcance === "GLOBAL", t.lerRm)) === leitura.assinatura) mes.acao = "SEM_MUDANCA";
       else if (c.status === "FECHADA") {
         mes.acao = "FECHADA";
         mes.mensagem =
           t.tipo === "BALANCETE"
-            ? "Competência fechada: as diferenças viram divergências ao importar o balancete do mês atual."
+            ? "Competência fechada: as diferenças viram divergências ao importar o Cubo Contábil do mês atual."
             : "Competência fechada: os dados diferentes do arquivo não são importados.";
       }
       base.meses.push(mes);
@@ -388,4 +437,55 @@ export async function analisarArquivo(
     });
   }
   return { abas, outras: soTipo ? [] : nomes.filter((n) => !reconhecidas.has(n)) };
+}
+
+/**
+ * A prévia de um retrato do TOTVS RM (14/12/2026): para cada tipo buscado, o mês da competência lido direto das linhas do
+ * RM (as mesmas regras e o mesmo resumo da planilha) e o que fazer com ele — importar, comparar (o balancete em competência
+ * fechada) ou nada, quando é igual ao que está em vigor (venha ele da planilha ou do RM). Só o mês buscado: o RM não traz
+ * os meses anteriores, como a planilha do ano.
+ */
+export async function analisarRetrato(
+  retrato: RetratoDoRm,
+  origem: Competencia,
+  alcanca: (tipo: TipoImportacao) => boolean,
+  fontes: FontesAnalise = fontesDoBanco(),
+  soTipo?: TipoImportacao,
+) {
+  if (retrato.competencia !== anoMesDe(origem)) {
+    throw new ArquivoInvalidoError(`A busca no TOTVS RM é de ${retrato.competencia.slice(5)}/${retrato.competencia.slice(0, 4)}, e não desta competência.`);
+  }
+  const fechada = origem.status === "FECHADA";
+  const abas: AbaAnalisada[] = [];
+  for (const t of TIPOS) {
+    if (!t.lerRm || (soTipo && t.tipo !== soTipo)) continue;
+    const parte = retrato.tipos[t.tipo as TipoDoRm];
+    if (!parte) continue;
+    const base = { aba: FONTES_RM[t.tipo as TipoDoRm].rotulo, tipo: t.tipo, rotulo: origemDoRetrato(parte), meses: [] as MesDaAba[] };
+    if (!alcanca(t.tipo)) {
+      abas.push({ ...base, situacao: "IGNORADA", mensagem: "Tipo de arquivo fora dos seus setores." });
+      continue;
+    }
+    if (fechada && t.tipo !== "BALANCETE") {
+      abas.push({ ...base, situacao: "IGNORADA", mensagem: "A competência está fechada: importar exige reabri-la." });
+      continue;
+    }
+    let leitura: Leitura;
+    try {
+      leitura = t.lerRm(parte.linhas, origem.ano, origem.mes);
+    } catch (error) {
+      if (!(error instanceof AbaInvalida)) throw error;
+      abas.push({ ...base, situacao: "INVALIDA", mensagem: error.message });
+      continue;
+    }
+    if (!leitura) {
+      abas.push({ ...base, situacao: "ANALISADA", mensagem: `O TOTVS RM não tem registros de ${rotuloMes(origem.ano, origem.mes)}.` });
+      continue;
+    }
+    const mes: MesDaAba = { anoMes: anoMesDe(origem), atual: true, acao: "IMPORTAR", registros: leitura.registros, avisos: leitura.avisos };
+    if (fechada) mes.acao = "COMPARAR";
+    else if ((await fontes.assinaturaEmVigor(t.tipo, origem, t.ler, t.abas, false, t.lerRm)) === leitura.assinatura) mes.acao = "SEM_MUDANCA";
+    abas.push({ ...base, situacao: "ANALISADA", meses: [mes] });
+  }
+  return { abas, outras: [] as string[] };
 }

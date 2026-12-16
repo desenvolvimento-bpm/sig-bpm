@@ -158,7 +158,7 @@ export function DivergenciasContent() {
         sobre={
           <>
           <p>
-            Dado recebido depois do fechamento ou da apuração que difere do que está gravado nesta competência: o balancete de um mês
+            Dado recebido depois do fechamento ou da apuração que difere do que está gravado nesta competência: o Cubo Contábil de um mês
             fechado, ou o preço de contrato que valorou a receita de um mês apurado. A competência não muda sozinha — a divergência é justificada, ou resolvida
             reabrindo a competência (no preço de um mês ainda aberto, reapurando).
           </p>

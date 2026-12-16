@@ -110,6 +110,14 @@ export type ResumoEstoqueInicial = {
   porLinha: Array<{ linha: string; saldos: number; volume: string; valor: string }>;
 };
 
+/** O Saldo do Estoque do mês pelo TOTVS RM (15/12/2026): a posição das peças acabadas na data de corte, por obra e linha. */
+export type ResumoEstoque = ResumoEstoqueInicial & {
+  dataDeCorte: string | null;
+  /** O saldo do mês foi gravado (false: estava congelado pela apuração; reapurar o aplica). */
+  aplicado: boolean;
+  fora: Array<{ motivo: string; linhas: number }>;
+};
+
 /**
  * O que a importação em lote faz com um mês da aba: importar, comparar (balancete de mês fechado),
  * nada (sem mudança), só avisar (mês anterior já fechado) ou recusar (estrutura inválida no mês).
@@ -139,6 +147,39 @@ export type AbaLote = {
   meses: MesDaAba[];
 };
 export type PreviaLote = { hash: string; nomeArquivo: string; abas: AbaLote[]; outras: string[] };
+
+/**
+ * Os tipos que também se buscam no TOTVS RM (Fase 2, 14/12/2026), com a sentença de cada um e se a busca é uma consulta por
+ * dia do mês (o balancete).
+ */
+export type RmDisponivel = { configurado: boolean; tipos: Array<{ tipo: string; rotulo: string; sentenca: string; porDia: boolean; eventual: boolean }> };
+
+/** O que veio do RM em cada tipo: as linhas da sentença, as que entram na importação e o que ficou fora (ou o erro). */
+export type ResumoDoRm = {
+  tipo: string;
+  rotulo: string;
+  sentenca: string;
+  linhas: number;
+  entram: number;
+  fora: Array<{ motivo: string; linhas: number }>;
+  segundos: number;
+  erro?: string;
+};
+
+/** A busca no RM, em segundo plano: pronta, traz a prévia do arquivo montado (a mesma do arquivo Excel). */
+export type BuscaNoRm = {
+  id: string;
+  /** O tipo da linha; null no Importar Dados (todos os tipos do RM). */
+  tipo: string | null;
+  anoMes: string;
+  situacao: "BUSCANDO" | "PRONTA" | "ERRO";
+  /** O que está sendo buscado agora ("Balancete: dia 12 de 30"). */
+  andamento?: string;
+  segundos: number;
+  mensagem?: string;
+  previa?: PreviaLote;
+  rm?: ResumoDoRm[];
+};
 
 export type ImportacaoDetalhe = Importacao & {
   hashArquivo: string;
@@ -182,6 +223,23 @@ export const importacoesService = {
         if (e.total) onProgresso?.(Math.round((e.loaded / e.total) * 100));
       },
     });
+    return data.data;
+  },
+
+  /** Os tipos que se buscam no TOTVS RM e se o RM está configurado no servidor. */
+  rmDisponivel: async (anoMes: string): Promise<RmDisponivel> => {
+    const { data } = await api.get<{ data: RmDisponivel }>(`/proxy/competencias/${anoMes}/importacoes/rm`);
+    return data.data;
+  },
+
+  /** Começa a busca no RM do mês da competência: do tipo ou, sem ele, de todos os do RM; a prévia sai na situação da busca. */
+  buscarNoRm: async (anoMes: string, tipo?: string): Promise<BuscaNoRm> => {
+    const { data } = await api.post<{ data: BuscaNoRm }>(`/proxy/competencias/${anoMes}/importacoes/rm`, { tipo });
+    return data.data;
+  },
+
+  situacaoDaBuscaNoRm: async (anoMes: string, id: string): Promise<BuscaNoRm> => {
+    const { data } = await api.get<{ data: BuscaNoRm }>(`/proxy/competencias/${anoMes}/importacoes/rm/${id}`);
     return data.data;
   },
 

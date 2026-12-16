@@ -6,6 +6,7 @@ import {
   importacoesService,
   RegraImportacaoError,
 } from "../../services/importacoes/importacoesService.js";
+import { buscasNoRm } from "../../services/importacoes/rm/buscasNoRm.js";
 import {
   anoMesSchema,
   receberImportacaoSchema,
@@ -100,6 +101,39 @@ export const importacoesController = {
         alcanca: (tipo) => alcancaLista(request.user!.acesso, tipo),
       });
       return response.status(202).json({ data });
+    } catch (error) {
+      return responderRegra(response, error);
+    }
+  },
+
+  /** Os tipos que também se buscam no TOTVS RM (Fase 2, 14/12/2026) e se o RM está configurado neste servidor. */
+  async rmDisponivel(_request: Request, response: Response) {
+    return response.json({ data: buscasNoRm.disponiveis() });
+  },
+
+  /** Começa a busca no RM, em segundo plano, de um tipo ou (sem tipo, o Importar Dados) de todos: a prévia sai na situação da busca. */
+  async buscarNoRm(request: Request, response: Response) {
+    const competencia = anoMesSchema.safeParse(request.params.anoMes);
+    const tipo = z.object({ tipo: receberImportacaoSchema.shape.tipo.optional() }).safeParse(request.body ?? {});
+    if (!competencia.success || !tipo.success) return response.status(400).json({ error: "Informe a competência." });
+    if (tipo.data.tipo && !alcancaLista(request.user!.acesso, tipo.data.tipo)) return response.status(403).json({ error: "Este tipo de arquivo não é de um setor seu." });
+    try {
+      const data = await buscasNoRm.iniciar({
+        ...competencia.data,
+        tipo: tipo.data.tipo,
+        alcanca: (t) => alcancaLista(request.user!.acesso, t),
+      });
+      return response.status(202).json({ data });
+    } catch (error) {
+      return responderRegra(response, error);
+    }
+  },
+
+  async situacaoDaBuscaNoRm(request: Request, response: Response) {
+    try {
+      const data = buscasNoRm.consultar(String(request.params.id), String(request.params.anoMes));
+      if (data.tipo && !alcancaLista(request.user!.acesso, data.tipo)) return response.status(403).json({ error: "Este tipo de arquivo não é de um setor seu." });
+      return response.json({ data });
     } catch (error) {
       return responderRegra(response, error);
     }

@@ -8,7 +8,8 @@ import { ExternoContent } from "./ExternoContent";
 export default function ExternoPage() {
   return (
     <ProtectedLayout>
-      <PermissionGuard permission="conectividade_externo.planejamento:ler" fallback={<SemLeitura />}>
+      {/* A tela abre com qualquer aba permitida (14/12/2026: a Ferramenta de Planejamento ou o TOTVS RM). */}
+      <PermissionGuard permission="conectividade_externo:ler" fallback={<SemLeitura />}>
         <ExternoContent />
       </PermissionGuard>
     </ProtectedLayout>

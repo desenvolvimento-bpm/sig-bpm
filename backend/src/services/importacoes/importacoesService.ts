@@ -20,7 +20,12 @@ import { DEFINICOES_LISTAS_RECEITA } from "./listas/definicoesListasReceita.js";
 import { ehListaOperacional, processarLista } from "./listas/processarLista.js";
 import { auditar } from "../auditoriaService.js";
 import { ArquivoInvalidoError } from "../../lib/xlsx.js";
-import { analisarArquivo } from "./analiseArquivo.js";
+import { analisarArquivo, analisarRetrato } from "./analiseArquivo.js";
+import { ehRetratoDoRm, lerRetrato } from "./rm/retratoDoRm.js";
+
+/** A prévia do conteúdo: a planilha (aba por aba) ou o retrato de uma busca no TOTVS RM (14/12/2026). */
+const analisar = (conteudo: Buffer, competencia: Parameters<typeof analisarArquivo>[1], alcanca: (tipo: TipoImportacao) => boolean, tipo?: TipoImportacao) =>
+  ehRetratoDoRm(conteudo) ? analisarRetrato(lerRetrato(conteudo), competencia, alcanca, undefined, tipo) : analisarArquivo(conteudo, competencia, alcanca, undefined, tipo);
 
 /**
  * Erro de regra da importação, com o status HTTP que o controller devolve.
@@ -108,7 +113,7 @@ const CAMPOS_RESUMO = {
 } as const;
 
 /** As prévias do lote, por competência e hash do arquivo, para o "Importar" não refazer a leitura. */
-const previas = new Map<string, { em: number; analise: Awaited<ReturnType<typeof analisarArquivo>> }>();
+const previas = new Map<string, { em: number; analise: Awaited<ReturnType<typeof analisar>> }>();
 
 export const importacoesService = {
   async receber(input: ReceberImportacaoInput) {
@@ -272,9 +277,9 @@ export const importacoesService = {
   async analisarLote(input: { ano: number; mes: number; nomeArquivo: string; conteudo: Buffer; alcanca: (tipo: TipoImportacao) => boolean; tipo?: TipoImportacao }) {
     if (input.conteudo.length === 0) throw new RegraImportacaoError(400, "O arquivo enviado está vazio.");
     const competencia = await competenciaPorAnoMes(input.ano, input.mes);
-    let analise: Awaited<ReturnType<typeof analisarArquivo>>;
+    let analise: Awaited<ReturnType<typeof analisar>>;
     try {
-      analise = await analisarArquivo(input.conteudo, competencia, input.alcanca, undefined, input.tipo);
+      analise = await analisar(input.conteudo, competencia, input.alcanca, input.tipo);
     } catch (error) {
       if (error instanceof ArquivoInvalidoError) throw new RegraImportacaoError(400, error.message);
       throw error;
@@ -324,9 +329,9 @@ export const importacoesService = {
     const chave = `${origem.id}|${input.hash}|${input.tipo ?? ""}`;
     const guardada = previas.get(chave);
     previas.delete(chave);
-    let analise: Awaited<ReturnType<typeof analisarArquivo>>;
+    let analise: Awaited<ReturnType<typeof analisar>>;
     try {
-      analise = guardada && Date.now() - guardada.em < 10 * 60_000 ? guardada.analise : await analisarArquivo(conteudo, origem, input.alcanca, undefined, input.tipo);
+      analise = guardada && Date.now() - guardada.em < 10 * 60_000 ? guardada.analise : await analisar(conteudo, origem, input.alcanca, input.tipo);
     } catch (error) {
       // Como na prévia: o arquivo que não se lê (ou sem a aba do tipo) vira mensagem.
       if (error instanceof ArquivoInvalidoError) throw new RegraImportacaoError(400, error.message);

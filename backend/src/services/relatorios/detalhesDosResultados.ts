@@ -67,7 +67,7 @@ const COLUNAS: Array<[string, number, boolean?]> = [
   ["Nome do Centro de Custo", 30],
   ["Conta", 10],
   ["Descrição da Conta", 34],
-  ["Conta do Balancete", 12],
+  ["Conta do Cubo Contábil", 12],
   ["Balde", 15],
   ["Emissão", 11],
   ["Cliente/Fornecedor", 32],
@@ -145,7 +145,7 @@ export async function detalhesDosResultados(ano: number, ate: number, acesso: Ac
       [
         {
           valor:
-            "Os movimentos do balancete (aba Balancete (Lista) do LISTAS REALIZADO (RESULTADOS)) de cada aba exportada, item a item, em cada competência fechada do período, com a parte que vai à aba (Na Aba): nos rateios, × o percentual do destino. A receita prévia e os lançamentos manuais não são movimentos do balancete e ficam fora.",
+            "Os movimentos do Cubo Contábil (aba Balancete (Lista) do LISTAS REALIZADO (RESULTADOS)) de cada aba exportada, item a item, em cada competência fechada do período, com a parte que vai à aba (Na Aba): nos rateios, × o percentual do destino. A receita prévia e os lançamentos manuais não são movimentos do Cubo Contábil e ficam fora.",
           estilo: ESTILO.informacao,
         },
       ],
@@ -264,7 +264,7 @@ export async function detalhesDosResultados(ano: number, ate: number, acesso: Ac
     const avisos = [
       ...(semLancamentos.length ? [`${semLancamentos.join(", ")}: as linhas não abrem os lançamentos, e ficam fora desta aba.`] : []),
       ...(semSensiveis ? ["Os movimentos das linhas de Mão de Obra Direta e Indireta são informações sensíveis, e ficam fora desta aba: o seu perfil não tem acesso a elas."] : []),
-      ...(algumMovimento && !algumDetalhe ? ["O balancete do período foi importado sem o detalhe dos movimentos: cada linha é a soma da filial, do centro de custo e da conta."] : []),
+      ...(algumMovimento && !algumDetalhe ? ["O Cubo Contábil do período foi importado sem o detalhe dos movimentos: cada linha é a soma da filial, do centro de custo e da conta."] : []),
     ];
     linhasDaAba.splice(2, 0, ...avisos.map((v) => [{ valor: v, estilo: ESTILO.aviso }]));
     return {

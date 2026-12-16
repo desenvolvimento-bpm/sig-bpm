@@ -124,5 +124,26 @@ export const externoService = {
     (await api.get<RespostaDaFerramenta<PremissasDaFerramenta>>(`${externo}/simulacoes/${encodeURIComponent(id)}/premissas-sig`, { params: { ano, ...(aba ? { aba } : {}) } })).data,
 };
 
+/** A aba TOTVS RM (14/12/2026): a conexão do SIG com o RM (sem a senha) e as sentenças que ele usa. */
+export type SituacaoDoRm = {
+  endereco: string | null;
+  enderecoDataServer: string | null;
+  usuario: string | null;
+  /** A senha está no .env do servidor (sim/não; nunca a senha). */
+  senhaConfigurada: boolean;
+  configurado: boolean;
+  coligada: number;
+  sistema: string;
+  importacoes: Array<{ tipo: string; rotulo: string; sentenca: string; sistema: string; coligadaDaChave: number; parametros: string[]; porDia: boolean }>;
+  cadastros: Array<{ rotulo: string; sentenca: string; ativa: boolean }>;
+};
+export type TesteDoRm = { sentenca: string; dia: string; linhas: number; ms: number };
+
+export const totvsRmService = {
+  situacao: async () => (await api.get<{ data: SituacaoDoRm }>("/proxy/conectividade/externo/totvs-rm")).data.data,
+  /** O Testar Conexão: as devoluções de hoje (uma sentença leve, só leitura). */
+  testar: async () => (await api.get<{ data: TesteDoRm }>("/proxy/conectividade/externo/totvs-rm/teste")).data.data,
+};
+
 /** O código do erro da Ferramenta (SEM_CONFIGURACAO, CHAVE_RECUSADA, LIMITE, SEM_CONEXAO…), da resposta do SIG. */
 export const codigoDoErroExterno = (e: unknown) => (e as { response?: { data?: { codigo?: unknown } } })?.response?.data?.codigo as string | undefined;

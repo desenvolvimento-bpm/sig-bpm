@@ -119,6 +119,31 @@ export const edicaoService = {
     (await api.post<{ data: TesteDaFormula }>(`${base(entidade)}/testar`, valores, { params: id ? { id } : {} })).data.data,
   /** O Reordenar (07/12/2026): a ordem nova de todos os registros de um grupo (os indicadores de um departamento), do primeiro ao último. */
   reordenar: async (entidade: string, ids: string[]) => (await api.post<{ data: { ok: true } }>(`${base(entidade)}/reordenar`, { ids })).data.data,
+  /** O Consultar RM (15/12/2026: os Centros de Custo e as Contas de Resultado): as diferenças entre o SIG e o TOTVS RM. */
+  consultarRm: async (entidade: string): Promise<ConsultaDoRm> => (await api.get<{ data: ConsultaDoRm }>(`${base(entidade)}/consulta-rm`)).data.data,
+};
+
+/** O que difere entre o SIG e o RM, numa linha do Consultar RM: FORA_DO_SIG (o Novo), SEM_CODIGO, DIFERENTE e FORA_DO_RM. */
+export type TipoDaDiferenca = "FORA_DO_SIG" | "SEM_CODIGO" | "DIFERENTE" | "FORA_DO_RM";
+export type CampoDiferente = { campo: string; rotulo: string; sig: string; rm: string };
+export type DiferencaDoRm = {
+  chave: string;
+  nome: string;
+  tipo: TipoDaDiferenca;
+  campos: CampoDiferente[];
+  /** O registro do SIG; nulo: o Novo. */
+  id: string | null;
+  /** Os campos do formulário com os valores do RM, que a edição abre destacados. */
+  sugeridos: Record<string, unknown>;
+};
+export type ConsultaDoRm = {
+  entidade: "centros-custo" | "contas-resultado";
+  sentenca: string;
+  consultadoEm: string;
+  lidosNoRm: number;
+  comparadosDoRm: number;
+  noSig: number;
+  diferencas: DiferencaDoRm[];
 };
 
 export function mensagemDeErro(error: unknown, padrao: string) {

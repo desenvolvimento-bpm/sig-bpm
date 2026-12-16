@@ -99,7 +99,7 @@ export function LancamentosContestacoesContent() {
   const rotuloMes = `${String(periodo.mes).padStart(2, "0")}/${periodo.ano}`;
   const esperando = pendentes.data?.length ?? 0;
   // A dica da tabela vazia: o Importar só existe na competência aberta; a contestação validada no balancete não tem lançamentos.
-  const noBalancete = "as validadas “No balancete” corrigem o próprio movimento, sem lançamentos (o extrato das linhas da aba Resultados mostra o ícone da correção).";
+  const noBalancete = "as validadas “No Cubo Contábil” corrigem o próprio movimento, sem lançamentos (o extrato das linhas da aba Resultados mostra o ícone da correção).";
   const dicaVazia = fechada
     ? `Sem importação de contestações em ${rotuloMes}; ${noBalancete}`
     : esperando
@@ -115,7 +115,7 @@ export function LancamentosContestacoesContent() {
         selo={fechada ? <AvisoCongelado anoMes={anoMes} fechada oQue="dos lançamentos" /> : null}
         sobre={
           <p>
-            Os lançamentos das contestações de gastos com movimentos que não puderam ser corrigidos no balancete (a competência do movimento estava
+            Os lançamentos das contestações de gastos com movimentos que não puderam ser corrigidos no Cubo Contábil (a competência do movimento estava
             fechada): para cada contestação e cada competência dos movimentos dela, o estorno no centro de custo e na conta de antes e o lançamento no
             centro e na conta novos. Entram no
             resultado da competência, como os da aba Controladoria; os com rateio se dividem entre as unidades pelos percentuais da competência do
@@ -132,8 +132,8 @@ export function LancamentosContestacoesContent() {
               validada; as não marcadas continuam na lista, para as competências seguintes.
             </li>
             <li>
-              As contestações validadas “No balancete” (o detalhe da situação em Contestações de Gastos › Validações) não têm lançamentos na aba
-              Contestações: o próprio movimento ficou corrigido no balancete da competência dele, no centro e na conta novos, e o extrato e o balancete
+              As contestações validadas “No Cubo Contábil” (o detalhe da situação em Contestações de Gastos › Validações) não têm lançamentos na aba
+              Contestações: o próprio movimento ficou corrigido no Cubo Contábil da competência dele, no centro e na conta novos, e o extrato e o Cubo Contábil
               das linhas da aba Resultados mostram, ao lado do centro ou da conta, o ícone da correção com o número da contestação.
             </li>
             <li>
@@ -156,7 +156,7 @@ export function LancamentosContestacoesContent() {
               lista do Importar (acatada).
             </li>
             <li>
-              A contestação de itens de um movimento (o “Contestar Selecionados” do botão Itens, no balancete da conta) chega aqui pelo Processar das
+              A contestação de itens de um movimento (o “Contestar Selecionados” do botão Itens, no Cubo Contábil da conta) chega aqui pelo Processar das
               Validações, na competência do movimento (aberta), com o valor dos itens — a descrição diz quantos; com a competência do movimento fechada,
               ela fica para o Importar. Na lixeira, ela volta a acatada, para o Processar.
             </li>

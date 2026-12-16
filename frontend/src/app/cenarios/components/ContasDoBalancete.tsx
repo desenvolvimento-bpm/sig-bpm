@@ -24,7 +24,7 @@ function ContasDoBalanceteDialog({ id, linha, onFechar }: { id: string; linha: s
     <Dialog open onOpenChange={(aberto) => (!aberto ? onFechar() : undefined)}>
       <DialogContent className="max-h-[85vh] overflow-y-auto rounded-sm sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Contas do Balancete</DialogTitle>
+          <DialogTitle>Contas do Cubo Contábil</DialogTitle>
           <DialogDescription>
             {d
               ? `${siglaNaTela(d.linha.grupoSigla)} › ${d.linha.atribuicao ?? "—"} › ${d.linha.descricao}: ${d.contas.length} ${plural(d.contas.length, "conta do RM cai", "contas do RM caem")} nesta conta (a Linha do DRE delas, em Cadastros Gerais › Contábil › Contas de Resultado).`
@@ -32,7 +32,7 @@ function ContasDoBalanceteDialog({ id, linha, onFechar }: { id: string; linha: s
           </DialogDescription>
         </DialogHeader>
         {consulta.isError ? (
-          <p className="text-sm text-red-700">{mensagemDeErro(consulta.error, "Erro ao carregar as contas do balancete.")}</p>
+          <p className="text-sm text-red-700">{mensagemDeErro(consulta.error, "Erro ao carregar as contas do Cubo Contábil.")}</p>
         ) : !d ? (
           <div className="h-32 animate-pulse rounded-sm bg-gray-100" />
         ) : d.contas.length === 0 ? (
@@ -78,8 +78,8 @@ export function BotaoContasDoBalancete({ id, linha, descricao }: { id: string; l
       <button
         type="button"
         data-fora-da-imagem
-        title="Contas do Balancete"
-        aria-label={`Contas do Balancete de ${descricao}`}
+        title="Contas do Cubo Contábil"
+        aria-label={`Contas do Cubo Contábil de ${descricao}`}
         className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-gray-400 hover:bg-gray-200 hover:text-gray-900"
         onClick={(e) => {
           e.stopPropagation();

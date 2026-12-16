@@ -4,6 +4,7 @@ import { z } from "zod";
 import { auditar } from "../../services/auditoriaService.js";
 import { ABAS_DA_FERRAMENTA, ExternoError, ferramentaPlanejamento, type AbaDaFerramenta } from "../../services/conectividade/ferramentaPlanejamento.js";
 import { enderecoDe } from "./conectividadeController.js";
+import { totvsRm, TotvsRmError } from "../../services/conectividade/totvsRm.js";
 
 /**
  * A tela Externo da Central de Conectividade (27/11/2026, pedido do Adão), aba Ferramenta de Planejamento: a situação da
@@ -30,6 +31,21 @@ async function responder(response: Response, fn: () => Promise<unknown>) {
 }
 
 export const externoController = {
+  /** GET /conectividade/externo/totvs-rm: a conexão com o TOTVS RM (sem a senha) e as sentenças que o SIG usa (14/12/2026). */
+  situacaoRm(_request: Request, response: Response) {
+    return response.json({ data: totvsRm.situacao() });
+  },
+
+  /** GET /conectividade/externo/totvs-rm/teste: o Testar Conexão (uma sentença leve, só leitura). */
+  async testarRm(_request: Request, response: Response) {
+    try {
+      return response.json({ data: await totvsRm.testarConexao() });
+    } catch (e) {
+      if (e instanceof TotvsRmError) return response.status(e.status).json({ error: e.message });
+      throw e;
+    }
+  },
+
   /** GET /conectividade/externo/planejamento: o endereço, se a chave está configurada (sim/não) e o X-Origem. */
   situacao(_request: Request, response: Response) {
     return response.json({ data: ferramentaPlanejamento.situacao() });

@@ -104,7 +104,7 @@ function detalheDaCorrecao(c: Contestacao) {
   const n = c.movimentos.length;
   const { noBalancete, porLancamentos } = c.correcao;
   const quantos = (k: number) => (n > 1 ? ` (${k})` : "");
-  const balancete = noBalancete ? `No balancete${quantos(noBalancete)}` : null;
+  const balancete = noBalancete ? `No Cubo Contábil${quantos(noBalancete)}` : null;
   const lancamentos = porLancamentos ? `Lançamentos de ${c.lancadaEm ?? "—"}${quantos(porLancamentos)}` : null;
   if (c.situacao === "VALIDADA") return [balancete, lancamentos].filter(Boolean).join("; ") || "Sem correção pelo SIG";
   if (c.situacao !== "ACATADA") return null;
@@ -150,7 +150,7 @@ const rotuloDoProcessamento = (c: Contestacao) => (c.processamento.status ? ROTU
 function detalheDoProcessamento(c: Contestacao): string | null {
   const p = c.processamento;
   const movimentos = (n: number) => `${n} ${plural(n, "movimento", "movimentos")}`;
-  const fechadas = p.foraDoBalancete === p.aguardam ? "fora do balancete reimportado" : `${emLista(p.competenciasQueAguardam)} ${plural(p.competenciasQueAguardam.length, "fechada", "fechadas")}`;
+  const fechadas = p.foraDoBalancete === p.aguardam ? "fora do Cubo Contábil reimportado" : `${emLista(p.competenciasQueAguardam)} ${plural(p.competenciasQueAguardam.length, "fechada", "fechadas")}`;
   switch (p.status) {
     case "PRONTA":
       return [
@@ -160,7 +160,7 @@ function detalheDoProcessamento(c: Contestacao): string | null {
         .filter(Boolean)
         .join("; ");
     case "AGUARDA_IMPORTAR":
-      return p.foraDoBalancete === p.aguardam ? "Fora do balancete reimportado" : `${emLista(p.competenciasQueAguardam)} ${plural(p.competenciasQueAguardam.length, "fechada", "fechadas")}`;
+      return p.foraDoBalancete === p.aguardam ? "Fora do Cubo Contábil reimportado" : `${emLista(p.competenciasQueAguardam)} ${plural(p.competenciasQueAguardam.length, "fechada", "fechadas")}`;
     case "PARCIAL":
       return `${p.corrigidos} de ${movimentos(p.total)} ${plural(p.corrigidos, "corrigido", "corrigidos")}; ${p.aguardam} ${plural(p.aguardam, "aguarda", "aguardam")} o Importar (${fechadas})`;
     case "PROCESSADA":
@@ -306,7 +306,7 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
           <ul>
             <li>
               Para contestar um movimento, abra o extrato de uma linha (a lupa) na tela Resultados do Fechamento Mensal ou nos Resultados Empresariais e
-              clique na conta de um lançamento: no balancete da conta, “Contestar”, na coluna Ações, abre o modal para sugerir o novo centro de custo e/ou
+              clique na conta de um lançamento: no Cubo Contábil da conta, “Contestar”, na coluna Ações, abre o modal para sugerir o novo centro de custo e/ou
               a nova conta de resultado (as listas buscam por código ou nome) e, se quiser, o motivo. Os centros são os de um departamento da DRE com o código de três níveis (como 1.01.00000001; sem os genéricos, como 1.01, e sem os sem código); as
               contas, as do departamento do centro (o novo; sem ele, o do movimento) e as do Extra-Operacional; com um centro novo de outro departamento, a conta do movimento não serve, e a nova conta é obrigatória. A lupa ao lado de cada campo abre a lista inteira — os centros de custo (o departamento, a atribuição e o rateio) e as Contas de Resultado (a linha e o grupo da DRE, o departamento, a atribuição e o rateio) —, e clicar num item o escolhe. No canto de baixo do modal, “Regras de Rateio” mostra as regras vigentes no mês do movimento: como cada rateio se divide entre as unidades.
             </li>
@@ -320,12 +320,12 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
               direita, baixa esses itens em Excel.
             </li>
             <li>
-              Para contestar só alguns itens de um movimento: no balancete da conta, o botão Itens abre os itens da requisição ou da nota fiscal; marque
+              Para contestar só alguns itens de um movimento: no Cubo Contábil da conta, o botão Itens abre os itens da requisição ou da nota fiscal; marque
               os itens do movimento e clique em “Contestar Selecionados”. A contestação leva só o valor deles (o resto do movimento fica no centro e na
               conta de hoje), sem anteriores e posteriores; o Valor mostra o dos itens, com quantos são, e os itens contestados aparecem com o número da
               contestação no Itens do Ver Movimentos. Um item fica numa contestação só (a recusada o libera), e o movimento com itens contestados não se
               contesta inteiro. Só os itens da conta e do centro de custo do movimento se contestam assim: quando a nota ou a requisição foi lançada no
-              balancete em outra conta (como num pagamento a fornecedor), os itens ficam sem a caixa, com um aviso, e o movimento se contesta inteiro.
+              Cubo Contábil em outra conta (como num pagamento a fornecedor), os itens ficam sem a caixa, com um aviso, e o movimento se contesta inteiro.
             </li>
             <li>
               A contestação vai para quem responde pelo centro de custo (o novo; sem centro novo, o do movimento): os usuários com Editar em Contestações
@@ -336,7 +336,7 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
             </li>
             <li>
               As situações: Pendente (o responsável ainda não respondeu), Acatada (o responsável aceitou; espera a Controladoria), Recusada e Validada (a
-              Controladoria corrigiu o movimento — no balancete, ou pelos lançamentos da aba Contestações dos Lançamentos).{" "}
+              Controladoria corrigiu o movimento — no Cubo Contábil, ou pelos lançamentos da aba Contestações dos Lançamentos).{" "}
               O motivo (de quem pediu) e a justificativa (da recusa ou da mudança de situação em Validações) ficam no menu da coluna Ações.
             </li>
             {aba === "recebidas" ? (
@@ -349,20 +349,20 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
             {aba === "validacoes" ? (
               <>
                 <li>
-                  “Processar” corrige os movimentos das acatadas: com a competência do movimento aberta, no próprio balancete (a classificação aplica o
+                  “Processar” corrige os movimentos das acatadas: com a competência do movimento aberta, no próprio Cubo Contábil (a classificação aplica o
                   centro e a conta novos; a competência apurada pede reapuração); com ela fechada, o movimento fica para o Importar da aba Contestações
                   dos Lançamentos, para virar o estorno e o lançamento novo numa competência aberta (com rateio, divididos entre as unidades pelos
                   percentuais da competência do movimento). A contestação de itens vira o estorno e o lançamento novo, com o valor dos itens, nos
-                  lançamentos da competência do movimento (a aba Contestações dos Lançamentos; com ela fechada, também fica para o Importar), e o balancete
+                  lançamentos da competência do movimento (a aba Contestações dos Lançamentos; com ela fechada, também fica para o Importar), e o Cubo Contábil
                   não muda. A contestação fica validada quando todos os movimentos dela estão corrigidos. O Processar funciona também com uma
-                  competência do Fechamento Mensal aberta: para levar ao balancete de um mês fechado as acatadas dele, reabra a competência no Fechamento
+                  competência do Fechamento Mensal aberta: para levar ao Cubo Contábil de um mês fechado as acatadas dele, reabra a competência no Fechamento
                   Mensal, clique em “Processar”, apure e feche de novo.
                 </li>
                 <li>
                   A coluna Processamento mostra onde cada contestação está: Pronta para Processar (o Processar corrige agora os movimentos dela, com a
                   competência aberta), Aguarda Importar (a competência do movimento está fechada: ele vai pelo Importar da aba Contestações dos
                   Lançamentos de uma competência aberta, ou pelo Processar com a competência dele reaberta), Parcial (parte dos movimentos corrigida, o
-                  resto à espera do Importar), Processada (no balancete ou pelos lançamentos, com a competência deles) e Fora do SIG (validada pelo
+                  resto à espera do Importar), Processada (no Cubo Contábil ou pelos lançamentos, com a competência deles) e Fora do SIG (validada pelo
                   Alterar Status, sem correção no SIG). A pendente e a recusada ficam com um traço. O Exportar leva também o detalhe.
                 </li>
                 <li>
@@ -372,17 +372,17 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
                 </li>
                 <li>
                   No menu da coluna Ações, “Alterar Status” muda a situação de qualquer contestação, com a justificativa (obrigatória). Tirar uma validada (ou
-                  uma acatada com movimentos já corrigidos) desfaz as correções (no balancete, na próxima apuração; os lançamentos manuais saem); pôr
+                  uma acatada com movimentos já corrigidos) desfaz as correções (no Cubo Contábil, na próxima apuração; os lançamentos manuais saem); pôr
                   como validada por aqui não corrige nada no SIG.
                 </li>
                 <li>
                   No menu da coluna Ações, “Criar Reclassificação” (de quem edita Cadastros Gerais › Contábil › Reclassificações por Contestação) abre o
                   modal da regra que repete a contestação nos fechamentos seguintes. O Fornecedor, o Centro de Custo Antigo e a Conta de Resultado
-                  Antiga (os do balancete do RM) vêm da contestação e ficam bloqueados. O Centro de Custo Novo e a Conta de Resultado Nova (os da
+                  Antiga (os do Cubo Contábil do RM) vêm da contestação e ficam bloqueados. O Centro de Custo Novo e a Conta de Resultado Nova (os da
                   contestação; sem um deles, o que valia ao contestar) e a Vigência (De) (a primeira competência da contestação) vêm preenchidos e se
                   trocam: a busca acha por código ou nome, e a lupa ao lado abre a lista inteira dos centros de custo ou das contas de resultado,
                   como no Contestar. A Vigência (Até) fica em branco — preencha-a ou deixe-a em branco, sem data limite. O Gravar leva a regra para a aba Reclassificações por Contestação, e a classificação de cada competência da
-                  vigência (a importação do balancete, a apuração e a reapuração) passa a levar os movimentos do fornecedor no centro e na conta antigos
+                  vigência (a importação do Cubo Contábil, a apuração e a reapuração) passa a levar os movimentos do fornecedor no centro e na conta antigos
                   para os novos (os movimentos com contestação própria, como os desta, ficam com a contestação deles). Só a contestação de um movimento
                   inteiro cria reclassificação: na de itens de um movimento, a ação fica indisponível.
                 </li>
@@ -425,7 +425,7 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
           isLoading={consulta.isPending}
           error={consulta.isError ? mensagemDeErro(consulta.error, "Erro ao carregar as contestações.") : null}
           emptyMessage="Nenhuma contestação"
-          emptyHint={aba === "solicitadas" ? "Conteste um movimento no balancete de uma conta (o extrato das linhas, nos Resultados)." : "Nada por aqui."}
+          emptyHint={aba === "solicitadas" ? "Conteste um movimento no Cubo Contábil de uma conta (o extrato das linhas, nos Resultados)." : "Nada por aqui."}
           columns={colunas.map((c) => c.rotulo)}
           renderRow={(c) =>
             enxuta ? (
@@ -524,7 +524,7 @@ function LinhaDaValidacao({
   onCriarReclassificacao: () => void;
 }) {
   const semReclassificacao = motivoSemReclassificacao(c);
-  const detalhe = [`Filial ${c.filial}`, c.contaBalancete ? `Conta do balancete ${c.contaBalancete}` : null, !c.comItem ? "fora do balancete reimportado" : null].filter(Boolean).join(" · ");
+  const detalhe = [`Filial ${c.filial}`, c.contaBalancete ? `Conta do Cubo Contábil ${c.contaBalancete}` : null, !c.comItem ? "fora do Cubo Contábil reimportado" : null].filter(Boolean).join(" · ");
   return (
     <tr className="border-b border-gray-100 align-top text-xs hover:bg-gray-50">
       <td className="px-2 py-2 font-medium">{c.numero}</td>
@@ -821,7 +821,7 @@ function TextoDaContestacaoDialog({ c, o, onFechar }: { c: Contestacao; o: "moti
   );
 }
 
-const ROTULO_CORRECAO = { NO_BALANCETE: "No balancete", LANCAMENTO_MANUAL: "Pelos lançamentos" } as const;
+const ROTULO_CORRECAO = { NO_BALANCETE: "No Cubo Contábil", LANCAMENTO_MANUAL: "Pelos lançamentos" } as const;
 
 /**
  * Ver Movimentos: os movimentos da contestação (o contestado e os das anteriores e posteriores), com a correção de cada um e,
@@ -880,7 +880,7 @@ function MovimentosDialog({ c, aba, onFechar }: { c: Contestacao; aba: AbaDasCon
                   <td className="px-3 py-1.5 whitespace-nowrap">{dataCurta(m.emissao) ?? "—"}</td>
                   <td className="px-3 py-1.5">
                     {m.historico ?? "—"}
-                    {!m.comItem ? <div className="text-gray-500">fora do balancete reimportado</div> : null}
+                    {!m.comItem ? <div className="text-gray-500">fora do Cubo Contábil reimportado</div> : null}
                   </td>
                   <td className="px-3 py-1.5">{m.filial}</td>
                   {comId ? (
@@ -1056,7 +1056,7 @@ function AlterarStatusDialog({ c, onFechar, onAlterada }: { c: Contestacao; onFe
               {c.situacao === "VALIDADA" ? "A contestação deixa de ser validada" : "A contestação volta"}: a correção{" "}
               {plural(corrigidos, "do movimento corrigido sai", `dos ${corrigidos} movimentos corrigidos sai`)}
               {[
-                c.correcao.noBalancete ? " do balancete na próxima apuração" : null,
+                c.correcao.noBalancete ? " do Cubo Contábil na próxima apuração" : null,
                 c.correcao.porLancamentos ? ` (os lançamentos de ${c.lancadaEm ?? "—"} são excluídos)` : null,
               ]
                 .filter(Boolean)
@@ -1107,7 +1107,7 @@ function ProcessarDialog({
     mutationFn: contestacoesService.processar,
     onSuccess: (r) => {
       const partes = [
-        `${r.movimentos} ${plural(r.movimentos, "movimento corrigido", "movimentos corrigidos")} no balancete`,
+        `${r.movimentos} ${plural(r.movimentos, "movimento corrigido", "movimentos corrigidos")} no Cubo Contábil`,
         r.porLancamentos ? `${r.porLancamentos} de itens ${plural(r.porLancamentos, "lançado", "lançados")} na competência do movimento` : null,
         `${r.validadas} ${plural(r.validadas, "contestação validada", "contestações validadas")}`,
         r.paraLancamentos ? `${r.paraLancamentos} ${plural(r.paraLancamentos, "espera", "esperam")} o Importar dos Lançamentos` : null,
@@ -1126,7 +1126,7 @@ function ProcessarDialog({
           <DialogTitle>Processar as Contestações Acatadas</DialogTitle>
           <DialogDescription>
             {acatadas} {plural(acatadas, "contestação acatada", "contestações acatadas")}: {diretos}{" "}
-            {plural(diretos, "movimento com a competência aberta fica corrigido", "movimentos com a competência aberta ficam corrigidos")} no balancete (a
+            {plural(diretos, "movimento com a competência aberta fica corrigido", "movimentos com a competência aberta ficam corrigidos")} no Cubo Contábil (a
             classificação aplica o centro e a conta novos; a competência apurada pede reapuração),{" "}
             {itensNoMes ? (
               <>

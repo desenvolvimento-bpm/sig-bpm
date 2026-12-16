@@ -106,7 +106,7 @@ export function PerfisContent() {
             <li>
               “Acesso a Informações Sensíveis”, no perfil, libera as movimentações das linhas de Mão de Obra Direta e Indireta da DRE (Remunerações CLT
               e PJ, Horas Extras, Multas Rescisórias, Encargos e Benefícios e Pró Labore Diretoria). Sem ele, os usuários do perfil veem os valores
-              dessas linhas, mas elas não abrem o extrato nem o balancete (em nenhuma visão: unidades, centros de custo, obras e sem centro de custo) e
+              dessas linhas, mas elas não abrem o extrato nem o Cubo Contábil (em nenhuma visão: unidades, centros de custo, obras e sem centro de custo) e
               ficam fora da aba Detalhes do Exportar. O perfil novo vem sem ele; o Administrador tem sempre. A coluna Informações Sensíveis da lista
               mostra quem tem.
             </li>

@@ -49,8 +49,8 @@ function passosDe(c: Competencia): Passo[] {
   const pendentes = a.pendencias + a.semClassificacao;
   return [
     a.balancete
-      ? { rotulo: "Importado", estado: "feito", dica: "Balancete importado.", etapa: "importar" }
-      : { rotulo: "Importado", estado: "falta", dica: "O balancete ainda não foi importado.", etapa: "importar" },
+      ? { rotulo: "Importado", estado: "feito", dica: "Cubo Contábil importado.", etapa: "importar" }
+      : { rotulo: "Importado", estado: "falta", dica: "O Cubo Contábil ainda não foi importado.", etapa: "importar" },
     a.lancamentos === 0
       ? { rotulo: "Classificado", estado: "falta", dica: "Nenhum lançamento para classificar.", etapa: "classificacao" }
       : pendentes > 0

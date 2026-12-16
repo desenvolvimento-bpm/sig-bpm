@@ -118,13 +118,13 @@ export function ExtratoDaLinhaDialog({
             {receita?.tipo === "PREVIA" ? (
               "As medições da linha na Receita Prévia de Serviços, com o andamento e as receitas de cada uma, como foram apuradas: elas formam o valor."
             ) : receita?.tipo === "SALDO" ? (
-              `O saldo da receita de serviços: os lançamentos de serviços de montagem, menos ${receita.impostos !== null ? "os impostos, " : ""}a Vedação e as complementares (o valor de cada linha no mesmo item). A conta de um lançamento abre o balancete dela no mês.`
+              `O saldo da receita de serviços: os lançamentos de serviços de montagem, menos ${receita.impostos !== null ? "os impostos, " : ""}a Vedação e as complementares (o valor de cada linha no mesmo item). A conta de um lançamento abre o Cubo Contábil dela no mês.`
             ) : (
               <>
                 {rateios
                   ? "Os movimentos rateados entre as obras da linha (sem a parte que foi direto às obras pela tarefa dos centros de obra), por conta, centro de custo e filial, com o passo da etapa Linhas de cada um."
                   : "Os movimentos que formaram o valor, por conta, centro de custo e filial, com o passo da etapa Linhas de cada um."}
-                {destacaSemTarefa ? " Os que vieram pelo Rateio sem Tarefa (os custos dos centros de obra sem tarefa com linha na coluna) estão destacados." : ""} “Balancete” abre os
+                {destacaSemTarefa ? " Os que vieram pelo Rateio sem Tarefa (os custos dos centros de obra sem tarefa com linha na coluna) estão destacados." : ""} “Cubo Contábil” abre os
                 movimentos de cada um.
               </>
             )}
@@ -193,11 +193,11 @@ export function ExtratoDaLinhaDialog({
                               <button
                                 type="button"
                                 onClick={() => setBalancete(x)}
-                                title="Os movimentos do balancete da conta, no centro de custo e na filial"
+                                title="Os movimentos do Cubo Contábil da conta, no centro de custo e na filial"
                                 className="inline-flex items-center gap-1 rounded-sm border border-gray-300 px-2 py-0.5 text-xs text-gray-800 hover:bg-gray-100"
                               >
                                 <ListTree className="size-3.5" />
-                                Balancete
+                                Cubo Contábil
                               </button>
                             ) : null}
                           </td>

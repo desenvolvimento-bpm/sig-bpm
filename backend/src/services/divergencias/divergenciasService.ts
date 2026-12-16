@@ -5,7 +5,7 @@ import { ACESSO_TOTAL, type Acesso } from "../acesso/acesso.js";
 import { podeVerMovimentos } from "../acesso/recorteDepartamento.js";
 import { apuracaoService } from "../apuracao/apuracaoService.js";
 import { auditar } from "../auditoriaService.js";
-import { interpretarBalancete } from "../importacoes/balancete/leiauteBalancete.js";
+import { interpretarBalancete, type LinhaBalancete } from "../importacoes/balancete/leiauteBalancete.js";
 
 /**
  * Detecção de divergência retroativa (Passo 24, RF010). As das tarefas sem linha (01/12/2026) nascem na etapa Linhas da
@@ -50,6 +50,12 @@ export class RegraDivergenciaError extends Error {
 export async function compararBalancete(linhas: LinhaPlanilha[], competencia: { id: string; ano: number; mes: number }, importacaoId: string) {
   const leitura = interpretarBalancete(linhas, competencia.ano, competencia.mes);
   if (!leitura.ok) return null;
+  return compararLancamentos(leitura.lancamentos, competencia, importacaoId);
+}
+
+/** A comparação com o gravado a partir dos lançamentos já lidos (14/12/2026: os do TOTVS RM, sem planilha). */
+export async function compararLancamentos(lancamentos: LinhaBalancete[], competencia: { id: string; ano: number; mes: number }, importacaoId: string) {
+  const leitura = { lancamentos };
   const prisma = getPrismaClient();
   const chave = (filial: number, centro: string | null, conta: string) => `${filial}|${centro ?? ""}|${conta}`;
 

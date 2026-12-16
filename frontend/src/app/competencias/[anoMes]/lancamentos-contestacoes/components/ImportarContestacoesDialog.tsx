@@ -79,7 +79,7 @@ export function ImportarContestacoesDialog({ anoMes, rotuloMes, onFechar, onImpo
         <DialogHeader>
           <DialogTitle>Importar Contestações</DialogTitle>
           <DialogDescription>
-            As contestações acatadas com movimentos que não puderam ser corrigidos no balancete (a competência do movimento está fechada). Os movimentos das
+            As contestações acatadas com movimentos que não puderam ser corrigidos no Cubo Contábil (a competência do movimento está fechada). Os movimentos das
             marcadas viram lançamentos em {rotuloMes} — para cada competência dos movimentos (somados pela filial, pelo centro de custo e pela conta de
             antes), o estorno no centro e na conta de antes e o lançamento no centro e na conta novos; com rateio, divididos pelos percentuais dela — e a
             contestação com todos os movimentos corrigidos fica validada; as outras continuam na lista, para as competências seguintes.

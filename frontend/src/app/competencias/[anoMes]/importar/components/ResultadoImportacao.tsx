@@ -11,6 +11,7 @@ import {
   type Rejeicao,
   type ResumoBalancete,
   type ResumoDreComercial,
+  type ResumoEstoque,
   type ResumoEstoqueInicial,
   type ResumoIndicadores,
   type ResumoLista,
@@ -152,7 +153,7 @@ function ConcluidaBalancete({ imp }: { imp: ImportacaoDetalhe }) {
       <div className="flex items-start gap-2 rounded-sm border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-800">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" />
         <p>
-          Competência fechada: o balancete foi só comparado com o gravado, e nada foi substituído.{" "}
+          Competência fechada: o Cubo Contábil foi só comparado com o gravado, e nada foi substituído.{" "}
           {resumo.divergencias
             ? `${inteiro(resumo.divergencias)} ${plural(resumo.divergencias, "divergência nova", "divergências novas")}, somando ${resumo.diferenca} de diferença.`
             : "Nenhuma diferença nova em relação ao que está gravado."}{" "}
@@ -577,11 +578,55 @@ function ConcluidaEstoqueInicial({ imp }: { imp: ImportacaoDetalhe }) {
             </tbody>
           </table>
           <p className="mt-2 text-xs text-gray-500">
-            Aba lida: {resumo.aba}. Vale como o saldo final desta competência; a apuração do mês seguinte parte dele.
+            {resumo.aba.startsWith("TOTVS RM") ? `Origem: ${resumo.aba}, com o valor de custo do RM` : `Aba lida: ${resumo.aba}`}. É o saldo de abertura
+            desta competência (o primeiro mês da ferramenta): a apuração do estoque do mês parte dele e soma a produção menos a expedição.
           </p>
         </div>
       ) : null}
       <TabelaRejeicoes rejeicoes={imp.relatorioErros ?? []} />
+    </div>
+  );
+}
+
+/** O Saldo do Estoque do mês pelo TOTVS RM (15/12/2026): a posição das peças acabadas no último dia do mês. */
+function ConcluidaEstoque({ imp }: { imp: ImportacaoDetalhe }) {
+  const resumo = imp.resumo as ResumoEstoque | null;
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Contador rotulo="Linhas do RM" valor={imp.linhasLidas} />
+        <Contador rotulo="Peças com saldo" valor={imp.linhasAceitas} />
+        <Contador rotulo="Saldos" valor={resumo?.saldos ?? 0} destaque="ok" detalhe="por obra e linha" />
+        <Contador rotulo="Obras novas" valor={resumo?.obrasCriadas ?? 0} />
+      </div>
+      {resumo ? (
+        <div className="rounded-sm border border-gray-200 p-4">
+          <h3 className="text-sm font-bold text-gray-900">Saldo por Linha</h3>
+          <table className="tabela-sig mt-2 w-full text-sm">
+            <tbody>
+              {resumo.porLinha.map((l) => (
+                <tr key={l.linha} className="border-t border-gray-100">
+                  <td className="py-1.5 text-gray-700">{l.linha}</td>
+                  <td className="py-1.5 text-right">{Number(l.volume).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} m³</td>
+                  <td className="py-1.5 text-right">{moeda(l.valor)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-gray-500">
+            Origem: {resumo.aba}, a posição das peças acabadas{resumo.dataDeCorte ? ` em ${resumo.dataDeCorte}` : ""}, com o valor de custo do RM. É o saldo de
+            estoque desta competência (Prévias › Estoque); o movimento do mês é a diferença para o saldo anterior.
+          </p>
+          {!resumo.aplicado ? (
+            <p className="mt-1 text-xs text-yellow-800">O saldo do mês estava congelado pela apuração da competência: reapure a competência para aplicar a posição do RM.</p>
+          ) : null}
+          {resumo.fora.length ? (
+            <p className="mt-1 text-xs text-gray-500">
+              Fora do saldo: {resumo.fora.map((f) => `${f.motivo} (${f.linhas.toLocaleString("pt-BR")})`).join("; ")}.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -779,6 +824,8 @@ export function ResultadoImportacao({ id, anoMes, noPainel }: ResultadoImportaca
           <ConcluidaDreComercial imp={imp} />
         ) : imp.tipo === "ESTOQUE_INICIAL" ? (
           <ConcluidaEstoqueInicial imp={imp} />
+        ) : imp.tipo === "ESTOQUE" ? (
+          <ConcluidaEstoque imp={imp} />
         ) : imp.tipo === "INDICADORES_ADMIN" || imp.tipo === "INDICADORES_COMERCIAL" || imp.tipo === "METAS_ORCAMENTO" ? (
           <ConcluidaIndicadores imp={imp} />
         ) : imp.tipo === "REQUISICOES" || imp.tipo === "NOTAS_FISCAIS" ? (
