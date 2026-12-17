@@ -243,7 +243,7 @@ export function AuditoriaContent() {
                       <td className="px-4 py-2">{rotuloEntidade.get(r.entidade ?? "") ?? r.entidade ?? "—"}</td>
                       {/* O nome do registro; o identificador técnico fica no detalhe (E14 do levantamento de layout). */}
                       <td className="px-4 py-2 text-xs text-gray-600">
-                        <div className="max-w-80 truncate" title={r.registro ?? undefined}>
+                        <div className="break-words" title={r.registro ?? undefined}>
                           {r.registro ?? "—"}
                         </div>
                       </td>

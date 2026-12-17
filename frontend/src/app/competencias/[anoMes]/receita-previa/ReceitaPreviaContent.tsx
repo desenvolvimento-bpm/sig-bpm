@@ -221,9 +221,9 @@ export function ReceitaPreviaContent() {
             tabela.visiveis.map((l) => (
               <tr key={l.id} className="border-t border-gray-100 hover:bg-gray-50">
                 <td className="px-3 py-1.5 whitespace-nowrap">{ROTULO_UNIDADE[l.unidade]}</td>
-                <td className="truncate px-3 py-1.5 text-gray-900">{rotuloLancamento(l.natureza, l.componente)}</td>
+                <td className="px-3 py-1.5 break-words text-gray-900">{rotuloLancamento(l.natureza, l.componente)}</td>
                 <td className="px-3 py-1.5 whitespace-nowrap text-gray-700">{l.venda ? ROTULO_VENDA[l.venda] : "—"}</td>
-                <td className="truncate px-3 py-1.5 text-gray-600" title={l.observacao}>
+                <td className="px-3 py-1.5 break-words text-gray-600" title={l.observacao}>
                   {l.observacao}
                 </td>
                 <td className="px-3 py-1.5 text-right whitespace-nowrap">{moeda(l.valor)}</td>

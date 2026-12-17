@@ -34,7 +34,7 @@ const COLUNAS: Coluna<LancamentoManual>[] = [
   { chave: "filial", rotulo: "Filial", tipo: "numero", valor: (l) => l.filial, texto: (l) => String(l.filial) },
   { chave: "conta", rotulo: "Conta", valor: (l) => l.contaResultado?.reduzido },
   // A Descrição e o Destino na DRE dividem a largura que sobra das outras colunas (16/12/2026, pedido do Adão): o texto ocupa a coluna
-  // inteira e só se corta, com reticências, quando não cabe nela.
+  // inteira e quebra a linha quando não cabe nela.
   { chave: "descricao", rotulo: "Descrição", valor: (l) => l.descricao, classe: "w-1/2" },
   { chave: "destino", rotulo: "Destino na DRE", valor: (l) => l.linhaDRE?.descricao ?? "sem destino — corrija a conta", classe: "w-1/2" },
   { chave: "rateio", rotulo: "Rateio", valor: (l) => l.balde },
@@ -116,7 +116,7 @@ export function LancamentosManuaisContent() {
               atribuição e o rateio), e a ao lado do Centro de Custo, a dos centros (com o departamento, o grupo, a atribuição e o rateio): a busca
               acha por qualquer termo, os rótulos ordenam e filtram, e clicar num item o escolhe.
             </li>
-            <li>A Descrição e o Destino na DRE ocupam a largura da coluna; o texto que não cabe termina em reticências e aparece inteiro ao passar o mouse.</li>
+            <li>A Descrição e o Destino na DRE ocupam a largura toda da coluna; o texto que não cabe nela quebra a linha.</li>
             <li>Num mês ainda sem lançamentos, “Copiar do Mês Anterior” traz os do mês anterior para revisar.</li>
             <li>Use os filtros nos rótulos das colunas; o total no rodapé da tabela acompanha o filtro.</li>
             <li>
@@ -183,27 +183,28 @@ export function LancamentosManuaisContent() {
               <tr key={l.id} className="border-b border-gray-100 hover:bg-gray-50">
                 <td className="px-4 text-sm whitespace-nowrap text-gray-900">{l.motivo}</td>
                 <td className="px-4 text-sm">{l.filial}</td>
-                <td className="px-4 text-sm">
+                {/* Com o centro, a coluna tem uma largura mínima, e o nome longo quebra a linha dentro dela. */}
+                <td className={`px-4 text-sm ${l.centroCusto ? "min-w-56" : ""}`}>
                   <div className="font-medium text-gray-900">{l.contaResultado?.reduzido ?? "—"}</div>
                   {l.centroCusto ? (
-                    <div className="max-w-56 truncate text-xs text-gray-500" title={`${l.centroCusto.codigoRM} ${l.centroCusto.nomeRM}`}>
+                    <div className="text-xs break-words text-gray-500" title={`${l.centroCusto.codigoRM} ${l.centroCusto.nomeRM}`}>
                       centro {l.centroCusto.codigoRM} {l.centroCusto.nomeRM}
                     </div>
                   ) : null}
                 </td>
                 <td className="w-1/2 max-w-0 px-4 text-sm text-gray-600">
-                  <div className="truncate" title={l.descricao}>
+                  <div className="break-words" title={l.descricao}>
                     {l.descricao}
                   </div>
                 </td>
                 <td className="w-1/2 max-w-0 px-4 text-sm text-gray-600">
-                  {/* A linha numa linha só; o grupo vai na dica. */}
+                  {/* A linha da DRE; o grupo vai na dica. */}
                   {l.linhaDRE ? (
-                    <div className="truncate" title={`${l.linhaDRE.grupo} › ${l.linhaDRE.descricao}`}>
+                    <div className="break-words" title={`${l.linhaDRE.grupo} › ${l.linhaDRE.descricao}`}>
                       {l.linhaDRE.descricao}
                     </div>
                   ) : (
-                    <div className="truncate text-red-700">sem destino — corrija a conta</div>
+                    <div className="break-words text-red-700">sem destino — corrija a conta</div>
                   )}
                 </td>
                 <td className="px-4 text-sm">

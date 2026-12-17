@@ -1,8 +1,9 @@
 "use client";
 
-import { Fragment, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { EH_DESENVOLVIMENTO, EH_TESTE } from "@/components/layout/AmbienteDeDesenvolvimento";
 import { BpmLogo } from "@/components/layout/BpmLogo";
@@ -18,7 +19,7 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
@@ -100,32 +101,70 @@ export function AppSidebar() {
   const veEmDesenvolvimento = user?.perfil.codigo === "ADMINISTRADOR";
   const mostra = (i: { emDesenvolvimento?: boolean }) => !i.emDesenvolvimento || (veEmDesenvolvimento && !apenasProntas);
   // Os grupos de telas aparecem como um item só, que abre na primeira tela alcançada.
+  // O menu sobreposto (16/12/2026, pedido do Adão): recolhido ao abrir o SIG, aberto pelo botão do alto por cima da tela, e
+  // recolhido de novo ao clicar num processo, fora dele ou no Esc.
+  const { open, setOpen, isMobile, setOpenMobile } = useSidebar();
+  const recolher = () => (isMobile ? setOpenMobile(false) : setOpen(false));
+  useEffect(() => {
+    if (!open || isMobile) return;
+    const fora = (e: PointerEvent) => {
+      const alvo = e.target as Element | null;
+      if (alvo?.closest?.('[data-slot="sidebar-container"]')) return;
+      setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", fora);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", fora);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open, isMobile, setOpen]);
   const grupos = navGrupos
     .map((g) => ({ ...g, itens: g.itens.filter(mostra).map((i) => itemPermitido(i, hasPermission)).filter((i) => i !== null) }))
     .filter((g) => g.itens.length > 0);
 
   return (
-    <Sidebar collapsible="icon" variant="sidebar">
+    <Sidebar collapsible="icon" variant="sidebar" sobreposto>
       <SidebarHeader className="border-b border-sidebar-border">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            {/*
-              A marca, sem link (17/10/2026; antes, levava às Competências — e quem não lê o Fechamento Mensal ia parar
-              noutra tela): só a logo e o nome, sem o realce de botão.
-            */}
-            <SidebarMenuButton
-              size="lg"
-              render={<div />}
-              className="cursor-default hover:bg-transparent hover:text-sidebar-foreground active:bg-transparent active:text-sidebar-foreground"
-            >
-              <BpmLogo className="h-7 w-auto" priority />
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">BPM Pré-Moldados</span>
-                <span className="truncate text-xs text-sidebar-foreground/70">SIG · Controladoria</span>
-              </div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        {/*
+          O alto do menu (16/12/2026, pedido do Adão): recolhido, só o botão de abrir (a seta para a direita), sem a logo; aberto, a logo e
+          o nome, sem link, e à direita deles o botão de recolher (a seta para a esquerda).
+        */}
+        {open || isMobile ? (
+          <div className="flex items-center gap-2 p-1">
+            <BpmLogo className="h-7 w-auto shrink-0" priority />
+            <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+              <span className="truncate font-semibold">BPM Pré-Moldados</span>
+              <span className="truncate text-xs text-sidebar-foreground/70">SIG · Controladoria</span>
+            </div>
+            {isMobile ? null : (
+              <button
+                type="button"
+                data-tour="botao-do-menu"
+                onClick={() => setOpen(false)}
+                aria-label="Recolher o menu"
+                title="Recolher o menu"
+                className="flex size-8 shrink-0 items-center justify-center rounded-sm text-sidebar-foreground hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+              >
+                <ArrowLeft className="size-4" />
+              </button>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            data-tour="botao-do-menu"
+            onClick={() => setOpen(true)}
+            aria-label="Abrir o menu"
+            title="Abrir o menu"
+            className="flex size-8 items-center justify-center rounded-sm text-sidebar-foreground hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+          >
+            <ArrowRight className="size-4" />
+          </button>
+        )}
       </SidebarHeader>
 
       <SidebarContent>
@@ -147,6 +186,8 @@ export function AppSidebar() {
                       isActive={itemAtivo(pathname, item)}
                       tooltip={item.title}
                       render={<Link href={item.href} />}
+                      // Clicar num processo recolhe o menu (16/12/2026, pedido do Adão).
+                      onClick={recolher}
                       className={
                         item.emDesenvolvimento
                           ? // Os processos em desenvolvimento (14/10/2026): o texto em cinza (15/10/2026: 40% da cor do texto do menu,
@@ -184,7 +225,6 @@ export function AppSidebar() {
         <VersaoDoSig />
       </SidebarFooter>
 
-      <SidebarRail />
     </Sidebar>
   );
 }

@@ -115,12 +115,37 @@ export async function calcularCenario(cenarioId: string): Promise<CalculoDoCenar
     return doMes.length ? new Map(doMes.map((m) => [m.nome, Number(m.valor)])) : null;
   });
 
+  // A DRE (Linhas) e a DRE (Centros de Custo) (16/12/2026): no analítico, as das linhas e dos agrupamentos que as fórmulas usam; o
+  // sintético não tem linhas nem centros (sem valor).
+  const linhasUsadas = new Set<string>();
+  const gruposUsados = new Set<string>();
+  if (analitico) {
+    for (const r of estrutura) {
+      for (const f of [formulaEfetiva(r), r.peso]) {
+        if (!f || !/\[DRE[LC]\|/.test(f)) continue;
+        try {
+          for (const i of compilarFormula(f).itens.values()) {
+            if (i.tipo === "DREL") linhasUsadas.add(i.linha);
+            if (i.tipo === "DREC") gruposUsados.add(i.grupo);
+          }
+        } catch {
+          // A fórmula inválida fica sem valor na conta do indicador.
+        }
+      }
+    }
+  }
+  const dasAbas =
+    linhasUsadas.size || gruposUsados.size ? await (await import("./cenariosService.js")).dreDasAbasNoCenario(cenarioId, linhasUsadas, gruposUsados) : null;
+
   const classes = new Map(estrutura.map((r) => [r.nome, classificar(r, analitico)]));
   const dados: DadosDoMes[] = Array.from({ length: 12 }, (_, k) => {
     const mes = k + 1;
     const temDRE = mesesComDRE[k];
     return {
       dre: (u, c) => (temDRE ? (porLinha.get(`${mes}|${u}|${c}`) ?? 0) : NaN),
+      dreDaLinha: (l, c) => (analitico && temDRE ? (dasAbas?.porLinha.get(l)?.[k].get(c) ?? 0) : NaN),
+      // Os agrupadores S/ Centro de Custo (sem:…) são só do realizado: nos cenários, sem valor.
+      dreDoCentro: (g, c) => (analitico && temDRE && !g.startsWith("sem:") ? (dasAbas?.porGrupo.get(g)?.[k].get(c) ?? 0) : NaN),
       volume: () => NaN,
       // No analítico, os Projetos Liberados das Listas (o item [LISTA] da Liberação de Projetos) são os da Liberação de
       // Projetos digitada no cenário (16/11/2026); os demais totalizadores das Listas, sem valor.

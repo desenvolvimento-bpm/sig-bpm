@@ -7,6 +7,7 @@ import { mesesDoExercicio } from "../../relatorios/resultadosService.js";
 import { compilarFormula, DEPARTAMENTOS_DO_QUADRO, FormulaInvalidaError, PARTES_DO_DEPARTAMENTO } from "../../relatorios/formulaIndicador.js";
 import { contaDaFormula } from "../../relatorios/painelDeBordo.js";
 import { RegraCadastroError } from "./definicoesCadastros.js";
+import { opcoesDaDREDasAbas } from "../../relatorios/itensDaDREDasAbas.js";
 import { tipoDaEntidade } from "../../relatorios/tiposDeIndicador.js";
 import { comNomesNasFormulas, mapasDosIndicadores, movimentacoesParaReferencias } from "../../relatorios/referenciasDosIndicadores.js";
 
@@ -62,7 +63,7 @@ const finito = (v: number | null | undefined) => (v === null || v === undefined 
 
 /**
  * Os valores acumulados dos itens da Metodologia, pela chave do item como a fórmula o grava (sem os colchetes):
- * DRE|unidade|linha, LISTA|código, META|nome, INDICADOR|nome, QL|DEP|departamento|atribuição, QL|CC|centro e MQL|tipo.
+ * DRE|unidade|linha, DREL|linha de negócio|linha, DREC|agrupamento|linha (só as com valor), LISTA|código, META|nome, INDICADOR|nome, QL|DEP|departamento|atribuição, QL|CC|centro e MQL|tipo.
  * `percentuais`: as chaves dos indicadores (e das metas) em %, que a tela mostra como 0,00%. No Painel de Bordo, só os
  * indicadores (os únicos itens da Metodologia dele).
  */
@@ -82,6 +83,14 @@ export async function valoresDosItens(entidade: string) {
     for (const i of catalogo) valores[`META|${i.nome}`] = b.orcamento.cenario ? finito(b.orcamento.acumulado(i, b.ultimo)) : null;
     const codigos = (await prisma.linhaDRE.findMany({ where: { tipo: { not: "SECAO" }, ativo: true }, select: { codigo: true } })).map((l) => l.codigo);
     for (let u = 0; u <= 7; u++) for (const c of codigos) valores[`DRE|${u}|${c}`] = somaDosMeses(b.dados, (m) => m.dre(u, c));
+    // A DRE (Linhas) e a DRE (Centros de Custo) (16/12/2026): só as combinações com valor, pela linha ou pelo agrupamento escolhido.
+    const dasAbas = await opcoesDaDREDasAbas(prisma);
+    const doGrupo = (g: string) => dasAbas.filter((o) => o.grupos.includes(g)).map((o) => o.valor.slice(o.valor.indexOf("|") + 1));
+    const comValor = (chave: string, v: number | null) => {
+      if (v !== null && v !== 0) valores[chave] = v;
+    };
+    for (const l of doGrupo("DREL_LINHA")) for (const c of doGrupo("DREL")) comValor(`DREL|${l}|${c}`, somaDosMeses(b.dados, (m) => m.dreDaLinha?.(l, c)));
+    for (const g of doGrupo("DREC_GRUPO")) for (const c of doGrupo("DREC")) comValor(`DREC|${g}|${c}`, somaDosMeses(b.dados, (m) => m.dreDoCentro?.(g, c)));
     for (const t of TOTALIZADORES_DAS_LISTAS) valores[`LISTA|${t.codigo}`] = somaDosMeses(b.dados, (m) => (m.lista ? m.lista(t.codigo) : m.volume(t.codigo)));
     // O Quadro de Lotação: a posição do mês da competência (o estoque de colaboradores não se soma).
     const doMes = b.dados[b.ultimo - 1];

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { podeSair } from "@/lib/alteracoesPendentes";
 import { useTema, type Tema } from "@/lib/tema";
 import { useAcessibilidade, type Acessibilidade } from "@/lib/acessibilidade";
-import { useZoom, ZOOMS } from "@/lib/zoom";
+import { useZoom, ZOOMS, type Zoom } from "@/lib/zoom";
 import { Bell, ChevronRight, Eye, GraduationCap, House, KeyRound, LogOut, Palette, Settings, ZoomIn } from "lucide-react";
 
 import {
@@ -90,6 +90,52 @@ const ROTULO_DA_LINHA = "flex min-w-0 items-center gap-1.5 pr-2";
 /** Na lista da Tela Inicial (22/11/2026, pedido do Adão), a tela escolhida em amarelo e em negrito, também com o mouse em cima. */
 const escolhida = (sim: boolean) => (sim ? "bg-bpm-primary font-bold text-black focus:bg-bpm-primary focus:text-black focus:**:text-black" : undefined);
 
+/**
+ * Uma lista suspensa do menu do usuário (16/12/2026, pedido do Adão: o Tema, a Acessibilidade e o Zoom como a Tela Inicial): o ícone e o
+ * nome à esquerda; à direita, o nome da opção escolhida num retângulo que abre a lista, com a escolhida em amarelo e em negrito.
+ */
+function ListaDoMenu({
+  icone,
+  rotulo,
+  valor,
+  opcoes,
+  onEscolher,
+}: {
+  icone: ReactNode;
+  rotulo: string;
+  valor: string;
+  opcoes: Array<{ valor: string; rotulo: string; dica?: string; amostra?: ReactNode }>;
+  onEscolher: (valor: string) => void;
+}) {
+  const atual = opcoes.find((o) => o.valor === valor)?.rotulo ?? "Padrão";
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger className={`${LINHA_DE_OPCOES} gap-0 [&>svg:last-child]:hidden`} title={`${rotulo}: ${atual}`}>
+        <span className={ROTULO_DA_LINHA}>
+          {icone}
+          {rotulo}
+        </span>
+        <span className="flex h-6 w-full min-w-0 items-center justify-end gap-0.5 rounded-sm border border-gray-300 pr-1 pl-1.5 text-xs text-gray-700">
+          <span className="min-w-0 truncate">{atual}</span>
+          <ChevronRight className="size-3.5" />
+        </span>
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="w-48">
+        <DropdownMenuRadioGroup value={valor} onValueChange={(v) => onEscolher(String(v))}>
+          {opcoes.map((o) => (
+            <DropdownMenuRadioItem key={o.valor} value={o.valor} title={o.dica} className={escolhida(o.valor === valor)}>
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                {o.amostra}
+                {o.rotulo}
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
 export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
@@ -139,8 +185,9 @@ export function AppHeader() {
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
-      <SidebarTrigger className="-ml-1" />
-      <Separator orientation="vertical" className="mr-2 h-4" />
+      {/* No computador, o botão do menu fica no alto do menu lateral (16/12/2026); no celular, o menu se abre por aqui. */}
+      <SidebarTrigger className="-ml-1 md:hidden" />
+      <Separator orientation="vertical" className="mr-2 h-4 md:hidden" />
       <EtiquetaDoDesenvolvimento />
 
       <Breadcrumb className="hidden sm:block">
@@ -253,84 +300,44 @@ export function AppHeader() {
                 </DropdownMenuRadioGroup>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
-            {/* O tema (13/10/2026; 22/11/2026, retângulos no lugar dos círculos): Padrão (preto | branco), Claro (branco) e Escuro (preto). */}
-            <div className={LINHA_DE_OPCOES}>
-              {/* O ícone antes de Tema, como os dos demais itens do menu (13/10/2026). */}
-              <span className={ROTULO_DA_LINHA}>
-                <Palette className="size-4 shrink-0" />
-                Tema
-              </span>
-              <span className="flex w-full items-center gap-1.5" role="radiogroup" aria-label="Tema">
-                {TEMAS.map((t) => (
-                  <button
-                    key={t.tema}
-                    type="button"
-                    role="radio"
-                    aria-checked={tema === t.tema}
-                    aria-label={t.rotulo}
-                    title={t.rotulo}
-                    onClick={() => escolherTema(t.tema)}
-                    className={`h-6 flex-1 rounded-sm border border-gray-400 outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-gray-400 ${t.fundo} ${tema === t.tema ? "ring-2 ring-bpm-primary ring-offset-1 ring-offset-[var(--popover)]" : "hover:ring-1 hover:ring-gray-400"}`}
-                  />
-                ))}
-              </span>
-            </div>
             {/*
-              A Acessibilidade (16/10/2026; antes, a lista Cores do Configurar Gráficos dos painéis), logo abaixo do Tema: com
-              Daltonismo, os destaques bons dos Painéis de Bordo e dos Relatórios Executivos ficam azuis no lugar do verde.
+              O Tema, a Acessibilidade e o Zoom (16/12/2026, pedido do Adão): listas suspensas como a da Tela Inicial — o nome da opção
+              escolhida no retângulo, que abre a lista; cada opção com a amostra dela (o retângulo do tema, as cores dos destaques, A↓ A A↑).
             */}
-            <div className={LINHA_DE_OPCOES}>
-              <span className={ROTULO_DA_LINHA}>
-                <Eye className="size-4 shrink-0" />
-                Acessibilidade
-              </span>
-              {/* Cada opção com as cores dos destaques (22/11/2026, pedido do Adão), marcada como no Tema. */}
-              <span className="flex w-full items-center gap-1.5" role="radiogroup" aria-label="Acessibilidade">
-                {ACESSIBILIDADES.map((a) => (
-                  <button
-                    key={a.valor}
-                    type="button"
-                    role="radio"
-                    aria-checked={acessibilidade === a.valor}
-                    aria-label={a.rotulo}
-                    title={a.dica}
-                    onClick={() => escolherAcessibilidade(a.valor)}
-                    className={`flex h-6 flex-1 items-center justify-center gap-1 rounded-sm border border-gray-300 outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-gray-400 ${acessibilidade === a.valor ? "ring-2 ring-bpm-primary ring-offset-1 ring-offset-[var(--popover)]" : "hover:ring-1 hover:ring-gray-400"}`}
-                  >
+            <ListaDoMenu
+              icone={<Palette className="size-4 shrink-0" />}
+              rotulo="Tema"
+              valor={tema}
+              onEscolher={(v) => escolherTema(v as Tema)}
+              opcoes={TEMAS.map((t) => ({ valor: t.tema, rotulo: t.rotulo, amostra: <span className={`h-3.5 w-6 shrink-0 rounded-[2px] border border-gray-400 ${t.fundo}`} /> }))}
+            />
+            {/* Com Daltonismo, os destaques bons dos Painéis de Bordo e dos Relatórios Executivos ficam azuis no lugar do verde. */}
+            <ListaDoMenu
+              icone={<Eye className="size-4 shrink-0" />}
+              rotulo="Acessibilidade"
+              valor={acessibilidade}
+              onEscolher={(v) => escolherAcessibilidade(v as Acessibilidade)}
+              opcoes={ACESSIBILIDADES.map((a) => ({
+                valor: a.valor,
+                rotulo: a.rotulo,
+                dica: a.dica,
+                amostra: (
+                  <span className="flex shrink-0 items-center gap-0.5">
                     {a.cores.map((cor) => (
                       <span key={cor} className={`size-3 rounded-[2px] ${cor}`} />
                     ))}
-                  </button>
-                ))}
-              </span>
-            </div>
-            {/*
-              O Zoom (18/11/2026, pedido do Adão), logo abaixo da Acessibilidade: o tamanho das telas — Menor (85%), Padrão (100%) ou
-              Máximo (125%), guardado neste navegador (lib/zoom.ts).
-            */}
-            <div className={LINHA_DE_OPCOES}>
-              <span className={ROTULO_DA_LINHA}>
-                <ZoomIn className="size-4 shrink-0" />
-                Zoom
-              </span>
-              {/* A↓, A e A↑ no lugar de Menor, Padrão e Máximo (22/11/2026, pedido do Adão; os nomes ficam na dica). */}
-              <span className="flex h-6 w-full overflow-hidden rounded-sm border border-gray-300" role="radiogroup" aria-label="Zoom">
-                {ZOOMS.map((z) => (
-                  <button
-                    key={z.valor}
-                    type="button"
-                    role="radio"
-                    aria-checked={zoom === z.valor}
-                    aria-label={z.rotulo}
-                    title={z.dica}
-                    onClick={() => escolherZoom(z.valor)}
-                    className={`flex-1 text-xs outline-none focus-visible:bg-gray-100 ${zoom === z.valor ? "bg-bpm-primary font-bold text-black" : "text-gray-700 hover:bg-gray-100"}`}
-                  >
-                    {z.icone}
-                  </button>
-                ))}
-              </span>
-            </div>
+                  </span>
+                ),
+              }))}
+            />
+            {/* O Zoom: o tamanho das telas — Menor (85%), Padrão (100%) ou Máximo (125%), guardado neste navegador (lib/zoom.ts). */}
+            <ListaDoMenu
+              icone={<ZoomIn className="size-4 shrink-0" />}
+              rotulo="Zoom"
+              valor={zoom}
+              onEscolher={(v) => escolherZoom(v as Zoom)}
+              opcoes={ZOOMS.map((z) => ({ valor: z.valor, rotulo: z.rotulo, dica: z.dica, amostra: <span className="w-6 shrink-0 text-center text-xs font-bold">{z.icone}</span> }))}
+            />
             <DropdownMenuSeparator />
             {/* As Novidades (24/10/2026), só com alguma das telas do usuário; o número: as telas com novidades não vistas. */}
             {novidades.lista.length ? (

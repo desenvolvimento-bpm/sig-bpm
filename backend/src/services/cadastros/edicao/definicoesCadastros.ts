@@ -27,6 +27,7 @@ import {
 } from "../../rateios/regrasDeRateio.js";
 import { formulaEfetiva, formulasPorExtenso, INDICADORES_DAS_LISTAS, ROTULO_DO_REGISTRADO, rotuloDoMovimento, rotuloDoQuadro, TOTALIZADORES_DAS_LISTAS } from "../../relatorios/catalogoIndicadores.js";
 import { DEPARTAMENTOS_DO_QUADRO } from "../../relatorios/formulaIndicador.js";
+import { AGRUPADORES_SEM_CENTRO, agrupamentosDeCentros, linhasDeNegocio, opcoesDaDREDasAbas } from "../../relatorios/itensDaDREDasAbas.js";
 import { compilarFormula, FormulaInvalidaError, formulaPorExtenso } from "../../relatorios/formulaIndicador.js";
 import { calculoDoSistema, metodologiaDoSistema } from "../../relatorios/indicadores.js";
 import { ACAO_RENOMEACAO, carregarNomesDoSistema, idPeloOriginal, NOMES_ORIGINAIS } from "../../relatorios/indicadoresDoSistema.js";
@@ -556,8 +557,6 @@ const contas: DefinicaoCadastro = {
       tipo: "opcao",
       filtradoPor: "departamento",
       larguraInteira: true,
-      ajuda:
-        "O destino na DRE. Ao trocar o departamento, fica a linha de mesma atribuição e descrição, quando ele tem uma. A atribuição sai da linha. Sem Resultado (com qualquer departamento, ou sem ele; o traço das contas sintéticas na lista): a conta não vai à DRE, e os movimentos dela não viram pendência no fechamento.",
       opcoes: async (db) => [
         { valor: SEM_RESULTADO, rotulo: "Sem Resultado" },
         ...(await linhasDasContas(db)).map((l) => ({
@@ -569,7 +568,8 @@ const contas: DefinicaoCadastro = {
         })),
       ],
     },
-    { nome: "atribuicao", rotulo: "Atribuição", tipo: "texto", derivado: true },
+    // A atribuição vem da Linha do DRE (o nome da linha a traz): fora do modal (16/12/2026, pedido do Adão); gravada pela linha em preparar.
+    { nome: "atribuicao", rotulo: "Atribuição", tipo: "texto", derivado: true, noFormulario: false },
     // O Tipo de Verificação (09/12/2026, pedido do Adão): o que a classificação dos fechamentos confere entre o centro e a conta.
     {
       nome: "tipoVerificacao",
@@ -577,15 +577,12 @@ const contas: DefinicaoCadastro = {
       tipo: "opcao",
       obrigatorio: true,
       padrao: "TOTAL",
-      ajuda:
-        "O que a Classificação dos fechamentos confere entre o centro de custo do lançamento e a conta: Departamento e Atribuição, os dois; Só Departamento, só o departamento (sem a pendência de atribuição); Só Atribuição, só a atribuição (sem a de departamento); Por Unidade, só a unidade da Regra de Rateio do centro e a da Regra de Rateio da conta (Matriz, Filial, Serviços, Despesas, RN, Extra-Operacional ou Leben; a regra Unidade, pela filial do movimento), com a pendência de unidade quando são diferentes. No Por Unidade, a conta precisa de uma Regra de Rateio de uma unidade.",
       opcoes: opcoesFixas(TIPOS_DE_VERIFICACAO),
     },
     {
       nome: "rateioId",
       rotulo: "Regra de Rateio",
       tipo: "opcao",
-      ajuda: "A dos movimentos sem centro de custo do cadastro (de obras, de centros fora do cadastro e sem centro): o destino na DRE e como chegam às linhas, depois da tarefa e, nas obras, do Rateio sem Tarefa.",
       opcoes: opcoesDasRegras,
     },
     { nome: "ativo", rotulo: "Ativa", tipo: "booleano" },
@@ -1286,6 +1283,9 @@ async function itensDaFormula(db: Db): Promise<Opcao[]> {
   const tiposDeMovimentacao = await db.colaboradorTipoMovimentacao.findMany({ orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { nome: true } });
   return [
     ...linhas.map((l) => ({ valor: `DRE|${l.codigo}`, rotulo: `${siglaNaTela(l.grupoSigla)} › ${l.descricao}${l.tipo === "ITEM" ? "" : " (total)"}`, grupos: ["DRE"] })),
+    // A DRE (Linhas) e a DRE (Centros de Custo) (16/12/2026): as linhas da DRE das abas Linhas e Centros de Custo dos Resultados do
+    // mês e, para escolher antes, as linhas de negócio e os agrupamentos de centros.
+    ...(await opcoesDaDREDasAbas(db)),
     // As Listas Operacionais (07/12/2026; antes, Totalizador das Listas): os totalizadores das listas de rateio, as listas das abas
     // Comercial e Administrativo (o indicador da lista) e os totais da aba Quadro de Lotação.
     ...TOTALIZADORES_DAS_LISTAS.map((t) => ({ valor: `LISTA|${t.codigo}`, rotulo: t.rotulo, grupos: ["LISTA"] })),
@@ -1353,10 +1353,18 @@ async function validarFormula(db: Db, formula: string, rotulo: string, nomesDoCa
   // O Quadro de Lotação e os Movimentos do QL: os centros (pelo código RM) e os tipos de movimentação (ou uma contagem).
   const centros = new Set((await centrosDoQuadro(db)).map((c) => c.codigoRM!));
   const movimentos = new Set([...(await db.colaboradorTipoMovimentacao.findMany({ select: { nome: true } })).map((t) => t.nome), "#POSITIVA", "#NEGATIVA"]);
+  // A DRE (Linhas) e a DRE (Centros de Custo) (16/12/2026): a linha de negócio pelo código; o agrupamento, também o dos centros inativos.
+  const daFormula = [...compilada.itens.values()];
+  const deNegocio = daFormula.some((i) => i.tipo === "DREL") ? new Set((await linhasDeNegocio(db)).map((l) => l.codigo)) : new Set<string>();
+  const agrupamentos = daFormula.some((i) => i.tipo === "DREC") ? new Set([...AGRUPADORES_SEM_CENTRO.map((a) => a.valor), ...(await agrupamentosDeCentros(db, true))]) : new Set<string>();
   for (const i of compilada.itens.values()) {
     const ok =
       i.tipo === "DRE"
         ? codigos.has(i.codigo)
+        : i.tipo === "DREL"
+          ? codigos.has(i.codigo) && deNegocio.has(i.linha)
+          : i.tipo === "DREC"
+            ? codigos.has(i.codigo) && agrupamentos.has(i.grupo)
         : i.tipo === "LISTA"
           ? listas.has(i.codigo)
           : i.tipo === "IND"
@@ -1367,7 +1375,8 @@ async function validarFormula(db: Db, formula: string, rotulo: string, nomesDoCa
                 ? movimentos.has(i.nome)
                 : i.tipo === "REGISTRADO" || ((i.tipo === "META" || i.tipo === "INDICADOR") && metas.has(i.nome));
     if (!ok) {
-      const nome = i.tipo === "DRE" || i.tipo === "LISTA" ? i.codigo : i.tipo === "QL" ? rotuloDoQuadro(i.chave) : i.tipo === "REGISTRADO" ? ROTULO_DO_REGISTRADO : i.nome;
+      const nome =
+        i.tipo === "DREL" ? `${i.codigo} (linha ${i.linha})` : i.tipo === "DREC" ? `${i.codigo} (centro de custo ${i.grupo})` : i.tipo === "DRE" || i.tipo === "LISTA" ? i.codigo : i.tipo === "QL" ? rotuloDoQuadro(i.chave) : i.tipo === "REGISTRADO" ? ROTULO_DO_REGISTRADO : i.nome;
       throw new RegraCadastroError(400, `${rotulo}: o item ${nome} não existe.`);
     }
   }

@@ -16,6 +16,16 @@ describe("fórmula dos indicadores (Estrutura dos Indicadores)", () => {
     assert.equal(compilarFormula("[DRE|1|B] / 1000").avaliar(valor), 0.1);
   });
 
+  it("lê a DRE (Linhas) e a DRE (Centros de Custo): a linha de negócio ou o agrupamento e o código da DRE", () => {
+    assert.deepEqual(lerItem("DREL|MONTAGEM|RO.RECEITA_OPERACIONAL_LIQUIDA_ROL"), { tipo: "DREL", linha: "MONTAGEM", codigo: "RO.RECEITA_OPERACIONAL_LIQUIDA_ROL" });
+    assert.deepEqual(lerItem("DREC|METALURGIA|CPP.MOD.MAO_DE_OBRA_DIRETA"), { tipo: "DREC", grupo: "METALURGIA", codigo: "CPP.MOD.MAO_DE_OBRA_DIRETA" });
+    assert.throws(() => lerItem("DREL|MONTAGEM"), FormulaInvalidaError);
+    assert.throws(() => lerItem("DREC||CPP"), FormulaInvalidaError);
+    const f = compilarFormula("[DREL|MONTAGEM|ROL] - [DREC|METALURGIA|MOD]");
+    assert.deepEqual([...f.itens.values()].map(chaveDoItem), ["DREL|MONTAGEM|ROL", "DREC|METALURGIA|MOD"]);
+    assert.equal(f.avaliar((k) => ({ "DREL|MONTAGEM|ROL": 100, "DREC|METALURGIA|MOD": 30 })[k] ?? NaN), 70);
+  });
+
   it("fica sem valor com divisão por zero ou item sem dado", () => {
     assert.equal(compilarFormula("[DRE|1|A] / [IND|Venda: Total]").avaliar(valor), null);
     assert.equal(compilarFormula("[DRE|1|A] + [DRE|2|X]").avaliar(valor), null);

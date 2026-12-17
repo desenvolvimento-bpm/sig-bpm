@@ -1,4 +1,5 @@
 import { getPrismaClient } from "../../config/prisma.js";
+import { PREFIXO_SEM_CENTRO, rotuloDoAgrupamento } from "../dre/gruposSemCentro.js";
 import { DEFINICOES_INDICADORES } from "../importacoes/indicadores/leituraIndicadores.js";
 import { LINHAS_TOTAIS } from "../volumes/totaisOperacao.js";
 import { compilarFormula, DEPARTAMENTOS_DO_QUADRO, formulaPorExtenso, type Item } from "./formulaIndicador.js";
@@ -80,9 +81,17 @@ export async function rotulosDosItens() {
   const centros = new Map(
     (await getPrismaClient().centroCusto.findMany({ where: { codigoRM: { not: null } }, select: { codigoRM: true, nomeRM: true } })).map((c) => [c.codigoRM!, `${c.codigoRM} · ${c.nomeRM}`]),
   );
+  // As linhas de negócio pelo código (16/12/2026, o item [DREL]): o nome do exercício mais recente.
+  const linhasDoNegocio = new Map(
+    (await getPrismaClient().linha.findMany({ where: { tipo: { in: ["PRODUTO", "OBRA"] } }, orderBy: { exercicio: "asc" }, select: { codigo: true, nome: true } })).map((l) => [l.codigo, l.nome]),
+  );
   return (i: Item) =>
     i.tipo === "DRE"
       ? `${linhas.get(i.codigo) ?? i.codigo} (${nomeDaVisao(i.unidade) ?? i.unidade})`
+      : i.tipo === "DREL"
+        ? `${linhas.get(i.codigo) ?? i.codigo} (Linha ${linhasDoNegocio.get(i.linha) ?? i.linha})`
+        : i.tipo === "DREC"
+          ? `${linhas.get(i.codigo) ?? i.codigo} (${i.grupo.startsWith(PREFIXO_SEM_CENTRO) ? rotuloDoAgrupamento(i.grupo) : `Centro de Custo ${i.grupo}`})`
       : i.tipo === "LISTA"
         ? `${listas.get(i.codigo) ?? i.codigo} [Listas]`
         : i.tipo === "QL"
@@ -149,6 +158,11 @@ function valorDoItem(m: DadosDoMes, i: Item, irmaos: Map<string, Indicador> | un
   switch (i.tipo) {
     case "DRE":
       return m.dre(i.unidade, i.codigo);
+    // A DRE de uma linha de negócio e a de um agrupamento de centros (16/12/2026): sem os dados no mês, sem valor.
+    case "DREL":
+      return m.dreDaLinha?.(i.linha, i.codigo) ?? NaN;
+    case "DREC":
+      return m.dreDoCentro?.(i.grupo, i.codigo) ?? NaN;
     case "LISTA":
       return m.lista ? m.lista(i.codigo) : m.volume(i.codigo);
     case "IND":

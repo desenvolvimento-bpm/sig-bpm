@@ -89,7 +89,7 @@ export function RealocacoesDialog({ cenario, podeEditar, onFechar }: { cenario: 
                       <span className="text-gray-900">
                         {m.conta.reduzido} · {m.conta.descricao}
                       </span>
-                      <span className="block max-w-80 truncate text-xs text-gray-500" title={m.origens.join("\n")}>
+                      <span className="block text-xs break-words text-gray-500" title={m.origens.join("\n")}>
                         {m.origens.slice(0, 2).join("; ")}
                         {m.origens.length > 2 ? ` e mais ${m.origens.length - 2}` : ""}
                       </span>

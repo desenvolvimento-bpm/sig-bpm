@@ -300,10 +300,10 @@ export function ImportarContent() {
                       {/* Os opcionais para o fechamento (17/10/2026). */}
                       {TIPOS_OPCIONAIS.includes(tipo) ? <span className="ml-1.5 text-xs font-normal text-gray-500">(Opcional)</span> : null}
                     </td>
-                    {/* O nome do arquivo ocupa a largura que sobra e corta o resto, sem alargar a tabela. */}
+                    {/* O nome do arquivo ocupa a largura que sobra e quebra a linha quando não cabe, sem alargar a tabela. */}
                     <td className="w-full px-4 text-sm text-gray-900">
-                      <div className="relative h-5" title={vigente?.nomeArquivo}>
-                        <div className="absolute inset-x-0 truncate">{vigente ? vigente.nomeArquivo : <span className="text-gray-400">—</span>}</div>
+                      <div className="wrap-anywhere" title={vigente?.nomeArquivo}>
+                        {vigente ? vigente.nomeArquivo : <span className="text-gray-400">—</span>}
                       </div>
                       {ultimaTentativa ? (
                         <button
@@ -384,10 +384,8 @@ export function ImportarContent() {
                   <tr key={imp.id} onClick={() => setAberta(imp.id)} className={`cursor-pointer border-b border-gray-100 hover:bg-gray-50 ${imp.substituidaEm ? "text-gray-500" : ""}`}>
                     <td className="px-4 text-sm whitespace-nowrap">{dataHora(imp.importadoEm)}</td>
                     <td className="px-4 text-sm whitespace-nowrap">{ROTULO_TIPO[imp.tipo] ?? imp.tipo}</td>
-                    <td className="w-full px-4 text-sm" title={imp.nomeArquivo}>
-                      <div className="relative h-5">
-                        <div className="absolute inset-x-0 truncate">{imp.nomeArquivo}</div>
-                      </div>
+                    <td className="w-full px-4 text-sm wrap-anywhere" title={imp.nomeArquivo}>
+                      {imp.nomeArquivo}
                     </td>
                     <td className="px-4">
                       <StatusImportacaoBadge imp={imp} />

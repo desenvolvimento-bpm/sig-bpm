@@ -44,16 +44,16 @@ const COLUNAS: Coluna<ReclassificacaoContestacao>[] = [
 const COMPETENCIAS: Coluna<ReclassificacaoContestacao> = { chave: "competencias", rotulo: "Competências", valor: (r) => r.competencias.join(", ") };
 const EDITAR: Coluna<ReclassificacaoContestacao> = { chave: "editar", rotulo: "", semFiltro: true, classe: "w-12" };
 
-/** Um centro ou uma conta: o código e o nome em até duas linhas e o departamento ou a linha da DRE embaixo (inteiros no título). */
+/** Um centro ou uma conta: o código e o nome e, embaixo, o departamento ou a linha da DRE; o texto longo quebra a linha. */
 function Item({ codigo, nome, detalhe, igual }: { codigo: string; nome: string; detalhe?: string | null; igual?: string }) {
   if (igual) return <span className="text-gray-400">{igual}</span>;
   return (
-    <div className="max-w-48">
-      <div className="line-clamp-2 text-gray-900" title={`${codigo} · ${nome}`}>
+    <div>
+      <div className="break-words text-gray-900" title={`${codigo} · ${nome}`}>
         <span className="font-medium">{codigo}</span> <span className="text-gray-600">· {nome}</span>
       </div>
       {detalhe ? (
-        <div className="truncate text-xs text-gray-500" title={detalhe}>
+        <div className="text-xs break-words text-gray-500" title={detalhe}>
           {detalhe}
         </div>
       ) : null}
@@ -140,7 +140,7 @@ export function ReclassificacoesContestacaoContent() {
           <tr key={r.id} className="border-b border-gray-100 align-top hover:bg-gray-50">
             <td className="px-3 py-3 text-sm whitespace-nowrap text-gray-900">{r.numeroDaContestacao ? `Nº ${r.numeroDaContestacao}` : <span className="text-gray-400">—</span>}</td>
             <td className="px-3 py-3 text-sm">
-              <div className="line-clamp-2 max-w-48 font-medium text-gray-900" title={r.fornecedor}>
+              <div className="font-medium break-words text-gray-900" title={r.fornecedor}>
                 {r.fornecedor}
               </div>
             </td>

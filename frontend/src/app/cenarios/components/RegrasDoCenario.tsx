@@ -136,7 +136,7 @@ export function RegrasDoCenarioAba({ id, podeEditar }: { id: string; podeEditar:
                 <td className={TD} title={r.resumo}>
                   {r.resumo}
                 </td>
-                <td className={`${TD} text-right`}>{r.centros || "—"}</td>
+                <td className={`${TD} text-right whitespace-nowrap`}>{r.centros || "—"}</td>
                 <td className={TD}>{r.ativo ? "Sim" : "Não"}</td>
                 <td className={TD}>{origemDa(r)}</td>
               </tr>

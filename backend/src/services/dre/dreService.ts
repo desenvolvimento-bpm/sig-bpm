@@ -137,6 +137,39 @@ async function valoresDosCentros(competenciaId: string, linhas: LinhaEstrutura[]
   });
 }
 
+/**
+ * A DRE da aba Centros de Custo de cada agrupamento num mês apurado (16/12/2026, o item [DREC] das fórmulas dos indicadores), por
+ * "agrupamento|código da DRE": as contas e os subtotais das atribuições gravados na apuração e os totais dos grupos (CPP, CSM…)
+ * como a aba os mostra (a soma das atribuições mostradas, linhasDoCentro). Null sem a apuração dos centros.
+ */
+export async function dreDosCentrosDoMes(competenciaId: string): Promise<Map<string, number> | null> {
+  const [apurados, linhas] = await Promise.all([
+    getPrismaClient().resultadoApurado.findMany({
+      where: { competenciaId, centroCustoId: { not: null } },
+      select: { linhaDREId: true, valor: true, centroCusto: { select: { nomeControladoria: true } } },
+    }),
+    estrutura(),
+  ]);
+  if (apurados.length === 0) return null;
+  const porGrupo = new Map<string, Map<string, Prisma.Decimal>>();
+  for (const a of apurados) {
+    const grupo = grupoDoCentro(a.centroCusto!);
+    const porLinha = porGrupo.get(grupo) ?? new Map<string, Prisma.Decimal>();
+    porLinha.set(a.linhaDREId, (porLinha.get(a.linhaDREId) ?? new Prisma.Decimal(0)).plus(a.valor));
+    porGrupo.set(grupo, porLinha);
+  }
+  const r = new Map<string, number>();
+  for (const [grupo, porLinha] of porGrupo) {
+    const doGrupo = linhas
+      .filter((l) => l.tipo !== "SECAO" && porLinha.has(l.id))
+      .map((l) => ({ codigo: l.codigo, tipo: l.tipo, descricao: l.descricao, valor: porLinha.get(l.id)!.toFixed(2) }));
+    for (const l of doGrupo) r.set(`${grupo}|${l.codigo}`, Number(l.valor));
+    // Os totais dos grupos da DRE como a aba os mostra.
+    for (const l of linhasDoCentro(doGrupo)) r.set(`${grupo}|${l.codigo}`, Number(l.valor));
+  }
+  return r;
+}
+
 export const dreService = {
   /**
    * Apura a DRE das seis unidades a partir do que já está apurado no mês — a

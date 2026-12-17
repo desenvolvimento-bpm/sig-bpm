@@ -139,17 +139,13 @@ function Tabela({ linhas, medida }: { linhas: LinhaVolume[]; medida: string | nu
             tabela.visiveis.map((l) => (
               <tr key={`${l.obra}|${l.destino}|${l.linha}`} className="border-b border-gray-100 align-top">
                 {colunas.map((c) => (
-                  <td key={c.chave} className={`px-3 py-2 ${c.alinhamento === "direita" ? "text-right whitespace-nowrap" : "whitespace-nowrap"}`}>
+                  <td key={c.chave} className={`px-3 py-2 ${c.alinhamento === "direita" ? "text-right whitespace-nowrap" : c.chave === "obra" ? "break-words" : "whitespace-nowrap"}`}>
                     {c.chave === "obra" ? (
                       l.obra ? (
                         <div title={l.obraNome ?? undefined}>
                           <span className="font-medium text-gray-900">{l.obra}</span>
-                          {/* O nome não alarga a coluna: ocupa a largura que ela tiver e corta o resto. */}
-                          {l.obraNome ? (
-                            <div className="relative h-4">
-                              <div className="absolute inset-x-0 truncate text-xs text-gray-500">{l.obraNome}</div>
-                            </div>
-                          ) : null}
+                          {/* O nome ocupa a largura toda da coluna e quebra a linha quando não cabe. */}
+                          {l.obraNome ? <div className="text-xs break-words text-gray-500">{l.obraNome}</div> : null}
                         </div>
                       ) : (
                         <span className="text-gray-400">sem obra</span>

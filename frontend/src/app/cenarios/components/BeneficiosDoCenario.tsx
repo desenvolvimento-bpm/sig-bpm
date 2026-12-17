@@ -88,7 +88,7 @@ export function BeneficiosDoCenarioAba({ id, podeEditar }: { id: string; podeEdi
                 <td className={TD} title={b.descricao ?? undefined}>
                   {b.descricao || "—"}
                 </td>
-                <td className={`${TD} text-right`}>{reais(b.valorMensal)}</td>
+                <td className={`${TD} text-right whitespace-nowrap`}>{reais(b.valorMensal)}</td>
                 <td className={TD}>{emUso(b)}</td>
               </tr>
             ))

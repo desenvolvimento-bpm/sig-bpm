@@ -500,8 +500,8 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
 }
 
 /**
- * A linha da tela Validações (10/11/2026, pedido do Adão): como as das abas da tela Contestações — o Movimento em até quatro
- * linhas (três quebras; o texto inteiro no título), o antes e o depois com espaço —, sem as colunas Motivo e Justificativa, que
+ * A linha da tela Validações (10/11/2026, pedido do Adão): como as das abas da tela Contestações — o Movimento inteiro, que
+ * quebra a linha quando não cabe, o antes e o depois com espaço —, sem as colunas Motivo e Justificativa, que
  * ficam no menu Ações com o Ver Movimentos, o Editar (o centro e/ou a conta novos), o Alterar Status e o Criar Reclassificação (14/12/2026).
  */
 function LinhaDaValidacao({
@@ -536,12 +536,12 @@ function LinhaDaValidacao({
           </div>
         ) : null}
       </td>
-      {/* O Movimento em até quatro linhas: três do movimento e uma da filial e da conta (o texto inteiro no título). */}
+      {/* O Movimento e, embaixo, a filial e a conta; o texto longo quebra a linha. */}
       <td className="min-w-56 px-2 py-2">
-        <div className="line-clamp-3" title={movimento(c)}>
+        <div className="break-words" title={movimento(c)}>
           {movimento(c)}
         </div>
-        <div className="line-clamp-1 text-gray-500" title={detalhe}>
+        <div className="break-words text-gray-500" title={detalhe}>
           {detalhe}
         </div>
       </td>
@@ -558,12 +558,12 @@ function LinhaDaValidacao({
         ) : null}
       </td>
       <td className="min-w-44 px-2 py-2">
-        {c.centroNovo ? <TextoEmLinhas texto={c.centroAntes ?? "—"} duas={!!c.contaNova} /> : null}
-        {c.contaNova ? <TextoEmLinhas texto={c.contaAntes ?? "—"} duas={!!c.centroNovo} /> : null}
+        {c.centroNovo ? <TextoEmLinhas texto={c.centroAntes ?? "—"} /> : null}
+        {c.contaNova ? <TextoEmLinhas texto={c.contaAntes ?? "—"} /> : null}
       </td>
       <td className="min-w-44 px-2 py-2 font-medium">
-        {c.centroNovo ? <TextoEmLinhas texto={c.centroNovo} duas={!!c.contaNova} /> : null}
-        {c.contaNova ? <TextoEmLinhas texto={c.contaNova} duas={!!c.centroNovo} /> : null}
+        {c.centroNovo ? <TextoEmLinhas texto={c.centroNovo} /> : null}
+        {c.contaNova ? <TextoEmLinhas texto={c.contaNova} /> : null}
       </td>
       <td className="px-2 py-2">
         <span className="whitespace-nowrap">{c.solicitante}</span>
@@ -574,7 +574,7 @@ function LinhaDaValidacao({
       </td>
       <td className="px-2 py-2">
         {c.situacao === "PENDENTE" ? (
-          <span className="line-clamp-4 text-gray-600" title={`Aguarda ${quemResponde(c)}`}>
+          <span className="break-words text-gray-600" title={`Aguarda ${quemResponde(c)}`}>
             Aguarda {quemResponde(c)}
           </span>
         ) : c.respondidaPor ? (
@@ -692,7 +692,7 @@ function LinhaEnxuta({
         ) : null}
       </td>
       <td className="min-w-36 px-2 py-2">
-        <div className="line-clamp-4" title={c.cliForn ?? undefined}>
+        <div className="break-words" title={c.cliForn ?? undefined}>
           {c.cliForn ?? <span className="text-gray-400">—</span>}
         </div>
       </td>
@@ -705,14 +705,14 @@ function LinhaEnxuta({
           </div>
         ) : null}
       </td>
-      {/* De e Para com a maior parte da largura: até quatro linhas — com o centro e a conta, duas para cada (o nome inteiro no título). */}
+      {/* De e Para com a maior parte da largura: o centro e a conta inteiros, que quebram a linha quando não cabem. */}
       <td className="min-w-52 px-2 py-2">
-        {c.centroNovo ? <TextoEmLinhas texto={c.centroAntes ?? "—"} duas={!!c.contaNova} /> : null}
-        {c.contaNova ? <TextoEmLinhas texto={c.contaAntes ?? "—"} duas={!!c.centroNovo} /> : null}
+        {c.centroNovo ? <TextoEmLinhas texto={c.centroAntes ?? "—"} /> : null}
+        {c.contaNova ? <TextoEmLinhas texto={c.contaAntes ?? "—"} /> : null}
       </td>
       <td className="min-w-52 px-2 py-2 font-medium">
-        {c.centroNovo ? <TextoEmLinhas texto={c.centroNovo} duas={!!c.contaNova} /> : null}
-        {c.contaNova ? <TextoEmLinhas texto={c.contaNova} duas={!!c.centroNovo} /> : null}
+        {c.centroNovo ? <TextoEmLinhas texto={c.centroNovo} /> : null}
+        {c.contaNova ? <TextoEmLinhas texto={c.contaNova} /> : null}
       </td>
       {/* A mesma estrutura nas duas abas: na Recebidas, o Solicitante no lugar do Responsável, no mesmo formato. */}
       {aba === "recebidas" ? (
@@ -723,7 +723,7 @@ function LinhaEnxuta({
       ) : (
         <td className="px-2 py-2">
           {c.situacao === "PENDENTE" ? (
-            <span className="line-clamp-4 text-gray-600" title={`Aguarda ${quemResponde(c)}`}>
+            <span className="break-words text-gray-600" title={`Aguarda ${quemResponde(c)}`}>
               Aguarda {quemResponde(c)}
             </span>
           ) : c.respondidaPor ? (
@@ -788,10 +788,10 @@ function LinhaEnxuta({
   );
 }
 
-/** Um centro ou uma conta em até duas linhas (com o outro na célula) ou quatro, com o texto inteiro no título (o raro nome mais longo). */
-function TextoEmLinhas({ texto, duas }: { texto: string; duas: boolean }) {
+/** Um centro ou uma conta, inteiro: o texto longo quebra a linha (e também fica no título). */
+function TextoEmLinhas({ texto }: { texto: string }) {
   return (
-    <div className={duas ? "line-clamp-2" : "line-clamp-4"} title={texto}>
+    <div className="break-words" title={texto}>
       {texto}
     </div>
   );

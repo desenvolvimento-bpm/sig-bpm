@@ -127,7 +127,7 @@ function DiferencasDoRm({ entidade, onFechar }: { entidade: Entidade; onFechar: 
               <tr key={`${item.tipo}|${item.chave}|${item.id ?? ""}`} className="border-b border-gray-100 align-top hover:bg-gray-50">
                 <td className="px-3 py-2.5 text-sm font-medium whitespace-nowrap text-gray-900">{item.chave}</td>
                 <td className="px-3 py-2.5 text-sm text-gray-900">
-                  <div className="max-w-60 truncate" title={item.nome}>
+                  <div className="break-words" title={item.nome}>
                     {item.nome}
                   </div>
                 </td>
@@ -164,13 +164,16 @@ function DiferencasDoRm({ entidade, onFechar }: { entidade: Entidade; onFechar: 
   );
 }
 
-/** Os campos da diferença, um por linha (sem campos, o traço). */
+/**
+ * Os campos da diferença, um por linha (sem campos, o traço). Inteiros e numa linha só, sem corte: as colunas Campo, No SIG e No RM
+ * ficam alinhadas campo a campo (um valor quebrado desalinharia as linhas das outras colunas).
+ */
 function linhas(item: DiferencaDoRm, valor: (c: DiferencaDoRm["campos"][number]) => string) {
   if (!item.campos.length) return <span className="text-gray-400">—</span>;
   return (
     <div className="space-y-0.5">
       {item.campos.map((c) => (
-        <div key={c.campo} className="max-w-52 truncate" title={valor(c)}>
+        <div key={c.campo} className="whitespace-nowrap" title={valor(c)}>
           {valor(c)}
         </div>
       ))}

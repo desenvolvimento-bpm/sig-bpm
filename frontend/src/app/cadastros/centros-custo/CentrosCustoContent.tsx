@@ -133,17 +133,17 @@ export function CentrosCustoContent() {
               )}
             </td>
             <td className="px-4 py-3 text-sm text-gray-900">
-              <div className="max-w-56 truncate" title={item.nomeRM}>
+              <div className="break-words" title={item.nomeRM}>
                 {item.nomeRM}
               </div>
             </td>
             <td className="px-4 py-3 text-sm text-gray-600">
-              <div className="max-w-48 truncate" title={item.nomeControladoria ?? undefined}>
+              <div className="break-words" title={item.nomeControladoria ?? undefined}>
                 {item.nomeControladoria ?? "—"}
               </div>
             </td>
             <td className="px-4 py-3 text-sm text-gray-600">
-              <div className="max-w-64 truncate" title={item.departamento ?? undefined}>
+              <div className="break-words" title={item.departamento ?? undefined}>
               {item.departamento ?? "—"}
               {/* A sigla só quando o nome não a traz ("DESPESAS ADMINISTRATIVAS (DA)" já traz); como a tela a chama (03/12/2026: CP, e não CPP). */}
               {item.departamentoSigla && !item.departamento?.includes(`(${siglaNaTela(item.departamentoSigla)})`) ? (

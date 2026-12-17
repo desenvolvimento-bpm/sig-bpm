@@ -230,8 +230,8 @@ export function PremissasContent() {
               a depreciação dos investimentos e a total; embaixo, a lista dos investimentos.
               Cada uma tem o título e a descrição num card de destaque, com as funções dela à direita (na Depreciação, os valores marcados, “Marcar Todos
               os Meses”, “Reajustar Marcados” e “Replicar Referências”; nos Investimentos, os botões da lista e “Exportar”, que leva a lista em Excel ou PDF,
-              com os filtros e a ordem dela e todos os campos de cada investimento). A lista mostra o Nome de Referência (os nomes longos terminam em
-              reticências, com o nome inteiro ao passar o mouse), o Centro de Custo, a Conta, o Início, o Valor Total, o Valor Pós Uso, a Vida Útil, a
+              com os filtros e a ordem dela e todos os campos de cada investimento). A lista mostra o Nome de Referência (o nome longo quebra a
+              linha, na largura toda da coluna), o Centro de Custo, a Conta, o Início, o Valor Total, o Valor Pós Uso, a Vida Útil, a
               Depreciação Mensal e o Incluído por; a Unidade, o Departamento, a Descrição e a Condição de Pagamento ficam no modal do investimento, no
               Exportar e na planilha das premissas. O botão no rótulo de cada coluna ordena a lista e filtra os valores dela, como no Excel.
               {podeEditar

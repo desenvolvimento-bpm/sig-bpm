@@ -126,10 +126,10 @@ export function TabelaDosCreditos({
           const cor = destaque ? "text-gray-900" : "text-gray-700";
           return (
             <tr key={l.codigo} className={destaque ? "border-y border-gray-300 font-bold" : "border-t border-gray-100"}>
-              <td className={`sticky left-0 z-10 overflow-hidden py-1.5 pr-3 whitespace-nowrap ${fundo} ${niveis.recuo(l)} ${cor}`}>
+              <td className={`sticky left-0 z-10 py-1.5 pr-3 break-words ${fundo} ${niveis.recuo(l)} ${cor}`}>
                 <span className="flex min-w-0 items-center gap-1">
                   <Agrupador grupo={niveis.grupo(l)} fechado={niveis.fechado(l)} onAlternar={() => niveis.alternar(l.codigo)} />
-                  <span className="truncate" title={l.descricao}>
+                  <span className="min-w-0 break-words" title={l.descricao}>
                     {l.descricao}
                   </span>
                 </span>

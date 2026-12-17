@@ -460,7 +460,7 @@ function TabelaDaUnidade({
                 title={`${c.itens} ${plural(c.itens, "item", "itens")} de nota com imposto creditado`}
               >
                 <td className={`${TD} text-gray-900`}>{c.contaRm}</td>
-                <td className={`${TD} truncate text-gray-600`} title={c.descricao ?? undefined}>
+                <td className="px-4 py-1.5 text-sm break-words text-gray-600" title={c.descricao ?? undefined}>
                   {c.descricao ?? "—"}
                 </td>
                 <td className={`${TD} text-right text-gray-600`}>{reais(c.icms)}</td>

@@ -16,8 +16,11 @@ import { TabelaLarga } from "@/app/relatorios/components/TabelaLarga";
 /** Uma coluna da tabela: o rótulo, a largura (px; as colunas se esticam até a largura da tela) e o alinhamento. */
 export type ColunaDaTabela = { rotulo: ReactNode; largura: number; direita?: boolean; chave?: string };
 
-/** As células de texto das tabelas (as das Premissas). */
-export const TD = "truncate px-3 py-1.5 whitespace-nowrap";
+/**
+ * As células de texto das tabelas (as das Premissas): o texto ocupa a largura toda da coluna e, quando não cabe, quebra a
+ * linha. As células de números, datas e códigos curtos acrescentam whitespace-nowrap, para ficarem numa linha só.
+ */
+export const TD = "px-3 py-1.5 break-words";
 
 /** O destaque da tabela. `abaixo`: a busca, os filtros e os avisos, dentro do cartão. */
 export function Destaque({ titulo, descricao, children, abaixo }: { titulo: string; descricao: ReactNode; children?: ReactNode; abaixo?: ReactNode }) {

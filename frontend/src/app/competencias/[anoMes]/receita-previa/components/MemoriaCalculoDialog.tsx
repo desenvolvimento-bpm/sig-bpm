@@ -328,12 +328,8 @@ function TabelaDoGrupo({ linhas, origem, unidade, variacao, embutida = false }: 
         return (
           <div title={l.obraNome ?? undefined}>
             <span className="font-medium text-gray-900">{l.obra ?? "—"}</span>
-            {/* O nome não alarga a coluna: ocupa a largura que ela tiver e corta o resto. */}
-            {l.obraNome ? (
-              <div className="relative h-4">
-                <div className="absolute inset-x-0 truncate text-xs text-gray-500">{l.obraNome}</div>
-              </div>
-            ) : null}
+            {/* O nome ocupa a largura toda da coluna e quebra a linha quando não cabe. */}
+            {l.obraNome ? <div className="text-xs break-words text-gray-500">{l.obraNome}</div> : null}
           </div>
         );
       case "criterio":
@@ -346,7 +342,8 @@ function TabelaDoGrupo({ linhas, origem, unidade, variacao, embutida = false }: 
         return <span className="whitespace-nowrap text-gray-700">{c.valor?.(l) ?? "—"}</span>;
       case "observacao":
         return (
-          <div className="max-w-64 truncate text-xs text-yellow-800" title={l.observacao ?? undefined}>
+          // Na largura do texto, até 16rem (a Obra fica com o resto da tabela); o texto mais longo quebra a linha.
+          <div className="w-max max-w-64 text-xs break-words text-yellow-800" title={l.observacao ?? undefined}>
             {l.observacao ?? ""}
           </div>
         );

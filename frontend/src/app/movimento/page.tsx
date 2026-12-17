@@ -73,7 +73,7 @@ function FragmentoItem({ item }: { item: Item }) {
       {rateios.map((r, i) => (
         <tr key={r?.codccusto ?? "sem-rateio"} className="border-b border-gray-100">
           {i === 0 ? celulasItem : null}
-          <td className="px-3 py-1.5 whitespace-nowrap text-gray-700">
+          <td className="px-3 py-1.5 break-words text-gray-700">
             {r ? (
               <>
                 {r.codccusto}

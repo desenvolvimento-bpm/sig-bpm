@@ -47,7 +47,9 @@ const EM_MATRIZ = new Set(["PRODUCAO_ARMADURA", "PRODUCAO_METALURGIA"]);
 const MEDIDAS: Record<string, string> = { KG: "kg", M3: "m³", PISTA: "pistas", DIA: "dias" };
 const medida = (r: RegistroLista) => (r.medida ? (MEDIDAS[r.medida] ?? r.medida.toLowerCase()) : null);
 const duasCasas = (v: string) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const quantidadeDe = (tipo: string, v: string) => (EM_MATRIZ.has(tipo) ? duasCasas(v) : quantidade(v));
+/** As listas com os valores (quantidade, detalhes decimais e totais) em duas casas: as em matriz e Projetos, Produção (Volume), Expedição e Montagem. */
+const DUAS_CASAS = new Set([...EM_MATRIZ, "PROJETO", "PRODUCAO", "EXPEDICAO", "MONTAGEM"]);
+const quantidadeDe = (tipo: string, v: string) => (DUAS_CASAS.has(tipo) ? duasCasas(v) : quantidade(v));
 const dataBR = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 type TotalDaLista = { codigo: string; rotulo: string; medida: string; quantidade: string };
@@ -160,7 +162,7 @@ function Lista() {
             },
             texto: (r) => {
               const v = detalhe(r, rotulo);
-              return ehDecimal(v) ? quantidade(v!) : v;
+              return ehDecimal(v) ? quantidadeDe(tipoLista, v!) : v;
             },
           }
         : { chave: `detalhe:${rotulo}`, rotulo, valor: (r) => detalhe(r, rotulo), classe: "w-px" },
@@ -202,6 +204,7 @@ function Lista() {
           <ul>
             <li>Escolha a lista nas abas e use os filtros nos rótulos das colunas.</li>
             <li>A faixa acima da tabela traz o Total da lista e as somas por unidade ou linha, como a aba Totais.</li>
+            <li>Em Projetos, Produção (Volume), Metalurgia, Armadura, Expedição e Montagem, os valores (as quantidades, as colunas numéricas e os totais da faixa) têm duas casas decimais.</li>
             <li>Registros importados se corrigem no arquivo, reimportado em Importações.</li>
             <li>Use “Novo Registro” para incluir um registro digitado; o lápis e a lixeira editam e excluem os digitados (a exclusão, depois da confirmação num modal).</li>
             <li>As listas formam os rateios, a receita prévia e o estoque: depois de alterá-las, reapure a competência na tela Resultados.</li>
@@ -264,13 +267,13 @@ function Lista() {
                 {tipoLista === "PRODUCAO_PISTA" ? (
                   <td className="px-4 py-2 text-sm whitespace-nowrap text-gray-600">{r.data ? dataBR(r.data) : "—"}</td>
                 ) : EM_MATRIZ.has(tipoLista) ? null : (
-                  // A obra fica com a largura que sobra das outras colunas (max-w-0 + w-full); o nome só se corta quando não cabe.
+                  // A obra fica com a largura que sobra das outras colunas (max-w-0 + w-full); o nome quebra a linha quando não cabe.
                   <td className="w-full max-w-0 px-4 text-sm">
                     {/* O nome só quando o cadastro tem um (a obra criada pela lista nasce com o código no nome). */}
                     {r.obra ? (
-                      <div className="flex min-w-0 items-baseline gap-1.5" title={r.obra.nome !== r.obra.codigo ? r.obra.nome : undefined}>
+                      <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5" title={r.obra.nome !== r.obra.codigo ? r.obra.nome : undefined}>
                         <span className="shrink-0 font-medium">{r.obra.codigo}</span>
-                        {r.obra.nome !== r.obra.codigo ? <span className="min-w-0 truncate text-xs text-gray-500">{r.obra.nome}</span> : null}
+                        {r.obra.nome !== r.obra.codigo ? <span className="min-w-0 text-xs break-words text-gray-500">{r.obra.nome}</span> : null}
                       </div>
                     ) : (
                       <span className="text-gray-400">—</span>
@@ -281,7 +284,7 @@ function Lista() {
                 <td className="px-4 py-2 text-sm whitespace-nowrap text-gray-600">{r.linha ?? "—"}</td>
                 {r.detalhes.map((x) => (
                   <td key={x.rotulo} className={`px-4 py-2 text-sm whitespace-nowrap text-gray-600 ${ehDecimal(x.valor) ? "text-right" : ""}`}>
-                    {ehDecimal(x.valor) ? quantidade(x.valor!) : (x.valor ?? "—")}
+                    {ehDecimal(x.valor) ? quantidadeDe(tipoLista, x.valor!) : (x.valor ?? "—")}
                   </td>
                 ))}
                 {EM_MATRIZ.has(tipoLista) ? <td className="px-4 py-2 text-sm whitespace-nowrap text-gray-600">{medida(r) ?? "—"}</td> : null}

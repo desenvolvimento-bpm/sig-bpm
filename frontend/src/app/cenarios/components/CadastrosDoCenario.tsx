@@ -159,12 +159,12 @@ export function UnidadesDoCenarioAba({ id, podeEditar }: { id: string; podeEdita
             onClick={pode ? () => setAberta(u) : undefined}
             title={pode ? "Editar a unidade no cenário" : undefined}
           >
-            <td className={TD}>{u.codigo ?? "—"}</td>
+            <td className={`${TD} whitespace-nowrap`}>{u.codigo ?? "—"}</td>
             <td className={`${TD} font-medium text-gray-900`} title={u.nome}>
               {u.nome}
             </td>
             <td className={`${TD} text-gray-600`}>{u.nomeNosCadastros ?? <span className="text-gray-400">Só no cenário</span>}</td>
-            <td className={`${TD} text-right`}>{u.ordem}</td>
+            <td className={`${TD} text-right whitespace-nowrap`}>{u.ordem}</td>
             <td className={TD}>{u.ativo ? "Sim" : "Não"}</td>
           </tr>
         ))}
@@ -336,7 +336,7 @@ export function CentrosDoCadastroDoCenarioAba({ id, podeEditar }: { id: string; 
                 onClick={pode ? () => setAberto(c) : undefined}
                 title={pode ? "Editar o centro de custo no cenário" : undefined}
               >
-                <td className={`${TD} font-medium`}>{c.codigoRM ?? <span className="text-gray-400">sem código</span>}</td>
+                <td className={`${TD} font-medium whitespace-nowrap`}>{c.codigoRM ?? <span className="text-gray-400">sem código</span>}</td>
                 <td className={TD} title={c.nomeRM}>
                   {c.nomeRM}
                 </td>
@@ -355,7 +355,7 @@ export function CentrosDoCadastroDoCenarioAba({ id, podeEditar }: { id: string; 
                 </td>
                 <td className={TD}>{c.ativo ? "Sim" : "Não"}</td>
                 <td className={TD}>{c.doCenario ? "Só no cenário" : "Cadastros Gerais"}</td>
-                <td className={`${TD} text-right`}>{c.linhasDoQuadro || "—"}</td>
+                <td className={`${TD} text-right whitespace-nowrap`}>{c.linhasDoQuadro || "—"}</td>
               </tr>
             ))
           )
@@ -670,13 +670,13 @@ export function DepartamentosDoCenarioAba({ id, podeEditar }: { id: string; pode
                 onClick={pode ? () => setAberto(d) : undefined}
                 title={pode ? "Editar o departamento no cenário" : undefined}
               >
-                <td className={`${TD} text-right`}>{d.ordem}</td>
+                <td className={`${TD} text-right whitespace-nowrap`}>{d.ordem}</td>
                 <td className={TD}>{d.unidade}</td>
                 <td className={`${TD} font-medium`}>{d.nome}</td>
                 <td className="px-3 py-1.5">{d.grupos.length ? d.grupos.join(", ") : "—"}</td>
                 <td className={TD}>{d.ativo ? "Sim" : "Não"}</td>
                 <td className={TD}>{d.doCenario ? "Só no cenário" : "Cadastros Gerais"}</td>
-                <td className={`${TD} text-right`}>{d.redistribuicoes || "—"}</td>
+                <td className={`${TD} text-right whitespace-nowrap`}>{d.redistribuicoes || "—"}</td>
               </tr>
             ))
           )
@@ -909,10 +909,10 @@ export function RedistribuicoesDoCenarioAba({ id, podeEditar }: { id: string; po
                 <td className={TD} title={r.departamentos.join("\n") || "Todos"}>
                   {r.departamentos.join("; ") || "Todos"}
                 </td>
-                <td className={`${TD} text-right`} title={r.contas.map((c) => c.rotulo).join("\n")}>
+                <td className={`${TD} text-right whitespace-nowrap`} title={r.contas.map((c) => c.rotulo).join("\n")}>
                   {r.contas.length} {plural(r.contas.length, "conta", "contas")}
                 </td>
-                <td className={`${TD} text-right`} title={r.fornecedores.join("\n")}>
+                <td className={`${TD} text-right whitespace-nowrap`} title={r.fornecedores.join("\n")}>
                   {r.fornecedores.length} {plural(r.fornecedores.length, "fornecedor", "fornecedores")}
                 </td>
                 <td className="px-3 py-1.5">
@@ -920,10 +920,10 @@ export function RedistribuicoesDoCenarioAba({ id, podeEditar }: { id: string; po
                     {r.destinos.map((d) => (
                       <li key={d.centroCustoId} className="flex items-baseline justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="truncate" title={d.centro}>
+                          <div className="break-words" title={d.centro}>
                             {d.centro}
                           </div>
-                          <div className="truncate text-xs text-gray-500" title={d.conta ?? "Sem Conta da DRE: a parte fica na conta do movimento"}>
+                          <div className="break-words text-xs text-gray-500" title={d.conta ?? "Sem Conta da DRE: a parte fica na conta do movimento"}>
                             {d.conta ?? "Sem Conta da DRE"}
                           </div>
                         </div>
@@ -932,7 +932,7 @@ export function RedistribuicoesDoCenarioAba({ id, podeEditar }: { id: string; po
                     ))}
                   </ul>
                 </td>
-                <td className={TD}>{vigenciaTexto(r)}</td>
+                <td className={`${TD} whitespace-nowrap`}>{vigenciaTexto(r)}</td>
                 <td className={TD}>{r.ativo ? "Ativa" : "Inativa"}</td>
                 <td className={TD}>{r.doCenario ? "Só no cenário" : "Cadastros Gerais"}</td>
               </tr>

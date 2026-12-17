@@ -1507,7 +1507,7 @@ export function ItensDoComoUsar() {
         Vendido e Anterior, cada um com o quadradinho da cor dele e o nome do cenário; sem cenário com a marcação, a opção fica apagada) —, o
         Período — Meses (de janeiro ao mês do {d}; com Até Dezembro, os cenários até o fim do exercício), Mês (só o mês do {d}) ou Acumulado (de
         janeiro até ele) — e as Séries: cada uma com o nome e a fórmula, montada como a Metodologia dos indicadores (Cadastros Gerais / Analítico):
-        Linha da DRE (com a unidade: Consolidado, Matriz, Filial…) ou Indicador (Painel de Bordo: os indicadores das abas Resultados, Performance,
+        DRE (Unidades) (a linha da DRE com a unidade: Consolidado, Matriz, Filial…) ou Indicador (Painel de Bordo: os indicadores das abas Resultados, Performance,
         Eficiência, Operação e Precificação), os operadores, os parênteses e os números. O lápis abre a fórmula da série, e o check a fecha; a
         série sem nome ganha o do primeiro item; Nova Série inclui outra (até 12). Nos Meses, as categorias são os meses e cada série entra em
         cada fonte (até 6 séries no gráfico); no Mês e no Acumulado, as categorias são as séries, e as cores, as fontes. As cores: o Realizado no

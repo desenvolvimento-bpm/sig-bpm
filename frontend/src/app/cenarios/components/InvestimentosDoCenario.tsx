@@ -62,7 +62,7 @@ const rotuloDaConta = (contas: Dados["contasDosInvestimentos"], unidade: number,
  * padrão nos rótulos e, na lista, só o Nome de Referência, o Centro de Custo, a Conta, o Início, os valores, a Vida Útil, a Depreciação
  * Mensal e o Incluído por: a Unidade, o Departamento, a Descrição e a Condição de Pagamento ficam no modal, no Exportar e na planilha
  * das premissas. As larguras somam os 1.599 px úteis de uma tela de 1920 px com o menu aberto (a tela padrão do SIG), sem rolar para
- * os lados: o Centro de Custo, a Conta e o Incluído por inteiros, e o Nome de Referência com o resto (o nome inteiro na dica).
+ * os lados: o Centro de Custo, a Conta e o Incluído por inteiros, e o Nome de Referência com o resto; o texto longo quebra a linha.
  */
 function colunasDaLista(contas: Dados["contasDosInvestimentos"], comCaixas: boolean): Array<Coluna<InvestimentoDoCenario> & { largura: number }> {
   return [
@@ -307,20 +307,20 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
                           />
                         </td>
                       ) : null}
-                      <td className="truncate px-3 py-1.5 font-medium whitespace-nowrap text-gray-900" title={i.nomeReferencia}>
+                      <td className="px-3 py-1.5 font-medium break-words text-gray-900" title={i.nomeReferencia}>
                         {i.nomeReferencia}
                       </td>
-                      <td className="truncate px-3 py-1.5 whitespace-nowrap" title={i.centroCusto ?? undefined}>
+                      <td className="px-3 py-1.5 break-words" title={i.centroCusto ?? undefined}>
                         {i.centroCusto ?? "—"}
                       </td>
-                      <td className="truncate px-3 py-1.5 whitespace-nowrap">{rotuloDaConta(dados.contasDosInvestimentos, i.unidade, i.departamento)}</td>
+                      <td className="px-3 py-1.5 break-words">{rotuloDaConta(dados.contasDosInvestimentos, i.unidade, i.departamento)}</td>
                       <td className="px-3 py-1.5 text-right whitespace-nowrap">{MESES[i.inicio - 1]}</td>
                       <td className="px-3 py-1.5 text-right whitespace-nowrap">{reais(i.valorTotal)}</td>
                       <td className="px-3 py-1.5 text-right whitespace-nowrap">{reais(i.valorPosUso)}</td>
                       <td className="px-3 py-1.5 text-right whitespace-nowrap">{mesesDeVida(i.vidaUtil)}</td>
                       {/* A Depreciação Mensal, calculada pelo SIG, no amarelo claro (27/11/2026, pedido do Adão). */}
                       <td className={`${FUNDO_CALCULADO} px-3 py-1.5 text-right font-bold whitespace-nowrap`}>{reais(i.depreciacaoMensal)}</td>
-                      <td className="truncate px-3 py-1.5 whitespace-nowrap text-gray-600" title={i.incluidoPor ?? undefined}>
+                      <td className="px-3 py-1.5 break-words text-gray-600" title={i.incluidoPor ?? undefined}>
                         {autorDoInvestimento(i)}
                       </td>
                     </tr>

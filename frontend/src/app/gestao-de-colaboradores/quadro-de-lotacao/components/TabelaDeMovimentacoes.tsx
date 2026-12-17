@@ -131,7 +131,7 @@ export function TabelaDeMovimentacoes({
             <Antes valor={m.funcaoAnterior} novo={m.funcao} />
           </td>
           <td className="min-w-36 px-4 py-2 text-sm" title={m.motivo ?? undefined}>
-            {m.motivo ? <span className="line-clamp-2">{m.motivo}</span> : <span className="text-gray-400">—</span>}
+            {m.motivo ? <span className="break-words">{m.motivo}</span> : <span className="text-gray-400">—</span>}
           </td>
           <td className="px-4 py-2">
             <SeloDaSituacao status={m.status} />

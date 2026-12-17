@@ -15,6 +15,7 @@ import { basesDosServicos, codigosDeOrigem, descricaoAgrupada } from "../relator
 import { codigosDaUnidade, codigosDaVisao, estrutura, montar } from "../relatorios/resultadosService.js";
 import { montarDepartamentos } from "../relatorios/departamentosDaDRE.js";
 import { estrutura as estruturaDRE } from "../dre/dreService.js";
+import { linhasDoCentro } from "../dre/recorteCentros.js";
 import { contasDaUnidade, ErroEdicao, gravarValores, linhasDaUnidade, linhasDoConsolidado, recalcular, UNIDADES, type Alteracao } from "./edicaoCenario.js";
 import { indicadoresService, posicaoDosIndicadores } from "../relatorios/indicadoresService.js";
 import type { TipoDeIndicador } from "../relatorios/tiposDeIndicador.js";
@@ -705,6 +706,42 @@ function dreDaLinhaNaDivisao(
 export async function dreDaLinhaNoCenario(cenarioId: string, linhaId: string, unidade: number, ate: number, divisao?: ReturnType<typeof linhasDoCenario>) {
   const [est, d] = await Promise.all([estruturaDaDRE(), divisao ?? linhasDoCenario(cenarioId)]);
   return dreDaLinhaNaDivisao(d, linhaId, unidade, est, escopo(est, DO_RESULTADO), ate);
+}
+
+/**
+ * A DRE das abas Linhas e Centros de Custo de um cenário analítico, mês a mês (16/12/2026, os itens [DREL] e [DREC] das fórmulas dos
+ * indicadores), só das linhas de negócio (pelo código) e dos agrupamentos de centros usados: por linha, os itens e os totais da
+ * receita à Margem de Contribuição (como a aba Linhas); por agrupamento, as contas, os subtotais das atribuições e os totais dos
+ * grupos como a aba Centros de Custo os mostra (linhasDoCentro).
+ */
+export async function dreDasAbasNoCenario(cenarioId: string, linhas: Set<string>, grupos: Set<string>) {
+  const porLinha = new Map<string, Array<Map<string, number>>>();
+  if (linhas.size) {
+    const [est, d] = await Promise.all([estruturaDaDRE(), linhasDoCenario(cenarioId)]);
+    const s = escopo(est, DO_RESULTADO);
+    for (const x of d.linhas) if (linhas.has(x.codigo)) porLinha.set(x.codigo, dreDaLinhaNaDivisao(d, x.id, x.unidade, est, s, 12).valores);
+  }
+  const porGrupo = new Map<string, Array<Map<string, number>>>();
+  if (grupos.size) {
+    const [est, existentes] = await Promise.all([estrutura(), gruposDoCenario(cenarioId)]);
+    const porCodigo = new Map(est.map((l) => [l.codigo, l]));
+    for (const g of grupos) {
+      if (!existentes.some((x) => x.grupo === g)) continue;
+      const d = await dreDoGrupo(cenarioId, g);
+      porGrupo.set(
+        g,
+        d.valores.map((m) => {
+          const doMes = [...m]
+            .filter(([codigo]) => porCodigo.has(codigo))
+            .map(([codigo, v]) => ({ codigo, tipo: porCodigo.get(codigo)!.tipo, descricao: porCodigo.get(codigo)!.descricao, valor: v.toFixed(2) }));
+          const r = new Map(doMes.map((l) => [l.codigo, Number(l.valor)]));
+          for (const l of linhasDoCentro(doMes)) r.set(l.codigo, Number(l.valor));
+          return r;
+        }),
+      );
+    }
+  }
+  return { porLinha, porGrupo };
 }
 
 /**
