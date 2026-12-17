@@ -31,6 +31,15 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 17/12/2026, versão 1.28.0, pedido do Adão: as larguras das colunas guardadas valem na proporção da tabela, em monitores de outra resolução.
+  {
+    publicada: "2026-12-17T14:00",
+    versao: "1.28.0",
+    processo: TODO_O_SIG,
+    itens: [
+      "Nas tabelas com as larguras das colunas ajustadas (arrastando a divisa entre os rótulos), as larguras guardadas valem na proporção da tabela: num monitor de outra resolução, ou com a janela mais larga ou mais estreita, a tabela continua na largura da tela, e as colunas crescem ou diminuem juntas, sem ficar mais estreitas que o rótulo. As colunas só com ícone (a alça de arrastar a linha, o lápis) ficam como estão.",
+    ],
+  },
   // 17/12/2026, versão 1.27.0, pedido do Adão: as linhas CS (o CSM e o CSC somados, como nos DREs) no montador das fórmulas dos indicadores.
   {
     publicada: "2026-12-17T11:36",
