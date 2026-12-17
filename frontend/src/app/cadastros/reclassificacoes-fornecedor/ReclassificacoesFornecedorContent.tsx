@@ -98,7 +98,7 @@ export function ReclassificacoesFornecedorContent() {
         renderRow={(r) => (
           <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50">
             <td className="px-4 py-3 text-sm">
-              <div className="max-w-72 truncate font-medium text-gray-900" title={r.fornecedor}>
+              <div className="font-medium break-words text-gray-900" title={r.fornecedor}>
                 {r.fornecedor}
               </div>
             </td>
@@ -106,9 +106,9 @@ export function ReclassificacoesFornecedorContent() {
               <ArrowRight className="size-4" />
             </td>
             <td className="px-4 py-3 text-sm">
-              <div className="flex max-w-64 items-baseline gap-1.5">
-                <span className="font-medium whitespace-nowrap text-gray-900">{r.centroCusto.codigoRM ?? "sem código"}</span>
-                <span className="truncate text-xs text-gray-600" title={r.centroCusto.nomeRM}>
+              <div className="flex flex-wrap items-baseline gap-x-1.5">
+                <span className="shrink-0 font-medium whitespace-nowrap text-gray-900">{r.centroCusto.codigoRM ?? "sem código"}</span>
+                <span className="min-w-0 text-xs break-words text-gray-600" title={r.centroCusto.nomeRM}>
                   {r.centroCusto.nomeRM}
                 </span>
               </div>

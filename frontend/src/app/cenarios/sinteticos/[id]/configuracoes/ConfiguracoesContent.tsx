@@ -219,7 +219,7 @@ export function ConfiguracoesContent() {
                   cenário). Cada índice de comparação tem a Descrição, a Observação e a Variação Máxima (em %, para mais ou para menos); cada
                   índice de reajuste, a Descrição, a Observação e até quatro reajustes, cada um com o Valor (%) e o mês em que Inicia Em, em meses
                   crescentes — cada reajuste vale sobre os anteriores, até dezembro (4% a partir de janeiro e 2% a partir de abril dão +4% de
-                  janeiro a março e +4% e mais 2% sobre o reajustado, de abril em diante); a coluna Reajustes da tabela os descreve numa linha só
+                  janeiro a março e +4% e mais 2% sobre o reajustado, de abril em diante); a coluna Reajustes da tabela os descreve num texto só
                   (“4,00% em JAN/27, 2,00% em ABR/27”). Para considerar percentuais cumulativos, use o cálculo “((1+R1)*(1+R2)*(1+RN...))-1”
                   antes de inserir o percentual adotado.
                 </li>

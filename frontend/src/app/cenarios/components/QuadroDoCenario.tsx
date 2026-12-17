@@ -380,7 +380,7 @@ export function QuadroDoCenario({ id, editavel }: { id: string; editavel: boolea
                     return (
                       <td
                         key={d.chave}
-                        className={`${classeFixa} truncate px-3 py-1 ${pode ? "cursor-pointer hover:!bg-gray-100" : ""}`}
+                        className={`${classeFixa} px-3 py-1 break-words ${pode ? "cursor-pointer hover:!bg-gray-100" : ""}`}
                         style={{ left: esquerdas[i] }}
                         title={pode ? `${dica} · clique para editar a linha` : dica}
                         onClick={pode ? () => setDialogo({ linha: l }) : undefined}

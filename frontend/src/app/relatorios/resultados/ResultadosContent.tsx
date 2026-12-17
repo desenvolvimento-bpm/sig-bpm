@@ -383,9 +383,9 @@ export function TabelaResultados({
   // O mês (1 a 12) do exercício ou, no Realizado por Obra, cujos meses passam do exercício, o ano e o mês (AAAAMM).
   const anoMes = (m: MesRelatorio) => (m.mes > 12 ? `${Math.floor(m.mes / 100)}-${String(m.mes % 100).padStart(2, "0")}` : `${dados.ano}-${String(m.mes).padStart(2, "0")}`);
   // Descrição; em cada mês, o valor e o % (e o R$/m³ no de referência); o total com o % e o R$/m³.
-  // A descrição sem quebra de linha, em 420 px: com os meses anteriores recolhidos, a descrição, o mês, o orçado dele,
-  // os totais, o orçado total e as variações enchem uma tela de 1920 px. As poucas mais longas (RECEITAS FINANCERIAS
-  // NÃO CORRENTES (RFNC) (+)) terminam em reticências, com o nome inteiro na dica.
+  // A descrição em 420 px: com os meses anteriores recolhidos, a descrição, o mês, o orçado dele, os totais, o orçado
+  // total e as variações enchem uma tela de 1920 px. As poucas mais longas (RECEITAS FINANCERIAS NÃO CORRENTES (RFNC) (+))
+  // quebram a linha; na tabela dos Relatórios Executivos (estatico), terminam em reticências, com o nome inteiro na dica.
   const larguras = [
     420,
     ...(indicesDoCenario ? [LARGURA_DO_INDICE] : []),
@@ -397,10 +397,13 @@ export function TabelaResultados({
     // Cada grupo do orçado com as variações dele (na Padrão, um só; na PROVA, com `variacoesNaProva`, um por cenário).
     ...(comOrcado ? Array.from({ length: grupos }).flatMap(() => [104, ...LARGURAS_DO_ORCADO.slice(1), ...LARGURAS_DA_VARIACAO]) : []),
   ];
-  /** A célula de um índice (o texto, com a dica do índice ou de cada conta, em "Vários"). */
+  /**
+   * A célula de um índice (o texto, com a dica do índice ou de cada conta, em "Vários"). Na tela, o texto longo quebra a linha; na
+   * tabela dos Relatórios Executivos (estatico), fica numa linha só.
+   */
   const celulaDoIndice = (i: { texto: string; dica: string } | undefined, fundo: string) => (
-    <td className={`border-l border-gray-100 px-1.5 py-1.5 text-left whitespace-nowrap ${fundo}`} title={i?.dica}>
-      <span className="block truncate">{i?.texto ?? ""}</span>
+    <td className={`border-l border-gray-100 px-1.5 py-1.5 text-left ${estatico ? "whitespace-nowrap" : "break-words"} ${fundo}`} title={i?.dica}>
+      <span className={estatico ? "block truncate" : "block"}>{i?.texto ?? ""}</span>
     </td>
   );
   /**
@@ -543,7 +546,7 @@ export function TabelaResultados({
             return (
               <tr key={l.codigo} className={destaque ? "border-y border-gray-300 font-bold" : "border-t border-gray-100"}>
                 <td
-                  className={`sticky left-0 z-10 overflow-hidden py-1.5 pr-3 whitespace-nowrap ${fundo} ${niveis.recuo(l)} ${destaque ? "text-gray-900" : "text-gray-700"} ${(edicao ? contas.length > 0 : clicavel && ultimoApurado) ? "cursor-pointer hover:bg-gray-100" : ""}`}
+                  className={`sticky left-0 z-10 py-1.5 pr-3 ${estatico ? "overflow-hidden whitespace-nowrap" : "break-words"} ${fundo} ${niveis.recuo(l)} ${destaque ? "text-gray-900" : "text-gray-700"} ${(edicao ? contas.length > 0 : clicavel && ultimoApurado) ? "cursor-pointer hover:bg-gray-100" : ""}`}
                   onClick={
                     edicao ? (contas.length ? () => edicao.onConta(l) : undefined) : clicavel && ultimoApurado ? () => setConsulta({ linha: l, mes: ultimoApurado }) : undefined
                   }
@@ -564,7 +567,8 @@ export function TabelaResultados({
                     ) : null}
                     <Agrupador grupo={!estatico && niveis.grupo(l)} fechado={niveis.fechado(l)} onAlternar={() => niveis.alternar(l.codigo)} />
                     {clicavel ? <Search data-fora-da-imagem className="size-3.5 shrink-0 text-gray-400" /> : null}
-                    <span className="truncate" title={l.descricao}>
+                    {/* Na tela, a descrição longa quebra a linha; na tabela dos Relatórios Executivos (estatico), fica numa linha só. */}
+                    <span className={estatico ? "truncate" : "min-w-0 break-words"} title={l.descricao}>
                       {l.descricao}
                     </span>
                     {/* Nas linhas agrupadas (o CS e as receitas de serviços, 07/12/2026), as contas das linhas de origem juntas (o servidor as junta). */}
@@ -1205,7 +1209,7 @@ export function ResultadosContent() {
             </li>
             <li>O botão de seta ao lado do menu de níveis recolhe (seta para a esquerda) ou expande (seta para a direita) os meses anteriores ao escolhido. Recolhidos, a tabela mostra só as contas, o mês (realizado e orçado), os totais (realizado e orçado) e as variações; a escolha fica guardada neste navegador.</li>
             <li>A barra de rolagem lateral (a do navegador, como na tabela de Indicadores) fica presa no pé da janela enquanto a tabela está na tela; também dá para rolar com Shift + roda do mouse.</li>
-            <li>Expandida, role a tabela para os lados até o mês escolhido: dele em diante, o orçado do mês, os totais, o orçado total e as variações cabem na tela. As descrições mais longas terminam em reticências; passe o mouse para lê-las inteiras.</li>
+            <li>Expandida, role a tabela para os lados até o mês escolhido: dele em diante, o orçado do mês, os totais, o orçado total e as variações cabem na tela. As descrições mais longas quebram a linha, na largura toda da coluna.</li>
             <li>No menu de níveis (a seta antes do título da tabela), escolha Totais, Atribuições ou Contas (Produção e Serviços, os volumes, aparece em todos: recolhido em Totais e Atribuições, aberto em Contas); a seta de cada total ou atribuição (e a de Produção e Serviços) abre e fecha só aquele grupo.</li>
             <li>
               A tabela rola para os lados: a descrição e os rótulos ficam presos. Nas unidades, nos centros de custo e nas linhas Estrutura, Alveolares,

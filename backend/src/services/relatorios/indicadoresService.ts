@@ -3,6 +3,10 @@ import { valoresDoQuadro } from "../colaboradores/quadroService.js";
 import { acumular, type DadosDoMes } from "./indicadores.js";
 import { catalogoDeIndicadores, TOTAIS_DA_LOTACAO, TOTAIS_SINTETICOS } from "./catalogoIndicadores.js";
 import { totaisDaCompetencia } from "../volumes/volumesService.js";
+import { dreDasLinhasDoMes } from "../resultadosLinha/resultadosLinhaService.js";
+import { dreDosCentrosDoMes } from "../dre/dreService.js";
+import { dreSemCentrosDoMes } from "../dre/semCentroService.js";
+import { PREFIXO_SEM_CENTRO } from "../dre/gruposSemCentro.js";
 import { orcamentoDoExercicio, type CenariosDoProva } from "./orcamento.js";
 import { rotuloDaComparacao, type Comparacao } from "../cenarios/indicadoresDoCenario.js";
 import { mesesDoExercicio } from "./resultadosService.js";
@@ -31,7 +35,7 @@ export async function posicaoDosIndicadores() {
  */
 export async function dadosDoMes(competenciaId: string, apurado: boolean, metasDoOrcamento?: Map<string, number> | null): Promise<DadosDoMes> {
   const prisma = getPrismaClient();
-  const [dre, volumes, importados, digitados, totaisListas, competencia, referencias, lotacao] = await Promise.all([
+  const [dre, volumes, importados, digitados, totaisListas, competencia, referencias, lotacao, dasLinhas, dosCentros, semCentros] = await Promise.all([
     apurado
       ? prisma.resultadoApurado.findMany({
           where: { competenciaId, centroCustoId: null },
@@ -53,6 +57,11 @@ export async function dadosDoMes(competenciaId: string, apurado: boolean, metasD
       orderBy: { importadoEm: "desc" },
       select: { lotacoes: { select: { clt: true, pj: true, total: true } } },
     }),
+    // A DRE das abas Linhas e Centros de Custo (16/12/2026, os itens [DREL] e [DREC]), só no mês apurado.
+    apurado ? dreDasLinhasDoMes(competenciaId) : null,
+    apurado ? dreDosCentrosDoMes(competenciaId) : null,
+    // Os agrupadores S/ Centro de Custo (17/12/2026), como as abas deles.
+    apurado ? dreSemCentrosDoMes(competenciaId) : null,
   ]);
   // O Quadro de Lotação do mês (os itens [QL] e [MQL], 06/11/2026), da competência dele no mesmo mês.
   const doQuadro = competencia ? await valoresDoQuadro(competencia.ano, competencia.mes) : null;
@@ -65,6 +74,15 @@ export async function dadosDoMes(competenciaId: string, apurado: boolean, metasD
   const porNome = new Map([...importados, ...digitados].map((i) => [nomeDaReferencia(i.indicador, referencias), Number(i.valor)]));
   return {
     dre: (u, c) => (apurado ? (porVisao.get(`${u}|${c}`) ?? 0) : NaN),
+    dreDaLinha: (l, c) => (dasLinhas ? (dasLinhas.get(`${l}|${c}`) ?? 0) : NaN),
+    dreDoCentro: (g, c) =>
+      g.startsWith(PREFIXO_SEM_CENTRO)
+        ? semCentros
+          ? (semCentros.get(`${g.slice(PREFIXO_SEM_CENTRO.length)}|${c}`) ?? 0)
+          : NaN
+        : dosCentros
+          ? (dosCentros.get(`${g}|${c}`) ?? 0)
+          : NaN,
     volume: (o) => (apurado ? (porOrigem.get(o) ?? 0) : NaN),
     importado: (n) => porNome.get(n) ?? null,
     meta: (n) => porMeta.get(n) ?? null,

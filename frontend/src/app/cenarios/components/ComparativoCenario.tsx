@@ -319,7 +319,7 @@ function Formulario({ id, dados, podeEditar }: { id: string; dados: Comparativo;
                     <span className="flex min-w-0 items-center gap-1">
                       <Agrupador grupo={niveis.grupo(l)} fechado={niveis.fechado(l)} onAlternar={() => niveis.alternar(l.codigo)} />
                       {podeEditar ? <Caixa rotulo={`Marcar ${l.descricao}`} estado={marcacaoDe(contas)} onMudar={(m) => marcar(contas, m)} /> : null}
-                      <span className="truncate" title={l.descricao}>
+                      <span className="min-w-0 break-words" title={l.descricao}>
                         {l.descricao}
                       </span>
                     </span>

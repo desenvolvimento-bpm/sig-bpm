@@ -336,14 +336,14 @@ export function RateiosDoCenario({ id }: { id: string }) {
             tabela.visiveis.map((r) => (
               // As bases e os percentuais são todos calculados pelo SIG (das premissas e das Regras de Rateio): no amarelo claro (27/11/2026, pedido do Adão).
               <tr key={r.id} className={`border-t border-gray-100 ${FUNDO_CALCULADO}`}>
-                <td className="truncate px-3 py-1.5 whitespace-nowrap text-gray-900" title={r.chave}>
+                <td className="px-3 py-1.5 break-words text-gray-900" title={r.chave}>
                   {r.chave}
                 </td>
-                <td className="truncate px-3 py-1.5 whitespace-nowrap" title={r.destino}>
+                <td className="px-3 py-1.5 break-words" title={r.destino}>
                   {r.destino}
                 </td>
-                <td className="truncate px-3 py-1.5 whitespace-nowrap">{r.linha}</td>
-                <td className="truncate px-3 py-1.5 whitespace-nowrap text-gray-600">{r.und}</td>
+                <td className="px-3 py-1.5 break-words">{r.linha}</td>
+                <td className="px-3 py-1.5 break-words text-gray-600">{r.und}</td>
                 {r.valores.map((v, m) => (
                   <td key={m} className="px-2 py-1.5 text-right whitespace-nowrap">
                     {numeroDoRateio(v)}

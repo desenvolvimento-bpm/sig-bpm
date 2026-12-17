@@ -40,9 +40,9 @@ const EDITAR: Coluna<Reclassificacao> = { chave: "editar", rotulo: "", semFiltro
 function CelulaDoCentro({ codigo, c, destaque = false }: { codigo: string; c: Reclassificacao["centro"]; destaque?: boolean }) {
   return (
     <td className="px-4 py-3 text-sm">
-      <div className="flex max-w-64 items-baseline gap-1.5">
-        <span className={`whitespace-nowrap text-gray-900 ${destaque ? "font-semibold" : "font-medium"}`}>{codigo}</span>
-        <span className="truncate text-xs text-gray-600" title={c?.nomeRM}>
+      <div className="flex flex-wrap items-baseline gap-x-1.5">
+        <span className={`shrink-0 whitespace-nowrap text-gray-900 ${destaque ? "font-semibold" : "font-medium"}`}>{codigo}</span>
+        <span className="min-w-0 text-xs break-words text-gray-600" title={c?.nomeRM}>
           {c?.nomeRM ?? <span className="text-yellow-800">fora do cadastro</span>}
         </span>
       </div>
@@ -55,7 +55,7 @@ function CelulaDoCentro({ codigo, c, destaque = false }: { codigo: string; c: Re
 function CelulaDaConta({ c, destaque = false }: { c: Reclassificacao["contaOrigem"]; destaque?: boolean }) {
   return (
     <td className="px-4 py-3 text-sm">
-      <div className={`max-w-64 truncate text-gray-900 ${destaque ? "font-medium" : ""}`} title={`${c.reduzido} ${c.descricao}`}>
+      <div className={`break-words text-gray-900 ${destaque ? "font-medium" : ""}`} title={`${c.reduzido} ${c.descricao}`}>
         <span>{c.reduzido}</span> {c.descricao}
       </div>
       <Parametros departamento={c.departamento} atribuicao={c.atribuicao} />

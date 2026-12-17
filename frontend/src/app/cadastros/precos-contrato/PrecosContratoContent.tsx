@@ -120,20 +120,20 @@ export function PrecosContratoContent() {
               className={`border-b border-gray-100 hover:bg-gray-50 ${antigo ? "bg-gray-50 text-gray-400" : ""}`}
             >
               <td className="px-3 py-3 text-sm">
-                {/* A obra numa coluna só: código e nome na mesma linha, o nome cortado. */}
-                <div className="flex max-w-40 items-baseline gap-1.5" title={p.obra.nome !== p.obra.codigo ? p.obra.nome : undefined}>
-                  <span className={`font-medium whitespace-nowrap ${antigo ? "" : "text-gray-900"}`}>{p.obra.codigo}</span>
-                  {p.obra.nome !== p.obra.codigo ? <span className="truncate text-xs">{p.obra.nome}</span> : null}
+                {/* A obra numa coluna só: o código e, ao lado, o nome, que quebra a linha quando não cabe. */}
+                <div className="flex flex-wrap items-baseline gap-x-1.5" title={p.obra.nome !== p.obra.codigo ? p.obra.nome : undefined}>
+                  <span className={`shrink-0 font-medium whitespace-nowrap ${antigo ? "" : "text-gray-900"}`}>{p.obra.codigo}</span>
+                  {p.obra.nome !== p.obra.codigo ? <span className="min-w-0 text-xs break-words">{p.obra.nome}</span> : null}
                 </div>
               </td>
               <td className="px-3 py-3 text-sm">{p.versao}</td>
-              <td className="px-3 py-3 text-sm whitespace-nowrap">
+              <td className="px-3 py-3 text-sm break-words">
                 {p.etapa ?? "—"} · {p.linhaTexto}
               </td>
               <td className="px-3 py-3 text-sm">
-                {/* A conta e a atribuição numa linha; o departamento e a atribuição completos na dica. */}
+                {/* A conta; o departamento e a atribuição completos na dica. */}
                 <div
-                  className="max-w-56 truncate"
+                  className="break-words"
                   title={[p.contaResultado, p.departamento, p.atribuicao].filter(Boolean).join(" · ")}
                 >
                   {p.contaResultado}

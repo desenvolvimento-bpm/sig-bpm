@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ShieldOff } from "lucide-react";
@@ -53,6 +53,8 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
   const bloqueada = !isLoading && exigida !== null && !hasPermission(exigida);
   const router = useRouter();
   const inicio = primeiraTelaPermitida(hasPermission);
+  // O menu lateral sempre recolhido ao abrir o SIG (16/12/2026, pedido do Adão): aberto só pelo botão dele, por cima da tela.
+  const [menuAberto, setMenuAberto] = useState(false);
   // O início (as competências) sem o Fechamento Mensal: vai para a primeira tela do menu que o perfil alcança.
   useEffect(() => {
     if (bloqueada && pathname === "/competencias" && inicio) router.replace(inicio);
@@ -70,7 +72,7 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
   const abas = abasDaTela(pathname, hasPermission) ?? abasDoMes(pathname, hasPermission);
 
   return (
-    <SidebarProvider>
+    <SidebarProvider open={menuAberto} onOpenChange={setMenuAberto}>
       {/* O aviso ao sair com alterações não gravadas (13/10/2026), em todas as telas. */}
       <AvisoDeSaida />
       {/* A largura das colunas (13/11/2026), em todas as tabelas fora dos modais, guardada no navegador. */}

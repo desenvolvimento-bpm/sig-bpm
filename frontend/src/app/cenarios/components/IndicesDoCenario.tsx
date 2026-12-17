@@ -53,7 +53,7 @@ type Meses = ReajustesDasPremissas["meses"];
 type Tipo = UniversoDosIndices["tipo"];
 type Deps = Map<string, UniversoDosIndices["departamentos"][number]>;
 const rotuloDoMes = (meses: Meses, mes: number) => meses.find((m) => m.mes === mes)?.rotulo ?? String(mes);
-/** Os reajustes de um índice numa linha ("4,00% em JAN/27, 2,00% em ABR/27"). */
+/** Os reajustes de um índice num texto só ("4,00% em JAN/27, 2,00% em ABR/27"). */
 const textoDosReajustes = (r: Array<{ valor: number; mes: number }>, meses: Meses) => r.map((x) => `${duasCasas(Number(x.valor))}% em ${rotuloDoMes(meses, x.mes)}`).join(", ");
 const departamentosDe = (u: UniversoDosIndices): Deps => new Map(u.departamentos.map((d) => [d.id, d]));
 
@@ -231,11 +231,11 @@ export function IndicesDeComparacao({ id, podeEditar }: { id: string; podeEditar
                 <tr key={i.chave} className="cursor-pointer border-t border-gray-100 hover:bg-gray-100" onClick={() => setAberto(i)} title={podeEditar ? "Editar o índice" : "Ver o índice"}>
                   <td className={`${TD} font-medium`}>{i.descricao}</td>
                   <td className={TD}>{i.observacao ?? ""}</td>
-                  <td className={`${TD} text-right`}>{duasCasas(Number(i.variacao))}</td>
+                  <td className={`${TD} text-right whitespace-nowrap`}>{duasCasas(Number(i.variacao))}</td>
                   <td className={TD} title={combinacoes || undefined}>
                     {combinacoes || <span className="text-gray-400">Nenhuma combinação</span>}
                   </td>
-                  <td className={`${TD} text-right`}>{i.contas ? `${i.contas} ${plural(i.contas, "conta", "contas")}` : "—"}</td>
+                  <td className={`${TD} text-right whitespace-nowrap`}>{i.contas ? `${i.contas} ${plural(i.contas, "conta", "contas")}` : "—"}</td>
                 </tr>
               );
             })
@@ -379,7 +379,7 @@ export function IndicesDeReajuste({ id, podeEditar, motivo }: { id: string; pode
                   <td className={TD} title={combinacoes || undefined}>
                     {combinacoes || <span className="text-gray-400">Nenhuma combinação</span>}
                   </td>
-                  <td className={`${TD} text-right`}>{i.contas ? `${i.contas} ${plural(i.contas, "conta", "contas")}` : "—"}</td>
+                  <td className={`${TD} text-right whitespace-nowrap`}>{i.contas ? `${i.contas} ${plural(i.contas, "conta", "contas")}` : "—"}</td>
                 </tr>
               );
             })

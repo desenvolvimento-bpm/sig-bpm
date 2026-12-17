@@ -59,16 +59,23 @@ export function IndicadoresDoTipo({ aba }: { aba: AbaDoIndicador }) {
               </li>
               <li>
                 Para mudar a ordem, arraste a linha pela alça no início dela, para cima ou para baixo, e solte sobre outra linha do mesmo departamento
-                (a linha marcada mostra se ela vai antes ou depois): a ordem grava na hora, e os demais indicadores do departamento se renumeram. O
+                (a linha marcada mostra se ela vai antes ou depois): a ordem grava na hora, e os demais indicadores do departamento se renumeram. Sobre
+                a linha de outro departamento, o cursor mostra o símbolo de proibido com a legenda “Departamento Diferente.”: para levar o indicador
+                a outro departamento, troque o Departamento na edição (o lápis). O
                 arrastar vale com a tabela na ordem do cadastro: com um filtro ou com a ordem de uma coluna, limpe-os antes.
               </li>
               <li>
-                Na Metodologia, monte a fórmula do indicador: escolha o tipo do item — uma Linha da DRE (com a unidade); as Listas Operacionais (os
+                Na Metodologia, monte a fórmula do indicador: escolha o tipo do item — a DRE (Unidades), uma linha da DRE de uma unidade; a DRE
+                (Linhas), uma linha da DRE de uma linha de negócio, como a aba Linhas dos Resultados do mês (da receita à Margem de Contribuição; a
+                linha de negócio na lista ao lado); a DRE (Centros de Custo), uma linha da DRE de um agrupamento de centros de custo, como a aba
+                Centros de Custo dos Resultados do mês (na lista ao lado, primeiro os agrupadores S/ Centro de Custo — Matriz, Filial, DVV Matriz,
+                DVV Filial, Serviços, Logística, Técnico, Comercial e Administrativo, só do realizado —, depois os agrupamentos de centros); as Listas Operacionais (os
                 totalizadores das listas de rateio, as listas das abas Comercial e Administrativo e os totais da aba Quadro de Lotação); uma Meta do
                 Orçamento (o cenário marcado); Outro Indicador (de qualquer aba de Cadastros Gerais / Analítico, com o tipo e o departamento antes
                 do nome); o Quadro de Lotação e os Movimentos do QL (a Gestão de Colaboradores); ou o Valor Registrado (o valor do mês com o nome do
                 indicador: importado pelas abas Indicadores (Admin.) e Indicadores (Comercial), digitado nas Listas ou apurado no Quadro de
-                Lotação). Busque, escolha e clique em “Inserir Item”. Nas metas e em Outro Indicador, o Período escolhe o valor do mês (No Mês) ou
+                Lotação). Escolha o tipo e, ao lado, o subtipo (a unidade, a linha de negócio, o agrupamento, o nível do Quadro de Lotação ou o período), depois o
+                item na lista abaixo, e clique em “Inserir Item”. Nas metas e em Outro Indicador, o Período escolhe o valor do mês (No Mês) ou
                 o de janeiro até o mês (Acumulado no Ano). Entre os itens, use os operadores (+ − × ÷), os parênteses e o número digitado com
                 “Inserir” (÷ 20, por exemplo, para o valor por dia). “Apagar” desfaz o último pedaço, e “Limpar” apaga a fórmula inteira.
               </li>

@@ -8,6 +8,7 @@ import type { LinhaEstrutura } from "./apuracaoUnidades.js";
 import { estrutura, RegraDREError } from "./dreService.js";
 import { linhasDaObra } from "./obrasService.js";
 import { basesDoConsolidadoDoMes, comParticipacoes } from "./participacoesDoMes.js";
+import { GRUPOS_SEM_CENTRO } from "./gruposSemCentro.js";
 
 const Decimal = Prisma.Decimal;
 type Decimal = Prisma.Decimal;
@@ -24,17 +25,7 @@ const rotulo = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${
  * Os lançamentos se agrupam pelo departamento da conta na DRE e, na Produção e nas Despesas Variáveis de Venda, pela
  * filial do lançamento. Os valores são os da classificação congelada com a apuração, antes de qualquer rateio.
  */
-export const GRUPOS_SEM_CENTRO = [
-  { codigo: "PRODUCAO_MATRIZ", nome: "Produção (Matriz)" },
-  { codigo: "PRODUCAO_FILIAL", nome: "Produção (Filial)" },
-  { codigo: "DVV_MATRIZ", nome: "Despesas Variáveis de Venda (Matriz)" },
-  { codigo: "DVV_FILIAL", nome: "Despesas Variáveis de Venda (Filial)" },
-  { codigo: "SERVICOS", nome: "Serviços" },
-  { codigo: "LOGISTICA", nome: "Logística" },
-  { codigo: "TECNICO", nome: "Técnico" },
-  { codigo: "COMERCIAL", nome: "Comercial" },
-  { codigo: "ADMINISTRATIVO", nome: "Administrativo" },
-] as const;
+export { GRUPOS_SEM_CENTRO };
 export type GrupoSemCentro = (typeof GRUPOS_SEM_CENTRO)[number]["codigo"];
 export const ehGrupoSemCentro = (g: string): g is GrupoSemCentro => GRUPOS_SEM_CENTRO.some((x) => x.codigo === g);
 export const nomeDoGrupoSemCentro = (g: string) => GRUPOS_SEM_CENTRO.find((x) => x.codigo === g)?.nome ?? g;
@@ -108,6 +99,20 @@ async function movimentos(competenciaId: string, linhas: LinhaEstrutura[], acess
 }
 
 const totalDe = (itens: Map<string, { valor: Decimal }>) => [...itens.values()].reduce((s, a) => s.plus(a.valor), zero());
+
+/**
+ * A DRE de cada agrupador S/ Centro de Custo num mês (17/12/2026, o item [DREC|sem:grupo|código] das fórmulas dos indicadores), por
+ * "grupo|código da DRE" (o grupo pelo código: PRODUCAO_MATRIZ…), como a aba dele mostra: as contas sem centro e os totais que as
+ * somam (consultar). Sem lançamentos sem centro no mês, o mapa vazio.
+ */
+export async function dreSemCentrosDoMes(competenciaId: string): Promise<Map<string, number>> {
+  const linhas = await estrutura();
+  const r = new Map<string, number>();
+  for (const [grupo, itens] of await movimentos(competenciaId, linhas, ACESSO_TOTAL)) {
+    for (const l of linhasDaObra(linhas, itens, false)) if (l.valor !== null) r.set(`${grupo}|${l.codigo}`, Number(l.valor));
+  }
+  return r;
+}
 
 export const semCentroService = {
   /** Os grupos com lançamento sem centro no mês, na ordem da lista, com o total de cada um. */

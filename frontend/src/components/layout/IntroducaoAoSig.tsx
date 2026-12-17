@@ -42,11 +42,14 @@ const ETAPAS: Etapa[] = [
     alvo: '[data-slot="sidebar-container"]',
     texto: (
       <>
-        <p>À esquerda, no menu lateral, estão todos os processos já desenvolvidos no SIG, agrupados por finalidade.</p>
+        <p>
+          À esquerda, no menu lateral, estão todos os processos já desenvolvidos no SIG, agrupados por finalidade. Recolhido, ele mostra só os ícones
+          (o nome aparece ao parar o mouse em cima); aberto, passa por cima da tela, que não muda de tamanho.
+        </p>
         <p>No pé do menu fica a versão do SIG em uso: o segundo número sobe nas publicações com novidades, e o terceiro, nas só de correções. O que cada versão trouxe está nas Novidades.</p>
       </>
     ),
-    semAlvo: "O menu lateral está escondido nesta largura de tela: use o botão de recolher o menu, no canto de cima, para abri-lo.",
+    semAlvo: "O menu lateral está escondido nesta largura de tela: use o botão do menu, no canto de cima, para abri-lo.",
   },
   {
     titulo: "Telas (Atividades dos Processos)",
@@ -54,7 +57,7 @@ const ETAPAS: Etapa[] = [
       <>
         <p>As telas têm a estrutura padronizada, que as próximas etapas destacam:</p>
         <ol className="list-decimal space-y-0.5 pl-5">
-          <li>o botão de recolher o menu;</li>
+          <li>o botão do menu;</li>
           <li>o caminho da tela, na parte de cima;</li>
           <li>o menu do usuário;</li>
           <li>a barra de atividades;</li>
@@ -66,9 +69,14 @@ const ETAPAS: Etapa[] = [
     ),
   },
   {
-    titulo: "(1) Recolher o Menu",
-    alvo: '[data-slot="sidebar-trigger"]',
-    texto: <p>Recolhe o menu lateral (e o abre de novo), para deixar mais espaço para a tela.</p>,
+    titulo: "(1) Botão do Menu",
+    alvo: '[data-tour="botao-do-menu"]',
+    texto: (
+      <p>
+        No alto do menu lateral, a seta para a direita abre o menu por cima da tela; a seta para a esquerda, à direita do nome do SIG, o recolhe. O
+        menu também se recolhe ao clicar num processo, fora dele ou no Esc, e o SIG abre sempre com ele recolhido.
+      </p>
+    ),
   },
   {
     titulo: "(2) Caminho da Tela",
@@ -81,9 +89,9 @@ const ETAPAS: Etapa[] = [
     alvo: '[data-tour="menu-do-usuario"]',
     texto: (
       <p>
-        Abre no seu nome ou na engrenagem ao lado dele: o seu nome e o seu perfil, a Tela Inicial (o processo que o SIG abre ao entrar: o nome dele, no retângulo, abre a lista), o Tema (Padrão,
-        Claro ou Escuro), a Acessibilidade (as cores dos destaques: vermelho, amarelo e verde, ou, no Daltonismo, azul no lugar do verde), o Zoom (A↓
-        menor, A padrão e A↑ maior), as Novidades (as
+        Abre no seu nome ou na engrenagem ao lado dele: o seu nome e o seu perfil; quatro listas, em que a opção escolhida, no retângulo, abre a lista
+        das outras: a Tela Inicial (o processo que o SIG abre ao entrar), o Tema (Padrão, Claro ou Escuro), a Acessibilidade (as cores dos destaques:
+        vermelho, amarelo e verde, ou, no Daltonismo, azul no lugar do verde) e o Zoom (Menor, Padrão ou Máximo); as Novidades (as
         atualizações do SIG nas telas que você acessa, por dia, processo e tela; com alguma ainda não vista, um sino balança
         ao lado do nome), Trocar Senha, Sair e esta Introdução ao SIG, para revê-la quando quiser. Para o Administrador, ao
         lado do nome, quantos usuários estão online (os nomes aparecem ao parar o mouse em cima).

@@ -135,7 +135,7 @@ export function RedistribuicoesContent() {
         renderRow={(r) => (
           <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50">
             <td className="px-4 py-3 text-sm font-medium text-gray-900">
-              <div className="max-w-72 truncate" title={r.nome}>
+              <div className="break-words" title={r.nome}>
                 {r.nome}
               </div>
             </td>
@@ -151,12 +151,12 @@ export function RedistribuicoesContent() {
             <td className="px-4 py-3 text-sm text-gray-700">
               <ul className="space-y-0.5">
                 {r.destinos.map((d) => (
-                  <li key={d.centroCustoId} className="flex max-w-80 items-baseline justify-between gap-3">
+                  <li key={d.centroCustoId} className="flex items-baseline justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="truncate" title={d.centro}>
+                      <div className="break-words" title={d.centro}>
                         {d.centro}
                       </div>
-                      <div className="truncate text-xs text-gray-500" title={d.conta ?? "Sem Conta da DRE: a parte fica na conta do movimento"}>
+                      <div className="text-xs break-words text-gray-500" title={d.conta ?? "Sem Conta da DRE: a parte fica na conta do movimento"}>
                         {d.conta ?? "Sem Conta da DRE"}
                       </div>
                     </div>

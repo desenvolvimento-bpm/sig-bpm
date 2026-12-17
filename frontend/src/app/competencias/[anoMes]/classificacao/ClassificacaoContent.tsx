@@ -129,15 +129,12 @@ function AcoesDoLancamento({ l, onReclassificar }: { l: LancamentoClassificado; 
   );
 }
 
-/**
- * Uma linha de texto cortada no fim da coluna (o texto inteiro fica no title).
- * Não alarga a coluna: ocupa a largura que ela tiver.
- */
-function Cortada({ texto, className, altura = "h-4" }: { texto: string | null | undefined; className: string; altura?: string }) {
+/** Um texto da célula: ocupa a largura toda da coluna e, quando não cabe, quebra a linha (o texto inteiro também fica no title). */
+function TextoDaCelula({ texto, className }: { texto: string | null | undefined; className: string }) {
   if (!texto) return null;
   return (
-    <div className={`relative ${altura}`} title={texto}>
-      <div className={`absolute inset-x-0 truncate ${className}`}>{texto}</div>
+    <div className={`break-words ${className}`} title={texto}>
+      {texto}
     </div>
   );
 }
@@ -151,11 +148,11 @@ function CelulaCentro({ l }: { l: LancamentoClassificado }) {
   return (
     <div>
       <div className="font-medium text-gray-900">{l.codigoCentroCusto}</div>
-      <Cortada texto={l.nomeCentroCusto} className="text-xs text-gray-600" />
+      <TextoDaCelula texto={l.nomeCentroCusto} className="text-xs text-gray-600" />
       {/* Departamento e atribuição do centro: o que a verificação compara com os da conta. */}
       {c ? (
         c.departamento || c.atribuicao ? (
-          <Cortada texto={[c.departamento ?? "-", c.atribuicao ?? "-"].join(" · ")} className="text-xs text-gray-500" />
+          <TextoDaCelula texto={[c.departamento ?? "-", c.atribuicao ?? "-"].join(" · ")} className="text-xs text-gray-500" />
         ) : (
           <span className="text-xs text-gray-400">sem parâmetro</span>
         )
@@ -185,7 +182,7 @@ function CelulaConta({ l }: { l: LancamentoClassificado }) {
           />
         ) : null}
       </div>
-      <Cortada texto={conta.descricao} className="text-xs text-gray-600" />
+      <TextoDaCelula texto={conta.descricao} className="text-xs text-gray-600" />
     </div>
   );
 }
@@ -198,10 +195,10 @@ function CelulaClassificacao({ l }: { l: LancamentoClassificado }) {
   const conta = adotada(l);
   return (
     <div>
-      <Cortada texto={conta.departamento ?? "-"} className="text-gray-900" altura="h-5" />
+      <TextoDaCelula texto={conta.departamento ?? "-"} className="text-gray-900" />
       {/* Um tom acima: em minúsculas, o mesmo cinza parece mais claro que os nomes em maiúsculas. */}
-      <Cortada texto={conta.atribuicao ?? "-"} className="text-xs text-gray-700" />
-      <Cortada texto={l.linhaDRE.descricao} className="text-xs text-gray-600" />
+      <TextoDaCelula texto={conta.atribuicao ?? "-"} className="text-xs text-gray-700" />
+      <TextoDaCelula texto={l.linhaDRE.descricao} className="text-xs text-gray-600" />
     </div>
   );
 }

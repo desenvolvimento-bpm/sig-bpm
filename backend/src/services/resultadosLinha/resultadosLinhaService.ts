@@ -727,6 +727,31 @@ function itensDaLinha(g: Gravado, chave: string, est: LinhaDRE[], s: Set<string>
 }
 
 /**
+ * A DRE da aba Linhas de cada linha de negócio num mês (16/12/2026, o item [DREL] das fórmulas dos indicadores): os itens e os
+ * totais da receita à Margem de Contribuição, por "código da linha|código da DRE", como a aba mostra. Null sem as linhas
+ * gravadas na competência (a etapa Linhas da apuração); a Sem Linha das unidades fica fora.
+ */
+export async function dreDasLinhasDoMes(competenciaId: string): Promise<Map<string, number> | null> {
+  const prisma = getPrismaClient();
+  const c = await prisma.competencia.findUnique({ where: { id: competenciaId }, select: { apuracaoLinhas: true } });
+  if (!c || c.apuracaoLinhas === null) return null;
+  const [g, est, linhas] = await Promise.all([
+    gravados([competenciaId]).then((m) => m.get(competenciaId)!),
+    estruturaDaDRE(),
+    prisma.linha.findMany({ where: { tipo: { in: ["PRODUTO", "OBRA"] } }, select: { id: true, codigo: true } }),
+  ]);
+  const codigoDaLinha = new Map(linhas.map((l) => [l.id, l.codigo]));
+  const s = escopo(est, DO_RESULTADO);
+  const r = new Map<string, number>();
+  for (const chave of g.valores.keys()) {
+    const linha = codigoDaLinha.get(chave);
+    if (!linha) continue;
+    for (const [codigo, v] of itensDaLinha(g, chave, est, s)) r.set(`${linha}|${codigo}`, (r.get(`${linha}|${codigo}`) ?? 0) + v);
+  }
+  return r;
+}
+
+/**
  * As competências fechadas do exercício até o mês. Só as que têm as linhas gravadas contam como apuradas; as fechadas
  * antes da etapa Linhas (26/10/2026) e ainda sem a gravação vão em `semLinhas`.
  */

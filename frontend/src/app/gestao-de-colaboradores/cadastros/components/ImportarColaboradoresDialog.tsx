@@ -191,7 +191,7 @@ export function ImportarColaboradoresDialog({ tipo, onFechar }: { tipo: TipoImpo
                     <tr key={l.linha} className="border-b border-gray-100 align-top">
                       <td className="px-3 py-1.5 text-right text-gray-600">{l.linha}</td>
                       {previa.colunas.map((c) => (
-                        <td key={c.chave} className="max-w-56 truncate px-3 py-1.5" title={l.valores[c.chave]}>
+                        <td key={c.chave} className="px-3 py-1.5 break-words" title={l.valores[c.chave]}>
                           {l.valores[c.chave] || <span className="text-gray-400">—</span>}
                         </td>
                       ))}

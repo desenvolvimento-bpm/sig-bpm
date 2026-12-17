@@ -136,12 +136,12 @@ export function EstruturaDreContent() {
               {item.ordem}
             </td>
             <td className={`px-4 py-3 text-sm text-gray-900 ${RECUO_TIPO[item.tipo]}`}>
-              <div className="flex max-w-xs items-baseline gap-2" title={item.codigo}>
+              <div className="flex items-baseline gap-2" title={item.codigo}>
                 {abre ? (
                   aberto ? <ChevronDown className="size-3.5 shrink-0 self-center text-gray-400" /> : <ChevronRight className="size-3.5 shrink-0 self-center text-gray-400" />
                 ) : null}
-                <span className={`whitespace-nowrap ${item.tipo === "ITEM" ? "font-normal" : "font-bold"}`}>{item.descricao}</span>
-                <span className="truncate text-xs text-gray-400">{item.codigo}</span>
+                <span className={`min-w-0 break-words ${item.tipo === "ITEM" ? "font-normal" : "font-bold"}`}>{item.descricao}</span>
+                <span className="shrink-0 text-xs whitespace-nowrap text-gray-400">{item.codigo}</span>
               </div>
             </td>
             <td className="px-4 py-3 text-xs text-gray-600">
@@ -153,12 +153,12 @@ export function EstruturaDreContent() {
             </td>
             <td className="px-4 py-3 text-xs text-gray-600">
               {item.expressao ? (
-                <code className="block max-w-48 truncate">{item.expressao}</code>
+                <code className="block wrap-anywhere">{item.expressao}</code>
               ) : (
                 <span className="text-gray-400">—</span>
               )}
             </td>
-            <td className="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">
+            <td className="px-4 py-3 text-xs break-words text-gray-600">
               {item.unidades.length === 0
                 ? "—"
                 : item.unidades

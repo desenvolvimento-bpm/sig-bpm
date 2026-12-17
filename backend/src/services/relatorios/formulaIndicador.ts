@@ -4,6 +4,10 @@
  *
  * - [DRE|u|código]: uma linha da DRE apurada (qualquer tipo) na visão u — 0 Consolidado, 1 Matriz, 2 Filial,
  *   3 Serviços, 4 Despesas, 5 RN, 6 Extra-Operacional, 7 Leben;
+ * - [DREL|linha|código] (16/12/2026, a DRE (Linhas) do montador): uma linha da DRE da aba Linhas dos Resultados do mês (da receita
+ *   à Margem de Contribuição) numa linha de negócio, pelo código da linha (MONTAGEM, ESTRUTURA…);
+ * - [DREC|agrupamento|código] (16/12/2026, a DRE (Centros de Custo)): uma linha da DRE da aba Centros de Custo dos Resultados do
+ *   mês num agrupamento de centros (o Centro de Custo da Controladoria do cadastro), com os totais como a aba os mostra;
  * - [LISTA|código]: um totalizador das Listas Operacionais (Projetos Liberados: Matriz…; os "_TOTAL" somam a lista);
  * - [IND|nome]: um indicador importado ou digitado das abas Comercial e Administrativo (Venda: Total, Quadro de
  *   Lotação…);
@@ -35,6 +39,10 @@
 
 export type Item =
   | { tipo: "DRE"; unidade: number; codigo: string }
+  /** A DRE de uma linha de negócio (16/12/2026): `linha` é o código dela. */
+  | { tipo: "DREL"; linha: string; codigo: string }
+  /** A DRE de um agrupamento de centros de custo (16/12/2026): `grupo` é o Centro de Custo da Controladoria. */
+  | { tipo: "DREC"; grupo: string; codigo: string }
   | { tipo: "LISTA"; codigo: string }
   | { tipo: "IND"; nome: string }
   | { tipo: "META"; nome: string; acumulado?: true }
@@ -71,6 +79,9 @@ export class FormulaInvalidaError extends Error {}
 export function lerItem(texto: string): Item {
   const [tipo, ...resto] = texto.split("|");
   if (tipo === "DRE" && resto.length === 2 && /^[0-7]$/.test(resto[0]) && resto[1]) return { tipo, unidade: Number(resto[0]), codigo: resto[1] };
+  // A DRE de uma linha de negócio ou de um agrupamento de centros (16/12/2026).
+  if (tipo === "DREL" && resto.length === 2 && resto[0] && resto[1]) return { tipo, linha: resto[0], codigo: resto[1] };
+  if (tipo === "DREC" && resto.length === 2 && resto[0] && resto[1]) return { tipo, grupo: resto[0], codigo: resto[1] };
   if ((tipo === "LISTA" || tipo === "IND" || tipo === "META" || tipo === "INDICADOR") && resto.length === 1 && resto[0]) {
     return tipo === "LISTA" ? { tipo, codigo: resto[0] } : { tipo, nome: resto[0] };
   }
@@ -97,6 +108,10 @@ export function lerItem(texto: string): Item {
 export const chaveDoItem = (i: Item) =>
   i.tipo === "DRE"
     ? `DRE|${i.unidade}|${i.codigo}`
+    : i.tipo === "DREL"
+      ? `DREL|${i.linha}|${i.codigo}`
+      : i.tipo === "DREC"
+        ? `DREC|${i.grupo}|${i.codigo}`
     : i.tipo === "LISTA"
       ? `LISTA|${i.codigo}`
       : i.tipo === "QL"

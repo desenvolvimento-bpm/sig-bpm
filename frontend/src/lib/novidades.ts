@@ -31,6 +31,50 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 17/12/2026, versão 1.26.0, pedidos do Adão de 16 e 17/12: as duas casas das Listas, a DRE (Linhas) e a DRE (Centros de Custo) nos
+  // indicadores, o modal das Contas de Resultado, as listas do menu do usuário, o menu lateral sobreposto e os textos das tabelas.
+  {
+    publicada: "2026-12-17T09:16",
+    versao: "1.26.0",
+    processo: "Fechamento Mensal",
+    tela: "Listas",
+    rota: "/competencias/0000-00/listas",
+    itens: [
+      "Em Projetos, Produção (Volume), Expedição e Montagem, como já na Metalurgia e na Armadura, os valores têm duas casas decimais: as quantidades, as colunas numéricas e os totais da faixa acima da tabela.",
+    ],
+  },
+  {
+    publicada: "2026-12-17T09:16",
+    versao: "1.26.0",
+    processo: "Cadastros Gerais",
+    tela: "Analítico",
+    rota: "/cadastros/estrutura-indicadores",
+    itens: [
+      "Na Metodologia, o tipo Linha da DRE passa a se chamar DRE (Unidades), e logo abaixo entram DRE (Linhas) — uma linha da DRE de uma linha de negócio, como a aba Linhas dos Resultados do mês (ex.: Montagem › Receita Operacional Líquida, a ROL da Montagem) — e DRE (Centros de Custo) — uma linha da DRE de um agrupamento de centros, como a aba Centros de Custo (ex.: METALURGIA › Mão de Obra Direta); na lista dos agrupamentos, primeiro os S/ Centro de Custo (Matriz, Filial, DVV, Serviços, Logística, Técnico, Comercial e Administrativo), como nos Resultados.",
+      "No montador das fórmulas (Metodologia, Peso da Média e Percentual sob o Valor), sem a busca: o tipo e o subtipo (a unidade, a linha de negócio, o agrupamento ou o período) ficam lado a lado, cada um com metade da largura, e o item na lista abaixo.",
+      "Ao arrastar um indicador sobre a linha de outro departamento, a legenda “Departamento Diferente.” aparece ao lado do símbolo de proibido: o arrastar muda a ordem só dentro do departamento (para mudar de departamento, a edição).",
+    ],
+  },
+  {
+    publicada: "2026-12-17T09:16",
+    versao: "1.26.0",
+    processo: "Cadastros Gerais",
+    tela: "Contábil",
+    rota: "/cadastros/contas-resultado",
+    itens: [
+      "No modal da Conta de Resultado, a Linha do DRE, o Tipo de Verificação e a Regra de Rateio ficam sem o texto explicativo (no Como Usar da tela), e a Atribuição sai: ela é a da Linha do DRE escolhida, que o nome da linha já mostra.",
+    ],
+  },
+  {
+    publicada: "2026-12-17T09:16",
+    versao: "1.26.0",
+    processo: TODO_O_SIG,
+    itens: [
+      "O menu lateral abre sempre recolhido, só com os ícones. A seta para a direita, no alto, abre o menu por cima da tela, sem mudar o tamanho dela; a seta para a esquerda, ao lado do nome do SIG, o recolhe, e ele também se recolhe ao clicar num processo, fora dele ou no Esc.",
+      "No menu do usuário, o Tema, a Acessibilidade e o Zoom são listas, como a Tela Inicial: o nome da opção escolhida abre a lista, cada opção com a amostra dela.",
+      "Nas tabelas, os textos (descrições, nomes, destinos) ocupam a largura da coluna e quebram a linha quando não cabem, sem o corte com reticências; os números, as datas e os códigos ficam numa linha só.",
+    ],
+  },
   // 16/12/2026, versão 1.25.0, pedidos do Adão de 15 e 16/12: as Divergências depois da Classificação e a Conferência fora; os Resultados
   // sem a aba Obras; as lupas dos Lançamentos Manuais; as imagens da Capa e do Encerramento no Novo Relatório; o Saldo do Estoque pelo
   // TOTVS RM; as linhas recusadas do Cubo Contábil que agora entram; o Apurar logo depois da importação; a aba Estornos de Impostos das Listas.

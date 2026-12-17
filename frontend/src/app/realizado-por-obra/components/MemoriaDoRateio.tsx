@@ -85,7 +85,7 @@ function Bloco({ b, m }: { b: Memoria["blocos"][number]; m: Memoria }) {
             <tbody>
               {b.contas.map((c) => (
                 <tr key={c.codigo} className="border-t border-gray-100">
-                  <td className="px-3 py-1.5 whitespace-nowrap text-gray-700">{c.descricao}</td>
+                  <td className="px-3 py-1.5 break-words text-gray-700">{c.descricao}</td>
                   <td className={td}>{reais(c.rateado)}</td>
                   <td className={td}>{reais(c.rateio)}</td>
                   <td className={td}>{reais(c.direto)}</td>

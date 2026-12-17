@@ -120,7 +120,9 @@ function SidebarProvider({
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === "function" ? value(open) : value
       if (setOpenProp) {
+        // Controlado de fora (16/12/2026: o menu sobreposto do SIG, sempre recolhido ao abrir): nada a guardar.
         setOpenProp(openState)
+        return
       }
       // Guarda na memória, no navegador e no cookie (path=/): vale para as outras telas.
       guardarMenu(openState)
@@ -193,6 +195,7 @@ function Sidebar({
   side = "left",
   variant = "sidebar",
   collapsible = "offcanvas",
+  sobreposto = false,
   className,
   children,
   dir,
@@ -201,6 +204,11 @@ function Sidebar({
   side?: "left" | "right"
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
+  /**
+   * O menu sobreposto (16/12/2026, pedido do Adão): o espaço reservado fica sempre na largura dos ícones, e o menu aberto passa por
+   * cima da tela, com sombra, sem redimensioná-la. Só com collapsible="icon" e a variante sidebar.
+   */
+  sobreposto?: boolean
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
 
@@ -261,7 +269,9 @@ function Sidebar({
           "relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear",
           "group-data-[collapsible=offcanvas]:w-0",
           "group-data-[side=right]:rotate-180",
-          variant === "floating" || variant === "inset"
+          sobreposto
+            ? "w-(--sidebar-width-icon)"
+            : variant === "floating" || variant === "inset"
             ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
         )}
@@ -275,6 +285,7 @@ function Sidebar({
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+          sobreposto && "z-40 group-data-[state=expanded]:shadow-2xl",
           className
         )}
         {...props}

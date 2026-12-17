@@ -75,7 +75,8 @@ export function ContasResultadoContent() {
           <li>Use “Novo” para incluir; o lápis edita, e a exclusão fica dentro da edição.</li>
           <li>
             Na edição, o Departamento escolhe o grupo da DRE, e a Linha do DRE mostra só as linhas dele. Ao trocar o Departamento, fica a linha de mesma
-            atribuição e descrição, quando ele tem uma; a Atribuição sai da linha.
+            atribuição e descrição, quando ele tem uma. A atribuição da conta é a da linha: o nome da linha a traz, entre o departamento e a descrição, e
+            a gravação a copia para a conta.
           </li>
           <li>
             Na Linha do DRE, a opção Sem Resultado (com qualquer Departamento, ou sem ele) deixa a conta fora da DRE: os movimentos dela não entram no

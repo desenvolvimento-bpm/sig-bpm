@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { GripVertical, Pencil } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -134,6 +134,29 @@ export function ListaCadastroContent({ entidade, rota, titulo, descricao, comoUs
   const [arrastado, setArrastado] = useState<Registro | null>(null);
   const [alvo, setAlvo] = useState<{ id: string; depois: boolean } | null>(null);
   const grupoDa = (r: Registro) => (def.data?.campos.some((c) => c.nome === CAMPO_DO_GRUPO_DA_ORDEM) ? String(r[CAMPO_DO_GRUPO_DA_ORDEM] ?? "") : "");
+  // A legenda ao lado do símbolo de proibido (17/12/2026, pedido do Adão): enquanto arrasta, sobre a linha de outro departamento,
+  // "Departamento Diferente." junto do cursor. Um elemento só no body, movido a cada dragover, sem redesenhar a tabela.
+  const grupoDoArrastado = arrastado ? grupoDa(arrastado) : null;
+  useEffect(() => {
+    if (grupoDoArrastado === null) return;
+    const etiqueta = document.createElement("div");
+    etiqueta.textContent = "Departamento Diferente.";
+    etiqueta.setAttribute("role", "status");
+    etiqueta.className =
+      "pointer-events-none fixed top-0 left-0 z-[100] hidden rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs font-medium whitespace-nowrap text-gray-900 shadow-md";
+    document.body.appendChild(etiqueta);
+    const sobreOutro = (e: globalThis.DragEvent) => {
+      const linha = (e.target as Element | null)?.closest?.("tr[data-grupo-da-ordem]");
+      const outro = !!linha && linha.getAttribute("data-grupo-da-ordem") !== grupoDoArrastado;
+      etiqueta.classList.toggle("hidden", !outro);
+      if (outro) etiqueta.style.transform = `translate(${e.clientX + 16}px, ${e.clientY + 18}px)`;
+    };
+    document.addEventListener("dragover", sobreOutro);
+    return () => {
+      document.removeEventListener("dragover", sobreOutro);
+      etiqueta.remove();
+    };
+  }, [grupoDoArrastado]);
   const chaveDaLista = ["edicao", entidade, "lista"];
   const reordenar = useMutation({
     mutationFn: (ids: string[]) => edicaoService.reordenar(entidade, ids),
@@ -217,6 +240,7 @@ export function ListaCadastroContent({ entidade, rota, titulo, descricao, comoUs
         renderRow={(r) => (
           <tr
             key={r.id}
+            data-grupo-da-ordem={reordenavel ? grupoDa(r) : undefined}
             onDragOver={podeArrastar ? (e) => sobre(e, r) : undefined}
             onDrop={
               podeArrastar

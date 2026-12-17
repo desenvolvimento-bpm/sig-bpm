@@ -14,7 +14,7 @@ export function Parametros({
   }
   const texto = [departamento ?? "-", atribuicao ?? "-"].join(" · ");
   return (
-    <span className="block max-w-64 truncate text-xs text-gray-500" title={texto}>
+    <span className="block text-xs break-words text-gray-500" title={texto}>
       {texto}
     </span>
   );

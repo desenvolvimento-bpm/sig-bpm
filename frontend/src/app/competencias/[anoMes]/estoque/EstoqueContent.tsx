@@ -198,7 +198,7 @@ export function EstoqueContent() {
                     <td className="px-3 py-1.5">
                       <div className="font-medium text-gray-900">{s.obra}</div>
                       {s.nomeObra !== s.obra ? (
-                        <div className="truncate text-xs text-gray-500" title={s.nomeObra}>
+                        <div className="text-xs break-words text-gray-500" title={s.nomeObra}>
                           {s.nomeObra}
                         </div>
                       ) : null}
@@ -206,9 +206,9 @@ export function EstoqueContent() {
                     <td className="px-3 py-1.5 text-gray-700">{s.linha}</td>
                     <td className="px-3 py-1.5 text-right text-gray-700">{m3(s.movimentoVolume)}</td>
                     <td className="px-3 py-1.5 text-right text-gray-700">{moeda(s.movimentoValor)}</td>
-                    <td className="px-3 py-1.5 text-xs whitespace-nowrap text-gray-600">
+                    <td className="px-3 py-1.5 text-xs break-words text-gray-600">
                       {valoracao(s, !!doRm) ?? "—"}
-                      {s.precoMovimento ? <div>{moeda(s.precoMovimento)}/m³</div> : null}
+                      {s.precoMovimento ? <div className="whitespace-nowrap">{moeda(s.precoMovimento)}/m³</div> : null}
                     </td>
                     <td className="px-3 py-1.5 text-right text-gray-700">{m3(s.saldoVolume)}</td>
                     <td className="px-3 py-1.5 text-right text-gray-700">{moeda(s.saldoValor)}</td>

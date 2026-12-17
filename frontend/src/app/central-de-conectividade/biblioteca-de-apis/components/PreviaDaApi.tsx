@@ -207,7 +207,7 @@ export function PreviaDaApi({ api: a, onFechar }: { api: ApiDoCatalogo; onFechar
                   {r.linhas.slice(0, 50).map((l, k) => (
                     <tr key={k} className="border-b border-gray-100">
                       {r.colunas.map((c) => (
-                        <td key={c.chave} className={`max-w-72 truncate px-2 py-1 whitespace-nowrap text-gray-800 ${c.tipo === "texto" ? "" : "text-right"}`}>
+                        <td key={c.chave} className={`px-2 py-1 text-gray-800 ${c.tipo === "texto" ? "break-words" : "text-right whitespace-nowrap"}`}>
                           {celula(l[c.chave] ?? null, c.tipo)}
                         </td>
                       ))}

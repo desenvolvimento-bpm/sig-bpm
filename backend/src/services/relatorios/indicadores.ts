@@ -24,6 +24,10 @@ import { IND, idPeloNome, nomeDo } from "./indicadoresDoSistema.js";
  */
 export type DadosDoMes = {
   dre: (unidade: number, codigo: string) => number;
+  /** A DRE da aba Linhas numa linha de negócio, pelo código dela (o item [DREL], 16/12/2026); NaN sem as linhas gravadas. */
+  dreDaLinha?: (linha: string, codigo: string) => number;
+  /** A DRE da aba Centros de Custo num agrupamento de centros (o item [DREC], 16/12/2026); NaN sem a apuração. */
+  dreDoCentro?: (grupo: string, codigo: string) => number;
   volume: (origem: string) => number;
   importado: (nome: string) => number | null;
   /** O orçado do mês (o cenário Orçamento Empresarial do exercício): a capacidade de produção e o orçado dos atingimentos (GME 4 e GME 8). */

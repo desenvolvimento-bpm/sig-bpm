@@ -127,7 +127,7 @@ export function ReclassificacoesItemContent() {
         renderRow={(r) => (
           <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50">
             <td className="px-4 py-3 text-sm font-medium text-gray-900">
-              <div className="max-w-72 truncate" title={r.motivo ? `${r.nome}\n${r.motivo}` : r.nome}>
+              <div className="break-words" title={r.motivo ? `${r.nome}\n${r.motivo}` : r.nome}>
                 {r.nome}
               </div>
             </td>
@@ -135,10 +135,10 @@ export function ReclassificacoesItemContent() {
               {r.contas.length} {plural(r.contas.length, "conta", "contas")}
             </td>
             <td className="px-4 py-3 text-sm text-gray-900">
-              <div className="max-w-64 truncate" title={r.destino.rotulo}>
+              <div className="break-words" title={r.destino.rotulo}>
                 {r.destino.descricao}
               </div>
-              <div className="max-w-64 truncate text-xs text-gray-500">{[r.destino.grupo, r.destino.atribuicao].filter(Boolean).join(" · ")}</div>
+              <div className="text-xs break-words text-gray-500">{[r.destino.grupo, r.destino.atribuicao].filter(Boolean).join(" · ")}</div>
             </td>
             <td className="px-4 py-3 text-right text-sm text-gray-700" title={r.produtos.map(produtoTexto).join("\n")}>
               {r.produtos.length} {plural(r.produtos.length, "produto", "produtos")}
