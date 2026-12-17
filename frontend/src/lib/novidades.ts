@@ -31,6 +31,18 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 17/12/2026, versão 1.27.0, pedido do Adão: as linhas CS (o CSM e o CSC somados, como nos DREs) no montador das fórmulas dos indicadores.
+  {
+    publicada: "2026-12-17T11:36",
+    versao: "1.27.0",
+    processo: "Cadastros Gerais",
+    tela: "Analítico",
+    rota: "/cadastros/estrutura-indicadores",
+    itens: [
+      "No montador das fórmulas (DRE (Unidades), DRE (Linhas) e DRE (Centros de Custo)), os Custos de Serviços aparecem como nos DREs dos Resultados: as linhas CS (CUSTOS DE SERVIÇOS (CS)) somam as de Montagem (CSM) e as de Complementares (CSC) com a mesma descrição, e o total do CS soma os dois totais. As receitas de montagem e complementar continuam separadas.",
+      "As fórmulas gravadas com linhas do CSM ou do CSC passaram às linhas do CS. Os indicadores que já somavam as duas (Mão de Obra Direta e Indireta e Gastos Gerais Diretos e Indiretos de Serviços) continuam com o mesmo valor; os de Montagem e de Complementares que usavam só uma delas passam a somar as duas.",
+    ],
+  },
   // 17/12/2026, versão 1.26.0, pedidos do Adão de 16 e 17/12: as duas casas das Listas, a DRE (Linhas) e a DRE (Centros de Custo) nos
   // indicadores, o modal das Contas de Resultado, as listas do menu do usuário, o menu lateral sobreposto e os textos das tabelas.
   {

@@ -80,6 +80,11 @@ export function IndicadoresDoTipo({ aba }: { aba: AbaDoIndicador }) {
                 “Inserir” (÷ 20, por exemplo, para o valor por dia). “Apagar” desfaz o último pedaço, e “Limpar” apaga a fórmula inteira.
               </li>
               <li>
+                Nas três DREs, os Custos de Serviços aparecem como nos DREs dos Resultados: as linhas CS (CUSTOS DE SERVIÇOS (CS)) somam as de
+                Montagem (CSM) e as de Complementares (CSC) com a mesma descrição, e o total do CS soma os dois totais. As receitas de montagem e
+                complementar continuam separadas.
+              </li>
+              <li>
                 Unidade de Medida: R$ em Milhões (M) e R$ em Milhares (K) mostram o valor em reais em milhões ou em milhares, com uma casa, nos
                 cards e nas tabelas (a fórmula continua em reais, sem dividir por 1000); R$/dia e R$/m³, o valor por dia de trabalho e por m³.
               </li>

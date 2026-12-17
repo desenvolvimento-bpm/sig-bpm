@@ -8,6 +8,7 @@ import { compilarFormula, DEPARTAMENTOS_DO_QUADRO, FormulaInvalidaError, PARTES_
 import { contaDaFormula } from "../../relatorios/painelDeBordo.js";
 import { RegraCadastroError } from "./definicoesCadastros.js";
 import { opcoesDaDREDasAbas } from "../../relatorios/itensDaDREDasAbas.js";
+import { codigoNoCS, valorNoCS } from "../../relatorios/custosDeServicosAgrupados.js";
 import { tipoDaEntidade } from "../../relatorios/tiposDeIndicador.js";
 import { comNomesNasFormulas, mapasDosIndicadores, movimentacoesParaReferencias } from "../../relatorios/referenciasDosIndicadores.js";
 
@@ -81,16 +82,20 @@ export async function valoresDosItens(entidade: string) {
   if (entidade !== "painel-bordo") {
     const prisma = getPrismaClient();
     for (const i of catalogo) valores[`META|${i.nome}`] = b.orcamento.cenario ? finito(b.orcamento.acumulado(i, b.ultimo)) : null;
-    const codigos = (await prisma.linhaDRE.findMany({ where: { tipo: { not: "SECAO" }, ativo: true }, select: { codigo: true } })).map((l) => l.codigo);
-    for (let u = 0; u <= 7; u++) for (const c of codigos) valores[`DRE|${u}|${c}`] = somaDosMeses(b.dados, (m) => m.dre(u, c));
+    const gravados = (await prisma.linhaDRE.findMany({ where: { tipo: { not: "SECAO" }, ativo: true }, select: { codigo: true } })).map((l) => l.codigo);
+    // As linhas do CS (17/12/2026): a soma das do CSM e do CSC, como a fórmula as lê (valorNoCS).
+    const codigos = [...gravados, ...new Set(gravados.map(codigoNoCS).filter((c): c is string => c !== null))];
+    for (let u = 0; u <= 7; u++) for (const c of codigos) valores[`DRE|${u}|${c}`] = somaDosMeses(b.dados, (m) => valorNoCS(c, (x) => m.dre(u, x)));
     // A DRE (Linhas) e a DRE (Centros de Custo) (16/12/2026): só as combinações com valor, pela linha ou pelo agrupamento escolhido.
     const dasAbas = await opcoesDaDREDasAbas(prisma);
     const doGrupo = (g: string) => dasAbas.filter((o) => o.grupos.includes(g)).map((o) => o.valor.slice(o.valor.indexOf("|") + 1));
     const comValor = (chave: string, v: number | null) => {
       if (v !== null && v !== 0) valores[chave] = v;
     };
-    for (const l of doGrupo("DREL_LINHA")) for (const c of doGrupo("DREL")) comValor(`DREL|${l}|${c}`, somaDosMeses(b.dados, (m) => m.dreDaLinha?.(l, c)));
-    for (const g of doGrupo("DREC_GRUPO")) for (const c of doGrupo("DREC")) comValor(`DREC|${g}|${c}`, somaDosMeses(b.dados, (m) => m.dreDoCentro?.(g, c)));
+    for (const l of doGrupo("DREL_LINHA"))
+      for (const c of doGrupo("DREL")) comValor(`DREL|${l}|${c}`, somaDosMeses(b.dados, (m) => valorNoCS(c, (x) => m.dreDaLinha?.(l, x) ?? NaN)));
+    for (const g of doGrupo("DREC_GRUPO"))
+      for (const c of doGrupo("DREC")) comValor(`DREC|${g}|${c}`, somaDosMeses(b.dados, (m) => valorNoCS(c, (x) => m.dreDoCentro?.(g, x) ?? NaN)));
     for (const t of TOTALIZADORES_DAS_LISTAS) valores[`LISTA|${t.codigo}`] = somaDosMeses(b.dados, (m) => (m.lista ? m.lista(t.codigo) : m.volume(t.codigo)));
     // O Quadro de Lotação: a posição do mês da competência (o estoque de colaboradores não se soma).
     const doMes = b.dados[b.ultimo - 1];

@@ -1,5 +1,6 @@
 import type { getPrismaClient } from "../../config/prisma.js";
 import { siglaNaTela } from "../../lib/siglaNaTela.js";
+import { linhasComOCS } from "./custosDeServicosAgrupados.js";
 import { grupoDoCentro, SEM_AGRUPAMENTO } from "../dre/dreService.js";
 import { AGRUPADORES_SEM_CENTRO, PREFIXO_SEM_CENTRO, rotuloDoAgrupamento } from "../dre/gruposSemCentro.js";
 import { atribuicoesDoCentro, prefixoDaAtribuicao, TOTAIS_DO_CENTRO } from "../dre/recorteCentros.js";
@@ -8,8 +9,9 @@ import { DO_RESULTADO, escopo, estruturaDaDRE } from "../resultadosLinha/resulta
 /**
  * A DRE (Linhas) e a DRE (Centros de Custo) do montador das fórmulas dos indicadores (16/12/2026, pedido do Adão): os itens
  * [DREL|linha|código] e [DREC|agrupamento|código]. As opções: as linhas da DRE de cada aba dos Resultados do mês (a aba Linhas,
- * da receita à Margem de Contribuição; a aba Centros de Custo, os grupos CPP, CSM, CSC, DL, DT, DC e DA com as atribuições de
- * mão de obra, gastos gerais e depreciação) e, para escolher antes do item, as linhas de negócio e os agrupamentos de centros.
+ * da receita à Margem de Contribuição; a aba Centros de Custo, os grupos CPP, CS, DL, DT, DC e DA com as atribuições de
+ * mão de obra, gastos gerais e depreciação) e, para escolher antes do item, as linhas de negócio e os agrupamentos de centros. O CS
+ * (17/12/2026): o CSM e o CSC somados, como nos DREs (custosDeServicosAgrupados.linhasComOCS).
  */
 
 type Db = ReturnType<typeof getPrismaClient>;
@@ -56,12 +58,13 @@ export async function opcoesDaDREDasAbas(db: Db): Promise<Opcao[]> {
   };
   const rotulo = (l: { grupoSigla: string; descricao: string; tipo: string }) => `${siglaNaTela(l.grupoSigla)} › ${l.descricao}${l.tipo === "ITEM" ? "" : " (total)"}`;
   const semSecao = est.filter((l) => l.tipo !== "SECAO");
+  // O CSM e o CSC somados nas linhas do CS (17/12/2026, pedido do Adão: como nos DREs).
   return [
     ...linhas.map((l) => ({ valor: `DREL_LINHA|${l.codigo}`, rotulo: l.nome, grupos: ["DREL_LINHA"] })),
-    ...semSecao.filter((l) => daAbaLinhas.has(l.codigo)).map((l) => ({ valor: `DREL|${l.codigo}`, rotulo: rotulo(l), grupos: ["DREL"] })),
+    ...linhasComOCS(semSecao.filter((l) => daAbaLinhas.has(l.codigo))).map((l) => ({ valor: `DREL|${l.codigo}`, rotulo: rotulo(l), grupos: ["DREL"] })),
     // Os agrupadores S/ Centro de Custo primeiro, como nas listas dos Resultados; depois os agrupamentos de centros.
     ...AGRUPADORES_SEM_CENTRO.map((a) => ({ valor: `DREC_GRUPO|${a.valor}`, rotulo: a.rotulo, grupos: ["DREC_GRUPO"] })),
     ...grupos.map((g) => ({ valor: `DREC_GRUPO|${g}`, rotulo: g, grupos: ["DREC_GRUPO"] })),
-    ...semSecao.filter((l) => daAbaCentros(l.codigo, l.tipo)).map((l) => ({ valor: `DREC|${l.codigo}`, rotulo: rotulo(l), grupos: ["DREC"] })),
+    ...linhasComOCS(semSecao.filter((l) => daAbaCentros(l.codigo, l.tipo))).map((l) => ({ valor: `DREC|${l.codigo}`, rotulo: rotulo(l), grupos: ["DREC"] })),
   ];
 }

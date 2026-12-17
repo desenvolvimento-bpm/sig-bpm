@@ -1,5 +1,6 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { PREFIXO_SEM_CENTRO, rotuloDoAgrupamento } from "../dre/gruposSemCentro.js";
+import { codigoNoCS, descricaoAgrupada, valorNoCS } from "./custosDeServicosAgrupados.js";
 import { DEFINICOES_INDICADORES } from "../importacoes/indicadores/leituraIndicadores.js";
 import { LINHAS_TOTAIS } from "../volumes/totaisOperacao.js";
 import { compilarFormula, DEPARTAMENTOS_DO_QUADRO, formulaPorExtenso, type Item } from "./formulaIndicador.js";
@@ -76,6 +77,11 @@ export const rotuloDoMovimento = (nome: string) =>
 /** O nome de cada item, para a fórmula por extenso. */
 export async function rotulosDosItens() {
   const linhas = new Map((await getPrismaClient().linhaDRE.findMany({ select: { codigo: true, descricao: true } })).map((l) => [l.codigo, l.descricao]));
+  // As linhas do CS (17/12/2026): a descrição das de origem (a mesma no CSM e no CSC); o total, CUSTOS DE SERVIÇOS (CS).
+  for (const [codigo, descricao] of [...linhas]) {
+    const cs = codigoNoCS(codigo);
+    if (cs && !linhas.has(cs)) linhas.set(cs, descricaoAgrupada(cs, descricao));
+  }
   const listas = new Map(TOTALIZADORES_DAS_LISTAS.map((t) => [t.codigo, t.rotulo]));
   // Os centros do item Quadro de Lotação (09/11/2026), pelo código RM.
   const centros = new Map(
@@ -155,14 +161,15 @@ function acumuladoDaMeta(m: DadosDoMes, nome: string, irmaos?: Map<string, Indic
 
 /** O valor de um item no mês (NaN sem dado). */
 function valorDoItem(m: DadosDoMes, i: Item, irmaos: Map<string, Indicador> | undefined, proprio: string): number {
+  // As linhas do CS (17/12/2026): a soma das do CSM e do CSC, como nos DREs.
   switch (i.tipo) {
     case "DRE":
-      return m.dre(i.unidade, i.codigo);
+      return valorNoCS(i.codigo, (c) => m.dre(i.unidade, c));
     // A DRE de uma linha de negócio e a de um agrupamento de centros (16/12/2026): sem os dados no mês, sem valor.
     case "DREL":
-      return m.dreDaLinha?.(i.linha, i.codigo) ?? NaN;
+      return valorNoCS(i.codigo, (c) => m.dreDaLinha?.(i.linha, c) ?? NaN);
     case "DREC":
-      return m.dreDoCentro?.(i.grupo, i.codigo) ?? NaN;
+      return valorNoCS(i.codigo, (c) => m.dreDoCentro?.(i.grupo, c) ?? NaN);
     case "LISTA":
       return m.lista ? m.lista(i.codigo) : m.volume(i.codigo);
     case "IND":

@@ -7,9 +7,13 @@ import {
   agruparResultados,
   basesDosServicos,
   codigoAgrupado,
+  codigoNoCS,
   codigosDeOrigem,
+  linhasComOCS,
   NOME_DO_CS,
+  valorNoCS,
 } from "../src/services/relatorios/custosDeServicosAgrupados.js";
+import { montarIndicador } from "../src/services/relatorios/catalogoIndicadores.js";
 
 // Os Custos de Serviços agrupados nos arquivos do Exportar (03/12/2026, pedido do Adão): a mesma lógica da tela
 // (frontend/src/lib/custosDeServicosAgrupados.ts).
@@ -205,5 +209,55 @@ describe("Custos de Serviços agrupados (Exportar)", () => {
     assert.deepEqual(agrupamentoDaVisao(3), { servicos: true });
     assert.equal(agrupamentoDaVisao(1), null);
     assert.equal(agrupamentoDaVisao(4), null);
+  });
+
+  // O montador das fórmulas dos indicadores (17/12/2026, pedido do Adão: as linhas do CSM e do CSC nas do CS, como nos DREs).
+  it("põe as linhas do CS no montador das fórmulas, sem agrupar as receitas", () => {
+    const lista = linhasComOCS(SERVICOS.map(({ codigo, tipo, grupo, grupoSigla, descricao }) => ({ codigo, tipo, grupo, grupoSigla, descricao })));
+    const codigos = lista.map((l) => l.codigo);
+    // As receitas continuam separadas; nenhuma linha do CSM ou do CSC fica.
+    assert.ok(codigos.includes("ROB.RBM.RECEITA_BRUTA_DE_MONTAGEM") && codigos.includes("ROB.RBC.RECEITA_BRUTA_COMPLEMENTAR"));
+    assert.ok(!codigos.some((c) => /^CS[MC]\./.test(c)));
+    // As do CS na ordem do CSM, com a só do CSC logo depois da anterior a ela, e o total com o nome do CS.
+    assert.deepEqual(
+      codigos.filter((c) => c.startsWith("CS.")),
+      agruparResultados({ linhas: SERVICOS }).linhas.map((l) => l.codigo).filter((c) => c.startsWith("CS.")),
+    );
+    const total = lista.find((l) => l.codigo === "CS.CUSTOS_DE_SERVICOS_CS")!;
+    assert.equal(total.descricao, NOME_DO_CS);
+    assert.equal(total.grupoSigla, "CS");
+    assert.equal(lista.find((l) => l.codigo === "CS.MOD.REMUNERACOES_CLT")!.descricao, "Remunerações CLT");
+    assert.equal(codigoNoCS("CSC.MOD.REMUNERACOES_CLT"), "CS.MOD.REMUNERACOES_CLT");
+    assert.equal(codigoNoCS("ROB.RBM.RECEITA_BRUTA_DE_MONTAGEM"), null);
+  });
+
+  it("soma as linhas de origem no valor de um item do CS (o mês sem dado, sem valor)", () => {
+    const valores: Record<string, number> = { "CSM.MOD.REMUNERACOES_CLT": 100, "CSC.MOD.REMUNERACOES_CLT": 40, "CSM.CUSTOS_DE_SERVICOS_MONTAGEM_CSM": 500 };
+    const ler = (c: string) => valores[c] ?? 0;
+    assert.equal(valorNoCS("CS.MOD.REMUNERACOES_CLT", ler), 140);
+    assert.equal(valorNoCS("CS.CUSTOS_DE_SERVICOS_CS", ler), 500);
+    assert.equal(valorNoCS("CSM.MOD.REMUNERACOES_CLT", ler), 100);
+    assert.ok(Number.isNaN(valorNoCS("CS.MOD.REMUNERACOES_CLT", () => NaN)));
+    // Na fórmula do indicador: a DRE (Unidades), a DRE (Linhas) e a DRE (Centros de Custo).
+    const ind = montarIndicador({
+      grupo: "Montagem",
+      numero: "",
+      nome: "Teste",
+      sentido: "↑",
+      unidade: "R$",
+      descricao: null,
+      formula: "[DRE|3|CS.MOD.REMUNERACOES_CLT] + [DREL|MONTAGEM|CS.MOD.REMUNERACOES_CLT] + [DREC|ADM. DE OBRAS|CS.CUSTOS_DE_SERVICOS_CS]",
+      modo: "SOMA",
+      peso: null,
+    });
+    const parte = ind.calculo({
+      dre: (u, c) => (u === 3 ? ler(c) : 0),
+      dreDaLinha: (l, c) => (l === "MONTAGEM" ? ler(c) / 10 : 0),
+      dreDoCentro: (g, c) => (g === "ADM. DE OBRAS" && c === "CSC.CUSTOS_DE_SERVICOS_COMPLEMENTARES_CSC" ? 7 : 0),
+      volume: () => NaN,
+      importado: () => null,
+      meta: () => null,
+    });
+    assert.equal(parte?.valor, 140 + 14 + 7);
   });
 });

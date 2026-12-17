@@ -9,7 +9,8 @@
  * receitas de montagem e complementar, numa linha só: Receita Bruta de Serviços (a de Montagem mais a Complementar) e Receita Líquida de
  * Serviços. Os cadastros, as regras, as alocações, a apuração, os valores gravados, a aba Detalhes e as planilhas de entrada (o
  * Exportar Premissas, o modelo do Importar Valores, os cadastros, a planilha dos centros dos cenários) continuam com o CSM, o CSC e as
- * receitas separados. O extrato de uma linha agrupada (07/12/2026, pedido do Adão) soma os lançamentos das linhas de origem
+ * receitas separados. O montador das fórmulas dos indicadores (17/12/2026) agrupa só o CS, sem as receitas (linhasComOCS, no fim
+ * do arquivo). O extrato de uma linha agrupada (07/12/2026, pedido do Adão) soma os lançamentos das linhas de origem
  * (`codigosDeOrigem`), sem dizer de qual é cada um: dre/detalhamentoService.ts e o extrato da aba Linhas (resultadosLinhaService).
  *
  * Cada linha do CS soma as linhas do CSM e do CSC com a mesma atribuição e descrição: CSM.MOD.REMUNERACOES_CLT +
@@ -463,4 +464,41 @@ export function agruparDREDoMes<L extends LinhaDaDREDoMes>(linhas: L[], opcoes: 
       ...(c.unitario !== undefined ? { unitario: c.unitario } : {}),
     };
   });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Só do servidor: as linhas da DRE do montador das fórmulas dos indicadores (Cadastros Gerais / Analítico).
+
+/**
+ * O CS no montador das fórmulas dos indicadores (17/12/2026, pedido do Adão: "agrupe as linhas de CSM e CSC em linhas de CS, como nos
+ * DREs"): na DRE (Unidades), na DRE (Linhas) e na DRE (Centros de Custo), as linhas do CSM e do CSC dão lugar às do CS, cada uma a soma
+ * das duas de origem (CS.MOD.MAO_DE_OBRA_DIRETA = CSM.MOD.MAO_DE_OBRA_DIRETA + CSC.MOD.MAO_DE_OBRA_DIRETA). As receitas de montagem e
+ * complementar continuam separadas. O código do CS de uma linha do CSM ou do CSC; null nas demais.
+ */
+export const codigoNoCS = (codigo: string) => (DEPARTAMENTOS.includes(codigo.split(".")[0]) ? codigoAgrupado(codigo) : null);
+
+/** As linhas da lista com as do CS no lugar das do CSM e do CSC (na posição da primeira delas, na ordem de agruparLinhas). */
+export function linhasComOCS<L extends LinhaBase>(linhas: L[]): L[] {
+  const deOrigem = (l: L) => codigoNoCS(l.codigo) !== null;
+  const doCSNaOrdem = agruparLinhas(linhas.filter(deOrigem), (partes, codigo, descricao) => ({ ...partes[0], codigo, descricao, grupo: NOME_DO_CS, grupoSigla: SIGLA_DO_CS }));
+  const resultado: L[] = [];
+  let postas = false;
+  for (const l of linhas) {
+    if (!deOrigem(l)) resultado.push(l);
+    else if (!postas) {
+      postas = true;
+      resultado.push(...doCSNaOrdem);
+    }
+  }
+  return resultado;
+}
+
+/**
+ * O valor de uma linha da DRE num item da fórmula: na do CS, a soma das linhas de origem com valor (NaN sem nenhuma: o mês sem dado);
+ * nas demais, o da própria linha. `ler`: o valor de uma linha pelo código.
+ */
+export function valorNoCS(codigo: string, ler: (codigo: string) => number): number {
+  if (!doCS(codigo)) return ler(codigo);
+  const valores = (codigosDeOrigem(codigo) ?? []).map(ler).filter((v) => Number.isFinite(v));
+  return valores.length ? valores.reduce((s, v) => s + v, 0) : NaN;
 }
