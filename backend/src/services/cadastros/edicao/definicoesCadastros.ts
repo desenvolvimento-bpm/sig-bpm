@@ -28,6 +28,7 @@ import {
 import { formulaEfetiva, formulasPorExtenso, INDICADORES_DAS_LISTAS, ROTULO_DO_REGISTRADO, rotuloDoMovimento, rotuloDoQuadro, TOTALIZADORES_DAS_LISTAS } from "../../relatorios/catalogoIndicadores.js";
 import { DEPARTAMENTOS_DO_QUADRO } from "../../relatorios/formulaIndicador.js";
 import { AGRUPADORES_SEM_CENTRO, agrupamentosDeCentros, linhasDeNegocio, opcoesDaDREDasAbas } from "../../relatorios/itensDaDREDasAbas.js";
+import { codigoNoCS, linhasComOCS } from "../../relatorios/custosDeServicosAgrupados.js";
 import { compilarFormula, FormulaInvalidaError, formulaPorExtenso } from "../../relatorios/formulaIndicador.js";
 import { calculoDoSistema, metodologiaDoSistema } from "../../relatorios/indicadores.js";
 import { ACAO_RENOMEACAO, carregarNomesDoSistema, idPeloOriginal, NOMES_ORIGINAIS } from "../../relatorios/indicadoresDoSistema.js";
@@ -1270,7 +1271,10 @@ const centrosDoQuadro = (db: Db) =>
 
 /** Os itens que a fórmula pode usar (as opções do montador): valor "TIPO|chave", grupo pelo tipo do item. */
 async function itensDaFormula(db: Db): Promise<Opcao[]> {
-  const linhas = await db.linhaDRE.findMany({ where: { tipo: { not: "SECAO" }, ativo: true }, orderBy: { ordem: "asc" }, select: { codigo: true, descricao: true, grupoSigla: true, tipo: true } });
+  // O CSM e o CSC somados nas linhas do CS (17/12/2026, pedido do Adão: como nos DREs).
+  const linhas = linhasComOCS(
+    await db.linhaDRE.findMany({ where: { tipo: { not: "SECAO" }, ativo: true }, orderBy: { ordem: "asc" }, select: { codigo: true, descricao: true, grupo: true, grupoSigla: true, tipo: true } }),
+  );
   const indicadores = await db.indicadorEstrutura.findMany({
     orderBy: [{ tipo: "asc" }, { grupo: "asc" }, { ordem: "asc" }],
     select: { nome: true, grupo: true, ativo: true, tipo: true, numero: true, formula: true, modo: true },
@@ -1346,7 +1350,9 @@ async function validarFormula(db: Db, formula: string, rotulo: string, nomesDoCa
   } catch (e) {
     throw new RegraCadastroError(400, `${rotulo}: ${e instanceof FormulaInvalidaError ? e.message : "fórmula inválida."}`);
   }
-  const codigos = new Set((await db.linhaDRE.findMany({ select: { codigo: true } })).map((l) => l.codigo));
+  const gravados = (await db.linhaDRE.findMany({ select: { codigo: true } })).map((l) => l.codigo);
+  // Com as linhas do CS (17/12/2026): as do CSM e do CSC somadas.
+  const codigos = new Set([...gravados, ...gravados.map(codigoNoCS).filter((c): c is string => c !== null)]);
   const listas = new Set(TOTALIZADORES_DAS_LISTAS.map((t) => t.codigo));
   const indicadores = new Set(INDICADORES_DAS_LISTAS);
   const metas = new Set(nomesDoCatalogo);
