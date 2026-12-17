@@ -14,7 +14,7 @@ import { ExportarRelatorio } from "@/app/relatorios/components/ExportarRelatorio
 import { RotulosDoGrafico, useRotulosDosValores, useTipoGrafico } from "@/app/relatorios/components/GraficoRealizadoOrcado";
 import { ComoUsarDosCards, rotuloDoMesDosCards, SecoesDosIndicadores, useCoresDoPainel } from "@/app/relatorios/painel/PainelContent";
 import { ExportarVariacoes, VisaoVariacoes, type FonteDasVariacoes } from "@/app/relatorios/painel/VisaoVariacoes";
-import { mensagemDeErro, TIPOS_DE_INDICADOR } from "@/app/relatorios/services/relatoriosService";
+import { mensagemDeErro, TIPOS_DE_INDICADOR, TIPOS_NOS_PAINEIS } from "@/app/relatorios/services/relatoriosService";
 
 import { ConfigurarComparativo } from "../../components/ComparativoDialog";
 import { AvisoDasComparacoesFora, LegendaDasCores, ReferenciaIndisponivel } from "../../components/LegendaDoComparativo";
@@ -22,7 +22,7 @@ import { useMesDoComparativo } from "../../components/mesDoComparativo";
 import { comparativosService } from "../../services/comparativosService";
 
 /** As abas, como as do Painel de Bordo de Resultados Empresariais: Variações e uma por tipo de indicador. */
-const ABAS = [{ chave: "variacoes", rotulo: "Variações" }, ...TIPOS_DE_INDICADOR.map((t) => ({ chave: t.aba, rotulo: t.nome }))];
+const ABAS = [{ chave: "variacoes", rotulo: "Variações" }, ...TIPOS_NOS_PAINEIS.map((t) => ({ chave: t.aba, rotulo: t.nome }))];
 
 const Carregando = () => <div className="h-64 animate-pulse rounded-sm bg-gray-100" />;
 const Erro = ({ erro, padrao }: { erro: unknown; padrao: string }) => (
@@ -102,7 +102,7 @@ export function ComparativoPainelContent() {
                 cenário, Realizado ou o nome e a versão do cenário); com duas a quatro, passe o mouse num rótulo para ver o nome do cenário. Na
                 aba Variações, a legenda dos sinais fica no destaque do Ordenar Por.
               </li>
-              <li>As abas: Variações e uma por tipo de indicador — Resultados, Performance, Eficiência, Operação e Precificação.</li>
+              <li>As abas: Variações e uma por tipo de indicador — Resultados, Operação, Performance, Eficiência e Precificação.</li>
               <ComoUsarDosCards comparado="a comparação" />
               <li>
                 Com uma comparação, cada card traz o destaque do desvio contra ela, com o nome dela no fim da legenda, “(vs. …)”. Com duas a

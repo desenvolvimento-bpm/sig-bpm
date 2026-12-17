@@ -9,7 +9,7 @@ import { usePermissions } from "@/context/PermissionContext";
 import { TabelaIndicadores, valor, valorCurto } from "@/app/relatorios/indicadores/TabelaIndicadores";
 import { GraficoIndicadorDialog } from "@/app/relatorios/indicadores/GraficoIndicadorDialog";
 import { RotulosDoGrafico, type TipoGrafico } from "@/app/relatorios/components/GraficoRealizadoOrcado";
-import { mensagemDeErro, TIPOS_DE_INDICADOR } from "@/app/relatorios/services/relatoriosService";
+import { mensagemDeErro, TIPOS_DE_INDICADOR, TIPOS_NOS_PAINEIS } from "@/app/relatorios/services/relatoriosService";
 
 import { EditarIndicadorDialog, type MesEmEdicao } from "../../../components/IndicadoresManuais";
 import { AvisoMarcado, estaTravado } from "../../../components/AvisoMarcado";
@@ -21,9 +21,9 @@ import { useTipoDoCenario } from "../../../components/tipoDoCenario";
  * chave da aba no perfil continua `metas`), o compilado de todos os indicadores. Os Indicadores Manuais ficam na tela
  * Resultados (sintéticos) ou nas Premissas (analíticos).
  */
-// Desde 07/12/2026 (a Reformulação dos Indicadores): uma aba por tipo de indicador (Resultados, Performance, Eficiência, Operação e
-// Precificação), cada uma com os indicadores do tipo, no lugar da aba Indicadores (metas).
-const ABAS = TIPOS_DE_INDICADOR.map((t) => ({ chave: t.aba, rotulo: t.nome }));
+// Desde 07/12/2026 (a Reformulação dos Indicadores): uma aba por tipo de indicador (desde 17/12/2026, na ordem dos
+// painéis: Resultados, Operação, Performance, Eficiência e Precificação), cada uma com os indicadores do tipo, no lugar da aba Indicadores (metas).
+const ABAS = TIPOS_NOS_PAINEIS.map((t) => ({ chave: t.aba, rotulo: t.nome }));
 const DA_ABA: Record<string, (i: IndicadorDoCenario) => boolean> = {
   manuais: (i) => i.classe === "MANUAL",
   ...Object.fromEntries(TIPOS_DE_INDICADOR.map((t) => [t.aba, (i: IndicadorDoCenario) => i.tipo === t.tipo])),

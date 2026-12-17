@@ -128,10 +128,11 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" variant="sidebar" sobreposto>
-      <SidebarHeader className="border-b border-sidebar-border">
+      <SidebarHeader>
         {/*
           O alto do menu (16/12/2026, pedido do Adão): recolhido, só o botão de abrir (a seta para a direita), sem a logo; aberto, a logo e
-          o nome, sem link, e à direita deles o botão de recolher (a seta para a esquerda).
+          o nome, sem link, e à direita deles o botão de recolher (a seta para a esquerda). Sem a linha cinza abaixo (17/12/2026, pedido do
+          Adão).
         */}
         {open || isMobile ? (
           <div className="flex items-center gap-2 p-1">
@@ -168,6 +169,8 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
+        {/* No menu recolhido, o separador amarelo-ouro também entre a seta de abrir e o primeiro processo (17/12/2026, pedido do Adão). */}
+        <div aria-hidden className="ml-4 hidden h-px w-4 shrink-0 bg-bpm-primary group-data-[collapsible=icon]:block" />
         {grupos.map((g, k) => (
           <Fragment key={g.titulo}>
           <SidebarGroup>
