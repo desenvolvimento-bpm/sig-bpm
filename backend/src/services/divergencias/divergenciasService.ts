@@ -279,11 +279,6 @@ export const divergenciasService = {
     };
   },
 
-  /** Quantas divergências abertas o usuário alcança — o aviso ao entrar no sistema. */
-  async contarAbertas(acesso: Acesso = ACESSO_TOTAL) {
-    return getPrismaClient().divergencia.count({ where: { AND: [await filtroDoAcesso(acesso), { status: "ABERTA" }] } });
-  },
-
   /** Justifica divergências abertas: ficam registradas, e a competência continua como está. */
   async justificar(ids: string[], justificativa: string, quem: string) {
     const texto = justificativa.trim();

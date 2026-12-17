@@ -3,6 +3,7 @@ import { Prisma } from "../../generated/prisma/client.js";
 import type { BaldeAlocacao } from "../../generated/prisma/enums.js";
 import type { LancamentoManualInput } from "../../schemas/lancamentosManuais/lancamentoManualSchema.js";
 import { auditar } from "../auditoriaService.js";
+import { departamentoDaLinha, gestaoDoCentro } from "../acesso/recorteDepartamento.js";
 import { abasQueSomam, CHAVES_DE_RATEIO } from "../dre/apuracaoUnidades.js";
 import { semOGrupo } from "../dre/descricaoDeOrigem.js";
 
@@ -197,19 +198,23 @@ export const lancamentosManuaisService = {
     return { competencia, itens: itens.map(apresentar), total: total.toFixed(2) };
   },
 
-  /** O que a tela precisa para montar o formulário. */
+  /**
+   * O que a tela precisa para montar o formulário. As contas e os centros trazem também o que as lupas do modal mostram (16/12/2026,
+   * pedido do Adão; as listas Contas de Resultado e Centros de Custo do Contestar): o balde, o departamento do recorte e, nas contas,
+   * a linha da DRE (o grupo e a descrição); nos centros, o grupo e a atribuição.
+   */
   async opcoes() {
     const prisma = getPrismaClient();
     const [contas, centros, motivos] = await Promise.all([
       prisma.contaResultado.findMany({
         where: { tipoConta: "ANALITICA", linhaDREId: { not: null }, ativo: true },
         orderBy: { ordem: "asc" },
-        select: { id: true, reduzido: true, descricao: true, departamento: true, atribuicao: true },
+        select: { id: true, reduzido: true, descricao: true, departamento: true, atribuicao: true, balde: true, linhaDRE: { select: { codigo: true, grupo: true, grupoSigla: true, descricao: true } } },
       }),
       prisma.centroCusto.findMany({
         where: { codigoRM: { not: null }, ativo: true },
         orderBy: { ordem: "asc" },
-        select: { id: true, codigoRM: true, nomeRM: true },
+        select: { id: true, codigoRM: true, nomeRM: true, departamento: true, atribuicao: true, balde: true },
       }),
       prisma.lancamentoManual.findMany({
         distinct: ["motivo"],
@@ -217,7 +222,15 @@ export const lancamentosManuaisService = {
         orderBy: { motivo: "asc" },
       }),
     ]);
-    return { contas, centros, motivos: motivos.map((m) => m.motivo) };
+    return {
+      contas: contas.map(({ linhaDRE, ...c }) => ({
+        ...c,
+        departamentoDoRecorte: linhaDRE ? departamentoDaLinha(linhaDRE) : null,
+        linha: linhaDRE ? { grupo: linhaDRE.grupo, descricao: linhaDRE.descricao } : null,
+      })),
+      centros: centros.map((c) => ({ ...c, departamentoDoRecorte: gestaoDoCentro(c.departamento) })),
+      motivos: motivos.map((m) => m.motivo),
+    };
   },
 
   async criar(ano: number, mes: number, input: LancamentoManualInput, usuarioId: string) {

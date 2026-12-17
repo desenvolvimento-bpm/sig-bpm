@@ -32,8 +32,10 @@ const COLUNAS: Coluna<LancamentoManual>[] = [
   { chave: "contestacao", rotulo: "Contestação", tipo: "numero", valor: (l) => l.contestacao?.numero ?? null, texto: (l) => (l.contestacao ? `Nº ${l.contestacao.numero}` : "—") },
   { chave: "filial", rotulo: "Filial", tipo: "numero", valor: (l) => l.filial, texto: (l) => String(l.filial) },
   { chave: "conta", rotulo: "Conta", valor: (l) => l.contaResultado?.reduzido },
-  { chave: "descricao", rotulo: "Descrição", valor: (l) => l.descricao },
-  { chave: "destino", rotulo: "Destino na DRE", valor: (l) => l.linhaDRE?.descricao ?? "sem destino" },
+  // A Descrição e o Destino na DRE dividem a largura que sobra das outras colunas (16/12/2026, pedido do Adão, como na aba Controladoria):
+  // o texto ocupa a coluna inteira e só se corta, com reticências, quando não cabe nela.
+  { chave: "descricao", rotulo: "Descrição", valor: (l) => l.descricao, classe: "w-1/2" },
+  { chave: "destino", rotulo: "Destino na DRE", valor: (l) => l.linhaDRE?.descricao ?? "sem destino", classe: "w-1/2" },
   { chave: "rateio", rotulo: "Rateio", valor: (l) => l.balde },
   { chave: "valor", rotulo: "Valor", tipo: "numero", alinhamento: "direita", valor: (l) => Number(l.valor), texto: (l) => moeda(l.valor) },
   { chave: "acoes", rotulo: "", semFiltro: true },
@@ -161,6 +163,7 @@ export function LancamentosContestacoesContent() {
               ela fica para o Importar. Na lixeira, ela volta a acatada, para o Processar.
             </li>
             <li>Os lançamentos entram na DRE na próxima apuração. Use os filtros nos rótulos das colunas; o total no rodapé acompanha o filtro.</li>
+            <li>A Descrição e o Destino na DRE ocupam a largura da coluna; o texto que não cabe termina em reticências e aparece inteiro ao passar o mouse.</li>
           </ul>
         }
         acoes={
@@ -219,18 +222,18 @@ export function LancamentosContestacoesContent() {
                   </div>
                 ) : null}
               </td>
-              <td className="px-4 text-sm text-gray-600">
-                <div className="max-w-56 truncate" title={l.descricao}>
+              <td className="w-1/2 max-w-0 px-4 text-sm text-gray-600">
+                <div className="truncate" title={l.descricao}>
                   {l.descricao}
                 </div>
               </td>
-              <td className="px-4 text-sm text-gray-600">
+              <td className="w-1/2 max-w-0 px-4 text-sm text-gray-600">
                 {l.linhaDRE ? (
-                  <div className="max-w-40 truncate" title={`${l.linhaDRE.grupo} › ${l.linhaDRE.descricao}`}>
+                  <div className="truncate" title={`${l.linhaDRE.grupo} › ${l.linhaDRE.descricao}`}>
                     {l.linhaDRE.descricao}
                   </div>
                 ) : (
-                  <span className="text-red-700">sem destino</span>
+                  <div className="truncate text-red-700">sem destino</div>
                 )}
               </td>
               <td className="px-4 text-sm">

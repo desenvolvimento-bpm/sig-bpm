@@ -22,6 +22,8 @@ export type Estoque = {
   congelado: boolean;
   /** O mês parte do saldo inicial importado (o primeiro mês da ferramenta), não do mês anterior. */
   inicial: boolean;
+  /** O Saldo do Estoque do TOTVS RM em vigor (15/12/2026): a sentença, a data de corte e quando foi buscado; null no cálculo do SIG. */
+  doRm: { sentenca: string; dataDeCorte: string | null; importadoEm: string } | null;
   medias: Array<{ linha: string; volume: string; valor: string; precoMedio: string }>;
   saldos: SaldoEstoque[];
   avisos?: string[];

@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Calculator, FileBarChart, Gauge, GitCompareArrows, ListChecks, NotebookPen, Rows3, TriangleAlert, Upload } from "lucide-react";
+import { Calculator, FileBarChart, Gauge, ListChecks, NotebookPen, Rows3, TriangleAlert, Upload } from "lucide-react";
 
 /** Uma etapa do fechamento do mês: a tela, na ordem em que o Contábil trabalha. */
 export type Etapa = {
@@ -71,10 +71,13 @@ type Acesso = { recorteSetor: boolean; setores: string[] } | undefined;
  */
 export function etapasDoMes(hasPermission: (p: string) => boolean, acesso: Acesso): Etapa[] {
   const rateio = acesso?.recorteSetor ? LISTAS_RATEIO.find((t) => acesso.setores.includes(t)) : "PROJETO";
-  const primeiraLista = rateio ? slugDaLista(rateio) : LISTAS_INDICADORES.find(([t]) => acesso?.setores.includes(t))?.[1];
+  // Sem lista de rateio: os Estornos de Impostos (16/12/2026) ou as abas dos indicadores, na ordem da tela.
+  const primeiraLista = rateio ? slugDaLista(rateio) : [["CREDITOS_IMPOSTOS", "estornos-de-impostos"], ...LISTAS_INDICADORES].find(([t]) => acesso?.setores.includes(t))?.[1];
   const todas: Etapa[] = [
     { caminho: "importar", chave: "importar", rotulo: "Importações", icone: Upload, permissao: "importacao:ler" },
     { caminho: "classificacao", chave: "classificacao", rotulo: "Classificação", icone: ListChecks, permissao: "classificacao:ler" },
+    // As Divergências logo depois da Classificação (16/12/2026, pedido do Adão; antes, a última etapa).
+    { caminho: "divergencias", chave: "divergencias", rotulo: "Divergências", icone: TriangleAlert, permissao: "divergencia:ler" },
     ...[etapaComAbas("lancamentos", hasPermission)].filter((e): e is Etapa => e !== null),
     ...(primeiraLista
       ? [{ caminho: `listas/${primeiraLista}`, chave: "listas", rotulo: "Listas", icone: Rows3, permissao: "listas_operacionais:ler" }]
@@ -86,8 +89,7 @@ export function etapasDoMes(hasPermission: (p: string) => boolean, acesso: Acess
     // O Painel de Bordo do mês (07/12/2026, a Reformulação dos Indicadores), depois de Resultados: Variações e uma aba por tipo de
     // indicador, em cards (a chave da permissão é totais).
     { caminho: "painel", chave: "painel", rotulo: "Painel de Bordo", icone: Gauge, permissao: "totais:ler" },
-    { caminho: "conferencia-planilha", chave: "conferencia-planilha", rotulo: "Conferência", icone: GitCompareArrows, permissao: "conferencia:ler" },
-    { caminho: "divergencias", chave: "divergencias", rotulo: "Divergências", icone: TriangleAlert, permissao: "divergencia:ler" },
+    // A Conferência com a Planilha saiu em 16/12/2026 (pedido do Adão: não estava mais em uso).
   ];
   return todas.filter((e) => hasPermission(e.permissao));
 }

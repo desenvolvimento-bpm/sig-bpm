@@ -20,8 +20,6 @@ export type AuthUser = {
     gestao?: DepartamentoAcesso | null;
     centros?: string[];
   };
-  /** Divergências abertas que o usuário alcança: o aviso ao entrar (Passo 24). */
-  divergenciasAbertas?: number;
 };
 
 type LoginResponse = {

@@ -31,10 +31,14 @@ const botaoPrimario = "bg-bpm-primary hover:bg-bpm-primary-hover rounded-sm font
  * Os arquivos de todo mês, na ordem do fechamento: todos obrigatórios para fechar a competência (17/10/2026). Depois deles,
  * sempre visíveis, os opcionais: a DRE do Comercial e o saldo inicial (antes, só apareciam quando importados no mês).
  */
-const TIPOS_DO_MES = ["BALANCETE", "PROJETO", "PRODUCAO", "PRODUCAO_PISTA", "PRODUCAO_ARMADURA", "PRODUCAO_METALURGIA", "EXPEDICAO", "MONTAGEM", "ACOMPANHAMENTO", "MEDICAO", "DEVOLUCAO", "SAIDA", "QUADRO_LOTACAO", "INDICADORES_ADMIN", "INDICADORES_COMERCIAL", "REQUISICOES", "NOTAS_FISCAIS", "CREDITOS_IMPOSTOS"];
+const TIPOS_DO_MES = ["BALANCETE", "PROJETO", "PRODUCAO", "PRODUCAO_PISTA", "PRODUCAO_ARMADURA", "PRODUCAO_METALURGIA", "EXPEDICAO", "MONTAGEM", "ACOMPANHAMENTO", "MEDICAO", "DEVOLUCAO", "SAIDA", "QUADRO_LOTACAO", "INDICADORES_ADMIN", "INDICADORES_COMERCIAL", "REQUISICOES", "NOTAS_FISCAIS"];
+/** Os Créditos de Impostos do mês: na lista, só sem o TOTVS RM configurado no servidor (com ele, Listas › Estornos de Impostos). */
+const TIPO_CREDITOS = "CREDITOS_IMPOSTOS";
+/** O Saldo do Estoque do mês (15/12/2026): só do TOTVS RM, opcional (sem ele, a apuração calcula o saldo pela produção e expedição). */
+const TIPOS_DO_RM = ["ESTOQUE"];
 const TIPOS_EVENTUAIS = ["DRE_COMERCIAL", "ESTOQUE_INICIAL"];
 /** Os opcionais para o fechamento: os eventuais e, desde 19/11/2026 (pedido do Adão), as Devoluções e as Saídas. */
-const TIPOS_OPCIONAIS = ["DEVOLUCAO", "SAIDA", ...TIPOS_EVENTUAIS];
+const TIPOS_OPCIONAIS = ["DEVOLUCAO", "SAIDA", ...TIPOS_DO_RM, ...TIPOS_EVENTUAIS];
 
 const ESTILO_STATUS: Record<StatusImportacao, { classe: string; rotulo: string }> = {
   PROCESSANDO: { classe: "border-blue-200 bg-blue-50 text-blue-700", rotulo: "Processando" },
@@ -132,15 +136,21 @@ export function ImportarContent() {
     refetchInterval: (q) => (q.state.data?.itens.some((i) => i.status === "PROCESSANDO") ? 2000 : false),
   });
 
+  // Os Créditos de Impostos (a aba Impostos (Lista)) só se importam sem o TOTVS RM configurado no servidor (16/12/2026); com
+  // ele, vêm de Listas › Estornos de Impostos.
+  const rm = useQuery({ queryKey: ["importacoes-rm", anoMes], queryFn: () => importacoesService.rmDisponivel(anoMes), enabled: periodo !== null, staleTime: 5 * 60_000 });
+  const creditosPelaPlanilha = rm.data?.configurado === false;
+
   // Memorizadas porque entram no filtro dos rótulos, que recalcula quando a lista muda.
   const situacoes = useMemo(() => {
     const lista = data?.itens ?? [];
     // Recorte por setor (Passo 22): o Alimentador só vê as listas dos seus setores.
     const alcanca = (t: string) => !user?.acesso.recorteSetor || user.acesso.setores.includes(t);
     // O Saldo Inicial do Estoque só na primeira competência do SIG (06/11/2026): a apuração do estoque parte dele só ali.
-    const tipos = [...TIPOS_DO_MES, ...TIPOS_EVENTUAIS].filter(alcanca).filter((t) => t !== "ESTOQUE_INICIAL" || data?.primeira);
+    const doMes = creditosPelaPlanilha ? [...TIPOS_DO_MES, TIPO_CREDITOS] : TIPOS_DO_MES;
+    const tipos = [...doMes, ...TIPOS_DO_RM, ...TIPOS_EVENTUAIS].filter(alcanca).filter((t) => t !== "ESTOQUE_INICIAL" || data?.primeira);
     return situacaoPorTipo(lista, tipos);
-  }, [data, user]);
+  }, [data, user, creditosPelaPlanilha]);
   const vigor = useTabelaFiltravel(situacoes, COLUNAS_VIGOR);
   const historico = useTabelaFiltravel(data?.itens, COLUNAS_HISTORICO, { porPaginaInicial: 25 });
 
@@ -178,6 +188,11 @@ export function ImportarContent() {
           <ul>
             <li>Clique em “Importar Dados”, mantenha a origem Arquivo Excel e escolha a planilha (.xlsx); o diálogo lista os arquivos e as abas que servem. A ferramenta reconhece as abas pelo nome, confere a estrutura de cada uma e mostra a prévia: o que muda, mês a mês. Nada é importado antes de você clicar em “Importar”; aí as abas certas entram na fila, uma por vez, e uma aba com erro é avisada, sem parar as próximas.</li>
             <li>Uma aba sem diferença em relação à importação em vigor fica “Sem mudança” e não se importa de novo, a menos que nada tenha mudado no arquivo: aí “Importar” continua valendo e reimporta o mês atual assim mesmo (os meses anteriores ficam como estão). Um arquivo com vários meses atualiza todos eles; os meses já apurados que mudarem ganham a bola verde e pedem reapuração.</li>
+            <li>
+              No Cubo Contábil, a linha de uma conta fora do cadastro de contas de resultado é recusada. Cadastrada a conta, o mesmo arquivo (ou a
+              mesma busca no RM) volta a ser importado: a prévia diz quantas linhas recusadas agora entram, de quais contas e o valor. Na competência
+              fechada, o aviso pede para reabri-la antes. A apuração só traz essas linhas depois da nova importação.
+            </li>
             <li>A lista do arquivo avisa quando a importação muda competências fechadas (o Cubo Contábil do ano inteiro, os preços da DRE do Comercial); as diferenças vão para Divergências.</li>
             <li>
               Para importar só um tipo, use “Importar” (ou “Reimportar”) na linha dele (também na DRE do Comercial e no saldo inicial do estoque): abre o
@@ -188,13 +203,20 @@ export function ImportarContent() {
               O Importar Dados e o Importar ou Reimportar da linha do Cubo Contábil, das Requisições, das Notas Fiscais, das Devoluções e das Saídas têm
               duas origens dos dados: o Arquivo Excel e o TOTVS RM. Com o TOTVS RM, “Buscar” traz os dados do mês direto do RM, pelas mesmas sentenças de
               onde as abas das planilhas saem (com os mesmos tipos de movimento e, no Cubo Contábil, as contas de resultado), e mostra a mesma prévia, um
-              tipo por linha. No Importar Dados, a busca traz de uma vez esses cinco tipos (os demais tipos só vêm da
+              tipo por linha. No Importar Dados, a busca traz os tipos de todo mês de uma vez, com o Saldo do Estoque (os demais tipos só vêm da
               planilha); na linha, só o tipo dela. As listas levam de segundos a uns 2 minutos; o Cubo Contábil, uns 6 minutos (uma consulta por dia do mês),
               e o diálogo mostra o andamento. A
               prévia diz quantas linhas vieram do RM, quantas entram e o que ficou fora. Confirmada, os dados vão direto para o SIG, pelas mesmas regras
               da planilha, e a importação aparece no Histórico como “TOTVS RM -”, o tipo (ou Dados do Mês), o mês e a data e a hora da busca. Os valores
               do RM podem mudar depois do fechamento (o custo recalculado, uma conta reclassificada): a importação guarda o que o RM tinha na hora da
               busca.
+            </li>
+            <li>
+              Saldo do Estoque: só do TOTVS RM (Importar da linha ou Importar Dados). É a posição das peças acabadas no último dia do mês (a ficha
+              físico-financeira do RM), por obra e linha: o volume e o valor de custo do RM, com as estacas no depósito M9999. Com ele em vigor, o saldo
+              de estoque da competência (Prévias › Estoque) é o do RM, e o movimento do mês é a diferença para o saldo anterior; sem ele, a apuração
+              calcula o saldo pela produção menos a expedição. As obras do RM se ligam às do SIG pelo número da obra. O Saldo Inicial do Estoque (só na
+              primeira competência do SIG) também vem do RM: a mesma posição, na véspera do primeiro mês.
             </li>
             <li>
               No Quadro de Lotação e nos Indicadores do Administrativo, o diálogo da linha tem também o “Apurar”: os valores do mês saem da competência do
@@ -204,8 +226,8 @@ export function ImportarContent() {
             <li>Na aba Em Vigor, clique numa linha para abrir o relatório: linhas aceitas, recusadas e avisos.</li>
             <li>
               A aba Em Vigor mostra sempre todos os tipos, também os não importados. Para fechar a competência, todos precisam estar importados, menos os
-              marcados como Opcional (as Devoluções, as Saídas, a DRE do Comercial e, na primeira competência do SIG, a única em que aparece, o saldo
-              inicial do estoque); os que faltam aparecem nos motivos do Fechar Competência, na tela Resultados. O
+              marcados como Opcional (as Devoluções, as Saídas, o Saldo do Estoque, a DRE do Comercial e, na primeira competência do SIG, a única em que
+              aparece, o saldo inicial do estoque); os que faltam aparecem nos motivos do Fechar Competência, na tela Resultados. O
               arquivo recusado por não ter registros do mês (o mês sem movimento daquela lista) aparece como Sem Registros no Mês e conta como entregue.
             </li>
             <li>A aba Histórico guarda todas as importações, inclusive as recusadas e as substituídas.</li>
@@ -218,9 +240,8 @@ export function ImportarContent() {
             <p>
               O Cubo Contábil (a aba Balancete (Lista) do LISTAS REALIZADO (RESULTADOS)), as listas operacionais — as abas (Resumo), Produção (Armaduras), Produção
               (Metalúrgica) e as demais do LISTAS REALIZADO (OPERAÇÃO) —, o Quadro de Lotação por centro de custo (a referência do
-              quadro de lotação dos Cenários Analíticos, fora da apuração), os Créditos de Impostos (a aba Impostos (Lista) do LISTAS REALIZADO (RESULTADOS): o
-              Creditado e o Estornado de cada conta da Matriz e da Filial, para a aba Impostos de Resultados, fora da apuração), os indicadores do Administrativo e do Comercial, a DRE do Comercial
-              e o saldo inicial do estoque entram por aqui (o Cubo Contábil é detalhado: um movimento por linha, com o cliente ou fornecedor, a emissão, o histórico e o ID do movimento no RM, que o extrato de uma conta na DRE abre no modal Balancete; nas abas Requisições (Lista) e Notas Fiscais (Lista), a tarefa dos itens leva os custos às linhas, na etapa Linhas da apuração, e o IDENTIFICADOR liga os itens ao ID do movimento do balancete, para o botão Itens dos extratos e das Contestações de Gastos) (as metas do orçamento ficam nos cenários: Análises Gerenciais / Cenários Sintéticos). Reimportar um tipo substitui o
+              quadro de lotação dos Cenários Analíticos, fora da apuração), os indicadores do Administrativo e do Comercial, a DRE do Comercial
+              e o saldo inicial do estoque entram por aqui (o Cubo Contábil é detalhado: um movimento por linha, com o cliente ou fornecedor, a emissão, o histórico e o ID do movimento no RM, que o extrato de uma conta na DRE abre no modal Cubo Contábil; nas abas Requisições (Lista) e Notas Fiscais (Lista), a tarefa dos itens leva os custos às linhas, na etapa Linhas da apuração, e o IDENTIFICADOR liga os itens ao ID do movimento do Cubo Contábil, para o botão Itens dos extratos e das Contestações de Gastos) (as metas do orçamento ficam nos cenários: Análises Gerenciais / Cenários Sintéticos; os créditos de impostos vêm de Listas › Estornos de Impostos ou, enquanto o TOTVS RM não está configurado no servidor, da aba Impostos (Lista) do LISTAS REALIZADO (RESULTADOS), importada aqui). Reimportar um tipo substitui o
               lote anterior por inteiro.
             </p>
             <p>
@@ -228,7 +249,8 @@ export function ImportarContent() {
               Dados ou no Importar da linha): o RM devolve os dados do mês pelas mesmas sentenças de onde as abas das planilhas saem (o cubo contábil
               CUBO.0001, BPM.CONTR.004, BPM.CONTR.002, BPM.CONTR.005 e BPM.CONTR.001.X), e a ferramenta leva os dados direto para o SIG (o Cubo Contábil,
               as contas de resultado do mês, um lançamento por movimento, centro de custo e conta, como no cubo contábil). A planilha continua valendo:
-              as duas origens passam pelas mesmas regras e conferências.
+              as duas origens passam pelas mesmas regras e conferências. O Saldo do Estoque vem só do RM (a ficha físico-financeira das peças acabadas,
+              BPM.CONTR.015.1, no último dia do mês); o saldo inicial do estoque, da aba Estoque (2025) ou do RM (a mesma posição, na véspera do primeiro mês).
             </p>
             <p>
               &quot;Em vigor&quot; mostra o arquivo que vale para cada tipo neste mês. O histórico guarda toda importação, inclusive as recusadas e
@@ -317,7 +339,7 @@ export function ImportarContent() {
                     </td>
                     <td className="px-4 text-right" onClick={(e) => e.stopPropagation()}>
                       {/* Todos os tipos têm o Importar da linha: o mesmo diálogo, só com o tipo dele (com a origem TOTVS RM, nos que vêm do RM). */}
-                      {podeEnviar(tipo) && (TIPOS_DO_MES.includes(tipo) || TIPOS_EVENTUAIS.includes(tipo)) ? (
+                      {podeEnviar(tipo) && (TIPOS_DO_MES.includes(tipo) || TIPOS_DO_RM.includes(tipo) || TIPOS_EVENTUAIS.includes(tipo) || (tipo === TIPO_CREDITOS && creditosPelaPlanilha)) ? (
                         <Button
                           type="button"
                           variant="outline"

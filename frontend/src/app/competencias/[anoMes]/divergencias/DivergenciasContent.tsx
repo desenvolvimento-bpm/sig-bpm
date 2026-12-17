@@ -10,7 +10,6 @@ import { ExportarTabela } from "@/components/shared/ExportarTabela";
 import { PermissionGuard } from "@/components/shared/PermissionGuard";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { atualizarCompetencia } from "@/lib/atualizarCompetencia";
@@ -79,14 +78,13 @@ function DialogoTexto({ titulo, descricao, acao, onConfirmar, onFechar, pendente
 }
 
 /**
- * As divergências da competência, uma etapa do mês (depois da Conferência):
+ * As divergências da competência, uma etapa do mês (logo depois da Classificação, desde 16/12/2026):
  * o mês vem da barra de etapas; o tipo e a situação se filtram nos rótulos da tabela.
  */
 export function DivergenciasContent() {
   useRegistrarAcessoTela("/divergencias");
   const { anoMes: doMes } = useParams<{ anoMes: string }>();
   const queryClient = useQueryClient();
-  const { refresh } = useAuth();
   const { hasPermission } = usePermissions();
   const podeTratar = hasPermission("divergencia:editar");
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
@@ -109,7 +107,6 @@ export function DivergenciasContent() {
     setMarcadas(new Set());
     setDialogo(null);
     atualizarCompetencia(queryClient);
-    void refresh(); // o aviso de abertas no menu
   };
   const justificar = useMutation({
     mutationFn: (texto: string) => divergenciasService.justificar(escolhidas, texto),
@@ -141,6 +138,10 @@ export function DivergenciasContent() {
         exportar={<ExportarTabela titulo="Divergências" colunas={colunas} linhas={tabela.filtradas} />}
         comoUsar={
           <ul>
+            <li>
+              A etapa Divergências fica logo depois da Classificação, na barra de etapas; o número em amarelo nela são as divergências abertas do mês (a
+              coluna Divergências da lista das competências mostra as de cada mês).
+            </li>
             <li>Troque de mês na barra de etapas, no início da tela; filtre o tipo e a situação nos rótulos da tabela (as abertas vêm primeiro).</li>
             <li>Marque as divergências e clique em “Justificar”, com o motivo (ao menos 15 caracteres).</li>
             <li>Para corrigir em vez de justificar, use “Resolver por Reabertura”, ao lado do título, na competência fechada: o mês é reaberto para reimportar e reapurar.</li>

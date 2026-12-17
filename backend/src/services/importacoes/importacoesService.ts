@@ -4,11 +4,13 @@ import { mkdir, writeFile, access, readFile } from "node:fs/promises";
 import { getPrismaClient } from "../../config/prisma.js";
 import type { TipoImportacao } from "../../generated/prisma/enums.js";
 import { enfileirar } from "../../lib/filaProcessamento.js";
+import { entrouNaFila, saiuDaFila } from "./importacoesEmAndamento.js";
 import { comExercicio } from "../../lib/exercicio.js";
 import { caminhoDoArquivo, diretorioUploads } from "./arquivosImportados.js";
 import { processarBalancete } from "./balancete/processarBalancete.js";
 import { processarDreComercial } from "./dreComercial/processarDreComercial.js";
 import { processarEstoqueInicial } from "./estoqueInicial/processarEstoqueInicial.js";
+import { processarEstoque } from "./estoque/processarEstoque.js";
 import { DEFINICOES_INDICADORES, ehTipoIndicadores } from "./indicadores/leituraIndicadores.js";
 import { processarIndicadores } from "./indicadores/processarIndicadores.js";
 import { DEFINICOES_DOCUMENTOS, ehTipoDocumentos } from "./documentos/leituraDocumentos.js";
@@ -22,6 +24,7 @@ import { auditar } from "../auditoriaService.js";
 import { ArquivoInvalidoError } from "../../lib/xlsx.js";
 import { analisarArquivo, analisarRetrato } from "./analiseArquivo.js";
 import { ehRetratoDoRm, lerRetrato } from "./rm/retratoDoRm.js";
+import { recusaDosCreditos } from "../listas/estornosImpostos/creditosPelaPlanilha.js";
 
 /** A prévia do conteúdo: a planilha (aba por aba) ou o retrato de uma busca no TOTVS RM (14/12/2026). */
 const analisar = (conteudo: Buffer, competencia: Parameters<typeof analisarArquivo>[1], alcanca: (tipo: TipoImportacao) => boolean, tipo?: TipoImportacao) =>
@@ -60,8 +63,11 @@ const TIPOS_DISPONIVEIS: TipoImportacao[] = [
   ...(Object.keys(DEFINICOES_DOCUMENTOS) as TipoImportacao[]),
   // Os colaboradores do mês por centro de custo (19/10/2026).
   "QUADRO_LOTACAO",
-  // Os Créditos de Impostos do mês (04/11/2026).
+  // Os Créditos de Impostos do mês (04/11/2026): só sem o TOTVS RM configurado no servidor (16/12/2026); com ele, a aba
+  // Estornos de Impostos das Listas os busca no RM.
   "CREDITOS_IMPOSTOS",
+  // O Saldo do Estoque do mês, pelo TOTVS RM (15/12/2026).
+  "ESTOQUE",
 ];
 
 function rotulo(ano: number, mes: number) {
@@ -132,6 +138,8 @@ export const importacoesService = {
         "As metas do orçamento não se importam mais no mês: importe a aba Metas (Orçamento) num cenário (Análises Gerenciais / Cenários Sintéticos) e marque-o como Orçamento.",
       );
     }
+    const recusaDosCreditosDoMes = input.tipo === "CREDITOS_IMPOSTOS" ? recusaDosCreditos() : null;
+    if (recusaDosCreditosDoMes) throw new RegraImportacaoError(400, recusaDosCreditosDoMes);
     if (!TIPOS_DISPONIVEIS.includes(input.tipo)) {
       throw new RegraImportacaoError(
         400,
@@ -225,6 +233,9 @@ export const importacoesService = {
       select: CAMPOS_RESUMO,
     });
 
+    // A apuração da competência espera o fim deste trabalho, que vai além do "Concluída" (16/12/2026): a contagem sai na tarefa
+    // seguinte da fila, que é serial e só a roda depois dele (com sucesso ou não).
+    entrouNaFila(competencia.id);
     enfileirar(`importação ${importacao.id}`, async () => {
       try {
         await (ehListaOperacional(importacao.tipo)
@@ -233,6 +244,8 @@ export const importacoesService = {
             ? processarDreComercial(importacao.id)
             : importacao.tipo === "ESTOQUE_INICIAL"
               ? processarEstoqueInicial(importacao.id)
+              : importacao.tipo === "ESTOQUE"
+                ? processarEstoque(importacao.id)
               : ehTipoIndicadores(importacao.tipo)
                 ? processarIndicadores(importacao.id)
                 : ehTipoDocumentos(importacao.tipo)
@@ -264,6 +277,7 @@ export const importacoesService = {
         });
       }
     });
+    enfileirar(`fim da importação ${importacao.id}`, async () => saiuDaFila(competencia.id));
 
     return importacao;
   },

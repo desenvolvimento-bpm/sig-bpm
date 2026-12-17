@@ -12,6 +12,7 @@ import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
 import { chaveDaEtapa, etapasDoMes, rotuloDoMes } from "@/lib/etapasDoMes";
 
+import { estornosImpostosService, LISTA_ESTORNOS } from "@/app/competencias/[anoMes]/listas/services/estornosImpostosService";
 import { apuracaoService } from "@/app/competencias/services/apuracaoService";
 import { competenciasService } from "@/app/competencias/services/competenciasService";
 import { StatusCompetenciaBadge } from "@/app/competencias/components/StatusCompetenciaBadge";
@@ -23,8 +24,9 @@ type Props = { anoMes: string; chave: string | null; resto: string };
 /**
  * A barra de etapas do mês (decisão D1 do levantamento de layout): as telas do
  * fechamento na ordem em que se trabalha, a atual em destaque, com os sinais
- * que pedem atenção (pendências de classificação, entradas alteradas depois da
- * apuração), e a troca de mês sem voltar à lista de competências.
+ * que pedem atenção (pendências de classificação, tabelas dos Estornos de Impostos
+ * sem o aproveitamento, entradas alteradas depois da apuração), e a troca de mês
+ * sem voltar à lista de competências.
  */
 export function EtapasDoMes({ anoMes, chave, resto }: Props) {
   const router = useRouter();
@@ -37,13 +39,29 @@ export function EtapasDoMes({ anoMes, chave, resto }: Props) {
 
   const competencias = useQuery({ queryKey: ["competencias", "todos"], queryFn: () => competenciasService.listar() });
   const situacao = useQuery({ queryKey: ["apuracao", anoMes], queryFn: () => apuracaoService.situacao(anoMes), enabled: veSituacao });
+  // As tabelas dos Estornos de Impostos sem o aproveitamento gravado (16/12/2026, pedido do Adão: "as pendências (uma por tabela)
+  // devem aparecer em Listas, como as pendências de Classificação"), para quem alcança a aba.
+  const veEstornos = hasPermission("listas_operacionais:ler") && (!user?.acesso.recorteSetor || user.acesso.setores.includes(LISTA_ESTORNOS.tipo));
+  const estornos = useQuery({
+    queryKey: ["listas", anoMes, LISTA_ESTORNOS.slug, "pendencias"],
+    queryFn: () => estornosImpostosService.pendencias(anoMes),
+    enabled: veEstornos,
+  });
   const atual = competencias.data?.itens.find((c) => `${c.ano}-${String(c.mes).padStart(2, "0")}` === anoMes);
   const s = situacao.data;
 
   // Trocar de mês mantém a etapa (e a lista aberta).
   const irPara = (outro: string) => podeSair() && router.push(`/competencias/${outro}/${resto || etapas[0]?.caminho || ""}`);
 
+  const semAproveitamento = estornos.data?.semAproveitamento.length ?? 0;
   const sinal = (k: string) => {
+    if (k === "listas" && semAproveitamento > 0) {
+      return (
+        <span className="bg-bpm-primary rounded-sm px-1.5 text-xs font-bold text-black" title="Tabelas dos Estornos de Impostos sem o aproveitamento gravado">
+          {semAproveitamento}
+        </span>
+      );
+    }
     if (!s) return null;
     if (k === "classificacao" && s.pendenciasClassificacao > 0) {
       return <span className="bg-bpm-primary rounded-sm px-1.5 text-xs font-bold text-black" title="Lançamentos com pendência de classificação">{s.pendenciasClassificacao}</span>;

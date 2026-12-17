@@ -11,7 +11,6 @@ import { usePermissions } from "@/context/PermissionContext";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { Abas } from "@/components/shared/Abas";
-import { CampoBusca } from "@/components/shared/Filtros";
 import { BarraComLupa, ListaNaLupa } from "@/components/shared/ListaNaLupa";
 
 import { lerAnoMes, moeda, moedaInteira } from "../utils/formatacao";
@@ -37,10 +36,10 @@ const COLUNA = { valor: "w-36", pct: "w-24", unitario: "w-28" };
 const volume = (v: string) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
 /**
- * Consolidado, uma das unidades (1 a 7), a visão por centro de custo (com os movimentos sem centro no topo da lista), as linhas, a por
- * obra, os rateios ou os créditos de impostos.
+ * Consolidado, uma das unidades (1 a 7), a visão por centro de custo (com os movimentos sem centro no topo da lista), as linhas, os
+ * rateios ou os créditos de impostos. A aba Obras saiu em 16/12/2026 (pedido do Adão: o Realizado por Obra cumpre esse papel).
  */
-type Visao = "consolidado" | "centros" | "linhas" | "obras" | "rateios" | "impostos" | number;
+type Visao = "consolidado" | "centros" | "linhas" | "rateios" | "impostos" | number;
 const ABA_DA_UNIDADE = ["consolidado", "matriz", "filial", "servicos", "despesas", "rn", "extra_operacional", "leben"];
 const VISOES: Array<{ visao: Visao; aba: string; nome: string }> = [
   { visao: "consolidado", aba: "consolidado", nome: "Consolidado" },
@@ -56,7 +55,6 @@ const VISOES: Array<{ visao: Visao; aba: string; nome: string }> = [
   { visao: "centros", aba: "centros", nome: "Centros de Custo" },
   // A DRE de cada unidade dividida entre as linhas, gravada na apuração (07/12/2026, pedido do Adão: depois de Centros de Custo).
   { visao: "linhas", aba: "linhas", nome: "Linhas" },
-  { visao: "obras", aba: "obras", nome: "Obras" },
   // Os percentuais de cada chave de rateio do mês (07/12/2026, pedido do Adão: antes de Impostos).
   { visao: "rateios", aba: "rateios", nome: "Rateios" },
   // Os Créditos de Impostos do mês, como em Resultados Empresariais.
@@ -71,8 +69,8 @@ const VISOES: Array<{ visao: Visao; aba: string; nome: string }> = [
 // Os Impostos Operacionais pela descrição de origem (25/11/2026), que não muda com a Descrição.
 const detalhavel = (l: LinhaDRE) => !ehVolume(l) && (l.tipo === "ITEM" || ehAConta(l, "Impostos Operacionais")) && l.podeDetalhar !== false;
 
-/** Linhas de volume (Produção, Expedição, Montagem, Acompanhamento): abrem as listas por obra, no consolidado, nas unidades e na obra (só as dela). */
-const listavel = (l: LinhaDRE, visao: VisaoDetalhe) => ehVolume(l) && l.tipo === "ITEM" && ("unidade" in visao || "consolidado" in visao || "obra" in visao);
+/** Linhas de volume (Produção, Expedição, Montagem, Acompanhamento): abrem as listas por obra, no consolidado e nas unidades. */
+const listavel = (l: LinhaDRE, visao: VisaoDetalhe) => ehVolume(l) && l.tipo === "ITEM" && ("unidade" in visao || "consolidado" in visao);
 
 function Composicao({ l }: { l: LinhaDRE }) {
   const c = l.composicao;
@@ -219,7 +217,6 @@ function TabelaDRE({
           anoMes={anoMes}
           linha={listasDe.codigo}
           unidade={"unidade" in visao ? visao.unidade : undefined}
-          obra={"obra" in visao ? visao.obra : undefined}
           nomeVisao={nomeVisao}
           valorApurado={listasDe.valor}
           onFechar={() => setListasDe(null)}
@@ -240,7 +237,7 @@ const SemApuracao = () => (
     Nenhuma apuração ainda. Apure os rateios e a receita prévia do mês e, depois, a DRE.
   </div>
 );
-/** Centros de Custo (com os S/ Centro de Custo) e Obras saem dos lançamentos desde a importação do balancete. */
+/** Centros de Custo (com os S/ Centro de Custo) saem dos lançamentos desde a importação do balancete. */
 const SemLancamento = ({ oQue }: { oQue: string }) => (
   <div className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">
     {oQue} Esta aba se consulta desde a importação do Cubo Contábil, antes da apuração, com os lançamentos já classificados.
@@ -403,74 +400,6 @@ function VisaoCentros({ anoMes, centros, onEscolher }: { anoMes: string; centros
   );
 }
 
-/**
- * A visão por obra (09/10/2026): a lista das obras do mês — os centros de obra do RM (1.98 e 1.99) com lançamento —
- * com busca (sem o resultado de cada uma, pedido de 09/10/2026), à esquerda da DRE da obra, como em Centros de Custo. A DRE da obra tem todos os
- * movimentos: receita operacional, impostos, custos, despesas e receitas e despesas financeiras; e, no grupo PS, os volumes da obra
- * nas listas (30/10/2026).
- */
-function VisaoObras({ anoMes, escolhida, onEscolher }: { anoMes: string; escolhida: string | null; onEscolher: (obra: string) => void }) {
-  const [busca, setBusca] = useState("");
-  const obras = useQuery({ queryKey: ["dre", anoMes, "obras"], queryFn: () => dreService.obras(anoMes) });
-  const lista = obras.data?.obras ?? [];
-  const obra = useQuery({
-    queryKey: ["dre", anoMes, "obra", escolhida],
-    queryFn: () => dreService.obra(anoMes, escolhida!),
-    enabled: escolhida !== null,
-  });
-
-  if (obras.isError) return <Erro erro={obras.error} padrao="Erro ao carregar as obras." />;
-  if (obras.isPending) return <Carregando />;
-  if (lista.length === 0) return <SemLancamento oQue="Nenhuma obra tem lançamento classificado neste mês." />;
-  const t = busca.trim().toLowerCase();
-  const filtradas = lista.filter((o) => !t || o.nome.toLowerCase().includes(t) || o.codigo.includes(t));
-  return (
-    <div className="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
-      <div className="rounded-sm border border-gray-200 bg-white lg:sticky lg:top-[calc(var(--topo-tabela,0px)+1rem)]">
-        <div className="border-b border-gray-200 p-2">
-          <CampoBusca rotulo="Buscar obra" valor={busca} onMudar={setBusca} placeholder="Obra ou Código…" largura="w-full" />
-        </div>
-        <ul className="max-h-[60vh] overflow-y-auto py-1" aria-label="Obras">
-          {filtradas.map((o) => (
-            <li key={o.codigo}>
-              <button
-                type="button"
-                onClick={() => onEscolher(o.codigo)}
-                aria-current={o.codigo === escolhida ? "true" : undefined}
-                title={`${o.nome} (${o.codigo})`}
-                className={`block w-full px-3 py-1.5 text-left text-sm ${o.codigo === escolhida ? "bg-black text-white" : "text-gray-800 hover:bg-gray-100"}`}
-              >
-                {/* O código do centro de obra no RM acima do nome (09/10/2026). */}
-                <span className={`block text-xs ${o.codigo === escolhida ? "text-gray-300" : "text-gray-500"}`}>{o.codigo}</span>
-                <span className="block truncate">{o.nome}</span>
-              </button>
-            </li>
-          ))}
-          {filtradas.length === 0 ? <li className="px-3 py-2 text-sm text-gray-500">Nenhuma obra com esse nome ou código.</li> : null}
-        </ul>
-      </div>
-
-      <div className="min-w-0">
-        {obra.isError ? (
-          <Erro erro={obra.error} padrao="Erro ao carregar a obra." />
-        ) : obra.isPending ? (
-          <Carregando />
-        ) : (
-          <TabelaDRE
-            key={escolhida ?? ""}
-            linhas={obra.data.linhas}
-            anoMes={anoMes}
-            visao={{ obra: escolhida! }}
-            titulo={obra.data.obra.nome}
-            aoLadoDoTitulo={<span className="text-sm whitespace-nowrap text-gray-800">{obra.data.obra.codigo}</span>}
-          />
-        )}
-      </div>
-    </div>
-  );
-}
-
-
 export function DREContent() {
   // O nome das unidades no cadastro nas abas (25/11/2026): a tela se desenha de novo quando os nomes chegam.
   useNomesDasUnidades();
@@ -504,11 +433,6 @@ export function DREContent() {
   const [centro, setCentro] = useState<string | null>(null);
   const centros = useCentroEscolhido(anoMes, periodo !== null && visao === "centros", centro);
   const centroEscolhido = centros.atual;
-  // A obra escolhida, do mesmo jeito: vale enquanto tiver lançamento no mês; senão, a primeira da lista.
-  const [obra, setObra] = useState<string | null>(null);
-  const obras = useQuery({ queryKey: ["dre", anoMes, "obras"], queryFn: () => dreService.obras(anoMes), enabled: periodo !== null && visao === "obras" });
-  const listaObras = obras.data?.obras ?? [];
-  const obraEscolhida = (obra && listaObras.some((o) => o.codigo === obra) ? obra : listaObras[0]?.codigo) ?? null;
 
   // A consolidada também traz o estado da competência e da apuração para o cabeçalho.
   const consolidado = useQuery({
@@ -535,16 +459,14 @@ export function DREContent() {
   const cabecalho = leConsolidado ? consolidado.data : unidade.data;
   const consulta = visao === "consolidado" ? consolidado : unidade;
 
-  // O Exportar, na linha do título, no fim da barra. Centros (e os S/ Centro de Custo) e obras: o Exportar desde a importação do
-  // balancete. As abas Linhas e Rateios não têm Exportar (a DRE das linhas se exporta em Resultados Empresariais › Resultados › Linhas).
+  // O Exportar, na linha do título, no fim da barra. Centros (e os S/ Centro de Custo): o Exportar desde a importação do balancete.
+  // As abas Linhas e Rateios não têm Exportar (a DRE das linhas se exporta em Resultados Empresariais › Resultados › Linhas).
   const exportar =
     visao === "centros" ? (
       centroEscolhido ? (
         <ExportarDRE anoMes={anoMes} visao={centroEscolhido.semCentro ? { semCentro: centroEscolhido.semCentro } : { grupo: centroEscolhido.grupo! }} />
       ) : null
-    ) : visao === "linhas" || visao === "rateios" ? null : visao === "obras" ? (
-      obraEscolhida ? <ExportarDRE anoMes={anoMes} visao={{ obra: obraEscolhida }} /> : null
-    ) : visao === "impostos" ? (
+    ) : visao === "linhas" || visao === "rateios" ? null : visao === "impostos" ? (
       <ExportarCreditosDoMes anoMes={anoMes} />
     ) : visao !== null && cabecalho?.apuradoEm ? (
       <ExportarDRE anoMes={anoMes} visao={visao as "consolidado" | number} />
@@ -559,12 +481,12 @@ export function DREContent() {
         comoUsar={
           <ul>
             <li>
-              Escolha a visão nas abas: Consolidado, cada unidade (com o RN e a Leben), Centros de Custo, Linhas, Obras (com a lista dos centros, das
-              linhas ou das obras à esquerda), Rateios (os percentuais de cada chave de rateio) ou Impostos (os Créditos de Impostos). Aparecem só as
-              abas que o seu perfil lê (Controle de Usuários / Perfis).
+              Escolha a visão nas abas: Consolidado, cada unidade (com o RN e a Leben), Centros de Custo e Linhas (com a lupa da lista antes do
+              nome), Rateios (os percentuais de cada chave de rateio) ou Impostos (os Créditos de Impostos). Aparecem só as abas que o seu perfil
+              lê (Controle de Usuários / Perfis). A DRE de cada obra fica no Realizado por Obra.
             </li>
             <li>
-              Centros de Custo e Obras saem dos lançamentos do Cubo Contábil: consultam-se desde a importação, antes da apuração (com o que já está
+              Centros de Custo saem dos lançamentos do Cubo Contábil: consultam-se desde a importação, antes da apuração (com o que já está
               classificado). Depois da apuração, os centros de custo mostram os valores apurados.
             </li>
             <li>
@@ -578,8 +500,8 @@ export function DREContent() {
               valor de um item (menos os volumes) abre o Extrato da Linha: os movimentos que o formaram, com o passo de cada um. Nas linhas de Serviços, a Receita Bruta e a Líquida de Serviços abrem, na Vedação e nas complementares, as medições da
               linha na Receita Prévia (o andamento e as receitas de cada uma) e, na Montagem, o saldo: os lançamentos de serviços de montagem, menos os
               impostos (na receita líquida), a Vedação e as complementares. A lista traz as linhas das unidades (Matriz, Filial e Serviços) cujas abas o seu perfil lê nesta tela, e a linha inativa só quando tem
-              valor no mês. O destaque acima da tabela diz quando as linhas foram gravadas (a apuração as grava por último) ou o que falta para
-              gravá-las. Uma competência fechada sem as linhas gravadas mostra o botão Gravar, à direita do título: grava as linhas e as obras uma
+              valor no mês. A apuração grava as linhas por último; enquanto faltarem as linhas ou as obras delas, um destaque acima da tabela diz o
+              que fazer. Uma competência fechada sem as linhas gravadas mostra o botão Gravar, à direita do título: grava as linhas e as obras uma
               vez, com as Regras de Rateio e as tarefas de hoje; a fechada com as linhas e sem as obras grava só as obras. Depois, só reabrindo e
               reapurando. O exercício de cada linha, mês a mês, fica em Resultados Empresariais › Resultados, na aba Linhas.
             </li>
@@ -652,14 +574,14 @@ export function DREContent() {
             <li>
               Em Impostos, uma tabela por unidade (Matriz e Filial), com as contas de Matérias Primas, de Gastos Gerais Variáveis da Produção e o Frete e
               Descarga, o valor de cada uma na DRE apurada da unidade e o Creditado (R$) e o Estornado (R$) do mês, cada um com o % sobre o valor da conta.
-              Os R$ vêm da aba Impostos (Lista) importada (Importações); sem ela, um traço. Na conta de destino de uma Reclassificação por Item (Cadastros
+              Os R$ são os Créditos de Impostos do mês, gravados em Listas › Estornos de Impostos (ou, sem o TOTVS RM configurado no servidor, importados da
+              aba Impostos (Lista) em Importações); sem eles, um traço. Na conta de destino de uma Reclassificação por Item (Cadastros
               Gerais › Contábil), os R$ são a parte dos da conta de origem na proporção do valor que passou para ela no mês: as duas contas ficam com o
               mesmo %, e a soma é a da aba. O Total e cada grupo somam os R$ das contas, com o % sobre a soma
               delas. Os menus de níveis e as setas dos grupos funcionam como na DRE. No recorte
               por departamento ou por centro de custo, a aba não aparece.
             </li>
             <li>Em Centros de Custo, escolha o centro pela lupa antes do nome, na barra do título da DRE: ela abre a busca e a lista dos centros, por cima da tabela, e escolher um centro fecha a lista; o ícone de informação ao lado do nome mostra o agrupamento e os centros de custo agrupados. A DRE do centro traz só os custos e as despesas de mão de obra, gastos gerais e depreciação.</li>
-            <li>Em Obras, escolha a obra na lista à esquerda (o código do centro de custo da obra fica acima do nome; a busca aceita os dois): a DRE da obra traz todos os movimentos lançados no centro de custo dela — receita, impostos, custos, despesas e financeiros —, sem as margens e os resultados calculados. Nas receitas, como na DRE das unidades: as contas de Reconhecimento do CPV ficam de fora (no centro da obra, elas anulam o faturamento, porque a DRE reconhece a receita na produção); a receita prévia de frete da obra sai da Receita Bruta do Pré-Fabricado e vai à de Frete; a complementar sai da de Montagem e vai à Complementar. No extrato dessas linhas, o botão da receita prévia abre a memória de cálculo só com a obra.</li>
             <li>
               “Excluir Competência” apaga a competência com tudo o que é dela (importações, lançamentos, listas, apuração, divergências): só a mais
               recente e em aberto (não fechada) — nas outras, o botão fica apagado, com o motivo na dica. A confirmação mostra o que sai e pede a
@@ -680,7 +602,8 @@ export function DREContent() {
               bloqueada” aparece quando uma competência anterior tem entradas ou cadastros alterados: reapure as anteriores, em ordem, pelos botões
               “Ir para MM/AAAA”.
             </li>
-            <li>Com o mês conferido, “Fechar Competência” congela os valores — os meses se fecham em ordem: com uma competência anterior em aberto, o botão fica desabilitado (passe o mouse para ver o motivo). Na confirmação, um aviso lista as telas do mês sem nenhum valor (Importações sem requisições nem notas fiscais, Lançamentos, Prévias › Receita, Painel de Bordo (os indicadores importados ou digitados), Prévias › Estoque, Conferência), para conferir antes de fechar; ele não impede o fechamento. “Reaberturas” mostra o histórico das reaberturas.</li>
+            <li>Com o mês conferido, “Fechar Competência” congela os valores — os meses se fecham em ordem: com uma competência anterior em aberto, o botão fica desabilitado (passe o mouse para ver o motivo). Na confirmação, um aviso lista as telas do mês sem nenhum valor (Importações sem requisições nem notas fiscais, Lançamentos, Prévias › Receita, Painel de Bordo (os indicadores importados ou digitados), Prévias › Estoque), para conferir antes de fechar; ele não impede o fechamento. “Reaberturas” mostra o histórico das reaberturas.</li>
+            <li>Se o Cubo Contábil em vigor tem linhas recusadas de contas que já estão no cadastro, a apuração e a confirmação do fechamento avisam: essas linhas ficam fora dos resultados até o Cubo Contábil ser importado de novo (Importações) e a competência reapurada. O aviso não impede o fechamento.</li>
             <li>
               “Exportar”, na linha do título, baixa a DRE da aba aberta em Excel ou PDF; em Excel, também um arquivo por centro de custo (num ZIP, com o
               departamento e o centro no nome de cada arquivo). Em Impostos, ele leva as duas tabelas, com a unidade de cada linha. Linhas e Rateios
@@ -693,10 +616,7 @@ export function DREContent() {
             <NotaCustosDeServicosAgrupados />
             <p>
               Os resultados do mês: a DRE consolidada, a de cada unidade e a de cada centro de custo, a partir da classificação, dos rateios, da
-              receita prévia e dos lançamentos manuais, e a de cada obra, com os lançamentos do Cubo Contábil nos centros de custo de obra (1.98 e 1.99),
-              a receita prévia de frete e complementar da obra e, em Produção e Serviços (PS), os volumes da obra nas Listas Operacionais. O lançamento é
-              da obra pelo centro de custo que vale para ele: o que uma contestação ou uma reclassificação (por conta ou por fornecedor) levou a outro centro, e o
-              redistribuído, não entram na obra.
+              receita prévia e dos lançamentos manuais. A DRE de cada obra fica no Realizado por Obra.
             </p>
             <p>
               Ao lado do valor, o % e o R$/m³ (no Consolidado, só o %), como em Resultados Empresariais: o % da receita bruta, dos impostos e das receitas líquidas por natureza
@@ -705,7 +625,7 @@ export function DREContent() {
               {AGRUPA_CUSTOS_DE_SERVICOS ? "a Receita Líquida de Serviços: a de montagem mais a complementar" : "a complementar"}); o resto sobre a receita líquida (ROL). O
               R$/m³ da receita do pré-fabricado e dos custos de produção sobre a produção (m³), da receita e dos custos de montagem sobre a montagem (m³) e
               do Frete e Descarga sobre a expedição (m³). Em Despesas, no Extra-Operacional, no RN, na Leben, nos centros de custo e sem centro de custo, as bases são as do
-              Consolidado; em cada obra, a receita (a ROB nas receitas e nos impostos, a ROL no resto) e os volumes da própria obra.
+              Consolidado.
             </p>
             <p>
               O RN soma os lançamentos manuais do rateio RN: as Assessorias e Consultorias das Despesas Administrativas (DA), o imposto de renda e a
@@ -716,8 +636,9 @@ export function DREContent() {
             </p>
             <p>
               Em Impostos, os créditos de impostos do mês em cada unidade (Matriz e Filial): o Creditado e o Estornado das contas de Matérias Primas, de
-              Gastos Gerais Variáveis da Produção e do Frete e Descarga (da aba Impostos (Lista) do LISTAS REALIZADO (RESULTADOS), com cada conta pela
-              atribuição e pelo nome, como na Estrutura da DRE; as linhas das demais contas ficam de fora), em R$ e em % sobre o valor da conta na unidade.
+              Gastos Gerais Variáveis da Produção e do Frete e Descarga (gravados em Listas › Estornos de Impostos: os impostos creditados nas notas de
+              entrada do TOTVS RM, com o percentual de aproveitamento e a Conta da DRE de cada conta do RM; sem o TOTVS RM configurado no servidor,
+              importados da aba Impostos (Lista) em Importações), em R$ e em % sobre o valor da conta na unidade.
               Nas Reclassificações por Item, o Creditado e o Estornado da conta de origem se dividem entre ela e a conta de destino, na proporção do valor
               que ficou em cada uma no mês: as duas ficam com o mesmo %. O Realizado por Obra usa esses percentuais nos custos dessas contas: nas vendas mercantis, tira o Estornado (custo
               × (1 − % Estornado)); nas globais, tira o Estornado e reaplica o Creditado (custo × (1 − % Estornado) ÷ (1 − % Creditado)). O exercício,
@@ -785,8 +706,6 @@ export function DREContent() {
         <VisaoCentros key={anoMes} anoMes={anoMes} centros={centros} onEscolher={setCentro} />
       ) : visao === "linhas" ? (
         <AbaLinhas key={anoMes} anoMes={anoMes} />
-      ) : visao === "obras" ? (
-        <VisaoObras key={anoMes} anoMes={anoMes} escolhida={obraEscolhida} onEscolher={setObra} />
       ) : visao === "rateios" ? (
         <AbaRateios key={anoMes} anoMes={anoMes} />
       ) : visao === "impostos" ? (

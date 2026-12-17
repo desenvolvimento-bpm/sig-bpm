@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { type ColunaExportavel, ExportarTabela } from "@/components/shared/ExportarTabela";
 
-import { mensagemDeErro } from "../../conferencia-planilha/services/conferenciaService";
+import { mensagemDeErro } from "../../dre/services/dreService";
 import { inteiro, lerAnoMes, rotuloCompetencia } from "../../utils/formatacao";
 import { codigoNaTabela, impostosService, type CreditosDaConta, type ImpostosDoMes } from "../services/impostosService";
 import { CODIGO_DO_TOTAL, TabelaDosCreditos, type GrupoDeColunas, type LinhaDosCreditos } from "./TabelaDosCreditos";
@@ -90,7 +90,7 @@ export function CreditosDoMes({ anoMes }: { anoMes: string }) {
   return (
     <div className="space-y-6">
       {!dados.competencia.apurada ? <Destaque>A competência ainda não foi apurada: os valores das contas e os % saem da DRE apurada (Apurar Competência).</Destaque> : null}
-      {!dados.temCreditos ? <Destaque>Sem os créditos de impostos neste mês: importe a aba Impostos (Lista) em Importações.</Destaque> : null}
+      {!dados.temCreditos ? <Destaque>Sem os créditos de impostos neste mês: busque-os em Listas › Estornos de Impostos ou, sem o TOTVS RM configurado no servidor, importe a aba Impostos (Lista) em Importações.</Destaque> : null}
       {dados.unidades.map((u) => (
         <TabelaDosCreditos
           key={u.nome}

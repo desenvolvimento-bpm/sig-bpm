@@ -73,6 +73,8 @@ const SETORES: Array<{ tipo: TipoImportacao; rotulo: string }> = [
   { tipo: "DEVOLUCAO", rotulo: "Devoluções" },
   { tipo: "SAIDA", rotulo: "Saídas" },
   { tipo: "MEDICAO", rotulo: "Medições" },
+  // A aba Estornos de Impostos das Listas (16/12/2026): o setor é o tipo da importação dos créditos.
+  { tipo: "CREDITOS_IMPOSTOS", rotulo: "Estornos de Impostos" },
 ];
 const DEPARTAMENTOS = Object.keys(ROTULO_DEPARTAMENTO) as DepartamentoAcesso[];
 

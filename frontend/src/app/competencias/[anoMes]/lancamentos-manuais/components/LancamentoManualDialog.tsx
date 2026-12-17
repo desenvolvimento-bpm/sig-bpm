@@ -2,9 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Search } from "lucide-react";
 import { toast } from "sonner";
 
+import { CentrosDeCustoDialog } from "@/app/contestacoes-de-gastos/components/CentrosDeCustoDialog";
+import { ContasDeResultadoDialog } from "@/app/contestacoes-de-gastos/components/ContasDeResultadoDialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,7 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { atualizarCompetencia } from "@/lib/atualizarCompetencia";
-import { textoParaDecimal } from "@/lib/numero";
+import { lerNumero, textoParaDecimal } from "@/lib/numero";
 
 import {
   lancamentosManuaisService,
@@ -37,9 +39,20 @@ type Props = {
 };
 
 const MAX_SUGESTOES = 12;
+/** O valor com milhar e duas casas ("62132.45" → "62.132,45"), ao abrir a edição e ao sair do campo. */
+const reais = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function rotuloConta(c: ContaOpcao) {
   return `${c.reduzido} — ${c.descricao}`;
+}
+
+/** O botão da lupa ao lado de um campo: abre a lista inteira (a consulta), e clicar num item o escolhe. */
+function Lupa({ titulo, desabilitada, onAbrir }: { titulo: string; desabilitada: boolean; onAbrir: () => void }) {
+  return (
+    <Button type="button" variant="outline" size="icon" className="shrink-0 rounded-sm" disabled={desabilitada} onClick={onAbrir} aria-label={titulo} title={titulo}>
+      <Search className="size-4" />
+    </Button>
+  );
 }
 
 /**
@@ -114,7 +127,13 @@ export function LancamentoManualDialog({ anoMes, opcoes, editando, aberto, onFec
   const [conta, setConta] = useState<ContaOpcao | null>(editando?.contaResultado ?? null);
   const [centroId, setCentroId] = useState(editando?.centroCusto?.id ?? "");
   const [descricao, setDescricao] = useState(editando?.descricao ?? "");
-  const [valor, setValor] = useState(editando ? editando.valor.replace(".", ",") : "");
+  const [valor, setValor] = useState(editando ? reais(Number(editando.valor)) : "");
+  // A consulta aberta pela lupa (16/12/2026, pedido do Adão): as Contas de Resultado ou os Centros de Custo, como no Contestar.
+  const [consulta, setConsulta] = useState<"contas" | "centros" | null>(null);
+  const escolherConta = (c: ContaOpcao) => {
+    setConta(c);
+    if (!descricao.trim()) setDescricao(c.descricao);
+  };
 
   const salvar = useMutation({
     mutationFn: () => {
@@ -182,31 +201,33 @@ export function LancamentoManualDialog({ anoMes, opcoes, editando, aberto, onFec
 
           <div className="space-y-1.5">
             <Label htmlFor="lm-conta">Conta</Label>
-            <BuscaConta
-              contas={opcoes?.contas ?? []}
-              valor={conta}
-              onEscolher={(c) => {
-                setConta(c);
-                if (!descricao.trim()) setDescricao(c.descricao);
-              }}
-            />
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1">
+                {/* A chave refaz o texto da busca quando a conta vem da lupa. */}
+                <BuscaConta key={conta?.id ?? "sem-conta"} contas={opcoes?.contas ?? []} valor={conta} onEscolher={escolherConta} />
+              </div>
+              <Lupa titulo="Ver todas as contas de resultado e escolher uma" desabilitada={!opcoes} onAbrir={() => setConsulta("contas")} />
+            </div>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="lm-centro">Centro de Custo (Opcional)</Label>
-            <select
-              id="lm-centro"
-              value={centroId}
-              onChange={(e) => setCentroId(e.target.value)}
-              className="h-9 w-full rounded-sm border border-gray-300 bg-white px-2 text-sm"
-            >
-              <option value="">— sem centro: o rateio vem da conta —</option>
-              {(opcoes?.centros ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.codigoRM} — {c.nomeRM}
-                </option>
-              ))}
-            </select>
+            <div className="flex gap-2">
+              <select
+                id="lm-centro"
+                value={centroId}
+                onChange={(e) => setCentroId(e.target.value)}
+                className="h-9 min-w-0 flex-1 rounded-sm border border-gray-300 bg-white px-2 text-sm"
+              >
+                <option value="">— sem centro: o rateio vem da conta —</option>
+                {(opcoes?.centros ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.codigoRM} — {c.nomeRM}
+                  </option>
+                ))}
+              </select>
+              <Lupa titulo="Ver todos os centros de custo e escolher um" desabilitada={!opcoes} onAbrir={() => setConsulta("centros")} />
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -219,15 +240,22 @@ export function LancamentoManualDialog({ anoMes, opcoes, editando, aberto, onFec
             />
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="lm-valor">Valor (R$)</Label>
+          {/* O rótulo acima e o campo com metade da largura do modal, encostado à esquerda (16/12/2026, pedido do Adão). */}
+          <div className="space-y-1.5 sm:w-1/2">
+            <Label htmlFor="lm-valor" className="block">
+              Valor (R$)
+            </Label>
             <Input
               id="lm-valor"
               value={valor}
               onChange={(e) => setValor(e.target.value)}
+              onBlur={() => {
+                const lido = lerNumero(valor);
+                if (lido !== null) setValor(reais(lido));
+              }}
               placeholder="0,00"
               inputMode="decimal"
-              className="w-48 rounded-sm border-gray-300"
+              className="w-full rounded-sm border-gray-300"
             />
           </div>
 
@@ -252,6 +280,29 @@ export function LancamentoManualDialog({ anoMes, opcoes, editando, aberto, onFec
             {salvar.isPending ? "Salvando…" : "Salvar"}
           </Button>
         </DialogFooter>
+        {consulta === "contas" && opcoes ? (
+          <ContasDeResultadoDialog
+            contas={opcoes.contas}
+            departamentoDoCentro={null}
+            descricao="Clique numa conta para escolhê-la como a conta do lançamento. São as analíticas ativas com destino na DRE. O rateio da conta (a chave de rateio ou o destino direto) vale para o lançamento sem centro de custo; com centro, vale o rateio do centro."
+            onEscolher={(c) => {
+              escolherConta(c);
+              setConsulta(null);
+            }}
+            onFechar={() => setConsulta(null)}
+          />
+        ) : null}
+        {consulta === "centros" && opcoes ? (
+          <CentrosDeCustoDialog
+            centros={opcoes.centros}
+            descricao="Clique num centro para escolhê-lo como o centro de custo do lançamento. São os ativos com código do RM. Com centro, o rateio do centro decide como o lançamento chega às unidades (Regras de Rateio); sem ele, vale o da conta."
+            onEscolher={(c) => {
+              setCentroId(c.id);
+              setConsulta(null);
+            }}
+            onFechar={() => setConsulta(null)}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );

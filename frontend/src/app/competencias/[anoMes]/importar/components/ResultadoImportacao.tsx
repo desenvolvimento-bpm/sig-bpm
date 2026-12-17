@@ -24,7 +24,6 @@ import {
   ROTULO_REJEICAO,
 } from "../../utils/formatacao";
 import { SheetHeader } from "@/components/ui/sheet";
-import { useAuth } from "@/context/AuthContext";
 import { atualizarCompetencia } from "@/lib/atualizarCompetencia";
 import { iniciaisMaiusculas, plural } from "@/lib/texto";
 
@@ -745,7 +744,6 @@ function ConcluidaIndicadores({ imp }: { imp: ImportacaoDetalhe }) {
 
 export function ResultadoImportacao({ id, anoMes, noPainel }: ResultadoImportacaoProps) {
   const queryClient = useQueryClient();
-  const { refresh } = useAuth();
   const { data: imp, isPending, isError } = useQuery({
     queryKey: ["importacao", id],
     queryFn: () => importacoesService.detalhar(id),
@@ -757,11 +755,10 @@ export function ResultadoImportacao({ id, anoMes, noPainel }: ResultadoImportaca
   const status = imp?.status;
   useEffect(() => {
     if (status && status !== "PROCESSANDO") {
-      // A importação muda o mês inteiro (e, no balancete de mês fechado, as divergências e o aviso).
+      // A importação muda o mês inteiro (e, no Cubo Contábil de mês fechado, as divergências).
       atualizarCompetencia(queryClient, anoMes);
-      void refresh();
     }
-  }, [status, anoMes, queryClient, refresh]);
+  }, [status, anoMes, queryClient]);
 
   const titulo = imp ? (
     <>

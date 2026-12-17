@@ -15,6 +15,8 @@ import { plural } from "../../utils/plural.js";
 import { chavesSemRegra, regrasDeRateio } from "../volumes/vigenciaDosRateios.js";
 import { NOME_DA_CHAVE as NOME_DA_CHAVE_RATEIO } from "../volumes/rateiosService.js";
 import { anosDosExercicios, comExercicio } from "../../lib/exercicio.js";
+import { recusasQueAgoraEntram, textoDasRecusas } from "../importacoes/recusasQueAgoraEntram.js";
+import { aguardarImportacoes, importacoesEmAndamento } from "../importacoes/importacoesEmAndamento.js";
 
 /**
  * Apuração congelada, fechamento e reabertura da competência (Passo 21).
@@ -206,14 +208,14 @@ async function telasSemValor(competenciaId: string): Promise<string[]> {
   const prisma = getPrismaClient();
   // A Receita (22/10/2026): a receita calculada das listas (as prévias) ou os ajustes manuais; antes, só os ajustes, que
   // são opcionais — e o mês com a receita calculada e sem ajuste dava o aviso.
-  const [manuais, receitaCalculada, receitaManual, importados, digitados, estoque, conferencia, requisicoes, notas] = await Promise.all([
+  // A Conferência com a Planilha (e o aviso "a planilha não foi enviada") saiu em 16/12/2026, com a tela (pedido do Adão).
+  const [manuais, receitaCalculada, receitaManual, importados, digitados, estoque, requisicoes, notas] = await Promise.all([
     prisma.lancamentoManual.count({ where: { competenciaId } }),
     prisma.receitaPrevia.count({ where: { competenciaId } }),
     prisma.lancamentoReceita.count({ where: { competenciaId } }),
     prisma.indicadorImportado.count({ where: { competenciaId } }),
     prisma.indicadorDigitado.count({ where: { competenciaId } }),
     prisma.estoqueSaldo.count({ where: { competenciaId } }),
-    prisma.conferenciaPlanilha.count({ where: { competenciaId } }),
     prisma.requisicaoItem.count({ where: { competenciaId } }),
     prisma.notaFiscalItem.count({ where: { competenciaId } }),
   ]);
@@ -225,7 +227,6 @@ async function telasSemValor(competenciaId: string): Promise<string[]> {
     receitaCalculada + receitaManual ? null : "Prévias › Receita (nenhuma receita calculada nem ajuste manual)",
     importados + digitados ? null : "Painel de Bordo (nenhum indicador importado ou digitado)",
     estoque ? null : "Prévias › Estoque (nenhum saldo)",
-    conferencia ? null : "Conferência (a planilha não foi enviada)",
   ].filter((x): x is string => x !== null);
 }
 
@@ -465,6 +466,12 @@ export const apuracaoService = {
       motivoNaoExcluir: await motivoNaoExcluir(ano, mes, c.status, c.id),
       /** As telas do mês sem nenhum valor (21/10/2026): o aviso do Fechar Competência. */
       telasSemValor: c.status === "FECHADA" ? [] : await telasSemValor(c.id),
+      /** As linhas recusadas do Cubo Contábil em vigor cuja conta já está cadastrada (16/12/2026): o outro aviso do Fechar Competência. */
+      recusasQueAgoraEntram: await (async () => {
+        if (c.status === "FECHADA") return null;
+        const r = await comExercicio(ano, () => recusasQueAgoraEntram(c.id));
+        return r ? textoDasRecusas(r, "apuracao") : null;
+      })(),
       paraExcluir: c.status === "FECHADA" ? null : await paraExcluir(c.id),
     };
   },
@@ -512,7 +519,18 @@ export const apuracaoService = {
     exigirLivre(ano, mes);
     emApuracao.add(`${ano}-${mes}`);
     try {
-      return await this.apurarSemTrava(c, ano, mes, usuarioId);
+      // As importações da competência na fila ou terminando (16/12/2026): o Cubo Contábil continua depois do "Concluída" (compara
+      // os meses fechados, religa as contestações e classifica); apurar junto classificava duas vezes ao mesmo tempo. A apuração
+      // espera (até 3 minutos) e relê a competência.
+      const naFila = importacoesEmAndamento(c.id);
+      if (naFila > 0 && !(await aguardarImportacoes(c.id, 3 * 60_000))) {
+        throw new RegraApuracaoError(
+          409,
+          `${naFila === 1 ? "Uma importação" : `${naFila} importações`} de ${rotulo(ano, mes)} ainda ${plural(naFila, "está", "estão")} em processamento (o Cubo ` +
+            `Contábil continua alguns segundos depois do "Concluída", classificando os lançamentos). Espere terminar e apure de novo.`,
+        );
+      }
+      return await this.apurarSemTrava(naFila > 0 ? await competenciaPorAnoMes(ano, mes) : c, ano, mes, usuarioId);
     } finally {
       emApuracao.delete(`${ano}-${mes}`);
     }
@@ -594,6 +612,9 @@ export const apuracaoService = {
       depois: { status: c.status === "ABERTA" ? "EM_CONFERENCIA" : c.status, apuradaEm: agora, apuracoes: c.apuracoes + 1, divergenciasDePrecoResolvidas: precosResolvidos },
       metadados: { competencia: rotulo(ano, mes), resultado: "concluída", etapas: etapas.map((e) => e.etapa) },
     });
+    // As linhas recusadas do Cubo Contábil em vigor cuja conta já está cadastrada (16/12/2026): fora dos resultados até a nova importação.
+    const recusas = await recusasQueAgoraEntram(c.id);
+    if (recusas) avisos.push(textoDasRecusas(recusas, "apuracao"));
     return { apuradaEm: agora, apuracoes: c.apuracoes + 1, etapas: etapas.map((e) => e.etapa), avisos: [...new Set(avisos)] };
   },
 

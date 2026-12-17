@@ -3,7 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertTriangle, ShieldOff } from "lucide-react";
+import { ShieldOff } from "lucide-react";
 
 import { AppHeader } from "@/components/layout/AppHeader";
 import { AppSidebar } from "@/components/layout/AppSidebar";
@@ -85,18 +85,8 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
         <AppHeader />
         {/* O modo de publicação (21/10/2026): só consulta enquanto o servidor é atualizado. */}
         <FaixaDaPublicacao />
-        {user?.divergenciasAbertas && (pathname === "/competencias" || pathname.startsWith("/competencias/")) ? (
-          // O aviso de divergência aberta (Passo 24), só nas telas de competência e do mês
-          // (decisão D3 do levantamento de layout); leva ao mês com divergências abertas.
-          <Link
-            href="/divergencias"
-            title="Dado recebido depois do fechamento ou da apuração que difere do gravado"
-            className="flex items-center gap-2 border-b border-yellow-200 bg-yellow-50 px-4 py-2 text-sm text-yellow-800 hover:bg-yellow-100 md:px-6"
-          >
-            <AlertTriangle className="size-4 shrink-0" />
-            {user.divergenciasAbertas === 1 ? "1 divergência aberta" : `${user.divergenciasAbertas} divergências abertas`} · Ver divergências
-          </Link>
-        ) : null}
+        {/* O aviso das divergências abertas no alto saiu em 16/12/2026 (pedido do Adão): o número fica na etapa Divergências da barra do
+            mês e na coluna Divergências da lista das competências. */}
         <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
           {doMes && user ? <EtapasDoMes anoMes={doMes.anoMes} chave={doMes.chave} resto={doMes.resto} /> : null}
           {/* Na tela inicial do processo (12/11/2026: a lista das competências da Gestão de Colaboradores), sem a barra, como na do Fechamento Mensal. */}

@@ -346,9 +346,10 @@ describe("Realizado por Obra: as permissões (03/11/2026)", () => {
     assert.equal(semRecorte({ ...coordenador, informacoesSensiveis: true }).informacoesSensiveis, true);
   });
 
-  it("a aba Obras saiu dos Resultados Empresariais (27/11/2026)", () => {
+  it("a aba Obras saiu dos Resultados Empresariais (27/11/2026) e dos Resultados do Fechamento Mensal (16/12/2026)", () => {
     assert.equal(chaveValida("relatorio_resultados.obras"), false);
-    assert.equal(chaveValida("dre.obras"), true);
+    assert.equal(chaveValida("dre.obras"), false);
+    assert.equal(chaveValida("dre.centros"), true);
   });
 });
 

@@ -2,6 +2,7 @@ import { getPrismaClient } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { calcularEstoque, mediasPorLinha } from "./calculoEstoque.js";
 import { chaveDaLinha, linhasPorChave } from "../../lib/linhas.js";
+import { dataDeCorte, estoqueDoRmEmVigor, gravarSaldosDoRm, saldosDaParte } from "./estoqueDoRm.js";
 
 /** Erro de regra — vira 400/404/409 no controller, não 500. */
 export class RegraEstoqueError extends Error {
@@ -28,9 +29,9 @@ async function exigirCompetencia(ano: number, mes: number) {
 
 export const estoqueService = {
   /**
-   * Apura o saldo da competência: o saldo do mês anterior mais o movimento do
-   * mês. O primeiro mês da ferramenta (01/2026) parte do saldo inicial
-   * importado (aba Estoque (2025)). Não reapura um saldo congelado.
+   * Apura o saldo da competência: com o Saldo do Estoque do TOTVS RM em vigor (15/12/2026, decisão do Adão), a posição do RM
+   * no fim do mês (o volume e o valor de custo); sem ele, o saldo do mês anterior mais o movimento do mês (a produção menos
+   * a expedição). O primeiro mês da ferramenta (01/2026) parte do saldo inicial importado. Não reapura um saldo congelado.
    */
   async apurar(ano: number, mes: number) {
     const c = await exigirCompetencia(ano, mes);
@@ -38,6 +39,13 @@ export const estoqueService = {
     const prisma = getPrismaClient();
     if (await prisma.estoqueSaldo.count({ where: { competenciaId: c.id, congelado: true } })) {
       throw new RegraEstoqueError(409, `O saldo de ${rotulo(ano, mes)} está congelado pela apuração da competência. Para recalcular, reapure a competência (tela da DRE).`);
+    }
+    // O Saldo do Estoque do RM em vigor: o saldo é a posição dele.
+    const doRm = await estoqueDoRmEmVigor(c.id);
+    if (doRm) {
+      const saldos = await saldosDaParte(prisma, doRm.parte);
+      await prisma.$transaction((tx) => gravarSaldosDoRm(tx, { id: c.id, ano, mes }, saldos), { timeout: 120_000 });
+      return { ...(await this.consultar(ano, mes)), avisos: [] as string[] };
     }
     // O primeiro mês parte do saldo inicial importado; os demais, do saldo do mês anterior.
     const doSaldo = { saldoVolume: true, saldoValor: true, linhaTexto: true, obra: { select: { codigo: true } } } as const;
@@ -130,6 +138,8 @@ export const estoqueService = {
       },
     });
     const medias = mediasPorLinha(saldos.map((s) => ({ linha: s.linhaTexto, saldoVolume: s.saldoVolume, saldoValor: s.saldoValor })));
+    // A origem do saldo (15/12/2026): a posição do TOTVS RM (o Saldo do Estoque em vigor) ou o cálculo pela produção e expedição.
+    const doRm = await estoqueDoRmEmVigor(c.id);
     const d = (x: Prisma.Decimal | null, n = 2) => (x === null ? null : x.toFixed(n));
     return {
       competencia: { ano, mes, status: c.status },
@@ -137,6 +147,8 @@ export const estoqueService = {
       congelado: saldos.some((s) => s.congelado),
       /** O mês parte do saldo inicial importado (o primeiro mês da ferramenta), não do mês anterior. */
       inicial: iniciais > 0,
+      /** O Saldo do Estoque do TOTVS RM em vigor: a sentença, a data de corte e quando foi buscado; null no cálculo do SIG. */
+      doRm: doRm ? { sentenca: doRm.parte.sentenca, dataDeCorte: dataDeCorte(doRm.parte), importadoEm: doRm.importacao.importadoEm } : null,
       medias: Object.entries(medias).map(([linha, m]) => ({ linha, volume: m.volume.toFixed(3), valor: m.valor.toFixed(2), precoMedio: m.precoMedio.toFixed(2) })),
       saldos: saldos.map((s) => ({
         obra: s.obra.codigo,

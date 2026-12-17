@@ -7,7 +7,6 @@ import { documentosService } from "../../services/dre/documentosService.js";
 import { dreService, RegraDREError } from "../../services/dre/dreService.js";
 import { exportacaoService, type VisaoExportacao } from "../../services/dre/exportacaoService.js";
 import { exportarExtrato } from "../../services/dre/exportacaoExtrato.js";
-import { obrasService } from "../../services/dre/obrasService.js";
 import { ehGrupoSemCentro, semCentroService, type GrupoSemCentro } from "../../services/dre/semCentroService.js";
 import { volumesDaLinha } from "../../services/dre/volumesDaLinhaService.js";
 import { rateiosService, RegraRateioError } from "../../services/volumes/rateiosService.js";
@@ -15,7 +14,7 @@ import { auditar } from "../../services/auditoriaService.js";
 
 const unidadeSchema = z.coerce.number().int().min(1).max(7);
 const grupoSchema = z.string().trim().min(1).max(200).optional();
-/** A obra: o código do centro de custo de obra no RM (1.98.… ou 1.99.…). */
+/** A obra: o código do centro de custo de obra no RM (1.98.… ou 1.99.…), no extrato de uma linha do Realizado por Obra › Resultados. */
 const obraSchema = z.string().trim().regex(/^1.9[89].[0-9.]+$/).optional();
 /** ?obras= (03/11/2026, o Realizado por Obra): os códigos das obras de uma venda, separados por vírgula. */
 const obrasSchema = z.string().trim().max(4000).optional().transform((s) => (s ? s.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 200) : undefined));
@@ -93,15 +92,6 @@ export const dreController = {
     const g = grupoSchema.safeParse(request.query.grupo);
     if (!g.success) return response.status(400).json({ error: "Centro de custo inválido" });
     return responder(response, () => (g.data ? dreService.consultarCentros(c.ano, c.mes, g.data, request.user!.acesso) : dreService.listarCentros(c.ano, c.mes, request.user!.acesso)));
-  },
-
-  /** Sem ?obra, a lista das obras (centros de obra com lançamento no mês); com ela, a DRE da obra. */
-  async obras(request: Request, response: Response) {
-    const c = competencia(request, response);
-    if (!c) return;
-    const o = obraSchema.safeParse(request.query.obra);
-    if (!o.success) return response.status(400).json({ error: "Obra inválida" });
-    return responder(response, () => (o.data ? obrasService.consultar(c.ano, c.mes, o.data, request.user!.acesso) : obrasService.listar(c.ano, c.mes, request.user!.acesso)));
   },
 
   /** Sem ?grupo, os grupos dos movimentos sem centro de custo no mês; com ele, a DRE do grupo (15/10/2026). */
@@ -223,12 +213,9 @@ export const dreController = {
       if (!u.success) return response.status(400).json({ error: "Unidade inválida" });
       unidade = u.data;
     }
-    // ?obra= (30/10/2026): só os registros da obra (a linha de volume na aba Obras).
-    const o = obraSchema.safeParse(request.query.obra);
-    if (!o.success) return response.status(400).json({ error: "Obra inválida" });
     const os = obrasSchema.safeParse(request.query.obras);
     if (!os.success) return response.status(400).json({ error: "Obras inválidas" });
-    return responder(response, () => volumesDaLinha(c.ano, c.mes, linha.data, unidade, request.user!.acesso, o.data, os.data));
+    return responder(response, () => volumesDaLinha(c.ano, c.mes, linha.data, unidade, request.user!.acesso, os.data));
   },
 
   async apurar(request: Request, response: Response) {
@@ -243,8 +230,8 @@ export const dreController = {
 
   /**
    * A DRE apurada em Excel ou PDF (Passo 26): ?formato=xlsx|pdf e ?visao=
-   * consolidado, todas, centros, obras ou 1..6, ?grupo= para um agrupamento de
-   * centros ou ?obra= para uma obra.
+   * consolidado, todas, centros ou 1..6, ou ?grupo= para um agrupamento de
+   * centros. A exportação das obras (?obra= e ?visao=obras) saiu com a aba Obras, em 16/12/2026.
    */
   async exportar(request: Request, response: Response) {
     const c = competencia(request, response);
@@ -253,23 +240,19 @@ export const dreController = {
     if (!formato.success) return response.status(400).json({ error: "Formato inválido: use xlsx ou pdf." });
     const g = grupoSchema.safeParse(request.query.grupo);
     if (!g.success) return response.status(400).json({ error: "Centro de custo inválido" });
-    const o = obraSchema.safeParse(request.query.obra);
-    if (!o.success) return response.status(400).json({ error: "Obra inválida" });
     let visao: VisaoExportacao;
     const v = String(request.query.visao ?? "consolidado");
     const s = z.string().trim().min(1).max(40).optional().safeParse(request.query.semCentro);
     if (!s.success || (s.data && !ehGrupoSemCentro(s.data))) return response.status(400).json({ error: "Grupo dos movimentos sem centro de custo inválido." });
     if (s.data) visao = { tipo: "semCentro", grupo: s.data as GrupoSemCentro };
     else if (v === "sem_centros") visao = { tipo: "todosSemCentros" };
-    else if (o.data) visao = { tipo: "obra", obra: o.data };
     else if (g.data) visao = { tipo: "centros", grupo: g.data };
     else if (v === "consolidado" || v === "todas") visao = { tipo: v };
     else if (v === "centros") visao = { tipo: "todosCentros" };
     else if (v === "centros_arquivos") visao = { tipo: "centrosArquivos" };
-    else if (v === "obras") visao = { tipo: "todasObras" };
     else {
       const u = unidadeSchema.safeParse(v);
-      if (!u.success) return response.status(400).json({ error: "Visão inválida: use consolidado, todas, centros, obras ou a unidade (1 a 6)." });
+      if (!u.success) return response.status(400).json({ error: "Visão inválida: use consolidado, todas, centros ou a unidade (1 a 7)." });
       visao = { tipo: "unidade", unidade: u.data };
     }
     try {

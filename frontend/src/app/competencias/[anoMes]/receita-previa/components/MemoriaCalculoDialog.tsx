@@ -33,7 +33,7 @@ type Props = {
    * o extrato das receitas, sem a variação e sem os itens que só movem o estoque.
    */
   variacao?: boolean;
-  /** Aberto pelo extrato de uma obra (a aba Obras, 03/11/2026): o número da obra, e só os itens dela. */
+  /** Aberto pelo extrato de uma obra (Realizado por Obra › Resultados, 03/11/2026): o número da obra, e só os itens dela. */
   obra?: string;
   onFechar: () => void;
 };

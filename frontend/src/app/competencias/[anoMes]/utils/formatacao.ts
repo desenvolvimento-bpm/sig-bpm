@@ -72,6 +72,7 @@ export const ROTULO_TIPO: Record<string, string> = {
   ACOMPANHAMENTO: "Acompanhamento",
   DRE_COMERCIAL: "DRE do Comercial",
   ESTOQUE_INICIAL: "Saldo Inicial do Estoque",
+  ESTOQUE: "Saldo do Estoque",
   MEDICAO: "Medições",
   DEVOLUCAO: "Devoluções",
   SAIDA: "Saídas",

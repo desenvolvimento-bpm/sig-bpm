@@ -35,7 +35,6 @@ const botaoPrimario = "bg-bpm-primary hover:bg-bpm-primary-hover rounded-sm font
  */
 export function AcoesApuracao({ anoMes, onAvisos, exportar }: Props) {
   const queryClient = useQueryClient();
-  const { refresh } = useAuth();
   const [dialogo, setDialogo] = useState<"fechar" | "reabrir" | null>(null);
   const [historico, setHistorico] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
@@ -45,7 +44,6 @@ export function AcoesApuracao({ anoMes, onAvisos, exportar }: Props) {
   // A apuração refaz a classificação, o estoque, a receita, os rateios e a DRE: tudo do mês se atualiza.
   const atualizar = () => {
     atualizarCompetencia(queryClient, anoMes);
-    void refresh(); // as divergências de preço resolvidas saem do aviso
   };
   const apurar = useMutation({
     mutationFn: () => apuracaoService.apurar(anoMes),
@@ -174,6 +172,13 @@ export function AcoesApuracao({ anoMes, onAvisos, exportar }: Props) {
                 </ul>
                 <p className="mt-1">Confira se é isso mesmo antes de fechar.</p>
               </div>
+            </div>
+          ) : null}
+          {/* As linhas recusadas do Cubo Contábil em vigor cuja conta já está cadastrada (16/12/2026): outro aviso, que não impede o fechamento. */}
+          {dialogo === "fechar" && s.recusasQueAgoraEntram ? (
+            <div className="flex items-start gap-2 rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-3 py-2 text-sm text-gray-800">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600" />
+              <p>{s.recusasQueAgoraEntram}</p>
             </div>
           ) : null}
           {dialogo === "reabrir" ? (

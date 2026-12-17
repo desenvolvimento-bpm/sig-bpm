@@ -79,7 +79,7 @@ export function RelatoriosExecutivosContent() {
                 das abas, com todos os blocos — os cards e os gráficos (com os dados da competência nova), as tabelas, os textos, o sumário, as imagens, os
                 vídeos e as anotações — e as Imagens de Fundo (de início, o mais recente), ou Nenhum, para começar com as abas vazias; sem “Manter Imagens
                 e Anotações”, as anotações vêm em branco (com a nota e o título) e as imagens e os vídeos, como o quadro vazio, esperando o arquivo (os
-                demais blocos e as Imagens de Fundo vêm iguais); depois, cada gestor ajusta as abas dele.
+                demais blocos, as Imagens de Fundo e as imagens da Capa e do Encerramento vêm iguais); depois, cada gestor ajusta as abas dele.
               </li>
             ) : null}
             <li>Use os filtros nos rótulos das colunas.</li>
@@ -178,9 +178,10 @@ function NovoRelatorioDialog({ dados, onFechar }: { dados: ListaDeRelatorios; on
           <p className="text-xs text-gray-500">
             {manter || !importarDe
               ? "As páginas das abas do relatório escolhido, com todos os blocos (os cards e os gráficos com os dados da competência nova) e as Imagens de Fundo."
-              : "As páginas das abas do relatório escolhido, com as anotações em branco e as imagens e os vídeos como o quadro vazio; os demais blocos (os cards e os gráficos com os dados da competência nova) e as Imagens de Fundo vêm iguais."}
+              : "As páginas das abas do relatório escolhido, com as anotações em branco e as imagens e os vídeos como o quadro vazio; os demais blocos (os cards e os gráficos com os dados da competência nova), as Imagens de Fundo e as imagens da Capa e do Encerramento vêm iguais."}
           </p>
-          {/* Manter as fotos e as anotações da origem (17/10/2026); sem a marca, as anotações em branco e as imagens vazias (paginasCopiadas). */}
+          {/* Manter as fotos e as anotações da origem (17/10/2026); sem a marca, as anotações em branco e as imagens vazias (paginasCopiadas),
+              menos as da Capa e do Encerramento (16/12/2026). */}
           {importarDe ? (
             <label className="flex items-center gap-2 pt-1 text-sm">
               <input type="checkbox" className="accent-black" checked={manter} onChange={(e) => setManter(e.target.checked)} />

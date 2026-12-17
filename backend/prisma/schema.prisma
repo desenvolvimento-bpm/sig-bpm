@@ -717,6 +717,8 @@ model LinhaDRE {
   resultadosLinhas     ResultadoLinha[]
   resultadosObras      ResultadoObra[]
   creditosImpostos     CreditoImposto[]
+  estornosImpostosContas EstornoImpostoConta[]
+  estornosImpostosDePara EstornoImpostoDePara[]
   cenariosResultados   CenarioResultado[]
   cenariosJustificativas CenarioJustificativa[]
 
@@ -915,6 +917,8 @@ enum TipoImportacao {
   QUADRO_LOTACAO
   /// O Creditado e o Estornado do mês (R$) por unidade e conta: aba Impostos (Lista) do LISTAS REALIZADO (RESULTADOS) (04/11/2026).
   CREDITOS_IMPOSTOS
+  /// O saldo do estoque no fim do mês, por obra e linha, pelo TOTVS RM (a ficha físico-financeira das peças acabadas, 15/12/2026).
+  ESTOQUE
 }
 
 /// ENUM: estado do processamento de uma importação.
@@ -1020,6 +1024,8 @@ model Competencia {
   origensDasLinhas    ResultadoLinhaOrigem[]
   resultadosObras     ResultadoObra[]
   creditosImpostos    CreditoImposto[]
+  estornosImpostosContas EstornoImpostoConta[]
+  estornosImpostosAproveitamentos EstornoImpostoAproveitamento[]
   conferenciasPlanilha ConferenciaPlanilha[]
 
   @@unique([ano, mes])
@@ -1097,6 +1103,7 @@ model Importacao {
   notasFiscais    NotaFiscalItem[]
   lotacoes        LotacaoCentro[]
   creditosImpostos CreditoImposto[]
+  estornosImpostosContas EstornoImpostoConta[]
 
   @@index([competenciaId, tipo])
   @@index([hashArquivo])
@@ -2192,6 +2199,79 @@ model CreditoImposto {
   @@id([competenciaId, unidade, linhaDREId])
   @@index([importacaoId])
   @@map("creditos_impostos")
+}
+
+/// Os impostos creditados na origem que a aba Estornos de Impostos das Listas busca no TOTVS RM (16/12/2026).
+enum ImpostoCreditado {
+  ICMS
+  PIS
+  COFINS
+}
+
+/// A aba Estornos de Impostos das Listas Operacionais (16/12/2026, pedido do Adão): o ICMS, o PIS e o COFINS creditados nas
+/// notas de entrada do mês (a sentença BPM.CONTR.002 do TOTVS RM), por unidade e conta contábil do RM, e a conta dos Créditos de
+/// Impostos a que cada conta vai (o De>Para da busca, que a aba altera). A busca é uma importação do tipo CREDITOS_IMPOSTOS, com o
+/// retrato do RM como o arquivo. Sem a conta da DRE e sem `fora`, a conta ainda não tem De>Para.
+model EstornoImpostoConta {
+  id            String  @id @default(uuid())
+  competenciaId String  @map("competencia_id")
+  importacaoId  String  @map("importacao_id")
+  /// A unidade pelo código: 1 Matriz, 2 Filial.
+  unidade       Int
+  /// A conta contábil do item no RM (a CONTA_CONTABIL ou, sem ela, a CONTA_DEBITO), pelo código reduzido.
+  contaRm       String  @map("conta_rm")
+  /// O nome da conta no plano de contas do RM (BPM.CONTR.009); nulo quando o RM não o trouxe.
+  descricao     String?
+  /// DECIMAL: R$ creditados de cada imposto.
+  icms          Decimal @default(0)
+  pis           Decimal @default(0)
+  cofins        Decimal @default(0)
+  /// As linhas da sentença (os itens por centro de custo) com imposto creditado.
+  itens         Int     @default(0)
+  linhaDREId    String? @map("linha_dre_id")
+  /// O De>Para "Fora dos Créditos": a conta não vai a nenhuma conta dos créditos.
+  fora          Boolean @default(false)
+  /// Sem Estorno: o crédito fica inteiro, sem o aproveitamento (os Fretes, "Exclusivo Não Cumulativo" no arquivo da Contabilidade).
+  semEstorno    Boolean @default(false) @map("sem_estorno")
+
+  competencia Competencia @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
+  importacao  Importacao  @relation(fields: [importacaoId], references: [id], onDelete: Cascade)
+  linhaDRE    LinhaDRE?   @relation(fields: [linhaDREId], references: [id], onDelete: SetNull)
+
+  @@unique([competenciaId, unidade, contaRm])
+  @@index([importacaoId])
+  @@map("estornos_impostos_contas")
+}
+
+/// O percentual de aproveitamento do mês por unidade e imposto (16/12/2026, digitado na aba Estornos de Impostos): o Estornado é o
+/// Creditado × (1 − aproveitamento).
+model EstornoImpostoAproveitamento {
+  competenciaId String           @map("competencia_id")
+  unidade       Int
+  imposto       ImpostoCreditado
+  /// DECIMAL: a fração (0,1947 = 19,47%).
+  percentual    Decimal
+  alteradoEm    DateTime         @default(now()) @updatedAt @map("alterado_em")
+
+  competencia Competencia @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
+
+  @@id([competenciaId, unidade, imposto])
+  @@map("estornos_impostos_aproveitamentos")
+}
+
+/// O De>Para das contas do RM (16/12/2026): a conta dos Créditos de Impostos de cada conta contábil do RM (ou Fora dos Créditos) e
+/// o Sem Estorno, nas duas unidades e nos meses seguintes (a busca de um mês o copia para as contas dele). Começou como a lista feita
+/// à mão em 10/2026. Sem a conta da DRE e sem `fora`, a conta ainda não tem De>Para.
+model EstornoImpostoDePara {
+  contaRm    String   @id @map("conta_rm")
+  linhaDREId String?  @map("linha_dre_id")
+  fora       Boolean  @default(false)
+  semEstorno Boolean  @default(false) @map("sem_estorno")
+  alteradoEm DateTime @default(now()) @updatedAt @map("alterado_em")
+
+  linhaDRE LinhaDRE? @relation(fields: [linhaDREId], references: [id], onDelete: Cascade)
+
+  @@map("estornos_impostos_de_para")
 }
 
 /// A obra e a versão vendida que cada usuário escolheu no Realizado por Obra (03/11/2026, a aba Geral das Configurações).

@@ -7,7 +7,6 @@ import { apuracaoService } from "../apuracao/apuracaoService.js";
 import { dreService, RegraDREError } from "./dreService.js";
 import { linhasDoCentro } from "./recorteCentros.js";
 import { fundosDaDRE, semPrimeiroTotalDaRol } from "../relatorios/linhasDaDRE.js";
-import { obrasService } from "./obrasService.js";
 import { semCentroService, type GrupoSemCentro } from "./semCentroService.js";
 import { agrupamentoDaVisao, agruparDREDoMes } from "../relatorios/custosDeServicosAgrupados.js";
 
@@ -21,8 +20,7 @@ import { agrupamentoDaVisao, agruparDREDoMes } from "../relatorios/custosDeServi
  * para todos; a visão por centro de custo só sai com os centros e as linhas
  * que o usuário alcança. Nos centros, como na tela, só os custos e despesas
  * de mão de obra, gastos gerais e depreciação, com os totais somando só o que
- * aparece (linhasDoCentro). Nas obras, a DRE da obra inteira, como na aba
- * Obras (obrasService).
+ * aparece (linhasDoCentro).
  */
 
 export type VisaoExportacao =
@@ -34,9 +32,6 @@ export type VisaoExportacao =
   | { tipo: "todosCentros" }
   /** Todos os centros de custo, um arquivo Excel por centro, num ZIP (14/10/2026). */
   | { tipo: "centrosArquivos" }
-  | { tipo: "obra"; obra: string }
-  /** Todas as obras com lançamento no mês, uma por aba. */
-  | { tipo: "todasObras" }
   /** Um grupo dos movimentos sem centro de custo, ou todos, um por aba (15/10/2026). */
   | { tipo: "semCentro"; grupo: GrupoSemCentro }
   | { tipo: "todosSemCentros" };
@@ -72,7 +67,7 @@ async function blocos(ano: number, mes: number, visao: VisaoExportacao, acesso: 
   const nomeDa = (codigo: number) => unidades.find((u) => u.codigo === codigo)?.nome ?? `Unidade ${codigo}`;
   // O CS agrupado (03/12/2026, pedido do Adão: o arquivo como a tela; custosDeServicosAgrupados.ts): no Consolidado e em Serviços (com
   // o Frete e Descarga sobre a Receita Líquida de Serviços), o CSM e o CSC somados no CS e as receitas de montagem e complementar nas
-  // de serviços. Os centros de custo, os sem centro e as obras ficam com as linhas de origem, como na tela.
+  // de serviços. Os centros de custo e os sem centro ficam com as linhas de origem, como na tela.
   const comoNaTela = (visao: number, linhas: LinhaTela[]) => {
     const agrupamento = agrupamentoDaVisao(visao);
     return agrupamento ? agruparDREDoMes(linhas, agrupamento) : linhas;
@@ -99,10 +94,6 @@ async function blocos(ano: number, mes: number, visao: VisaoExportacao, acesso: 
       linhas: linhasDoCentro(c.linhas),
     };
   };
-  const obra = async (codigo: string): Promise<Bloco> => {
-    const o = await obrasService.consultar(ano, mes, codigo, acesso);
-    return { nome: o.obra.nome, titulo: `Obra: ${o.obra.nome}`, complemento: `Centro de custo ${o.obra.codigo}`, linhas: o.linhas };
-  };
   const semCentro = async (grupo: GrupoSemCentro): Promise<Bloco> => {
     const s = await semCentroService.consultar(ano, mes, grupo, acesso);
     return { nome: s.grupo.nome, titulo: `Sem centro de custo: ${s.grupo.nome}`, linhas: s.linhas };
@@ -111,11 +102,6 @@ async function blocos(ano: number, mes: number, visao: VisaoExportacao, acesso: 
   if (visao.tipo === "todosSemCentros") {
     const { grupos } = await semCentroService.listar(ano, mes, acesso);
     return Promise.all(grupos.map((g) => semCentro(g.codigo as GrupoSemCentro)));
-  }
-  if (visao.tipo === "obra") return [await obra(visao.obra)];
-  if (visao.tipo === "todasObras") {
-    const { obras } = await obrasService.listar(ano, mes, acesso);
-    return Promise.all(obras.map((o) => obra(o.codigo)));
   }
   if (visao.tipo === "centros") return [await centro(visao.grupo)];
   // Todos os agrupamentos que o usuário alcança; os sem custo nem despesa na tela ficam de fora.
@@ -265,13 +251,11 @@ const nomeDaVisao = (v: VisaoExportacao, b: Bloco[]) =>
         ? "centros de custo (um arquivo por centro)"
         : v.tipo === "centros"
           ? `${b[0].departamento} - ${b[0].nome}`
-          : v.tipo === "todasObras"
-            ? "todas as obras"
-            : v.tipo === "todosSemCentros"
-              ? "sem centros de custo"
-              : v.tipo === "semCentro"
-                ? `sem centro de custo - ${b[0].nome}`
-                : b[0].nome;
+          : v.tipo === "todosSemCentros"
+            ? "sem centros de custo"
+            : v.tipo === "semCentro"
+              ? `sem centro de custo - ${b[0].nome}`
+              : b[0].nome;
 
 export const exportacaoService = {
   async exportar(ano: number, mes: number, visao: VisaoExportacao, formato: Formato, usuarioNome: string, acesso: Acesso = ACESSO_TOTAL) {
@@ -280,11 +264,7 @@ export const exportacaoService = {
     if (bs.length === 0) {
       throw new RegraDREError(
         404,
-        visao.tipo === "todasObras"
-          ? "Nenhuma obra com lançamento para exportar."
-          : visao.tipo === "todosSemCentros"
-            ? "Nenhum movimento sem centro de custo para exportar."
-            : "Nenhum centro de custo com custos ou despesas para exportar.",
+        visao.tipo === "todosSemCentros" ? "Nenhum movimento sem centro de custo para exportar." : "Nenhum centro de custo com custos ou despesas para exportar.",
       );
     }
     const titulo = `DRE ${id.competencia} - ${nomeDaVisao(visao, bs)}`;

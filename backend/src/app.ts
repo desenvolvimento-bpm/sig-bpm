@@ -21,7 +21,6 @@ import {
 import { lancamentosReceitaRoutes, receitaPreviaRoutes } from "./routes/receitaPrevia/receitaPreviaRoutes.js";
 import { dreRoutes } from "./routes/dre/dreRoutes.js";
 import { apuracaoRoutes } from "./routes/apuracao/apuracaoRoutes.js";
-import { conferenciaPlanilhaRoutes } from "./routes/conferencia/conferenciaPlanilhaRoutes.js";
 import { edicaoCadastrosRoutes } from "./routes/cadastros/edicaoCadastrosRoutes.js";
 import { divergenciasRoutes } from "./routes/divergencias/divergenciasRoutes.js";
 import { perfisRoutes, presencaRoutes, usuariosRoutes } from "./routes/usuarios/usuariosRoutes.js";
@@ -97,7 +96,6 @@ app.use("/competencias/:anoMes/linhas", resultadosLinhaRoutes);
 // Os Créditos de Impostos (03/11/2026): a tela Impostos do mês.
 app.use("/competencias/:anoMes/impostos", creditosImpostosRoutes);
 app.use("/competencias/:anoMes/apuracao", apuracaoRoutes);
-app.use("/competencias/:anoMes/conferencia-planilha", conferenciaPlanilhaRoutes);
 app.use("/competencias", competenciasRoutes);
 app.use("/usuarios", usuariosRoutes);
 app.use("/divergencias", divergenciasRoutes);

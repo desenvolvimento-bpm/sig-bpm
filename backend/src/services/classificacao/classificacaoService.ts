@@ -23,6 +23,7 @@ import { abasQueSomam } from "../dre/apuracaoUnidades.js";
 import { semOGrupo } from "../dre/descricaoDeOrigem.js";
 import { documentoDoMovimento } from "../dre/itensDoMovimento.js";
 import { comExercicio } from "../../lib/exercicio.js";
+import { emSerie } from "../../lib/emSerie.js";
 
 /** Erro de regra — vira 404/409 no controller, não 500. */
 export class RegraClassificacaoError extends Error {
@@ -128,9 +129,13 @@ export const classificacaoService = {
    * congelada.
    */
   async classificarCompetencia(competenciaId: string) {
-    // Com os Cadastros Gerais do ano da competência (14/12/2026, os Exercícios), seja quem for que chame.
-    const { ano } = await getPrismaClient().competencia.findUniqueOrThrow({ where: { id: competenciaId }, select: { ano: true } });
-    return comExercicio(ano, () => this.classificarNoExercicio(competenciaId));
+    // Uma classificação por vez na competência (16/12/2026): a da importação do Cubo Contábil (depois do "Concluída") e a do Apurar
+    // corriam juntas, e as partes do mês (lancamentos_redistribuidos) ficavam em dobro. A segunda espera a primeira e relê tudo.
+    return emSerie(`classificacao|${competenciaId}`, async () => {
+      // Com os Cadastros Gerais do ano da competência (14/12/2026, os Exercícios), seja quem for que chame.
+      const { ano } = await getPrismaClient().competencia.findUniqueOrThrow({ where: { id: competenciaId }, select: { ano: true } });
+      return comExercicio(ano, () => this.classificarNoExercicio(competenciaId));
+    });
   },
 
   /** A classificação em si, já no exercício da competência (classificarCompetencia). */
@@ -422,6 +427,9 @@ export const classificacaoService = {
     }
     await prisma.$transaction(
       async (tx) => {
+        // A trava da competência no banco (16/12/2026), para duas classificações de processos diferentes (um script e o backend) não
+        // apagarem e gravarem as partes ao mesmo tempo: a segunda espera a primeira gravar e apaga as partes dela.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`classificacao|${competenciaId}`}))`;
         // As partes redistribuídas do mês (13/11/2026) se refazem junto com a classificação.
         await tx.lancamentoRedistribuido.deleteMany({ where: { competenciaId } });
         for (const { data, ids } of porDados.values()) {

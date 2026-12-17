@@ -636,7 +636,6 @@ export function TabelaResultados({
           anoMes={anoMes(consulta.mes)}
           linha={consulta.linha.codigo}
           unidade={"unidade" in visao ? visao.unidade : undefined}
-          obra={"obra" in visao ? visao.obra : undefined}
           obras={consultaDaVenda?.obras}
           nomeVisao={nomeVisao}
           rotuloMes={consulta.mes.rotulo}

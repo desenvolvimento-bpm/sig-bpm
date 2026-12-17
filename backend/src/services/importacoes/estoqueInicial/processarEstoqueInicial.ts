@@ -9,6 +9,8 @@ import { localizarCabecalho, normalizar, numero, texto } from "../listas/leitura
 import { garantirObras } from "../listas/obras.js";
 import { escolherAba, recusarImportacao, registrarProgresso } from "../statusImportacao.js";
 import { chaveDaLinha, linhasPorChave } from "../../../lib/linhas.js";
+import { dataDeCorte, saldosDaParte } from "../../estoque/estoqueDoRm.js";
+import { ehRetratoDoRm, lerRetrato, origemDoRetrato } from "../rm/retratoDoRm.js";
 
 /**
  * Saldo inicial do estoque — a aba Estoque (2025) do SIG BPM 2026 - LISTAS
@@ -16,7 +18,9 @@ import { chaveDaLinha, linhasPorChave } from "../../../lib/linhas.js";
  * em valor fiscal. Importado no primeiro mês da ferramenta (01/2026): a
  * apuração do estoque daquele mês parte dele, já que não há mês anterior.
  *
- * Linhas repetidas da mesma obra e linha são somadas, como na planilha.
+ * Linhas repetidas da mesma obra e linha são somadas, como na planilha. Desde 15/12/2026, também do TOTVS RM: a posição das
+ * peças acabadas na véspera do primeiro mês (BPM.CONTR.015.1), com o volume e o valor de custo do RM, ligada às obras do SIG
+ * pelo número da obra (estoqueDoRm.ts).
  */
 
 const ABAS = ["Estoque (2025)"];
@@ -26,38 +30,52 @@ export async function processarEstoqueInicial(importacaoId: string): Promise<voi
   const prisma = getPrismaClient();
   try {
     const importacao = await prisma.importacao.findUniqueOrThrow({ where: { id: importacaoId } });
-    const aba = lerAba(await readFile(caminhoDoArquivo(importacao.hashArquivo)), escolherAba(ABAS));
-    await registrarProgresso(importacaoId, 30);
-
-    const cab = localizarCabecalho(aba.linhas, ["OBRA", "LINHA", "VOLUME (M³)", "TOTAL FISCAL (R$)"], ["NOME DA OBRA"]);
-    if ("erro" in cab) throw new ArquivoRecusado(cab.erro);
-    const k = cab.col;
+    const conteudo = await readFile(caminhoDoArquivo(importacao.hashArquivo));
     const saldos = new Map<string, { obra: string; nome: string | null; linha: string; volume: Prisma.Decimal; valor: Prisma.Decimal }>();
     const rejeicoes: Array<{ linha: number; codigo: string; mensagem: string }> = [];
     let lidas = 0;
     let vazias = 0;
-    for (const l of aba.linhas) {
-      if (l.numero <= cab.numero) continue;
-      lidas++;
-      const obra = texto(l.celulas[k.OBRA]);
-      if (!obra) {
-        vazias++;
-        continue;
+    // A origem (15/12/2026): o retrato do TOTVS RM (a posição das peças acabadas na véspera do primeiro mês, com o valor de
+    // custo do RM) ou a aba Estoque (2025) da planilha.
+    let origem: string;
+    if (ehRetratoDoRm(conteudo)) {
+      const parte = lerRetrato(conteudo, importacao.hashArquivo).tipos.ESTOQUE_INICIAL;
+      if (!parte) throw new ArquivoRecusado("A busca no TOTVS RM não trouxe o saldo inicial do estoque.");
+      origem = origemDoRetrato(parte);
+      lidas = parte.lidas;
+      vazias = parte.lidas - parte.linhas.length;
+      for (const s of await saldosDaParte(prisma, parte)) saldos.set(`${s.obra}|${s.linha}`, { obra: s.obra, nome: null, linha: s.linha, volume: s.volume, valor: s.valor });
+      if (saldos.size === 0) throw new ArquivoRecusado(`O TOTVS RM não tem peças acabadas com saldo${dataDeCorte(parte) ? ` em ${dataDeCorte(parte)}` : ""}.`);
+    } else {
+      const aba = lerAba(conteudo, escolherAba(ABAS));
+      origem = aba.nome;
+      const cab = localizarCabecalho(aba.linhas, ["OBRA", "LINHA", "VOLUME (M³)", "TOTAL FISCAL (R$)"], ["NOME DA OBRA"]);
+      if ("erro" in cab) throw new ArquivoRecusado(cab.erro);
+      const k = cab.col;
+      for (const l of aba.linhas) {
+        if (l.numero <= cab.numero) continue;
+        lidas++;
+        const obra = texto(l.celulas[k.OBRA]);
+        if (!obra) {
+          vazias++;
+          continue;
+        }
+        const linha = normalizar(l.celulas[k.LINHA]);
+        const volume = numero(l.celulas[k["VOLUME (M³)"]]);
+        const valor = numero(l.celulas[k["TOTAL FISCAL (R$)"]]);
+        if (!volume || !valor || !linha) {
+          rejeicoes.push({ linha: l.numero, codigo: "VALOR_INVALIDO", mensagem: "Linha, volume ou valor inválido." });
+          continue;
+        }
+        const chave = `${obra}|${linha}`;
+        const s = saldos.get(chave) ?? { obra, nome: texto(l.celulas[k["NOME DA OBRA"]]), linha, volume: new Prisma.Decimal(0), valor: new Prisma.Decimal(0) };
+        s.volume = s.volume.plus(volume);
+        s.valor = s.valor.plus(valor);
+        saldos.set(chave, s);
       }
-      const linha = normalizar(l.celulas[k.LINHA]);
-      const volume = numero(l.celulas[k["VOLUME (M³)"]]);
-      const valor = numero(l.celulas[k["TOTAL FISCAL (R$)"]]);
-      if (!volume || !valor || !linha) {
-        rejeicoes.push({ linha: l.numero, codigo: "VALOR_INVALIDO", mensagem: "Linha, volume ou valor inválido." });
-        continue;
-      }
-      const chave = `${obra}|${linha}`;
-      const s = saldos.get(chave) ?? { obra, nome: texto(l.celulas[k["NOME DA OBRA"]]), linha, volume: new Prisma.Decimal(0), valor: new Prisma.Decimal(0) };
-      s.volume = s.volume.plus(volume);
-      s.valor = s.valor.plus(valor);
-      saldos.set(chave, s);
+      if (saldos.size === 0) throw new ArquivoRecusado(`A aba "${aba.nome}" não tem nenhum saldo.`);
     }
-    if (saldos.size === 0) throw new ArquivoRecusado(`A aba "${aba.nome}" não tem nenhum saldo.`);
+    await registrarProgresso(importacaoId, 30);
     await registrarProgresso(importacaoId, 60);
 
     await prisma.$transaction(
@@ -106,7 +124,7 @@ export async function processarEstoqueInicial(importacaoId: string): Promise<voi
             linhasIgnoradas: vazias,
             relatorioErros: rejeicoes,
             resumo: {
-              aba: aba.nome,
+              aba: origem,
               saldos: saldos.size,
               obrasCriadas: criadas,
               porLinha: [...porLinha].map(([linha, t]) => ({ linha, saldos: t.saldos, volume: t.volume.toFixed(3), valor: t.valor.toFixed(2) })),

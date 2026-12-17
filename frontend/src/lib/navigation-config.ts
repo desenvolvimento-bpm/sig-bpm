@@ -547,7 +547,6 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   [/^\/competencias\/[^/]+\/painel/, "totais:ler"],
   [/^\/competencias\/[^/]+\/rateios/, "dre:ler"],
   [/^\/competencias\/[^/]+\/estoque/, "previas.estoque:ler"],
-  [/^\/competencias\/[^/]+\/conferencia-planilha/, "conferencia:ler"],
   [/^\/competencias\/[^/]+\/dre/, "dre:ler"],
   [/^\/competencias\/[^/]+\/linhas/, "dre:ler"],
   [/^\/competencias\/[^/]+\/indicadores/, "totais:ler"],
