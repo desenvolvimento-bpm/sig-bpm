@@ -130,14 +130,15 @@ export function paginasDe(json: unknown): PaginaDoRelatorio[] {
  * As páginas copiadas de outro documento (o Importar de dos relatórios, 16/10/2026; o Copiar de dos painéis, 31/10/2026).
  * Sem "Manter Imagens e Anotações" (17/10/2026), as anotações vêm em branco (o tipo da nota e o título ficam) e as fotos e
  * os vídeos, sem a imagem e sem a legenda (o quadro cinza, esperando a imagem); os cards e as Imagens de Fundo vêm iguais
- * (a Imagem de Fundo vem sempre: 27/10/2026, pedido do Adão).
+ * (a Imagem de Fundo vem sempre: 27/10/2026, pedido do Adão). Com `manterFotos` (16/12/2026, pedido do Adão: a Capa e o
+ * Encerramento dos relatórios), as fotos vêm iguais, com a imagem e a legenda.
  */
-export function paginasCopiadas(paginas: PaginaDoRelatorio[], manter: boolean) {
+export function paginasCopiadas(paginas: PaginaDoRelatorio[], manter: boolean, { manterFotos = false }: { manterFotos?: boolean } = {}) {
   if (manter) return paginas;
   const esvaziar = (b: BlocoDoRelatorio): BlocoDoRelatorio =>
     b.tipo === "ANOTACAO"
       ? { ...b, texto: "", html: undefined }
-      : b.tipo === "FOTO"
+      : b.tipo === "FOTO" && !manterFotos
         ? { ...b, arquivo: "", legenda: "", legendaHtml: undefined }
         : // O vídeo (20/10/2026), como a foto: o quadro vazio, esperando o vídeo.
           b.tipo === "VIDEO"

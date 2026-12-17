@@ -167,7 +167,10 @@ export function CompetenciasContent() {
         comoUsar={
           <ul>
             <li>Use os filtros nos rótulos das colunas (por exemplo, o ano na coluna Competência).</li>
-            <li>Clique na linha para abrir o mês; dentro dele, a barra de etapas leva de Importações até a Conferência e as Divergências.</li>
+            <li>
+              Clique na linha para abrir o mês; dentro dele, a barra de etapas leva de Importações até o Painel de Bordo, com as Divergências logo depois da
+              Classificação (o número em amarelo na etapa são as divergências abertas do mês).
+            </li>
             <li>Na coluna Andamento, clique num passo (importado, classificado, apurado, fechado) para ir direto à etapa.</li>
             <li>A bola verde ao lado do mês pede reapuração: as entradas ou os Cadastros Gerais mudaram depois da apuração (os cadastros só contam nos meses ainda abertos), o mês anterior foi reapurado depois dele, ou ele recebeu dados importados a partir de outro mês. Reapure os meses em ordem, na tela Resultados de cada um.</li>
             <li>

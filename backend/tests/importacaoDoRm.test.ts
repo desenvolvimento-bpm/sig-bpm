@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { analisarRetrato, type Competencia, type FontesAnalise } from "../src/services/importacoes/analiseArquivo.js";
-import { FONTES_RM, lerBalanceteDoRm, lerDocumentosDoRm, lerListaDoRm, linhasDoResultado } from "../src/services/importacoes/rm/fontesRm.js";
+import { FONTES_RM, lerBalanceteDoRm, lerDocumentosDoRm, lerEstoqueDoRm, lerListaDoRm, linhasDoResultado } from "../src/services/importacoes/rm/fontesRm.js";
 import { ehRetratoDoRm, gravarRetrato, lerRetrato, type RetratoDoRm } from "../src/services/importacoes/rm/retratoDoRm.js";
 
 /** O NewDataSet da sentença, como o RM devolve (a coluna vazia não vem). */
@@ -123,6 +123,35 @@ describe("importação do TOTVS RM: as linhas do RM direto nos registros do SIG"
     assert.equal(seguro.historico, "SEGURO DA OBRA");
     assert.equal(seguro.cliForn, "SEGURADORA");
     assert.equal(seguro.nomeCentroCusto, "OBRA");
+  });
+
+  it("estoque: as peças acabadas por obra e linha (a família dá a linha), o volume e o custo do RM; as estacas no depósito", () => {
+    const fora = FONTES_RM.ESTOQUE.foraDaImportacao!;
+    assert.equal(fora({ CD_PRODUTO: "01.00000002.006.0000093", QTDE_SALDO_TOTAL: "5" }, "01/09/2026"), "Produtos que não são peças acabadas (o almoxarifado)");
+    assert.equal(fora({ CD_PRODUTO: "03.00912402.001.0000009", QTDE_SALDO_TOTAL: "0" }, "01/09/2026"), "Peças sem saldo");
+    assert.equal(fora({ CD_PRODUTO: "03.00000001.010.0000005", QTDE_SALDO_TOTAL: "3" }, "01/09/2026"), "Luvas metálicas (sem volume)");
+    assert.equal(fora({ CD_PRODUTO: "03.00912402.099.0000001", QTDE_SALDO_TOTAL: "1" }, "01/09/2026"), "Peças da família 099 (sem linha)");
+    assert.equal(fora({ CD_PRODUTO: "03.00912402.001.0000009", QTDE_SALDO_TOTAL: "2" }, "01/09/2026"), null);
+    // A data de corte: o fim do mês; no saldo inicial, a véspera do primeiro mês.
+    assert.deepEqual(FONTES_RM.ESTOQUE.parametros("01/09/2026", "30/09/2026", 1), { P_CODFILIAL: 0, P_DT_FIM: "30/09/2026" });
+    assert.deepEqual(FONTES_RM.ESTOQUE_INICIAL.parametros("01/01/2026", "31/01/2026", 1), { P_CODFILIAL: 0, P_DT_FIM: "31/12/2025" });
+
+    const saldos = lerEstoqueDoRm([
+      { CD_PRODUTO: "03.00912402.001.0000009", PROJETO: "G912402", QTDE_SALDO_TOTAL: "2", VOLUME: "1,5", TOTAL_SALDO_TOTAL: "4000.10" },
+      { CD_PRODUTO: "03.00912402.002.0000011", PROJETO: "G912402", QTDE_SALDO_TOTAL: "1", VOLUME: "0,75", TOTAL_SALDO_TOTAL: "1500" },
+      { CD_PRODUTO: "03.00912402.006.0000115", PROJETO: "G912402", QTDE_SALDO_TOTAL: "3", VOLUME: "0,5", TOTAL_SALDO_TOTAL: "900" },
+      // As estacas de qualquer obra ficam no depósito M9999.
+      { CD_PRODUTO: "03.00862204.009.0000002", PROJETO: "E862204", QTDE_SALDO_TOTAL: "1", VOLUME: "1,225", TOTAL_SALDO_TOTAL: "2214.57" },
+      { CD_PRODUTO: "03.00009999.009.0000007", PROJETO: "E974704", QTDE_SALDO_TOTAL: "28", VOLUME: "1,08", TOTAL_SALDO_TOTAL: "35454.92" },
+    ]);
+    assert.deepEqual(
+      saldos.map((s) => [s.numero, s.projeto, s.linha, s.pecas, s.volume.toFixed(3), s.valor.toFixed(2)]),
+      [
+        [912402, "G912402", "ALVEOLARES", 3, "1.500", "900.00"],
+        [9999, "M9999", "ESTACAS", 29, "31.465", "37669.49"],
+        [912402, "G912402", "ESTRUTURA", 3, "3.750", "5500.10"],
+      ],
+    );
   });
 
   it("o retrato: JSON comprimido, reconhecido pelo início (e não como planilha), e lido de volta igual", () => {

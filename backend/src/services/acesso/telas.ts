@@ -42,12 +42,6 @@ const UNIDADES: AbaDoCatalogo[] = [
   { codigo: "leben", nome: "Leben" },
 ];
 const CENTROS: AbaDoCatalogo = { codigo: "centros", nome: "Centros de Custo" };
-const OBRAS: AbaDoCatalogo = { codigo: "obras", nome: "Obras" };
-/**
- * As abas da Conferência com a Planilha: as da planilha, com a Desp.+Extra numa só (a unidade 4 junto com a 6, 27/11/2026) e sem a
- * Leben, que a planilha não tem.
- */
-const DA_PLANILHA: AbaDoCatalogo[] = UNIDADES.filter((a) => a.codigo !== "extra_operacional" && a.codigo !== "leben").map((a) => (a.codigo === "despesas" ? { ...a, nome: "Despesas e Extra" } : a));
 /**
  * A aba Custos Operacionais do Painel de Bordo (26/11/2026, pedido do Adão; de início, na tela Resultados, logo depois das
  * unidades), em Resultados Empresariais e nos cenários (sintéticos e analíticos). Em 02/12/2026 (pedido do Adão), saiu de Resultados
@@ -269,6 +263,8 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
       { codigo: "competencias", nome: "Competências" },
       { codigo: "importacao", nome: "Importações" },
       { codigo: "classificacao", nome: "Classificação" },
+      // As Divergências logo depois da Classificação (16/12/2026, pedido do Adão), como na barra de etapas do mês.
+      { codigo: "divergencia", nome: "Divergências" },
       // Os Lançamentos com abas (27/10/2026): Controladoria (os de antes) e Contestações (os vindos das contestações validadas).
       {
         codigo: "lancamentos_manuais",
@@ -296,9 +292,10 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
           { codigo: "estoque", nome: "Estoque" },
         ],
       },
-      // A aba Sem Centros de Custo também na DRE do mês (15/10/2026), antes de Obras. A tela se chama Resultados desde
-      // 27/10/2026 (antes, DRE); a chave não muda. Depois de Obras, os Créditos de Impostos do mês (04/11/2026, pedido do
-      // Adão; de 03/11/2026, a etapa Impostos, `impostos_mes`).
+      // A aba Sem Centros de Custo também na DRE do mês (15/10/2026). A tela se chama Resultados desde 27/10/2026 (antes, DRE); a
+      // chave não muda. Os Créditos de Impostos do mês na aba Impostos (04/11/2026, pedido do Adão; de 03/11/2026, a etapa
+      // Impostos, `impostos_mes`). A aba Obras (`dre.obras`) saiu em 16/12/2026 (pedido do Adão: o Realizado por Obra cumpre esse
+      // papel); a permissão dela saiu dos perfis na migração 20261216190000.
       {
         codigo: "dre",
         nome: "Resultados",
@@ -310,14 +307,12 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
           CENTROS,
           { codigo: "linhas", nome: "Linhas" },
           { codigo: "sem_centros", nome: "Sem Centros de Custo" },
-          OBRAS,
           { codigo: "rateios", nome: "Rateios" },
           { codigo: "impostos", nome: "Impostos" },
         ],
       },
-
-      { codigo: "conferencia", nome: "Conferência", abas: DA_PLANILHA },
-      { codigo: "divergencia", nome: "Divergências" },
+      // A Conferência com a Planilha (`conferencia`, com uma aba por aba da planilha) saiu em 16/12/2026 (pedido do Adão: não estava
+      // mais em uso); as permissões dela saíram dos perfis na migração 20261216180000.
     ],
   },
   {

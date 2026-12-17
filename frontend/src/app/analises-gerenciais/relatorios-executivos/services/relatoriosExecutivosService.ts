@@ -436,7 +436,8 @@ export const relatoriosExecutivosService = {
   ...servicoDosSlides("relatorios-executivos"),
   listar: async () => (await api.get<{ data: ListaDeRelatorios }>(base)).data.data,
   /** Com `importarDe` (16/10/2026), as abas começam com os blocos (cards, fotos e anotações) daquele relatório. */
-  // Sem `manterImagensEAnotacoes` (17/10/2026), as anotações vêm em branco e as fotos e os vídeos, sem o arquivo (os demais blocos vêm iguais).
+  // Sem `manterImagensEAnotacoes` (17/10/2026), as anotações vêm em branco e as fotos e os vídeos, sem o arquivo (os demais blocos e, desde
+  // 16/12/2026, as fotos da Capa e do Encerramento vêm iguais).
   criar: async (ano: number, mes: number, importarDe: string | null, manterImagensEAnotacoes = true) =>
     (await api.post<{ data: { id: string; rotuloMes: string } }>(base, { ano, mes, importarDe, manterImagensEAnotacoes })).data.data,
 };

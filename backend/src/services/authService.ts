@@ -3,7 +3,6 @@ import { compararSenha, hashSenha } from "../lib/senha.js";
 import { getPrismaClient } from "../config/prisma.js";
 import type { LoginInput } from "../schemas/auth/loginSchema.js";
 import { carregarUsuario, type UsuarioAutenticado } from "./acesso/acesso.js";
-import { divergenciasService } from "./divergencias/divergenciasService.js";
 
 /** Um hash qualquer, para o login de e-mail inexistente levar o mesmo tempo. */
 let ficticio: Promise<string> | null = null;
@@ -51,10 +50,12 @@ export const authService = {
     return { user: await this.me(usuario), token };
   },
 
-  /** O usuário, e o aviso de divergências abertas ao entrar (Passo 24) para quem pode lê-las. */
+  /**
+   * O usuário. O número de divergências abertas (o aviso no alto das telas do Fechamento Mensal) saiu em 16/12/2026, com o aviso
+   * (pedido do Adão): ele fica na etapa Divergências da barra do mês e na lista das competências.
+   */
   async me(usuario: UsuarioAutenticado) {
-    const divergenciasAbertas = usuario.permissions.includes("divergencia:ler") ? await divergenciasService.contarAbertas(usuario.acesso) : 0;
-    return { ...publico(usuario), divergenciasAbertas };
+    return publico(usuario);
   },
 
   /** Troca da própria senha: exige a senha atual. */

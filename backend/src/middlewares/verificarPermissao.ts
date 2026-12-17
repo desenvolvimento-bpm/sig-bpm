@@ -49,7 +49,7 @@ export function verificarAba(tela: string, acao: "ler" | "editar", aba: (request
   };
 }
 
-/** A aba de uma visão da DRE pelo número (0 Consolidado, 1 a 5 as unidades), ou "departamentos"/"centros"/"obras". */
+/** A aba de uma visão da DRE pelo número (0 Consolidado, 1 a 7 as unidades), ou "departamentos"/"centros"/"obras"… */
 export function abaDaVisao(v: unknown): string | null {
   const s = String(v ?? "0");
   if (s === "departamentos" || s === "centros" || s === "obras" || s === "consolidado" || s === "sem_centros" || s === "linhas" || s === "rateios_linhas") return s;
@@ -58,18 +58,19 @@ export function abaDaVisao(v: unknown): string | null {
 }
 
 /**
- * As abas da DRE do mês que o pedido toca (/competencias/:anoMes/dre…): o caminho (/consolidado, /centros, /obras) ou
- * os parâmetros (?unidade, ?grupo, ?obra, ?visao da exportação).
+ * As abas da DRE do mês que o pedido toca (/competencias/:anoMes/dre…): o caminho (/consolidado, /centros) ou os parâmetros
+ * (?unidade, ?grupo, ?obra, ?visao da exportação). A aba Obras saiu da tela Resultados em 16/12/2026 (pedido do Adão; migração
+ * 20261216190000): "obras" ficou só para as consultas de uma obra (?obra, ?obras) do Realizado por Obra, que entram pela permissão
+ * dele (`doRealizado`, em lerDREDoMes).
  */
 export function abasDaDREDoPedido(request: Request): string[] | null {
   const caminho = request.path.replace(/\/+$/, "");
   const q = request.query as Record<string, unknown>;
   if (caminho.endsWith("/consolidado")) return ["consolidado"];
   if (caminho.endsWith("/centros")) return ["centros"];
-  if (caminho.endsWith("/obras")) return ["obras"];
   if (caminho.endsWith("/sem-centros")) return ["sem_centros"];
   if (caminho.endsWith("/exportar")) {
-    const v = String(q.grupo ? "centros" : q.obra ? "obras" : q.semCentro ? "sem_centros" : (q.visao ?? "consolidado"));
+    const v = String(q.grupo ? "centros" : q.semCentro ? "sem_centros" : (q.visao ?? "consolidado"));
     if (v === "todas") return [...ABA_DA_VISAO];
     if (v === "centros_arquivos") return ["centros"];
     const a = abaDaVisao(v);
@@ -102,8 +103,8 @@ export async function lerDREDoMes(request: Request, response: Response, next: Ne
   // As consultas dos Resultados do Realizado por Obra (03/11/2026): as da obra (os lançamentos dos centros dela, os volumes
   // das listas e o balancete de uma conta), só nas competências fechadas, como nos Resultados Empresariais.
   const doRealizado = abas.every((a) => a === "obras") && temPermissao(request, "realizado_obra_resultados:ler");
-  // Sem recorte (27/11/2026, pedido do Adão), as consultas de uma obra de quem lê o Realizado por Obra: a aba Obras ou o
-  // balancete de um centro de obra (1.98 ou 1.99). O balancete da conta inteira (sem o centro) segue o recorte do usuário.
+  // Sem recorte (27/11/2026, pedido do Adão), as consultas de uma obra de quem lê o Realizado por Obra: o extrato e as listas
+  // da obra ou o balancete de um centro de obra (1.98 ou 1.99). O balancete da conta inteira (sem o centro) segue o recorte do usuário.
   const daObra = doRealizado && (abas.length > 0 || /^1\.9[89]\./.test(String((request.query as Record<string, unknown>).centro ?? "")));
   // A tela Premissas do Realizado por Obra (07/12/2026): o Balancete e os Itens de um movimento do extrato da aba Rateios por Linha, nas
   // competências fechadas e com o recorte do usuário.

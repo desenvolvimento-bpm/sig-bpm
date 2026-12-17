@@ -28,7 +28,7 @@ type Decimal = Prisma.Decimal;
 
 export type LinhaRm = Record<string, string>;
 
-export type TipoDoRm = Extract<TipoImportacao, "BALANCETE" | "REQUISICOES" | "NOTAS_FISCAIS" | "DEVOLUCAO" | "SAIDA">;
+export type TipoDoRm = Extract<TipoImportacao, "BALANCETE" | "REQUISICOES" | "NOTAS_FISCAIS" | "DEVOLUCAO" | "SAIDA" | "ESTOQUE" | "ESTOQUE_INICIAL">;
 
 export type FonteRm = {
   /** O nome do tipo nas mensagens. */
@@ -57,6 +57,47 @@ const foraDosTipos = (tipos: ReadonlySet<string>) => (r: LinhaRm) =>
 
 /** As datas do mês na forma da sentença. */
 const doPeriodo = (prefixo: string) => (inicio: string, fim: string) => ({ [`${prefixo}_INICIAL`]: inicio, [`${prefixo}_FINAL`]: fim });
+
+/**
+ * A linha das peças acabadas pela família, o 3º segmento do código do produto ("03.<obra>.<família>.<sequência>"): as estacas
+ * (009), os alveolares (006 lajes e 007 painéis) e a estrutura (as demais famílias das peças, nas contas SEF - Estruturas,
+ * Pré-Moldados e Paredes). Conferido em 31/12/2025 com a aba Estoque (2025): Estrutura 1.478,99 m³ no RM × 1.479,00 na
+ * planilha, Alveolares 1.112,99 × 1.108,33, Estacas 1.969,34 × 1.978,44.
+ */
+export const LINHA_DA_FAMILIA: Record<string, "ESTRUTURA" | "ALVEOLARES" | "ESTACAS"> = {
+  "001": "ESTRUTURA",
+  "002": "ESTRUTURA",
+  "003": "ESTRUTURA",
+  "004": "ESTRUTURA",
+  "005": "ESTRUTURA",
+  "016": "ESTRUTURA",
+  // As lajes maciças (LMP, LMA) e as peças NPM, famílias de 2026 (15/12/2026; como nas Devoluções, LMP é Estrutura).
+  "017": "ESTRUTURA",
+  "018": "ESTRUTURA",
+  "019": "ESTRUTURA",
+  "020": "ESTRUTURA",
+  "006": "ALVEOLARES",
+  "007": "ALVEOLARES",
+  "009": "ESTACAS",
+};
+
+/** A peça acabada ("03.") com saldo e de uma família com linha; o resto do estoque fica fora, com o motivo. */
+const foraDoEstoque = (r: LinhaRm) => {
+  const codigo = r.CD_PRODUTO ?? "";
+  if (!codigo.startsWith("03.")) return "Produtos que não são peças acabadas (o almoxarifado)";
+  if (!numeroDoRm(r.QTDE_SALDO_TOTAL)) return "Peças sem saldo";
+  const familia = codigo.split(".")[2] ?? "";
+  if (familia === "010") return "Luvas metálicas (sem volume)";
+  if (!LINHA_DA_FAMILIA[familia]) return `Peças da família ${familia || "sem código"} (sem linha)`;
+  return null;
+};
+
+/** O último dia do mês anterior ao de `inicio` (dd/mm/aaaa): a véspera do primeiro mês, para o saldo inicial. */
+const vespera = (inicio: string) => {
+  const [, mm, aaaa] = inicio.split("/").map(Number);
+  const d = new Date(Date.UTC(aaaa, mm - 1, 0));
+  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
+};
 
 export const FONTES_RM: Record<TipoDoRm, FonteRm> = {
   BALANCETE: {
@@ -112,6 +153,23 @@ export const FONTES_RM: Record<TipoDoRm, FonteRm> = {
     sentenca: "BPM.CONTR.001.X",
     codSistema: "T",
     parametros: doPeriodo("P_DT_EMI"),
+  },
+  // A posição das peças acabadas no último dia do mês (decisão do Adão, 15/12/2026: o volume do RM e o valor de custo do RM).
+  ESTOQUE: {
+    rotulo: "Saldo do Estoque",
+    sentenca: "BPM.CONTR.015.1",
+    codSistema: "T",
+    parametros: (_inicio, fim) => ({ P_CODFILIAL: 0, P_DT_FIM: fim }),
+    foraDaImportacao: foraDoEstoque,
+  },
+  // O saldo inicial: a mesma posição, na véspera do primeiro mês da ferramenta (a aba Estoque (2025) era ela em 31/12/2025).
+  ESTOQUE_INICIAL: {
+    rotulo: "Saldo Inicial do Estoque",
+    sentenca: "BPM.CONTR.015.1",
+    codSistema: "T",
+    parametros: (inicio) => ({ P_CODFILIAL: 0, P_DT_FIM: vespera(inicio) }),
+    foraDaImportacao: foraDoEstoque,
+    eventual: true,
   },
 };
 
@@ -326,4 +384,45 @@ export function lerBalanceteDoRm(linhas: LinhaRm[]): LeituraBalancete {
   });
   // Sem a Total Geral da planilha: a soma é a do próprio RM, e não há o que conferir contra ela.
   return { ok: true, linhasLidas: agrupadas.length, lancamentos, rejeicoes, ignoradas: { subtotais: 0, semMovimento }, somaArquivo, totalGeral: null, tabelasDoMes: 1 };
+}
+
+// ---------------------------------------------------------------------------
+// O estoque
+
+/** O saldo de uma obra e linha no RM: a obra pelo número (o 2º segmento do código da peça) e o projeto do RM. */
+export type SaldoDoRm = {
+  /** O número da obra (as estacas, todas no depósito M9999, como no cálculo do SIG). */
+  numero: number;
+  /** O código do projeto no RM (a letra pode ser outra que a da obra no SIG: M488603 × L488603). */
+  projeto: string | null;
+  linha: "ESTRUTURA" | "ALVEOLARES" | "ESTACAS";
+  pecas: number;
+  volume: Decimal;
+  valor: Decimal;
+};
+
+/**
+ * Os saldos por obra e linha da ficha físico-financeira (BPM.CONTR.015.1) das peças acabadas: o volume (a quantidade × o volume
+ * da peça) e o valor de custo do RM (o total da ficha). As estacas ficam todas no depósito M9999, como no cálculo do SIG.
+ */
+export function lerEstoqueDoRm(linhas: LinhaRm[]): SaldoDoRm[] {
+  const saldos = new Map<string, SaldoDoRm>();
+  for (const r of linhas) {
+    const partes = (r.CD_PRODUTO ?? "").split(".");
+    const linha = LINHA_DA_FAMILIA[partes[2] ?? ""];
+    if (!linha) continue;
+    const estaca = linha === "ESTACAS";
+    const numero = estaca ? 9999 : Number(partes[1]);
+    const chave = `${numero}|${linha}`;
+    const s = saldos.get(chave) ?? { numero, projeto: estaca ? "M9999" : null, linha, pecas: 0, volume: new Decimal(0), valor: new Decimal(0) };
+    if (!s.projeto && r.PROJETO) s.projeto = r.PROJETO;
+    const quantidade = numeroDoRm(r.QTDE_SALDO_TOTAL);
+    s.pecas += quantidade;
+    s.volume = s.volume.plus(new Decimal(quantidade).times(numeroDoRm(r.VOLUME)));
+    s.valor = s.valor.plus(numeroDoRm(r.TOTAL_SALDO_TOTAL));
+    saldos.set(chave, s);
+  }
+  return [...saldos.values()]
+    .map((s) => ({ ...s, volume: s.volume.toDecimalPlaces(3), valor: s.valor.toDecimalPlaces(2) }))
+    .sort((a, b) => a.linha.localeCompare(b.linha) || a.numero - b.numero);
 }

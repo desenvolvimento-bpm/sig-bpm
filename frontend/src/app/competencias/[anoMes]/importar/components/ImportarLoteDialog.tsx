@@ -268,7 +268,8 @@ const ARQUIVOS_DE_IMPORTACAO: Array<{ arquivo: string; abas: Record<string, stri
     },
   },
   // As abas Requisições (Lista) e Notas Fiscais (Lista) saíram do arquivo em 15/10/2026 e voltaram em 26/10/2026 (a etapa Linhas);
-  // a Impostos (Lista), os Créditos de Impostos, entrou em 04/11/2026.
+  // a Impostos (Lista), os Créditos de Impostos, entrou em 04/11/2026 e só se importa sem o TOTVS RM configurado no servidor
+  // (16/12/2026); com ele, a aba Estornos de Impostos das Listas os busca no RM.
   {
     arquivo: "SIG BPM 2026 - LISTAS REALIZADO (RESULTADOS)",
     abas: { "Balancete (Lista)": "BALANCETE", "Requisições (Lista)": "REQUISICOES", "Notas Fiscais (Lista)": "NOTAS_FISCAIS", "Impostos (Lista)": "CREDITOS_IMPOSTOS" },
@@ -398,8 +399,11 @@ export function ImportarLoteDialog({
   const aReimportar = aImportar.length === 0 ? meses.filter((m) => m.acao === "SEM_MUDANCA" && m.atual) : [];
   const reimportar = aReimportar.length > 0;
   const quantos = aImportar.length || aReimportar.length;
-  // Os arquivos que servem; no Importar da linha, só o do tipo, com a aba dele.
-  const arquivos = ARQUIVOS_DE_IMPORTACAO.map((a) => ({ arquivo: a.arquivo, abas: Object.keys(a.abas).filter((aba) => !tipo || a.abas[aba] === tipo) })).filter((a) => a.abas.length);
+  // Os arquivos que servem; no Importar da linha, só o do tipo, com a aba dele. A Impostos (Lista), só sem o TOTVS RM configurado.
+  const serve = (t: string) => t !== "CREDITOS_IMPOSTOS" || rm.data?.configurado === false;
+  const arquivos = ARQUIVOS_DE_IMPORTACAO.map((a) => ({ arquivo: a.arquivo, abas: Object.keys(a.abas).filter((aba) => (!tipo || a.abas[aba] === tipo) && serve(a.abas[aba])) })).filter(
+    (a) => a.abas.length,
+  );
   const abaDoTipo = tipo ? arquivos[0]?.abas[0] : undefined;
   // O Apurar (06/11/2026): no Quadro de Lotação e nos Indicadores do Administrativo, os valores do mês saem do Quadro de
   // Lotação da Gestão de Colaboradores, sem a planilha.

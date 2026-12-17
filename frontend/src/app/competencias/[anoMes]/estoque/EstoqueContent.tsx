@@ -28,12 +28,15 @@ function numerica(chave: string, rotulo: string, campo: (s: SaldoEstoque) => str
   return { chave, rotulo, tipo: "numero", alinhamento: "direita", valor: (s) => Number(campo(s)), texto: (s) => formato(campo(s)) };
 }
 
-const COLUNAS: Coluna<SaldoEstoque>[] = [
+/** A valoração do saldo: o critério do cálculo do SIG ou, com o Saldo do Estoque do TOTVS RM (15/12/2026), o custo do RM. */
+const valoracao = (s: SaldoEstoque, doRm: boolean) => (s.criterio ? ROTULO_CRITERIO_ESTOQUE[s.criterio] ?? s.criterio : doRm ? "Custo do RM" : null);
+
+const colunasDoEstoque = (doRm: boolean): Coluna<SaldoEstoque>[] => [
   { chave: "obra", rotulo: "Obra", valor: (s) => s.obra, texto: (s) => (s.nomeObra !== s.obra ? `${s.obra} ${s.nomeObra}` : s.obra) },
   { chave: "linha", rotulo: "Linha", valor: (s) => s.linha },
   numerica("movimentoVolume", "Movimento (m³)", (s) => s.movimentoVolume, m3),
   numerica("movimentoValor", "Movimento (R$)", (s) => s.movimentoValor, moeda),
-  { chave: "valoracao", rotulo: "Valoração", valor: (s) => (s.criterio ? ROTULO_CRITERIO_ESTOQUE[s.criterio] ?? s.criterio : null) },
+  { chave: "valoracao", rotulo: "Valoração", valor: (s) => valoracao(s, doRm) },
   numerica("saldoVolume", "Saldo (m³)", (s) => s.saldoVolume, m3),
   numerica("saldoValor", "Saldo (R$)", (s) => s.saldoValor, moeda),
   numerica("precoMedio", "R$/m³", (s) => s.precoMedio, moeda),
@@ -63,6 +66,8 @@ export function EstoqueContent() {
 
   const dados = estoque.data;
   const saldos = useMemo(() => dados?.saldos ?? [], [dados]);
+  const doRm = dados?.doRm ?? null;
+  const COLUNAS = useMemo(() => colunasDoEstoque(!!doRm), [doRm]);
   // Todos os saldos; o recorte é pelos filtros dos rótulos.
   const tabela = useTabelaFiltravel(saldos, COLUNAS);
 
@@ -87,17 +92,22 @@ export function EstoqueContent() {
         comoUsar={
           <ul>
             <li>A tela Prévias (Prévias de Receita e Estoque) tem duas abas: Receita (a receita prévia do mês) e Estoque (esta, com o saldo de estoque prévio).</li>
-            <li>Os cards no alto trazem o saldo de cada linha (Estrutura, Alveolares, Estacas) e o geral, em m³ e em reais, com o Preço Médio.</li>
+            <li>Os cards no alto trazem o saldo de cada linha (Estrutura, Alveolares, Estacas) e o geral, em m³ e em reais, com o Preço Médio (com o saldo do TOTVS RM, o Custo Médio).</li>
             <li>Use os filtros nos rótulos das colunas; nas colunas de Movimento, por exemplo, para ver só as obras que se moveram no mês. A coluna Valoração diz como o saldo da obra foi valorado.</li>
             <li>A tabela dos saldos tem o destaque acima dela — o título, a descrição e o “Exportar” (Excel ou PDF, o que está filtrado) —, que flutua sobre a tabela ao rolar a tela, com os rótulos das colunas presos logo abaixo.</li>
-            <li>Use “Apurar Estoque” para calcular o saldo; o mês seguinte parte dele.</li>
+            <li>
+              Use “Apurar Estoque” para apurar o saldo. Com o Saldo do Estoque do TOTVS RM importado no mês (Fechamento Mensal › Importações), o saldo é a
+              posição das peças acabadas do RM no último dia do mês, com o volume e o valor de custo do RM, e o movimento é a diferença para o saldo
+              anterior; sem ele, o saldo do mês anterior mais a produção, menos a expedição, valorado pelo preço do contrato. O mês seguinte parte dele.
+            </li>
             <li>Depois da apuração, a aba fica congelada: o que mudar só entra ao reapurar a competência, na tela Resultados.</li>
           </ul>
         }
         sobre={
           <p>
-            Saldo do mês anterior mais a produção, menos a expedição, por obra e linha. Serve para conferência e não entra no resultado. O
-            primeiro mês da ferramenta parte do saldo inicial, importado da aba Estoque (2025).{" "}
+            O saldo de estoque das peças acabadas por obra e linha. Com o Saldo do Estoque do TOTVS RM em vigor no mês, é a posição do RM no último dia
+            do mês (a ficha físico-financeira), com o valor de custo do RM; sem ele, o saldo do mês anterior mais a produção, menos a expedição. Serve
+            para conferência e não entra no resultado. O primeiro mês da ferramenta parte do saldo inicial importado (a aba Estoque (2025) ou o RM).{" "}
             {dados?.apuradoEm ? `Apurado em ${dataHora(dados.apuradoEm)}.` : "Ainda não apurado."}
           </p>
         }
@@ -111,17 +121,29 @@ export function EstoqueContent() {
                 className="bg-bpm-primary hover:bg-bpm-primary-hover rounded-sm font-bold text-black shadow-sm"
               >
                 <Calculator className="size-4" />
-                {apurar.isPending ? "Apurando…" : dados.apuradoEm ? "Apurar de novo" : "Apurar estoque"}
+                {apurar.isPending ? "Apurando…" : dados.apuradoEm ? "Apurar de Novo" : "Apurar Estoque"}
               </Button>
             </PermissionGuard>
           ) : null
         }
       />
 
-      {dados?.inicial ? (
+      {/* Com o Saldo do Estoque do TOTVS RM, o aviso só aparece quando a tabela é de antes da importação (16/12/2026, pedido do Adão). */}
+      {doRm ? (
+        dados?.apuradoEm && new Date(dados.apuradoEm) < new Date(doRm.importadoEm) ? (
+          <div className="flex items-center gap-2 rounded-sm border border-gray-200 bg-gray-50 p-4">
+            <Info className="size-4 shrink-0 text-gray-500" />
+            <p className="text-sm text-gray-600">
+              {dados.congelado
+                ? "O saldo da tabela é de antes da importação do Saldo do Estoque do TOTVS RM e está congelado pela apuração: reapure a competência (tela Resultados) para aplicar a posição do RM."
+                : "O saldo da tabela é de antes da importação do Saldo do Estoque do TOTVS RM: apure o estoque de novo."}
+            </p>
+          </div>
+        ) : null
+      ) : dados?.inicial ? (
         <div className="flex items-center gap-2 rounded-sm border border-gray-200 bg-gray-50 p-4">
           <Info className="size-4 shrink-0 text-gray-500" />
-          <p className="text-sm text-gray-600">Primeiro mês da ferramenta: parte do saldo inicial, importado da aba Estoque (2025), em vez do saldo do mês anterior.</p>
+          <p className="text-sm text-gray-600">Primeiro mês da ferramenta: parte do saldo inicial importado, em vez do saldo do mês anterior.</p>
         </div>
       ) : null}
       {avisos.length > 0 ? (
@@ -145,7 +167,9 @@ export function EstoqueContent() {
                 <p className="text-xs font-bold text-gray-600">{ROTULO_MEDIA[m.linha] ?? m.linha}</p>
                 <p className="mt-1 text-xl font-extrabold text-gray-900">{m3(m.volume)} m³</p>
                 <p className="text-sm text-gray-700">{moeda(m.valor)}</p>
-                <p className="mt-0.5 text-xs text-gray-500">Preço Médio {moeda(m.precoMedio)}/m³</p>
+                <p className="mt-0.5 text-xs text-gray-500">
+                  {doRm ? "Custo Médio" : "Preço Médio"} {moeda(m.precoMedio)}/m³
+                </p>
               </div>
             ))}
           </div>
@@ -153,7 +177,14 @@ export function EstoqueContent() {
           {/* Os saldos (21/11/2026, pedido do Adão: o padrão das telas com tabela, como os Investimentos dos Cenários Analíticos). */}
           <TabelaComDestaque
             destaque={
-              <Destaque titulo="Saldos por Obra" descricao="O saldo do mês anterior mais a produção, menos a expedição, por obra e linha, com o movimento do mês e a valoração.">
+              <Destaque
+                titulo="Saldos por Obra"
+                descricao={
+                  doRm
+                    ? "A posição do TOTVS RM no fim do mês, por obra e linha, com o valor de custo do RM e o movimento do mês (a diferença para o saldo anterior)."
+                    : "O saldo do mês anterior mais a produção, menos a expedição, por obra e linha, com o movimento do mês e a valoração."
+                }
+              >
                 <ExportarTabela titulo={`Estoque Prévio · ${anoMes.slice(5)}/${anoMes.slice(0, 4)}`} colunas={COLUNAS} linhas={tabela.filtradas} />
               </Destaque>
             }
@@ -176,7 +207,7 @@ export function EstoqueContent() {
                     <td className="px-3 py-1.5 text-right text-gray-700">{m3(s.movimentoVolume)}</td>
                     <td className="px-3 py-1.5 text-right text-gray-700">{moeda(s.movimentoValor)}</td>
                     <td className="px-3 py-1.5 text-xs whitespace-nowrap text-gray-600">
-                      {s.criterio ? ROTULO_CRITERIO_ESTOQUE[s.criterio] ?? s.criterio : "—"}
+                      {valoracao(s, !!doRm) ?? "—"}
                       {s.precoMovimento ? <div>{moeda(s.precoMovimento)}/m³</div> : null}
                     </td>
                     <td className="px-3 py-1.5 text-right text-gray-700">{m3(s.saldoVolume)}</td>
@@ -190,8 +221,8 @@ export function EstoqueContent() {
         </>
       ) : (
         <div className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">
-          Nenhum saldo ainda. Apure o estoque: o mês anterior precisa ter saldo — ou, no primeiro mês da ferramenta, o saldo
-          inicial (aba Estoque (2025)) precisa estar importado.
+          Nenhum saldo ainda. Apure o estoque: com o Saldo do Estoque do TOTVS RM importado no mês, a posição do RM; sem ele, o mês anterior precisa
+          ter saldo — ou, no primeiro mês da ferramenta, o saldo inicial precisa estar importado.
         </div>
       )}
     </div>

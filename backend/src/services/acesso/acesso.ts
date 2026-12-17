@@ -61,8 +61,6 @@ const FORA_DO_RECORTE_DE_DEPARTAMENTO = new Set([
   "classificacao",
   "lancamentos_manuais",
   "previas",
-
-  "conferencia",
   "auditoria",
   "contestacoes_validacoes",
 ]);

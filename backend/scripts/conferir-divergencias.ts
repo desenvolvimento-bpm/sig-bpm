@@ -156,16 +156,17 @@ try {
   ok(imp2.status === "CONCLUIDA" && !!doMes, `os meses fechados do arquivo foram comparados (${retro.map((r) => `${r.competencia}: ${r.divergencias} nova(s)`).join(", ")})`);
   ok(doMes?.divergencias === 0, "as diferenças já registradas não se repetem");
 
-  // --- 3. Aviso, recorte, justificar, resolver ----------------------------
-  console.log("\n3. Aviso ao entrar, recorte e tratamento");
-  const me = (await api.get("/auth/me")).body.data;
-  ok(me.divergenciasAbertas >= alvos.length, `ao entrar, o Contábil é avisado: ${me.divergenciasAbertas} divergência(s) aberta(s)`);
+  // --- 3. Recorte, justificar, resolver ------------------------------------
+  // (O aviso ao entrar, com o número no /auth/me, saiu em 16/12/2026: o número fica na etapa Divergências da barra do mês.)
+  console.log("\n3. Recorte e tratamento");
+  const vistas = (await api.get("/divergencias")).body.data;
+  ok(vistas.total >= alvos.length, `o Contábil vê as divergências: ${vistas.total}`);
   const gestao = await prisma.perfil.findUniqueOrThrow({ where: { codigo: "GESTAO" } });
   await prisma.usuario.deleteMany({ where: { email: "gestor.div@bpm.com.br" } });
   await api.post("/usuarios", { nome: "Gestor Div", email: "gestor.div@bpm.com.br", senha: "senha-de-teste-1", perfilId: gestao.id, departamentos: [] });
   const g = (await login("gestor.div@bpm.com.br", "senha-de-teste-1")).token;
   const vistasG = (await api.get("/divergencias", g)).body.data;
-  ok(vistasG.total === 0 && (await api.get("/auth/me", g)).body.data.divergenciasAbertas === 0, "o Gestor sem departamento não vê divergência");
+  ok(vistasG.total === 0, "o Gestor sem departamento não vê divergência");
   ok((await api.post("/divergencias/justificar", { ids: [daImport[0].id], justificativa: "Tentativa do gestor de justificar." }, g)).status === 403, "o Gestor não justifica (só lê)");
   await prisma.usuario.deleteMany({ where: { email: "gestor.div@bpm.com.br" } });
 

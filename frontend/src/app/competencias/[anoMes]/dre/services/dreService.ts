@@ -53,13 +53,6 @@ export type GruposCentros = {
   grupos: Array<{ grupo: string; departamentos: string[]; centros: number; total: string }>;
 };
 
-/** As obras com lançamento no mês (os centros de obra do RM, 1.98 e 1.99), com o resultado de cada uma. */
-export type ObrasDaDRE = {
-  competencia: { ano: number; mes: number; status: StatusCompetencia };
-  apuradoEm: string | null;
-  obras: Array<{ codigo: string; nome: string; total: string }>;
-};
-export type DREObra = DREUnidade & { obra: { codigo: string; nome: string } };
 /** Os grupos dos movimentos sem centro de custo no mês (15/10/2026), com o total de cada um. */
 export type SemCentrosDaDRE = {
   competencia: { ano: number; mes: number; status: StatusCompetencia };
@@ -185,7 +178,8 @@ export type BlocoDetalhe =
       total: string;
       lancamentos: LancamentoDetalhe[];
     }
-  // `obra` (03/11/2026): a receita prévia de uma obra (o número), na aba Obras; a memória de cálculo abre só com ela.
+  // `obra` (03/11/2026): a receita prévia de uma obra (o número), no extrato da obra (Realizado por Obra › Resultados); a memória de
+  // cálculo abre só com ela.
   | { tipo: "PREVIA"; titulo: string; unidade: number; natureza: string; componente: string; sinal: number; total: string; obra?: string };
 
 export type DetalheDRE = {
@@ -199,7 +193,7 @@ export type DetalheDRE = {
   blocos: BlocoDetalhe[];
 };
 
-/** Em que visão o detalhamento é pedido: uma unidade, o consolidado, um agrupamento de centros ou uma obra. */
+/** Em que visão o detalhamento é pedido: uma unidade, o consolidado, um agrupamento de centros, uma obra (o Realizado por Obra) ou um grupo sem centro. */
 export type VisaoDetalhe = { unidade: number } | { consolidado: true } | { grupo: string } | { obra: string } | { semCentro: string };
 
 /** Uma linha do extrato das listas de uma linha de volume: os registros da obra somados. */
@@ -285,8 +279,8 @@ export const dreService = {
    * As listas que formam uma linha de volume (Produção, Expedição…), por obra; sem unidade, o consolidado; com a obra, só as
    * dela; com as obras (os códigos de uma venda), só as delas.
    */
-  volumes: async (anoMes: string, linha: string, unidade?: number, obra?: string, obras?: string[]): Promise<VolumesDaLinha> => {
-    const { data } = await api.get<{ data: VolumesDaLinha }>(`/proxy/competencias/${anoMes}/dre/volumes`, { params: { linha, unidade, obra, obras: obras?.join(",") } });
+  volumes: async (anoMes: string, linha: string, unidade?: number, obras?: string[]): Promise<VolumesDaLinha> => {
+    const { data } = await api.get<{ data: VolumesDaLinha }>(`/proxy/competencias/${anoMes}/dre/volumes`, { params: { linha, unidade, obras: obras?.join(",") } });
     return data.data;
   },
   consolidado: async (anoMes: string): Promise<DREUnidade> => {
@@ -299,14 +293,6 @@ export const dreService = {
   },
   centros: async (anoMes: string, grupo: string): Promise<DRECentros> => {
     const { data } = await api.get<{ data: DRECentros }>(`/proxy/competencias/${anoMes}/dre/centros`, { params: { grupo } });
-    return data.data;
-  },
-  obras: async (anoMes: string): Promise<ObrasDaDRE> => {
-    const { data } = await api.get<{ data: ObrasDaDRE }>(`/proxy/competencias/${anoMes}/dre/obras`);
-    return data.data;
-  },
-  obra: async (anoMes: string, obra: string): Promise<DREObra> => {
-    const { data } = await api.get<{ data: DREObra }>(`/proxy/competencias/${anoMes}/dre/obras`, { params: { obra } });
     return data.data;
   },
   semCentros: async (anoMes: string): Promise<SemCentrosDaDRE> => {

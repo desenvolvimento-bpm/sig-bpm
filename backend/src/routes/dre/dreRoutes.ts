@@ -10,7 +10,7 @@ export const dreRoutes = Router({ mergeParams: true });
 dreRoutes.get("/", autenticacao, lerDREDoMes, asyncHandler(c.consultar));
 dreRoutes.get("/consolidado", autenticacao, lerDREDoMes, asyncHandler(c.consolidado));
 dreRoutes.get("/centros", autenticacao, lerDREDoMes, asyncHandler(c.centros));
-dreRoutes.get("/obras", autenticacao, lerDREDoMes, asyncHandler(c.obras));
+// A lista e a DRE de cada obra (/obras, a aba Obras) saíram em 16/12/2026 (pedido do Adão: o Realizado por Obra cumpre esse papel).
 dreRoutes.get("/sem-centros", autenticacao, lerDREDoMes, asyncHandler(c.semCentros));
 dreRoutes.get("/detalhe", autenticacao, lerDREDoMes, asyncHandler(c.detalhe));
 // As Regras de Rateio vigentes no mês (04/11/2026): o extrato de uma linha e o modal Contestar.

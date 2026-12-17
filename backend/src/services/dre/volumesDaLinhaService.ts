@@ -5,7 +5,6 @@ import { LINHAS_TOTAIS, linhaDosTotais, type CodigoTotais, type ItemVolume } fro
 import { VOLUMES_DA_DRE } from "./apuracaoUnidades.js";
 import { RegraDREError } from "./dreService.js";
 import { chaveDaLinha } from "../../lib/linhas.js";
-import { numeroDaObra } from "../resultadosLinha/alocacaoNasLinhas.js";
 import { descricaoDeOrigem } from "./descricaoDeOrigem.js";
 
 const Decimal = Prisma.Decimal;
@@ -68,36 +67,6 @@ const destinoDoRegistro = (tipo: ItemVolume["tipo"], r: Registro) =>
   });
 
 /**
- * Os volumes de cada obra no mês (30/10/2026, pedido do Adão: o grupo PS na aba Obras): em cada linha de volume da DRE (P
- * e S), os registros das listas que entram nela em alguma unidade (a regra de volumesDaLinha, sem a unidade), somados pelo
- * número da obra (`numeroDaObra`: o do código da obra nas listas, o do centro de obra no balancete). Com `numero`, só os
- * dessa obra.
- */
-export async function volumesDasObras(competenciaId: string, linhas: Array<{ codigo: string; tipo: string; grupoSigla: string | null; descricao: string }>, numero?: string) {
-  // Cada linha da aba Totais na linha de volume da DRE com a mesma descrição de origem (25/11/2026), em todas as unidades.
-  const linhaDoCodigo = new Map<CodigoTotais, string>();
-  for (const l of linhas) {
-    if (l.tipo !== "ITEM" || (l.grupoSigla !== "P" && l.grupoSigla !== "S")) continue;
-    for (const porOrigem of Object.values(VOLUMES_DA_DRE)) for (const c of porOrigem[descricaoDeOrigem(l.codigo)] ?? []) linhaDoCodigo.set(c, l.codigo);
-  }
-  const tipos = [...new Set(LINHAS_TOTAIS.filter((t) => linhaDoCodigo.has(t.codigo)).map((t) => t.tipo))];
-  const obras = new Map<string, Map<string, Prisma.Decimal>>();
-  for (const { tipo, registros } of await registrosDasListas(competenciaId, tipos)) {
-    for (const r of registros) {
-      const obra = numeroDaObra(r.obra?.codigo);
-      if (!obra || (numero !== undefined && obra !== numero)) continue;
-      const destino = destinoDoRegistro(tipo, r);
-      const codigo = destino ? linhaDoCodigo.get(destino) : undefined;
-      if (!codigo) continue;
-      const v = obras.get(obra) ?? new Map<string, Prisma.Decimal>();
-      v.set(codigo, (v.get(codigo) ?? new Decimal(0)).plus(r.quantidade));
-      obras.set(obra, v);
-    }
-  }
-  return obras;
-}
-
-/**
  * As listas operacionais que formam uma linha de volume da DRE (Produção,
  * Pistas, Metalurgia, Expedição, Montagem, Acompanhamento), somadas por obra.
  * Os registros entram pela mesma regra da aba Totais que a apuração usa
@@ -105,7 +74,7 @@ export async function volumesDasObras(competenciaId: string, linhas: Array<{ cod
  * (VOLUMES_DA_DRE). As listas são as de hoje: se mudaram depois da apuração,
  * o total difere do valor apurado.
  */
-export async function volumesDaLinha(ano: number, mes: number, codigoLinha: string, unidade: number | null, acesso: Acesso, obra?: string, obras?: string[]) {
+export async function volumesDaLinha(ano: number, mes: number, codigoLinha: string, unidade: number | null, acesso: Acesso, obras?: string[]) {
   // Com as obras (03/11/2026: a venda do Realizado por Obra, com as obras numeradas), só os registros delas, pelo código.
   const dasObras = obras ? new Set(obras.map((o) => o.trim().toUpperCase())) : null;
   const prisma = getPrismaClient();
@@ -131,8 +100,6 @@ export async function volumesDaLinha(ano: number, mes: number, codigoLinha: stri
   let total = new Decimal(0);
   for (const { tipo, registros } of porTipo) {
     for (const r of registros) {
-      // Com a obra (30/10/2026: a linha de volume na aba Obras), só os registros dela, pelo número.
-      if (obra !== undefined && numeroDaObra(r.obra?.codigo) !== numeroDaObra(obra)) continue;
       if (dasObras && !dasObras.has(r.obra?.codigo.trim().toUpperCase() ?? "")) continue;
       const destino = destinoDoRegistro(tipo, r);
       if (!destino || !codigos.has(destino)) continue;

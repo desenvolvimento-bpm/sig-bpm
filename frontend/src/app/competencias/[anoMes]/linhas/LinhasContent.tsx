@@ -10,8 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { usePermissions } from "@/context/PermissionContext";
 import { PainelDeLinhas } from "@/app/relatorios/resultados/ResultadosContent";
 
-import { mensagemDeErro } from "../conferencia-planilha/services/conferenciaService";
-import { dataHora, lerAnoMes, rotuloCompetencia } from "../utils/formatacao";
+import { mensagemDeErro } from "../dre/services/dreService";
+import { lerAnoMes, rotuloCompetencia } from "../utils/formatacao";
 import { linhasService, type LinhasDoMes } from "./services/linhasService";
 
 const botaoPrimario = "bg-bpm-primary hover:bg-bpm-primary-hover rounded-sm font-bold text-black shadow-sm";
@@ -28,23 +28,20 @@ const Destaque = ({ children }: { children: ReactNode }) => (
   <div className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">{children}</div>
 );
 
-/** O que falta para o mês ter as linhas, ou quando foram gravadas. */
+/**
+ * O que falta para o mês ter as linhas e as obras delas (o Realizado por Obra). Com as duas gravadas, nenhum destaque (16/12/2026,
+ * pedido do Adão: sem o aviso de quando foram gravadas).
+ */
 function Situacao({ dados }: { dados: LinhasDoMes }) {
   const s = dados.situacao;
   if (s.gravadaEm) {
-    // As obras (o Realizado por Obra): gravadas com as linhas, ou depois, na competência fechada que já tinha as linhas.
-    const obras = !s.obrasGravadasEm
-      ? s.podeGravar
-        ? " As obras ainda não foram gravadas: grave-as (botão Gravar), com os cadastros de hoje."
-        : " As obras ainda não foram gravadas: reapure a competência (Reapurar Competência, no alto) para gravá-las."
-      : s.obrasGravadasEm.slice(0, 16) === s.gravadaEm.slice(0, 16)
-        ? " As obras foram gravadas junto."
-        : ` Obras gravadas em ${dataHora(s.obrasGravadasEm)}.`;
+    // As obras gravadas depois, na competência fechada que já tinha as linhas.
+    if (s.obrasGravadasEm) return null;
     return (
       <Destaque>
-        Linhas gravadas em {dataHora(s.gravadaEm)}
-        {s.status === "FECHADA" ? ", congeladas com o fechamento." : ", na última apuração."}
-        {obras}
+        {s.podeGravar
+          ? "As obras das linhas ainda não foram gravadas: grave-as (botão Gravar), com os cadastros de hoje."
+          : "As obras das linhas ainda não foram gravadas: reapure a competência (Reapurar Competência, no alto) para gravá-las."}
       </Destaque>
     );
   }
@@ -81,7 +78,7 @@ function DREDasLinhas({ anoMes }: { anoMes: string }) {
   return <PainelDeLinhas linhas={linhas} id={id} onEscolher={setEscolhida} linha={linha} soOMes />;
 }
 
-/** O corpo da aba Linhas: a situação das linhas do mês e, com elas gravadas, a DRE de cada linha. */
+/** O corpo da aba Linhas: o que falta gravar e, com as linhas gravadas, a DRE de cada linha. */
 export function AbaLinhas({ anoMes }: { anoMes: string }) {
   const consulta = useLinhasDoMes(anoMes);
   const dados = consulta.data;

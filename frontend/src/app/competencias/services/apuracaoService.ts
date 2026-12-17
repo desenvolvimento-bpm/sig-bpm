@@ -26,6 +26,8 @@ export type SituacaoCompetencia = {
   motivoNaoExcluir: string | null;
   /** As telas do mês sem nenhum valor (21/10/2026): o aviso do Fechar Competência. */
   telasSemValor: string[];
+  /** As linhas recusadas do Cubo Contábil em vigor cuja conta já está cadastrada (16/12/2026): o aviso, ou null. */
+  recusasQueAgoraEntram: string | null;
   /** O que a exclusão leva junto (nula na fechada). */
   paraExcluir: ParaExcluir | null;
 };

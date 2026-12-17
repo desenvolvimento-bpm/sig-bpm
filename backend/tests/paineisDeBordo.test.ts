@@ -118,6 +118,10 @@ describe("os slides comuns aos relatórios e aos painéis (31/10/2026)", () => {
     assert.deepEqual([v.tipo === "VIDEO" && v.url, v.tipo === "VIDEO" && v.legenda], ["", ""]);
     assert.deepEqual(c, original[0].blocos[3]);
     assert.deepEqual(p.fundo, original[0].fundo);
+    // A Capa e o Encerramento dos relatórios (16/12/2026): as fotos vêm iguais; as anotações e os vídeos, esvaziados.
+    const [q] = paginasCopiadas(original, false, { manterFotos: true });
+    assert.deepEqual(q.blocos[1], original[0].blocos[1]);
+    assert.deepEqual([q.blocos[0].tipo === "ANOTACAO" && q.blocos[0].texto, q.blocos[2].tipo === "VIDEO" && q.blocos[2].url], ["", ""]);
   });
 
   it("as páginas vazias viram uma página sem blocos", () => {

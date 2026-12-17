@@ -31,6 +31,93 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 16/12/2026, versão 1.25.0, pedidos do Adão de 15 e 16/12: as Divergências depois da Classificação e a Conferência fora; os Resultados
+  // sem a aba Obras; as lupas dos Lançamentos Manuais; as imagens da Capa e do Encerramento no Novo Relatório; o Saldo do Estoque pelo
+  // TOTVS RM; as linhas recusadas do Cubo Contábil que agora entram; o Apurar logo depois da importação; a aba Estornos de Impostos das Listas.
+  {
+    publicada: "2026-12-16T22:45",
+    versao: "1.25.0",
+    processo: "Fechamento Mensal",
+    tela: "Divergências",
+    rota: "/competencias/0000-00/divergencias",
+    itens: [
+      "Na barra do mês, a etapa Divergências vem logo depois da Classificação. A faixa amarela das divergências abertas, no alto das telas do Fechamento Mensal, saiu: o número delas fica na etapa Divergências.",
+      "A etapa Conferência (a conferência da planilha), sem uso, saiu da barra do mês e da tela Perfis.",
+    ],
+  },
+  {
+    publicada: "2026-12-16T22:45",
+    versao: "1.25.0",
+    processo: "Fechamento Mensal",
+    tela: "Importações",
+    rota: "/competencias/0000-00/importar",
+    itens: [
+      "Nova linha Saldo do Estoque (opcional), só pelo TOTVS RM: busca a posição das peças acabadas no último dia do mês, por obra e linha, com o volume e o valor de custo do RM. O Saldo Inicial do Estoque também pode vir do RM. A importação funciona quando a conexão com o RM está configurada no servidor.",
+      "Quando a importação do Cubo Contábil recusa a linha de uma conta que não está no cadastro das Contas de Resultado e a conta é cadastrada depois, a prévia da importação volta a importar o mês, mesmo com o arquivo igual, e diz quantas linhas recusadas agora entram, de quais contas e o valor. Na competência fechada, o aviso pede para reabri-la.",
+    ],
+  },
+  {
+    publicada: "2026-12-16T22:45",
+    versao: "1.25.0",
+    processo: "Fechamento Mensal",
+    tela: "Prévias",
+    rota: "/competencias/0000-00/estoque",
+    itens: [
+      "Na aba Estoque, com o Saldo do Estoque importado do TOTVS RM, o saldo de cada obra e linha é o do RM, e o movimento do mês é a diferença para o saldo anterior; sem ele, o saldo segue calculado pela produção e pela expedição.",
+    ],
+  },
+  {
+    publicada: "2026-12-16T22:45",
+    versao: "1.25.0",
+    processo: "Fechamento Mensal",
+    tela: "Listas",
+    rota: "/competencias/0000-00/listas",
+    itens: [
+      "Nova aba Estornos de Impostos: os créditos de ICMS, PIS e COFINS das notas de entrada do mês, buscados no TOTVS RM por unidade e conta, numa tabela por unidade (Matriz e Filial), com o aproveitamento na barra de cada tabela (Aprov. % PIS/COFINS e Aprov. % ICMS), a Conta da DRE e o Sem Estorno de cada conta. Os valores finais vão para os Créditos de Impostos do mês, e a etapa Listas da barra do mês fica em amarelo enquanto alguma tabela está sem o aproveitamento. Enquanto a conexão com o TOTVS RM não está configurada no servidor, os créditos seguem pela importação da aba Impostos (Lista) em Importações.",
+    ],
+  },
+  {
+    publicada: "2026-12-16T22:45",
+    versao: "1.25.0",
+    processo: "Fechamento Mensal",
+    tela: "Lançamentos Manuais",
+    rota: "/competencias/0000-00/lancamentos-manuais",
+    itens: [
+      "No modal do lançamento, a lupa ao lado da Conta e a do Centro de Custo abrem a consulta das contas e dos centros, para escolher pela lista. O rótulo do Valor (R$) fica acima do campo, que ocupa metade da largura do modal.",
+      "Na tabela, a Descrição e o Destino na DRE ocupam a largura toda da coluna; o texto longo termina em reticências.",
+    ],
+  },
+  {
+    publicada: "2026-12-16T22:45",
+    versao: "1.25.0",
+    processo: "Fechamento Mensal",
+    tela: "Lançamentos Manuais › Contestações",
+    rota: "/competencias/0000-00/lancamentos-contestacoes",
+    itens: ["Na tabela, a Descrição e o Destino na DRE ocupam a largura toda da coluna; o texto longo termina em reticências."],
+  },
+  {
+    publicada: "2026-12-16T22:45",
+    versao: "1.25.0",
+    processo: "Fechamento Mensal",
+    tela: "Resultados",
+    rota: DRE,
+    itens: [
+      "A aba Obras saiu: a DRE de cada obra fica no Realizado por Obra › Resultados.",
+      "Na aba Linhas, o aviso da data da gravação saiu; um destaque acima da tabela aparece só enquanto faltam as linhas ou as obras delas.",
+      "Apurar a competência logo depois de importar o Cubo Contábil podia dobrar as partes da Reclassificação por Item (Neoprenes, EPS e PVC), porque a importação ainda estava classificando os lançamentos depois do “Concluída”. A apuração passa a esperar as importações do mês terminarem, e a classificação de uma competência roda uma de cada vez.",
+      "Enquanto houver linhas recusadas do Cubo Contábil de contas já cadastradas, o Apurar e a confirmação do Fechar Competência avisam; o aviso não impede o fechamento.",
+    ],
+  },
+  {
+    publicada: "2026-12-16T22:45",
+    versao: "1.25.0",
+    processo: "Relatórios Executivos",
+    tela: "Relatório Executivo",
+    rota: RE,
+    itens: [
+      "No Novo Relatório baseado em outro, sem o Manter Imagens e Anotações, as imagens da Capa e do Encerramento vêm iguais às do relatório de origem; as das outras abas vêm vazias.",
+    ],
+  },
   // 16/12/2026, versão 1.24.0, pedidos do Adão de 14 a 16/12: a Fase 2 do SIG (o TOTVS RM nas Importações, a aba TOTVS RM da Central de
   // Conectividade e o Consultar RM dos Cadastros Gerais) e o Cubo Contábil no lugar do balancete; sem o Saldo do Estoque pelo RM.
   {
@@ -1487,14 +1574,6 @@ export const NOVIDADES: Novidade[] = [
     itens: [
       "Os lançamentos do balde LEBEN vão para a aba Leben, como os do RN vão para o RN; os dos baldes DESPESAS e EXTRA vão para Despesas ou para o Extra-Operacional, pela linha da DRE.",
     ],
-  },
-  {
-    publicada: "2026-11-27T12:45",
-    versao: "1.1.0",
-    processo: "Fechamento Mensal",
-    tela: "Conferência",
-    rota: "/competencias/0000-00/conferencia-planilha",
-    itens: ["A aba Desp.+Extra da planilha é conferida com as abas Despesas e Extra-Operacional juntas."],
   },
   {
     publicada: "2026-11-27T12:45",
@@ -3454,7 +3533,6 @@ export const NOVIDADES: Novidade[] = [
     itens: [
       "Nova aba Impostos (os Créditos de Impostos): em cada unidade (Matriz e Filial), o Creditado e o Estornado do mês das contas de Matérias Primas, de Gastos Gerais Variáveis da Produção e do Frete e Descarga, em R$ e em % sobre o valor da conta.",
       "No extrato de uma linha, Regras de Rateio, no canto de baixo, mostra as regras vigentes no mês: em cada chave, como o valor se divide entre as unidades, com o percentual e o volume de cada destino.",
-      "Na aba Obras, a receita da obra deixa de fora as contas de Reconhecimento do CPV; a receita prévia de frete da obra vai ao Frete, e a complementar, à Complementar.",
     ],
   },
   {
@@ -3706,16 +3784,8 @@ export const NOVIDADES: Novidade[] = [
     tela: "Resultados",
     rota: DRE,
     itens: [
-      "Na aba Obras, o grupo Produção e Serviços (PS), com os volumes da obra nas Listas Operacionais.",
       "Produção e Serviços (PS), com os volumes, aparece também nos níveis Totais e Atribuições.",
     ],
-  },
-  {
-    publicada: "2026-10-30T15:35",
-    processo: "Fechamento Mensal",
-    tela: "Conferência",
-    rota: "/competencias/0000-00/conferencia-planilha",
-    itens: ["Produção e Serviços (PS), com os volumes, aparece também nos níveis Totais e Atribuições."],
   },
   {
     publicada: "2026-10-30T15:35",
@@ -4276,13 +4346,6 @@ export const NOVIDADES: Novidade[] = [
     tela: "DRE",
     rota: DRE,
     itens: ["Sem o primeiro total da ROL, que passou a linha de resultado; os totais num tom mais forte.", "As exportações em Excel e PDF com os fundos amarelos da tela."],
-  },
-  {
-    publicada: "2026-10-22T10:39",
-    processo: "Fechamento Mensal",
-    tela: "Conferência",
-    rota: "/competencias/0000-00/conferencia-planilha",
-    itens: ["A exportação sem o primeiro total da ROL e com os fundos amarelos da tela."],
   },
   {
     publicada: "2026-10-22T10:39",

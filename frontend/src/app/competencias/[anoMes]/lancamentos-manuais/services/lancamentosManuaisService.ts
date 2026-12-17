@@ -1,5 +1,8 @@
 import { api } from "@/lib/api";
 
+import type { CentroDaLupa } from "@/app/contestacoes-de-gastos/components/CentrosDeCustoDialog";
+import type { ContaOpcao as ContaDaLupa } from "@/app/contestacoes-de-gastos/services/contestacoesService";
+
 import type { StatusCompetencia } from "../../../services/competenciasService";
 
 export type ContaOpcao = {
@@ -37,7 +40,11 @@ export type ListaLancamentos = {
   total: string;
 };
 
-export type OpcoesLancamento = { contas: ContaOpcao[]; centros: CentroOpcao[]; motivos: string[] };
+/**
+ * As contas e os centros do formulário, com o que as lupas do modal mostram (16/12/2026, pedido do Adão: as listas Contas de Resultado e
+ * Centros de Custo do Contestar): o balde, o departamento do recorte e, nas contas, a linha da DRE.
+ */
+export type OpcoesLancamento = { contas: ContaDaLupa[]; centros: CentroDaLupa[]; motivos: string[] };
 
 export type LancamentoEntrada = {
   motivo: string;

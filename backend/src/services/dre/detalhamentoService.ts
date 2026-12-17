@@ -589,9 +589,9 @@ async function detalharLinha(ano: number, mes: number, codigo: string, visao: Vi
       observacao = "Linha que soma outras linhas do grupo: veja o detalhamento de cada uma.";
     }
   } else if ("obra" in visao) {
-    // A obra (aba Obras): os lançamentos do centro de obra na linha, com o sinal da DRE (receitas trocadas). Nas receitas
-    // (03/11/2026, pedido do Adão), sem as contas de Reconhecimento do CPV e com a receita prévia de frete e complementar
-    // da obra, como na lista (obrasService).
+    // A obra (o extrato de uma linha no Realizado por Obra › Resultados): os lançamentos do centro de obra na linha, com o sinal
+    // da DRE (receitas trocadas). Nas receitas (03/11/2026, pedido do Adão), sem as contas de Reconhecimento do CPV e com a
+    // receita prévia de frete e complementar da obra (obrasService).
     if (!CENTRO_DE_OBRA.test(visao.obra)) throw new RegraDREError(400, `${visao.obra} não é um centro de custo de obra (1.98 ou 1.99).`);
     const [todos, previas] = await Promise.all([
       // Pelo centro que vale (13/11/2026): sem os movimentos que saíram da obra.

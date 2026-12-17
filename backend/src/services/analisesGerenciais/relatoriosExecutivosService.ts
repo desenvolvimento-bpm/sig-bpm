@@ -171,9 +171,11 @@ export const relatoriosExecutivosService = {
       throw new SlidesError(409, `${rotuloMes(dados.ano, dados.mes)} já tem relatório: abra-o na lista.`);
     }
     const origem = dados.importarDe ? await doRelatorio(dados.importarDe) : null;
-    // Sem "Manter Imagens e Anotações" (17/10/2026), as anotações vêm em branco e as fotos, sem a imagem (paginasCopiadas).
+    // Sem "Manter Imagens e Anotações" (17/10/2026), as anotações vêm em branco e as fotos, sem a imagem (paginasCopiadas); as fotos
+    // da Capa e do Encerramento vêm sempre (16/12/2026, pedido do Adão).
     const manter = dados.manterImagensEAnotacoes !== false;
-    const daOrigem = new Map((origem?.abas ?? []).map((a) => [a.departamento, paginasCopiadas(paginasDe(a.blocos), manter)]));
+    const comFotos = (aba: AbaRelatorioExecutivo) => aba === "CAPA" || aba === "ENCERRAMENTO";
+    const daOrigem = new Map((origem?.abas ?? []).map((a) => [a.departamento, paginasCopiadas(paginasDe(a.blocos), manter, { manterFotos: comFotos(a.departamento) })]));
     const r = await prisma.relatorioExecutivo.create({
       data: {
         ano: dados.ano,

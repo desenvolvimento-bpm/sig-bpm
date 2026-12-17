@@ -16,8 +16,10 @@ import { ABA_LOTACAO, lerLotacao, ROTULO_LOTACAO } from "./lotacao/leituraLotaca
 import { escolherAba } from "./statusImportacao.js";
 import { DEFINICOES_DOCUMENTOS, lerDocumentos, type TipoDocumentos } from "./documentos/leituraDocumentos.js";
 import { ABA_CREDITOS, lerCreditos, ROTULO_CREDITOS } from "./impostos/leituraCreditos.js";
+import { recusaDosCreditos } from "../listas/estornosImpostos/creditosPelaPlanilha.js";
 import { plural } from "../../utils/plural.js";
-import { FONTES_RM, lerBalanceteDoRm, lerDocumentosDoRm, lerListaDoRm, type LinhaRm, type TipoDoRm } from "./rm/fontesRm.js";
+import { recusasQueAgoraEntram, textoDasRecusas, type RecusasQueAgoraEntram } from "./recusasQueAgoraEntram.js";
+import { FONTES_RM, lerBalanceteDoRm, lerDocumentosDoRm, lerEstoqueDoRm, lerListaDoRm, type LinhaRm, type TipoDoRm } from "./rm/fontesRm.js";
 import { ehRetratoDoRm, lerRetrato, origemDoRetrato, type RetratoDoRm } from "./rm/retratoDoRm.js";
 import type { LeituraLista } from "./listas/leituraListas.js";
 import type { LeituraDocumentos } from "./documentos/leituraDocumentos.js";
@@ -72,6 +74,8 @@ type Tipo = {
   ler: (linhas: LinhaPlanilha[], ano: number, mes: number) => Leitura;
   /** O mesmo, com as linhas de um retrato do TOTVS RM (14/12/2026), nos tipos que vêm dele. */
   lerRm?: (linhas: LinhaRm[], ano: number, mes: number) => Leitura;
+  /** O motivo de o tipo não se importar neste servidor, ou null (sem ele, sempre se importa): os Créditos de Impostos, só sem o TOTVS RM. */
+  recusa?: () => string | null;
 };
 
 class AbaInvalida extends Error {}
@@ -119,6 +123,13 @@ function resumirBalancete(l: LeituraBalancete): Leitura {
     assinatura: assinar([...l.lancamentos, ...l.rejeicoes.map((r) => ({ codigo: r.codigo, mensagem: r.mensagem }))]),
     avisos: avisosDasRecusas(l.rejeicoes.length),
   };
+}
+
+/** O estoque do TOTVS RM (15/12/2026): os saldos por obra e linha da posição das peças acabadas. */
+function resumirEstoqueDoRm(linhas: LinhaRm[]): Leitura {
+  const saldos = lerEstoqueDoRm(linhas);
+  if (saldos.length === 0) return null;
+  return { registros: saldos.length, assinatura: assinar(saldos), avisos: [] };
 }
 
 const listas: Tipo[] = [...Object.values(DEFINICOES_LISTAS), ...Object.values(DEFINICOES_LISTAS_RECEITA)].map((def) => ({
@@ -200,12 +211,14 @@ const TIPOS: Tipo[] = [
   // As abas Requisições (Lista) e Notas Fiscais (Lista) saíram do LISTAS REALIZADO (RESULTADOS) em 15/10/2026 e voltaram
   // em 26/10/2026: a tarefa dos itens leva os custos às linhas (a etapa Linhas da apuração).
   ...documentos,
-  // O Creditado e o Estornado do mês por unidade e conta (04/11/2026): os Créditos de Impostos.
+  // O Creditado e o Estornado do mês por unidade e conta (04/11/2026): os Créditos de Impostos. Só enquanto o TOTVS RM não está
+  // configurado no servidor (16/12/2026, decisão do Adão); com ele, a aba Estornos de Impostos das Listas os busca no RM.
   {
     tipo: "CREDITOS_IMPOSTOS",
     rotulo: ROTULO_CREDITOS,
     abas: [ABA_CREDITOS],
     alcance: "POR_MES",
+    recusa: recusaDosCreditos,
     ler(linhas, ano, mes) {
       const l = lerCreditos(linhas, ano, mes);
       if (!l.ok) throw new AbaInvalida(l.motivo);
@@ -229,11 +242,22 @@ const TIPOS: Tipo[] = [
       return { registros: l.precos.length, assinatura: assinar(l.precos), avisos: [] };
     },
   },
+  // O Saldo do Estoque do mês (15/12/2026): só do TOTVS RM, sem aba de planilha.
+  {
+    tipo: "ESTOQUE",
+    rotulo: "Saldo do Estoque",
+    abas: [],
+    alcance: "POR_MES",
+    ler: () => null,
+    lerRm: resumirEstoqueDoRm,
+  },
   {
     tipo: "ESTOQUE_INICIAL",
     rotulo: "Saldo inicial do estoque",
     abas: ["Estoque (2025)"],
     alcance: "PRIMEIRO_MES",
+    // Também do TOTVS RM (15/12/2026): a posição na véspera do primeiro mês.
+    lerRm: resumirEstoqueDoRm,
     ler(linhas) {
       const cab = localizarCabecalho(linhas, ["OBRA", "LINHA", "VOLUME (M³)", "TOTAL FISCAL (R$)"], ["NOME DA OBRA"]);
       if ("erro" in cab) throw new AbaInvalida(cab.erro);
@@ -321,7 +345,23 @@ export type FontesAnalise = {
     global: boolean,
     lerRm?: (linhas: LinhaRm[], ano: number, mes: number) => Leitura,
   ) => Promise<string | null>;
+  /** As linhas recusadas do tipo em vigor no mês que agora entram (16/12/2026: no Cubo Contábil, a conta cadastrada depois), ou null. */
+  recusasQueAgoraEntram?: (tipo: TipoImportacao, c: Competencia) => Promise<RecusasQueAgoraEntram | null>;
 };
+
+/**
+ * O mês igual ao em vigor, com linhas recusadas que agora entram (16/12/2026, pedido do Adão: a conta 968991 de 11/2026, cadastrada
+ * depois da importação): em competência aberta, volta a importar, com o aviso; na fechada, o aviso diz para reabrir.
+ */
+async function conferirRecusas(mes: MesDaAba, tipo: TipoImportacao, c: Competencia, fontes: FontesAnalise) {
+  if (mes.acao !== "SEM_MUDANCA" && mes.acao !== "COMPARAR") return;
+  const recusas = await fontes.recusasQueAgoraEntram?.(tipo, c);
+  if (!recusas) return;
+  if (mes.acao === "SEM_MUDANCA" && c.status !== "FECHADA") {
+    mes.acao = "IMPORTAR";
+    mes.avisos.push(textoDasRecusas(recusas, "previa"));
+  } else if (mes.acao === "COMPARAR") mes.avisos.push(textoDasRecusas(recusas, "previaFechada"));
+}
 
 const fontesDoBanco = (): FontesAnalise => {
   const cache = new Map<string, LinhaPlanilha[] | null>();
@@ -335,6 +375,8 @@ const fontesDoBanco = (): FontesAnalise => {
     primeira: () => getPrismaClient().competencia.findFirst({ orderBy: [{ ano: "asc" }, { mes: "asc" }], select: { id: true, ano: true, mes: true, status: true } }),
     assinaturaEmVigor: (tipo, c, ler, abas, global, lerRm) =>
       assinaturaEmVigor({ tipo, rotulo: "", abas, alcance: global ? "GLOBAL" : "POR_MES", ler, lerRm }, c, cache),
+    // Só o Cubo Contábil recusa linha pelo cadastro (a conta sem cadastro).
+    recusasQueAgoraEntram: (tipo, c) => (tipo === "BALANCETE" ? recusasQueAgoraEntram(c.id) : Promise.resolve(null)),
   };
 };
 
@@ -371,6 +413,11 @@ export async function analisarArquivo(
   const reconhecidas = new Set<string>();
   for (const t of TIPOS) {
     if (soTipo && t.tipo !== soTipo) continue;
+    const recusa = t.recusa?.();
+    if (recusa) {
+      if (soTipo) throw new ArquivoInvalidoError(recusa);
+      continue;
+    }
     const aba = nomes.find((n) => t.abas.some((a) => mesmaAba(n, a))) ?? (soTipo && nomes.length === 1 ? nomes[0] : undefined);
     if (!aba) {
       if (soTipo) throw new ArquivoInvalidoError(`O arquivo não tem a aba ${t.abas[0]}. Escolha o arquivo com essa aba ou uma pasta de trabalho só com ela.`);
@@ -424,6 +471,7 @@ export async function analisarArquivo(
             ? "Competência fechada: as diferenças viram divergências ao importar o Cubo Contábil do mês atual."
             : "Competência fechada: os dados diferentes do arquivo não são importados.";
       }
+      await conferirRecusas(mes, t.tipo, c, fontes);
       base.meses.push(mes);
     }
     if (invalidaNoMes && !base.meses.some((m) => m.acao === "IMPORTAR")) {
@@ -485,6 +533,7 @@ export async function analisarRetrato(
     const mes: MesDaAba = { anoMes: anoMesDe(origem), atual: true, acao: "IMPORTAR", registros: leitura.registros, avisos: leitura.avisos };
     if (fechada) mes.acao = "COMPARAR";
     else if ((await fontes.assinaturaEmVigor(t.tipo, origem, t.ler, t.abas, false, t.lerRm)) === leitura.assinatura) mes.acao = "SEM_MUDANCA";
+    await conferirRecusas(mes, t.tipo, origem, fontes);
     abas.push({ ...base, situacao: "ANALISADA", meses: [mes] });
   }
   return { abas, outras: [] as string[] };

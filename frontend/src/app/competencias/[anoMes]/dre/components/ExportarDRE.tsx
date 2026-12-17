@@ -9,19 +9,18 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { usePermissions } from "@/context/PermissionContext";
 import { api } from "@/lib/api";
 
-/** A visão na tela: o consolidado, uma unidade (1 a 5), um agrupamento de centros ou uma obra. */
-export type VisaoExportar = "consolidado" | number | { grupo: string } | { obra: string } | { semCentro: string };
+/** A visão na tela: o consolidado, uma unidade (1 a 7), um agrupamento de centros ou um grupo sem centro de custo. */
+export type VisaoExportar = "consolidado" | number | { grupo: string } | { semCentro: string };
 
 type Formato = "xlsx" | "pdf";
-/** O que entra no arquivo: a visão na tela, o consolidado e todas as unidades, todos os centros de custo ou todas as obras. */
-type Alcance = "atual" | "unidades" | "centros" | "centrosArquivos" | "obras" | "semCentros";
+/** O que entra no arquivo: a visão na tela, o consolidado e todas as unidades, todos os centros de custo ou todos os sem centro. */
+type Alcance = "atual" | "unidades" | "centros" | "centrosArquivos" | "semCentros";
 const OPCOES: Array<{ alcance: Alcance; excel: string; pdf: string | null }> = [
   { alcance: "atual", excel: "Visão Atual", pdf: "Visão Atual" },
   { alcance: "unidades", excel: "Todas as Unidades (uma por aba)", pdf: "Todas as Unidades (uma por página)" },
   { alcance: "centros", excel: "Todos os Centros de Custo (um por aba)", pdf: "Todos os Centros de Custo (um por página)" },
   // Um arquivo Excel por centro, num ZIP, com o departamento e o centro no nome (14/10/2026).
   { alcance: "centrosArquivos", excel: "Todos os Centros de Custo (um arquivo por centro)", pdf: null },
-  { alcance: "obras", excel: "Todas as Obras (uma por aba)", pdf: "Todas as Obras (uma por página)" },
   // Os movimentos sem centro de custo (15/10/2026), um grupo por aba.
   { alcance: "semCentros", excel: "Todos Sem Centro de Custo (um por aba)", pdf: "Todos Sem Centro de Custo (um por página)" },
 ];
@@ -49,7 +48,7 @@ export async function mensagemDoErro(error: unknown) {
 /** Exportação da DRE apurada em Excel e PDF (Passo 26). */
 export function ExportarDRE({ anoMes, visao }: { anoMes: string; visao: VisaoExportar }) {
   const [gerando, setGerando] = useState(false);
-  // Cada alcance pede as abas que ele toca (14/10/2026): todas as unidades, as seis; os centros e as obras, a deles.
+  // Cada alcance pede as abas que ele toca (14/10/2026): todas as unidades, as delas; os centros e os sem centro, a deles.
   const { hasPermission } = usePermissions();
   const le = (aba: string) => hasPermission(`dre.${aba}:ler`);
   const opcoes = OPCOES.filter((o) =>
@@ -66,17 +65,13 @@ export function ExportarDRE({ anoMes, visao }: { anoMes: string; visao: VisaoExp
             ? { formato, visao: "centros" }
             : alcance === "centrosArquivos"
               ? { formato, visao: "centros_arquivos" }
-            : alcance === "obras"
-              ? { formato, visao: "obras" }
-              : alcance === "semCentros"
-                ? { formato, visao: "sem_centros" }
-                : typeof visao === "object"
-                  ? "obra" in visao
-                    ? { formato, obra: visao.obra }
-                    : "semCentro" in visao
-                      ? { formato, semCentro: visao.semCentro }
-                      : { formato, grupo: visao.grupo }
-                  : { formato, visao: String(visao) };
+            : alcance === "semCentros"
+              ? { formato, visao: "sem_centros" }
+              : typeof visao === "object"
+                ? "semCentro" in visao
+                  ? { formato, semCentro: visao.semCentro }
+                  : { formato, grupo: visao.grupo }
+                : { formato, visao: String(visao) };
       const r = await api.get<Blob>(`/proxy/competencias/${anoMes}/dre/exportar`, { params, responseType: "blob" });
       const url = URL.createObjectURL(r.data);
       const a = document.createElement("a");
