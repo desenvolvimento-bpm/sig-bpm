@@ -589,16 +589,12 @@ function Formulario({
               Excluir
             </Button>
           ) : registro && def.excluir ? (
-            confirmaExclusao ? (
-              <Button type="button" variant="destructive" className="rounded-sm" disabled={excluir.isPending} onClick={() => excluir.mutate()}>
-                Confirmar exclusão
-              </Button>
-            ) : (
-              <Button type="button" variant="ghost" className="rounded-sm text-red-700" onClick={() => setConfirmaExclusao(true)}>
-                <Trash2 className="size-4" />
-                Excluir
-              </Button>
-            )
+            // A confirmação no modal padrão (17/12/2026; antes, o botão Confirmar Exclusão no lugar do Excluir), com o que a exclusão
+            // leva junto, quando leva (as metas dos cenários de um indicador).
+            <Button type="button" variant="ghost" className="rounded-sm text-red-700" onClick={() => setConfirmaExclusao(true)}>
+              <Trash2 className="size-4" />
+              Excluir
+            </Button>
           ) : null}
         </div>
         <div className="flex gap-2">
@@ -628,6 +624,30 @@ function Formulario({
           </Button>
         </div>
       </DialogFooter>
+      {confirmaExclusao && registro ? (
+        <ConfirmacaoDialog
+          titulo={`Excluir ${def.titulo}`}
+          descricao={
+            nomeDoRegistro(registro) ? (
+              <>
+                <strong>{nomeDoRegistro(registro)}</strong> sai do cadastro. A exclusão fica no log de auditoria.
+              </>
+            ) : (
+              "O registro sai do cadastro. A exclusão fica no log de auditoria."
+            )
+          }
+          pendente={excluir.isPending}
+          onConfirmar={() => excluir.mutate()}
+          onFechar={() => setConfirmaExclusao(false)}
+        >
+          {travas?.avisoExclusao ? (
+            <div className="rounded-sm border border-l-4 border-gray-200 border-l-yellow-600 bg-white px-4 py-2.5 text-sm text-gray-700">
+              <p className="font-medium text-gray-900">Registro com movimentos.</p>
+              <p>{travas.avisoExclusao}</p>
+            </div>
+          ) : null}
+        </ConfirmacaoDialog>
+      ) : null}
       {confirmaNome && registro ? (
         <ConfirmacaoDialog
           titulo="Trocar o Nome"
@@ -648,6 +668,13 @@ function Formulario({
     </>
   );
 }
+
+/** O nome do registro na confirmação da exclusão (17/12/2026): o código e o nome, como na Auditoria. */
+const nomeDoRegistro = (r: Registro) =>
+  [r.codigoRM ?? r.reduzido ?? r.codigo, r.nomeRM ?? r.descricao ?? r.nome]
+    .filter((x) => x !== undefined && x !== null && String(x).trim() !== "")
+    .map(String)
+    .join(" · ");
 
 /** Edição de um registro de qualquer cadastro, pelo que a definição dele declara (Passo 25). */
 export function EditarRegistroDialog({ entidade, id, onFechar, sugeridos, origemDosSugeridos }: Props) {

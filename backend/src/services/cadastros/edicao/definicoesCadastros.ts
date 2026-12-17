@@ -176,6 +176,11 @@ export type DefinicaoCadastro = {
   /** Por que não pode ser excluído (nulo se pode). */
   impedimentoExclusao?: (db: Db, id: string) => Promise<string | null>;
   /**
+   * O que a exclusão leva junto (17/12/2026, pedido do Adão: as metas dos cenários de um indicador), ou nulo: o aviso do modal de
+   * confirmação da exclusão, que não a impede.
+   */
+  avisoExclusao?: (db: Db, id: string) => Promise<string | null>;
+  /**
    * Por que o cadastro inteiro não se edita agora (13/11/2026: o Lançamento Inicial com competências fechadas na Gestão de
    * Colaboradores), ou nulo: com o motivo, o servidor recusa o Novo, a edição e a exclusão, e a tela esconde os botões.
    */
@@ -185,7 +190,8 @@ export type DefinicaoCadastro = {
    * Com movimentos, os campos travaComMovimento não mudam e a exclusão é recusada.
    */
   movimentos?: (db: Db, id: string) => Promise<string | null>;
-  remover?: (db: Db, id: string) => Promise<void>;
+  /** Exclui o registro; o que devolve (17/12/2026: as metas dos cenários de um indicador) vai junto na Auditoria da exclusão. */
+  remover?: (db: Db, id: string) => Promise<void | Record<string, unknown>>;
   /**
    * Reordenar arrastando as linhas da tabela (07/12/2026: os Indicadores, dentro de um departamento): a ordem nova dos IDs, do
    * primeiro ao último; devolve o resumo para a Auditoria.
@@ -1440,6 +1446,28 @@ async function renumerarIndicadores(db: Db, tipo: string, departamentoId: string
   for (const [k, id] of ids.entries()) if (antes.get(id) !== k + 1) await db.indicadorEstrutura.update({ where: await idNoExercicio(id), data: { ordem: k + 1 } });
 }
 
+/**
+ * Os usos de um indicador (o ID liga o indicador a eles): as metas dos cenários do exercício (o mesmo ID vale nos outros exercícios, com
+ * os cenários deles), os valores importados e digitados e a Metodologia (ou o Peso da Média) de outros indicadores, de qualquer aba.
+ */
+async function usosDoIndicador(db: Db, id: string) {
+  const i = await db.indicadorEstrutura.findFirst({ where: { id }, select: { nome: true } });
+  if (!i) return null;
+  const exercicio = await exercicioAtual();
+  const [metas, digitados, importados] = await Promise.all([
+    // Os valores guardam o ID do indicador (25/11/2026).
+    db.cenarioIndicador.count({ where: { indicador: id, cenario: { exercicio } } }),
+    db.indicadorDigitado.count({ where: { indicador: id } }),
+    db.indicadorImportado.count({ where: { indicador: id } }),
+  ]);
+  // As fórmulas gravadas pelo ID (25/11/2026), com os nomes atuais.
+  const { nomePorId } = await indicadoresParaReferencias(db);
+  const naMetodologia = (await db.indicadorEstrutura.findMany({ where: { id: { not: id } }, select: { formula: true, peso: true } }))
+    .map((o) => comNomesNasFormulas(o, nomePorId))
+    .filter((o) => indicadoresDaFormula(o.formula).includes(i.nome) || indicadoresDaFormula(o.peso).includes(i.nome)).length;
+  return { exercicio, metas, digitados, importados, naMetodologia };
+}
+
 /** O indicador como a tela o mostra (paraATela), com o Departamento do formulário (o ID ou o Consolidado). */
 const comDepartamento = <T extends { departamentoId: string | null }>(i: T) => ({ ...i, departamento: i.departamentoId ?? VALOR_CONSOLIDADO });
 
@@ -1664,27 +1692,16 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
       const textoDaTroca = textoDoResumo(resumo);
       return { id, aviso: `Nome trocado de ${antes.nome} para ${dados.nome}${textoDaTroca ? `: também em ${textoDaTroca}` : ""}. Mude o nome nas planilhas antes de importar.` };
     },
-    // O ID liga o indicador às metas dos cenários, aos valores importados e digitados e à Metodologia de outros indicadores.
+    // O ID liga o indicador às metas dos cenários, aos valores importados e digitados e à Metodologia de outros indicadores. As metas
+    // dos cenários não impedem a exclusão (17/12/2026, pedido do Adão): saem junto com o indicador, com o aviso no modal de confirmação.
+    // Os valores importados e digitados e a Metodologia de outros indicadores continuam impedindo.
     async movimentos(db, id) {
-      const i = await db.indicadorEstrutura.findFirst({ where: { id }, select: { nome: true } });
-      if (!i) return null;
-      const [metas, digitados, importados] = await Promise.all([
-        // Os valores guardam o ID do indicador (25/11/2026).
-        db.cenarioIndicador.count({ where: { indicador: id } }),
-        db.indicadorDigitado.count({ where: { indicador: id } }),
-        db.indicadorImportado.count({ where: { indicador: id } }),
-      ]);
-      // As fórmulas gravadas pelo ID (25/11/2026), com os nomes atuais.
-      const { nomePorId } = await indicadoresParaReferencias(db);
-      // Usado na Metodologia (ou no Peso da Média) de outro indicador (23/10/2026), de qualquer aba.
-      const naMetodologia = (await db.indicadorEstrutura.findMany({ where: { id: { not: id } }, select: { formula: true, peso: true } }))
-        .map((o) => comNomesNasFormulas(o, nomePorId))
-        .filter((o) => indicadoresDaFormula(o.formula).includes(i.nome) || indicadoresDaFormula(o.peso).includes(i.nome)).length;
-      if (!metas && !digitados && !importados && !naMetodologia) return null;
+      const u = await usosDoIndicador(db, id);
+      if (!u || (!u.digitados && !u.importados && !u.naMetodologia)) return null;
       const partes = [
-        metas ? `${metas} ${plural(metas, "meta", "metas")} de cenários` : null,
-        importados + digitados ? `${importados + digitados} ${plural(importados + digitados, "valor importado ou digitado", "valores importados ou digitados")}` : null,
-        naMetodologia ? `a Metodologia de ${naMetodologia} ${plural(naMetodologia, "outro indicador", "outros indicadores")}` : null,
+        u.metas ? `${u.metas} ${plural(u.metas, "meta", "metas")} de cenários` : null,
+        u.importados + u.digitados ? `${u.importados + u.digitados} ${plural(u.importados + u.digitados, "valor importado ou digitado", "valores importados ou digitados")}` : null,
+        u.naMetodologia ? `a Metodologia de ${u.naMetodologia} ${plural(u.naMetodologia, "outro indicador", "outros indicadores")}` : null,
       ].filter(Boolean);
       return `O indicador é usado por ${partes.join(", ")}.`;
     },
@@ -1692,9 +1709,21 @@ function indicadoresDoTipo(tipo: TipoDeIndicador): DefinicaoCadastro {
       const m = await this.movimentos!(db, id);
       return m ? `${m} Inative-o em vez de excluir.` : null;
     },
+    async avisoExclusao(db, id) {
+      const u = await usosDoIndicador(db, id);
+      if (!u?.metas) return null;
+      return `O indicador é usado por ${u.metas} ${plural(u.metas, "meta", "metas")} de cenários do Exercício ${u.exercicio}: ${plural(u.metas, "ela sai", "elas saem")} dos cenários junto com ele, também dos congelados.`;
+    },
     async remover(db, id) {
-      const i = await db.indicadorEstrutura.delete({ where: await idNoExercicio(id) });
-      await renumerarIndicadores(db, tipo, i.departamentoId);
+      // As metas dos cenários do exercício (o mesmo ID vale nos outros exercícios, com os cenários deles) e o indicador, juntos.
+      const exercicio = await exercicioAtual();
+      const { metas } = await db.$transaction(async (tx) => {
+        const apagadas = await tx.cenarioIndicador.deleteMany({ where: { indicador: id, cenario: { exercicio } } });
+        const i = await tx.indicadorEstrutura.delete({ where: await idNoExercicio(id) });
+        await renumerarIndicadores(tx as unknown as Db, tipo, i.departamentoId);
+        return { metas: apagadas.count };
+      });
+      return metas ? { metasDosCenarios: metas } : undefined;
     },
     // Arrastar as linhas da tabela (07/12/2026): a ordem nova dos indicadores de um departamento, do primeiro ao último.
     async reordenar(db, ids) {

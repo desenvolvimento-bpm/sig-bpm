@@ -78,7 +78,8 @@ export type DefinicaoCadastro = {
   reordenavel?: boolean;
 };
 /** As travas do registro: com movimentos, os campos-chave não mudam e a exclusão é recusada (11/10/2026). */
-export type Travas = { movimentos: string | null; campos: string[]; exclusao: string | null };
+/** `avisoExclusao` (17/12/2026): o que a exclusão leva junto (as metas dos cenários de um indicador), no modal de confirmação, sem impedi-la. */
+export type Travas = { movimentos: string | null; campos: string[]; exclusao: string | null; avisoExclusao?: string | null };
 export type Registro = Record<string, unknown> & { id: string; __travas?: Travas };
 /**
  * Os valores acumulados dos itens da Metodologia (11/11/2026: os cards do Painel de Bordo e os indicadores), de janeiro

@@ -127,7 +127,11 @@ export function IndicadoresDoTipo({ aba }: { aba: AbaDoIndicador }) {
                 As importações recusam o nome antigo de um indicador renomeado (as abas Indicadores (Admin.) e Indicadores (Comercial), a aba das
                 metas da planilha dos cenários e o Importar Valores das Premissas): mude o nome nas planilhas antes de importar.
               </li>
-              <li>Um indicador com metas em cenários, valores importados ou digitados, ou usado na Metodologia de outro indicador, não se exclui: inative-o.</li>
+              <li>
+                Um indicador com valores importados ou digitados, ou usado na Metodologia de outro indicador, não se exclui: inative-o. As metas
+                dos cenários não impedem a exclusão: a confirmação diz quantas são, e elas saem dos cenários do exercício junto com o indicador,
+                também dos congelados.
+              </li>
               <li>
                 Mudar este cadastro com uma competência apurada e ainda não fechada pede reapurar (vale para todos os Cadastros Gerais; trocar o
                 nome, a Descrição ou a ordem, não): até lá, ela não fecha, e a tela Resultados do mês mostra o aviso. Ao gravar, a mensagem diz

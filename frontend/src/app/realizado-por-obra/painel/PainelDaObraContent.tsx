@@ -10,7 +10,7 @@ import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { ConfigurarGraficos } from "@/app/relatorios/components/ConfigurarGraficos";
 import { RotulosDoGrafico, SeletorRotulos, SeletorTipoGrafico, useRotulosDosValores, useTipoGrafico } from "@/app/relatorios/components/GraficoRealizadoOrcado";
 import { AVISO_DO_PAINEL, ComoUsarDosCards, LegendaDoPainel, SecoesDosIndicadores, useCoresDoPainel } from "@/app/relatorios/painel/PainelContent";
-import { mensagemDeErro, TIPOS_DE_INDICADOR } from "@/app/relatorios/services/relatoriosService";
+import { mensagemDeErro, TIPOS_NOS_PAINEIS } from "@/app/relatorios/services/relatoriosService";
 
 import { SeletorVenda } from "../components/SeletorVenda";
 import { realizadoObraService } from "../services/realizadoObraService";
@@ -19,13 +19,13 @@ const ROTULOS = { realizado: "Realizado", orcado: "Vendido" };
 
 /**
  * O Painel de Bordo do Realizado por Obra (07/12/2026, pedido do Adão: a Reformulação dos Indicadores), depois de Resultados: uma aba
- * por tipo de indicador (Resultados, Performance, Eficiência, Operação e Precificação), em cards, com a DRE da venda escolhida na lista
+ * por tipo de indicador (Resultados, Operação, Performance, Eficiência e Precificação), em cards, com a DRE da venda escolhida na lista
  * Venda (a mesma dos Resultados): o Atual (o último mês da obra), o Acumulado (o período da obra) e, no acumulado, o Vendido.
  */
 export function PainelDaObraContent() {
   useRegistrarAcessoTela("/realizado-por-obra/painel");
   // As abas valem com a tela (todas as do tipo).
-  const abas = TIPOS_DE_INDICADOR.map((t) => ({ chave: t.aba, rotulo: t.nome, tipo: t.tipo }));
+  const abas = TIPOS_NOS_PAINEIS.map((t) => ({ chave: t.aba, rotulo: t.nome, tipo: t.tipo }));
   const [abaGuardada, setAba] = useAbaLembrada("aba", "resultados");
   const atual = abas.find((a) => a.chave === abaGuardada) ?? abas[0];
   const [tipoGrafico, setTipoGrafico] = useTipoGrafico();
@@ -43,7 +43,7 @@ export function PainelDaObraContent() {
           comoUsar={
             <ul>
               <li>Escolha a venda na lista Venda, à direita do título (a mesma dos Resultados: a escolha vale nas duas telas).</li>
-              <li>As abas: uma por tipo de indicador — Resultados, Performance, Eficiência, Operação e Precificação.</li>
+              <li>As abas: uma por tipo de indicador — Resultados, Operação, Performance, Eficiência e Precificação.</li>
               <ComoUsarDosCards comparado="o Vendido (só no Acumulado: o Vendido não tem meses)" acumulado="o período da obra, do primeiro ao último mês dos Resultados" />
               <li>Em “Configurar Gráficos”, os Rótulos e o Tipo dos gráficos (guardados neste navegador).</li>
             </ul>

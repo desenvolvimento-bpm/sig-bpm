@@ -40,6 +40,7 @@ import {
   mensagemDeErro,
   relatoriosService,
   TIPOS_DE_INDICADOR,
+  TIPOS_NOS_PAINEIS,
   type BlocoPainel,
   type FormatoPainel,
   type Indicador,
@@ -846,7 +847,8 @@ export function SecoesDosIndicadores({
 /** As abas dos tipos de indicador que o perfil lê, pelo prefixo da permissão (relatorio_painel, totais, cenarios_painel…). */
 export function useAbasDosTipos(prefixo: string): Array<{ chave: string; rotulo: string; tipo: TipoDeIndicador }> {
   const { hasPermission } = usePermissions();
-  return TIPOS_DE_INDICADOR.filter((t) => hasPermission(`${prefixo}.${t.aba}:ler`)).map((t) => ({ chave: t.aba, rotulo: t.nome, tipo: t.tipo }));
+  // Na ordem dos painéis (17/12/2026: a Operação antes da Performance).
+  return TIPOS_NOS_PAINEIS.filter((t) => hasPermission(`${prefixo}.${t.aba}:ler`)).map((t) => ({ chave: t.aba, rotulo: t.nome, tipo: t.tipo }));
 }
 
 /**
@@ -1002,7 +1004,7 @@ export function PainelContent() {
                 do botão.
               </li>
               <li>
-                As abas: Variações e uma por tipo de indicador — Resultados, Performance, Eficiência, Operação e Precificação. Aparecem só as que
+                As abas: Variações e uma por tipo de indicador — Resultados, Operação, Performance, Eficiência e Precificação. Aparecem só as que
                 o seu perfil lê (Controle de Usuários / Perfis).
               </li>
               <ComoUsarDosCards />

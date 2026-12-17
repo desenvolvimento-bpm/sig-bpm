@@ -24,7 +24,9 @@ async function travasDo(d: DefinicaoCadastro, id: string) {
   const db = getPrismaClient();
   const movimentos = d.movimentos ? await d.movimentos(db, id) : null;
   const exclusao = d.excluir && d.impedimentoExclusao ? await d.impedimentoExclusao(db, id) : null;
-  return { movimentos, campos: movimentos ? d.campos.filter((c) => c.travaComMovimento).map((c) => c.nome) : [], exclusao };
+  // O aviso do modal de confirmação da exclusão (17/12/2026): o que ela leva junto, sem impedi-la.
+  const avisoExclusao = d.excluir && !exclusao && d.avisoExclusao ? await d.avisoExclusao(db, id) : null;
+  return { movimentos, campos: movimentos ? d.campos.filter((c) => c.travaComMovimento).map((c) => c.nome) : [], exclusao, avisoExclusao };
 }
 
 function definicao(entidade: string): DefinicaoCadastro {
@@ -155,8 +157,8 @@ export const edicaoCadastrosService = {
     await exigirSemTrava(d, db);
     const impedimento = d.impedimentoExclusao ? await d.impedimentoExclusao(db, id) : null;
     if (impedimento) throw new RegraCadastroError(409, impedimento);
-    await d.remover(db, id);
-    await auditar({ usuarioId: quem, acao: "EXCLUSAO", entidade: d.auditoria, entidadeId: id, antes, metadados: { nome: rotuloDoRegistro(antes) } });
+    const junto = await d.remover(db, id);
+    await auditar({ usuarioId: quem, acao: "EXCLUSAO", entidade: d.auditoria, entidadeId: id, antes, metadados: { nome: rotuloDoRegistro(antes), ...(junto ?? {}) } });
     return aplicarNaClassificacao(d);
   },
 

@@ -32,7 +32,7 @@ const DO_MES = { tipo: "mes" } as const;
 
 /**
  * O Painel de Bordo do mês (07/12/2026, pedido do Adão: a Reformulação dos Indicadores; depois de Resultados): a aba Variações e uma
- * aba por tipo de indicador (Resultados, Performance, Eficiência, Operação e Precificação), em cards, como o Painel de Bordo dos
+ * aba por tipo de indicador (Resultados, Operação, Performance, Eficiência e Precificação), em cards, como o Painel de Bordo dos
  * Resultados Empresariais, com o exercício até a competência (o mês aberto também) e a Comparação.
  */
 export function PainelDoMes() {
@@ -80,7 +80,7 @@ export function PainelDoMes() {
           comoUsar={
             <ul>
               <li>
-                As abas: Variações e uma por tipo de indicador — Resultados, Performance, Eficiência, Operação e Precificação —, com o exercício
+                As abas: Variações e uma por tipo de indicador — Resultados, Operação, Performance, Eficiência e Precificação —, com o exercício
                 de janeiro até esta competência (aberta ou fechada). Aparecem só as que o seu perfil lê (Controle de Usuários / Perfis).
               </li>
               <ComoUsarDosCards />

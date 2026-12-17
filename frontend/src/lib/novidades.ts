@@ -31,6 +31,28 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 17/12/2026, versão 1.30.0, pedidos do Adão: a exclusão de um indicador com metas nos cenários, a ordem das abas dos Painéis de Bordo,
+  // a confirmação da exclusão no modal padrão e o alto do menu lateral.
+  {
+    publicada: "2026-12-17T16:32",
+    versao: "1.30.0",
+    processo: "Cadastros Gerais",
+    tela: "Analítico",
+    rota: "/cadastros/estrutura-indicadores",
+    itens: [
+      "Um indicador usado por metas de cenários pode ser excluído: a confirmação mostra quantas metas são, e elas saem dos cenários do exercício junto com o indicador, também dos congelados. Os valores importados ou digitados e o uso na Metodologia de outro indicador continuam impedindo a exclusão (inative o indicador).",
+    ],
+  },
+  {
+    publicada: "2026-12-17T16:32",
+    versao: "1.30.0",
+    processo: TODO_O_SIG,
+    itens: [
+      "Nos Painéis de Bordo (Fechamento Mensal, Resultados Empresariais, Cenários, Realizado por Obra e Comparativos de Resultados), as abas ficam na ordem Resultados, Operação, Performance, Eficiência e Precificação.",
+      "A exclusão de um registro dos cadastros pede a confirmação num modal, com o nome do registro e, quando a exclusão leva algo junto, o aviso do que sai.",
+      "No menu lateral, o alto fica sem a linha cinza abaixo das setas; no menu recolhido, o separador amarelo-ouro também fica entre a seta e o primeiro processo.",
+    ],
+  },
   // 17/12/2026, versão 1.29.0, pedidos do Adão: a sigla da atribuição no CP e no CS do montador das fórmulas, o R$/kg e o kg, e a Ordem do
   // modal depois de arrastar a linha.
   {

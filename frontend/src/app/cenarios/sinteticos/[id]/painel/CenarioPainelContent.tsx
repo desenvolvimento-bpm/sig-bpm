@@ -27,7 +27,7 @@ const ROTULOS = { realizado: "Cenário", orcado: "Comparado" };
 
 /**
  * O Painel de Bordo de um cenário (sintético ou analítico; 07/12/2026, pedido do Adão: a Reformulação dos Indicadores): a aba
- * Variações e uma aba por tipo de indicador (Resultados, Performance, Eficiência, Operação e Precificação), em cards, como os Painéis de
+ * Variações e uma aba por tipo de indicador (Resultados, Operação, Performance, Eficiência e Precificação), em cards, como os Painéis de
  * Bordo dos Resultados Empresariais — o cenário no lugar do realizado e o cenário comparado (Configurações / Comparativo) no lugar do
  * orçado, com o Período (o mês de referência; o acumulado vai de janeiro até ele).
  */
@@ -85,8 +85,12 @@ export function CenarioPainelContent() {
           comoUsar={
             <ul>
               <li>
-                As abas: Variações e uma por tipo de indicador — Resultados, Performance, Eficiência, Operação e Precificação. Aparecem só as que
+                As abas: Variações e uma por tipo de indicador — Resultados, Operação, Performance, Eficiência e Precificação. Aparecem só as que
                 o seu perfil lê (Controle de Usuários / Perfis).
+              </li>
+              <li>
+                Os indicadores são os ativos de Cadastros Gerais / Analítico do exercício do cenário, lidos a cada abertura da tela, também com
+                a versão congelada: um indicador novo já aparece, e o inativado ou excluído sai.
               </li>
               <li>
                 Em “Configurar Gráficos”, à direita do título, escolha o Período (o mês de referência; o acumulado vai de janeiro até ele), os

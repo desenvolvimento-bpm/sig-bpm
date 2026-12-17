@@ -164,6 +164,13 @@ export const TIPOS_DE_INDICADOR = [
   { tipo: "PRECIFICACAO", aba: "precificacao", nome: "Precificação" },
 ] as const;
 export type TipoDeIndicador = (typeof TIPOS_DE_INDICADOR)[number]["tipo"];
+/**
+ * A ordem das abas dos Painéis de Bordo (17/12/2026, pedido do Adão: a Operação antes da Performance) — Fechamento Mensal, Resultados
+ * Empresariais, Cenários, Realizado por Obra e Comparativos de Resultados. As abas de Cadastros Gerais / Analítico seguem os tipos.
+ */
+export const TIPOS_NOS_PAINEIS = (["RESULTADOS", "OPERACAO", "PERFORMANCE", "EFICIENCIA", "PRECIFICACAO"] as const).map(
+  (tipo) => TIPOS_DE_INDICADOR.find((t) => t.tipo === tipo)!,
+);
 export const nomeDoTipo = (t: string | null | undefined) => TIPOS_DE_INDICADOR.find((x) => x.tipo === t)?.nome ?? t ?? "";
 
 export type Indicador = {
