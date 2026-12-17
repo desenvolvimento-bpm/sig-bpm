@@ -85,8 +85,14 @@ export function IndicadoresDoTipo({ aba }: { aba: AbaDoIndicador }) {
                 complementar continuam separadas.
               </li>
               <li>
+                Nas linhas do CP e do CS, a sigla da atribuição vem entre o grupo e a descrição (CP › MOD › Remunerações CLT): MOD, MOI e MOT, a
+                mão de obra direta, indireta e terceirizada; MP, as matérias primas; GGV, GGD e GGI, os gastos gerais variáveis, diretos e
+                indiretos; E, o estoque; D, a depreciação.
+              </li>
+              <li>
                 Unidade de Medida: R$ em Milhões (M) e R$ em Milhares (K) mostram o valor em reais em milhões ou em milhares, com uma casa, nos
-                cards e nas tabelas (a fórmula continua em reais, sem dividir por 1000); R$/dia e R$/m³, o valor por dia de trabalho e por m³.
+                cards e nas tabelas (a fórmula continua em reais, sem dividir por 1000); R$/dia, R$/m³ e R$/kg, o valor por dia de trabalho, por m³
+                e por kg; m³ e kg, o volume e o peso, com duas casas.
               </li>
               <li>
                 Acumulado: Soma dos Meses (a fórmula sobre a soma de cada item nos meses com os itens, também aqueles em que a conta do mês não se faz,

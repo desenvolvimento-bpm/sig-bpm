@@ -101,6 +101,8 @@ export function RegraDeRateioDialog({
     queryKey: fonte ? [...fonte.chaveDaConsulta, "registro", id] : ["edicao", entidade, "registro", id],
     queryFn: () => (fonte ? fonte.ler(id!) : edicaoService.ler(entidade, id!)),
     enabled: !!id,
+    // Lido do banco a cada abertura (gcTime 0, 17/12/2026), como no EditarRegistroDialog.
+    gcTime: 0,
   });
   const semTarefa = entidade === "rateios-sem-tarefa";
   const titulo = fonte
