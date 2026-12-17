@@ -13,7 +13,8 @@ import { usePathname } from "next/navigation";
  *
  * Funciona sobre o DOM, sem mudar cada tabela: um observador acha as tabelas com cabeçalho (o <thead> de uma linha, ou de
  * várias com o <colgroup> de uma coluna por rótulo), põe as alças e aplica as larguras guardadas. Com larguras, a tabela
- * passa a `table-layout: fixed`, com a largura de cada coluna; a sobra do quadro vai para a última. A tabela não passa da
+ * passa a `table-layout: fixed`, com a largura de cada coluna; num quadro de outra largura (outro monitor, outra resolução), as colunas
+ * com rótulo crescem ou diminuem na proporção das larguras guardadas (17/12/2026). A tabela não passa da
  * largura do quadro que a mostra (o cabeçalho fixo ao rolar a página depende disso) — menos onde o quadro já rola na
  * horizontal (as Premissas dos cenários, as telas estreitas), em que a coluna cresce sozinha e a tabela com ela. A tabela
  * de cabeçalho preso com o corpo numa tabela à parte (as Premissas) leva as larguras às duas, pelo <colgroup>.
@@ -153,15 +154,55 @@ function espacoDe(t: HTMLTableElement) {
   return { largura: pai.clientWidth, rola: getComputedStyle(pai).overflowX !== "visible" };
 }
 
-function aplicar(a: Alvo, larguras: number[]) {
+/**
+ * As larguras guardadas abertas numa tela de outra largura (17/12/2026, pedido do Adão: as tabelas num monitor de outra resolução): a tabela
+ * fica com a largura do quadro, e as colunas com rótulo crescem ou diminuem na proporção das larguras guardadas; as sem rótulo (a alça de
+ * arrastar a linha, o lápis) ficam como estão. Diminuindo, nenhuma fica mais estreita que o rótulo: as que chegam a ele param, e as outras
+ * dividem o resto. Devolve falso quando não há coluna com rótulo (aí, a sobra vai para a última, como no arraste).
+ */
+function naProporcao(ls: number[], rotulos: HTMLTableCellElement[], largura: number) {
+  const livres = rotulos.flatMap((th, i) => ((th.textContent ?? "").trim() ? [i] : []));
+  if (!livres.length) return false;
+  const presas = new Set<number>();
+  for (let volta = 0; volta < livres.length; volta++) {
+    const ativas = livres.filter((i) => !presas.has(i));
+    if (!ativas.length) break;
+    const fora = ls.reduce((s, x, i) => (ativas.includes(i) ? s : s + x), 0);
+    const fator = (largura - fora) / ativas.reduce((s, i) => s + ls[i], 0);
+    let novas = false;
+    if (fator < 1) {
+      for (const i of ativas) {
+        const piso = Math.max(MINIMO, larguraDoRotulo(rotulos[i]));
+        if (ls[i] * fator < piso) {
+          ls[i] = Math.min(ls[i], piso);
+          presas.add(i);
+          novas = true;
+        }
+      }
+    }
+    if (!novas) {
+      for (const i of ativas) ls[i] *= fator;
+      break;
+    }
+  }
+  return true;
+}
+
+/**
+ * `proporcional`: as larguras guardadas, ao abrir a tela (na proporção, se o quadro tem outra largura); sem ele, as do arraste, em que a
+ * sobra vai para a última coluna (a divisa acompanha o mouse).
+ */
+function aplicar(a: Alvo, larguras: number[], proporcional = false) {
   const n = a.rotulos.length;
   const ls = larguras.slice(0, n).map((x) => Math.max(MINIMO, x));
   const { largura, rola } = espacoDe(a.tabela);
   const soma = ls.reduce((s, x) => s + x, 0);
-  if (largura > soma) {
+  if (proporcional && largura > 0 && Math.abs(largura - soma) >= 1 && (largura > soma || !rola) && naProporcao(ls, a.rotulos, largura)) {
+    // As colunas já estão na proporção do quadro.
+  } else if (largura > soma) {
     // A sobra do quadro vai para a última coluna (sem gravar): a tabela continua da largura dele.
     ls[n - 1] += largura - soma;
-  } else if (!rola && soma > largura) {
+  } else if (!rola && largura > 0 && soma > largura) {
     // Larguras guardadas numa janela mais larga: a última cede até o rótulo caber; depois, as outras, na proporção.
     let excesso = soma - largura;
     const corte = Math.min(excesso, Math.max(0, ls[n - 1] - Math.max(MINIMO, larguraDoRotulo(a.rotulos[n - 1]))));
@@ -267,7 +308,12 @@ function porAlca(th: HTMLTableCellElement, indice: number, ultima: boolean, path
       }
       delete alca.dataset.arrastando;
       arrastando = false;
-      gravarPreferencia(a.chave, larguras);
+      // Guarda as larguras que a tela mostra (com a sobra que foi para a última, onde o quadro rola): reabertas no mesmo quadro, a
+      // proporção não muda nada.
+      gravarPreferencia(
+        a.chave,
+        a.rotulos.map((c) => c.getBoundingClientRect().width),
+      );
     };
     alca.addEventListener("pointermove", mover);
     alca.addEventListener("pointerup", soltar);
@@ -284,7 +330,7 @@ function varrer(pathname: () => string) {
     if (!a) continue;
     a.rotulos.forEach((th, i) => porAlca(th, i, i === a.rotulos.length - 1, pathname));
     const guardadas = lerPreferencia(a.chave);
-    if (guardadas && guardadas.length === a.rotulos.length) aplicar(a, guardadas);
+    if (guardadas && guardadas.length === a.rotulos.length) aplicar(a, guardadas, true);
   }
 }
 

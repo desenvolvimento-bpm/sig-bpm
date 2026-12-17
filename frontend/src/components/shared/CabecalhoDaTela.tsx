@@ -124,7 +124,9 @@ export function CabecalhoDaTela({ titulo, sobre, comoUsar, selo, acoes, exportar
                 <li>
                   Para ajustar a largura de uma coluna, arraste a divisa à direita do rótulo dela (o traço claro entre os rótulos): a coluna alarga e a
                   vizinha da direita estreita, sem mudar a ordem nem a largura da tabela. Dois cliques na divisa voltam a tabela às larguras padrão. O SIG
-                  guarda as larguras neste navegador.
+                  guarda as larguras neste navegador, na proporção da tabela: num monitor de outra resolução (ou com a janela mais larga ou mais
+                  estreita), a tabela continua na largura da tela, e as colunas crescem ou diminuem juntas; as colunas só com ícone (a alça de
+                  arrastar a linha, o lápis) ficam como estão.
                 </li>
               </ul>
             ) : null}
