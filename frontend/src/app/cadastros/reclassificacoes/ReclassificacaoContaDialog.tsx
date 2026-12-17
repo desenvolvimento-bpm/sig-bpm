@@ -327,7 +327,8 @@ function Formulario({
  */
 export function ReclassificacaoContaDialog({ id, origemFixa = null, onFechar }: { id: string | null; origemFixa?: OrigemFixa | null; onFechar: () => void }) {
   const opcoes = useQuery({ queryKey: ["cadastros", "reclassificacoes", "opcoes"], queryFn: cadastrosService.opcoesDasReclassificacoes, staleTime: 60_000 });
-  const registro = useQuery({ queryKey: ["edicao", ENTIDADE, "registro", id], queryFn: () => edicaoService.ler(ENTIDADE, id!), enabled: id !== null });
+  // Lido do banco a cada abertura (gcTime 0, 17/12/2026), como no EditarRegistroDialog.
+  const registro = useQuery({ queryKey: ["edicao", ENTIDADE, "registro", id], queryFn: () => edicaoService.ler(ENTIDADE, id!), enabled: id !== null, gcTime: 0 });
   const pronto = opcoes.data && (id === null || registro.data);
   const erro = opcoes.isError || registro.isError ? mensagemDeErro(opcoes.error ?? registro.error, "Erro ao carregar a reclassificação.") : null;
   return (

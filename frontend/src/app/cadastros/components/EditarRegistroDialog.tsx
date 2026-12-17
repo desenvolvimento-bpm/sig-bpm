@@ -652,7 +652,10 @@ function Formulario({
 /** Edição de um registro de qualquer cadastro, pelo que a definição dele declara (Passo 25). */
 export function EditarRegistroDialog({ entidade, id, onFechar, sugeridos, origemDosSugeridos }: Props) {
   const def = useQuery({ queryKey: ["edicao", entidade, "definicao"], queryFn: () => edicaoService.definicao(entidade) });
-  const reg = useQuery({ queryKey: ["edicao", entidade, "registro", id], queryFn: () => edicaoService.ler(entidade, id!), enabled: id !== null });
+  // O registro lido do banco a cada abertura do modal (17/12/2026, pedido do Adão: a Ordem antiga depois de arrastar a linha): sem guardar
+  // a leitura depois de fechar (gcTime 0), o formulário nunca começa com valores velhos — a Ordem renumerada pelo arraste ou pela
+  // gravação de outro registro, ou a mudança de outro usuário.
+  const reg = useQuery({ queryKey: ["edicao", entidade, "registro", id], queryFn: () => edicaoService.ler(entidade, id!), enabled: id !== null, gcTime: 0 });
   const pronto = def.data && (id === null || reg.data);
   return (
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>

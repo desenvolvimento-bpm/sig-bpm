@@ -31,6 +31,20 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 17/12/2026, versão 1.29.0, pedidos do Adão: a sigla da atribuição no CP e no CS do montador das fórmulas, o R$/kg e o kg, e a Ordem do
+  // modal depois de arrastar a linha.
+  {
+    publicada: "2026-12-17T15:01",
+    versao: "1.29.0",
+    processo: "Cadastros Gerais",
+    tela: "Analítico",
+    rota: "/cadastros/estrutura-indicadores",
+    itens: [
+      "No montador das fórmulas (DRE (Unidades), DRE (Linhas) e DRE (Centros de Custo)), as linhas do CP e do CS trazem a sigla da atribuição entre o grupo e a descrição, como na Estrutura da DRE: CP › MOD › Remunerações CLT, CS › GGI › Outros Custos/Despesas.",
+      "Na Unidade de Medida, R$/kg (depois de R$/m³) e kg (depois de m³), com duas casas, como o R$/m³ e o m³.",
+      "O modal de edição abre sempre com os valores gravados no momento: depois de arrastar um indicador para outra posição, a Ordem do modal é a mesma da tabela. Vale também para os modais das Reclassificações por Conta e das Regras de Rateio.",
+    ],
+  },
   // 17/12/2026, versão 1.28.0, pedido do Adão: as larguras das colunas guardadas valem na proporção da tabela, em monitores de outra resolução.
   {
     publicada: "2026-12-17T14:00",

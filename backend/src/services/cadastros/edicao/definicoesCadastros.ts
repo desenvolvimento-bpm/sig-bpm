@@ -27,7 +27,7 @@ import {
 } from "../../rateios/regrasDeRateio.js";
 import { formulaEfetiva, formulasPorExtenso, INDICADORES_DAS_LISTAS, ROTULO_DO_REGISTRADO, rotuloDoMovimento, rotuloDoQuadro, TOTALIZADORES_DAS_LISTAS } from "../../relatorios/catalogoIndicadores.js";
 import { DEPARTAMENTOS_DO_QUADRO } from "../../relatorios/formulaIndicador.js";
-import { AGRUPADORES_SEM_CENTRO, agrupamentosDeCentros, linhasDeNegocio, opcoesDaDREDasAbas } from "../../relatorios/itensDaDREDasAbas.js";
+import { AGRUPADORES_SEM_CENTRO, agrupamentosDeCentros, linhasDeNegocio, opcoesDaDREDasAbas, rotuloDaLinhaNaFormula } from "../../relatorios/itensDaDREDasAbas.js";
 import { codigoNoCS, linhasComOCS } from "../../relatorios/custosDeServicosAgrupados.js";
 import { compilarFormula, FormulaInvalidaError, formulaPorExtenso } from "../../relatorios/formulaIndicador.js";
 import { calculoDoSistema, metodologiaDoSistema } from "../../relatorios/indicadores.js";
@@ -1241,10 +1241,13 @@ const UNIDADES_DE_INDICADOR: Array<[string, string]> = [
   ["R$ M", "R$ em Milhões (M)"],
   ["R$ K", "R$ em Milhares (K)"],
   ["R$/m³", "R$/m³"],
+  // O R$/kg e o kg (17/12/2026, pedido do Adão): o valor por kg e o peso, como a Produção da Metalurgia.
+  ["R$/kg", "R$/kg"],
   // O R$/dia (07/12/2026, a Reformulação dos Indicadores): os Custos Operacionais, indicadores de Precificação.
   ["R$/dia", "R$/dia"],
   ["R$ (K)/colab.", "R$ (K)/colab."],
   ["m³", "m³"],
+  ["kg", "kg"],
   ["m³/colab.", "m³/colab."],
   ["pistas", "pistas"],
   ["colab.", "colab."],
@@ -1273,7 +1276,7 @@ const centrosDoQuadro = (db: Db) =>
 async function itensDaFormula(db: Db): Promise<Opcao[]> {
   // O CSM e o CSC somados nas linhas do CS (17/12/2026, pedido do Adão: como nos DREs).
   const linhas = linhasComOCS(
-    await db.linhaDRE.findMany({ where: { tipo: { not: "SECAO" }, ativo: true }, orderBy: { ordem: "asc" }, select: { codigo: true, descricao: true, grupo: true, grupoSigla: true, tipo: true } }),
+    await db.linhaDRE.findMany({ where: { tipo: { not: "SECAO" }, ativo: true }, orderBy: { ordem: "asc" }, select: { codigo: true, descricao: true, grupo: true, grupoSigla: true, atribuicaoSigla: true, tipo: true } }),
   );
   const indicadores = await db.indicadorEstrutura.findMany({
     orderBy: [{ tipo: "asc" }, { grupo: "asc" }, { ordem: "asc" }],
@@ -1286,7 +1289,8 @@ async function itensDaFormula(db: Db): Promise<Opcao[]> {
   const centros = await centrosDoQuadro(db);
   const tiposDeMovimentacao = await db.colaboradorTipoMovimentacao.findMany({ orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { nome: true } });
   return [
-    ...linhas.map((l) => ({ valor: `DRE|${l.codigo}`, rotulo: `${siglaNaTela(l.grupoSigla)} › ${l.descricao}${l.tipo === "ITEM" ? "" : " (total)"}`, grupos: ["DRE"] })),
+    // No CP e no CS, a sigla da atribuição entre o grupo e a descrição (17/12/2026): rotuloDaLinhaNaFormula.
+    ...linhas.map((l) => ({ valor: `DRE|${l.codigo}`, rotulo: rotuloDaLinhaNaFormula(l), grupos: ["DRE"] })),
     // A DRE (Linhas) e a DRE (Centros de Custo) (16/12/2026): as linhas da DRE das abas Linhas e Centros de Custo dos Resultados do
     // mês e, para escolher antes, as linhas de negócio e os agrupamentos de centros.
     ...(await opcoesDaDREDasAbas(db)),

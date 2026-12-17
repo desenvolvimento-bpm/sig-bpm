@@ -22,6 +22,20 @@ type Opcao = { valor: string; rotulo: string; grupos: string[] };
 
 const partes = (codigo: string) => codigo.split(".");
 
+/** Os grupos em que as mesmas descrições se repetem em cada atribuição (Remunerações CLT na MOD e na MOI, por exemplo). */
+const COM_ATRIBUICAO = new Set(["CP", "CS", "CSM", "CSC"]);
+
+/**
+ * O rótulo de uma linha da DRE no montador das fórmulas (a DRE (Unidades), a DRE (Linhas) e a DRE (Centros de Custo)): a sigla do grupo,
+ * a descrição e "(total)" nos totais. No CP e no CS (17/12/2026, pedido do Adão), também a sigla da atribuição entre as duas — CP › MOD ›
+ * Remunerações CLT —, como a coluna Grupo da Estrutura da DRE.
+ */
+export function rotuloDaLinhaNaFormula(l: { grupoSigla: string; atribuicaoSigla?: string | null; descricao: string; tipo: string }) {
+  const grupo = siglaNaTela(l.grupoSigla);
+  const atribuicao = COM_ATRIBUICAO.has(grupo) && l.atribuicaoSigla ? `${l.atribuicaoSigla} › ` : "";
+  return `${grupo} › ${atribuicao}${l.descricao}${l.tipo === "ITEM" ? "" : " (total)"}`;
+}
+
 /** As linhas de negócio pelo código, com o nome do exercício mais recente, na ordem das unidades e do cadastro. */
 export async function linhasDeNegocio(db: Db) {
   const ls = await db.linha.findMany({
@@ -56,7 +70,7 @@ export async function opcoesDaDREDasAbas(db: Db): Promise<Opcao[]> {
     if (!TOTAIS_DO_CENTRO.has(p[0])) return false;
     return p.length === 2 ? tipo !== "ITEM" : atribuicoes.has(prefixoDaAtribuicao(codigo));
   };
-  const rotulo = (l: { grupoSigla: string; descricao: string; tipo: string }) => `${siglaNaTela(l.grupoSigla)} › ${l.descricao}${l.tipo === "ITEM" ? "" : " (total)"}`;
+  const rotulo = rotuloDaLinhaNaFormula;
   const semSecao = est.filter((l) => l.tipo !== "SECAO");
   // O CSM e o CSC somados nas linhas do CS (17/12/2026, pedido do Adão: como nos DREs).
   return [
