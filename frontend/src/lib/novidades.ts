@@ -31,6 +31,26 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 17/12/2026, versão 1.31.0, pedidos do Adão: o exercício do cenário comparado nos rótulos das colunas e a Operação antes da Performance
+  // nas abas do Analítico.
+  {
+    publicada: "2026-12-17T22:05",
+    versao: "1.31.0",
+    processo: "Resultados Empresariais",
+    tela: "Resultados",
+    rota: RESULTADOS,
+    itens: [
+      "As colunas do cenário comparado levam o exercício dele, e não o da tabela: o Forecast de 2026 numa tabela de 2027 aparece como FORECAST DEZ/26 e FORECAST TOTAL/26, e o Anterior de 2025 nos Resultados de 2026, como ANTERIOR TOTAL/25. Vale na Comparação Padrão e na PROVA e nas tabelas dos Relatórios Executivos e dos Painéis e Apresentações.",
+    ],
+  },
+  {
+    publicada: "2026-12-17T22:05",
+    versao: "1.31.0",
+    processo: "Cadastros Gerais",
+    tela: "Analítico",
+    rota: "/cadastros/estrutura-indicadores",
+    itens: ["As abas ficam na ordem dos Painéis de Bordo: Resultados, Operação, Performance, Eficiência e Precificação."],
+  },
   // 17/12/2026, versão 1.30.0, pedidos do Adão: a exclusão de um indicador com metas nos cenários, a ordem das abas dos Painéis de Bordo,
   // a confirmação da exclusão no modal padrão e o alto do menu lateral.
   {

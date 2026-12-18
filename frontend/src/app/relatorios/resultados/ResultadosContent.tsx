@@ -137,6 +137,10 @@ function Caixa({ marcada, alguns, rotulo, onMudar }: { marcada: boolean; alguns?
 /** O estilo das colunas de um comparado: a classe do rótulo e o fundo de cada linha (`nivel`: o da linha na estrutura da DRE). */
 export type EstiloDoComparado = { rotulo: string; fundo: (l: { codigo: string; tipo: string }, nivel?: number) => string };
 
+/** O rótulo de um mês (DEZ/27) no exercício de um comparado (DEZ/26); sem o exercício, como veio (17/12/2026). */
+const noAnoDe = (rotulo: string, ano?: number | null) =>
+  ano ? rotulo.replace(/\/(\d{2}|\d{4})$/, (_, a: string) => `/${a.length === 4 ? ano : String(ano).slice(2)}`) : rotulo;
+
 /**
  * Um dos `comparados` da tabela (os cenários da Comparação PROVA, as comparações dos Comparativos de Resultados): a chave, o rótulo, a
  * dica, o estilo (a classe do rótulo e o fundo de cada linha), as células de cada linha e os rótulos inteiros das colunas do mês e do
@@ -150,6 +154,8 @@ export type ComparadoDaTabela = {
   celulas: (l: LinhaResultado) => { mes?: Celula; total: Celula } | null | undefined;
   rotuloDoMes?: string;
   rotuloDoTotal?: string;
+  /** O exercício do cenário (17/12/2026): o dos rótulos das colunas dele, e não o da tabela. */
+  ano?: number;
 };
 
 /**
@@ -318,10 +324,13 @@ export function TabelaResultados({
   const comOrcadoNoMes = comOrcado && !dados.comparado;
   // O nome do comparado (21/10/2026): "ORÇADO" no Orçamento Empresarial; nos outros cenários do Compara Com, o nome da marcação.
   const ROTULO = (dados.rotuloComparado ?? "Orçado").toUpperCase();
+  // O exercício do comparado nos rótulos das colunas dele (17/12/2026, pedido do Adão: "o exercício deve ser o do comparativo, e não o
+  // da referência"): FORECAST TOTAL/26 e FORECAST DEZ/26 numa tabela de 2027.
+  const anoDoComparado = dados.anoComparado ? String(dados.anoComparado).slice(2) : ano;
   // Nos cenários (23/11/2026, pedido do Adão), o rótulo do servidor: pela marcação do comparado ("FORECAST TOTAL/26") ou, sem ela,
   // "COMPARADO TOTAL/26".
   const rotuloDoOrcadoTotal =
-    rotulosDoTotal?.comparado ?? (dados.comparado ? (dados.comparado.rotulo ?? `COMPARADO TOTAL/${String(dados.comparado.ano).slice(2)}`) : `${ROTULO} TOTAL/${ano}`);
+    rotulosDoTotal?.comparado ?? (dados.comparado ? (dados.comparado.rotulo ?? `COMPARADO TOTAL/${String(dados.comparado.ano).slice(2)}`) : `${ROTULO} TOTAL/${anoDoComparado}`);
   const orcadoDa = (l: LinhaResultado, v: number | undefined) => (l.tipo === "SECAO" || v === undefined ? "" : l.volume ? formato.valor(v) : formato.inteiro(v));
   /** O texto com o sinal: + nos positivos (o − dos negativos vem do formato); o que arredonda para zero fica sem sinal. */
   const comSinal = (v: number, texto: string) => (v > 0 && /[1-9]/.test(texto) ? `+${texto}` : texto);
@@ -489,8 +498,8 @@ export function TabelaResultados({
                 {i === referencia && unitarioNoMes ? <th className={th}>R$/m³</th> : null}
                 {i === referencia && comOrcadoNoMes
                   ? comparados
-                    ? comparados.map((c) => <Fragment key={c.chave}>{rotulosDoOrcado(c.rotuloDoMes ?? `${c.rotulo.toUpperCase()} ${m.rotulo}`, false, c.estilo.rotulo, c.dica, true)}</Fragment>)
-                    : rotulosDoOrcado(`${ROTULO} ${m.rotulo}`, false)
+                    ? comparados.map((c) => <Fragment key={c.chave}>{rotulosDoOrcado(c.rotuloDoMes ?? `${c.rotulo.toUpperCase()} ${noAnoDe(m.rotulo, c.ano)}`, false, c.estilo.rotulo, c.dica, true)}</Fragment>)
+                    : rotulosDoOrcado(`${ROTULO} ${noAnoDe(m.rotulo, dados.anoComparado)}`, false)
                   : null}
               </Fragment>
               ),
@@ -509,7 +518,7 @@ export function TabelaResultados({
             ) : null}
             {comOrcado
               ? comparados
-                ? comparados.map((c) => <Fragment key={c.chave}>{rotulosDoOrcado(c.rotuloDoTotal ?? `${c.rotulo.toUpperCase()} TOTAL/${ano}`, true, c.estilo.rotulo, c.dica, true)}</Fragment>)
+                ? comparados.map((c) => <Fragment key={c.chave}>{rotulosDoOrcado(c.rotuloDoTotal ?? `${c.rotulo.toUpperCase()} TOTAL/${c.ano ? String(c.ano).slice(2) : ano}`, true, c.estilo.rotulo, c.dica, true)}</Fragment>)
                 : rotulosDoOrcado(rotuloDoOrcadoTotal, true)
               : null}
           </tr>
@@ -993,6 +1002,7 @@ function comparacaoDaTela(d: Resultados, prova: CenarioDoProva[] | null): { comp
       dica: `${c.rotulo}: ${c.cenario}`,
       estilo: ESTILOS_NA_TABELA[c.marcacao],
       celulas: (l: LinhaResultado) => l.prova?.[c.marcacao],
+      ano: c.ano,
     })),
     variacoesNaProva: true,
   };
@@ -1235,13 +1245,13 @@ export function ResultadosContent() {
               Na Comparação Padrão (um cenário; de início, a primeira marcação que houver, nessa ordem), em todas as abas, as colunas de
               rótulo preto trazem o orçado (valor, % e R$/m³; no Consolidado, sem o R$/m³): depois do mês de referência, o do mês; depois do total, o acumulado de janeiro até ele.
               Depois do orçado acumulado, a variação, no mesmo preto e cinza: Diferença (realizado − orçado), Atingimento (realizado ÷ orçado − 100%, com o sinal: 106,5%
-              aparece como +6,5%, e 92,5%, como -7,5%) e Eficiência (% realizado − % orçado, em pontos percentuais). Fora do Orçamento, as colunas trazem o nome da marcação (PREVISÃO AGO/26…). Sem cenário, zero.
+              aparece como +6,5%, e 92,5%, como -7,5%) e Eficiência (% realizado − % orçado, em pontos percentuais). Fora do Orçamento, as colunas trazem o nome da marcação (FORECAST AGO/26…). O mês e o total das colunas comparadas levam o exercício do cenário comparado, e não o da tabela: o Anterior de 2025 aparece como ANTERIOR TOTAL/25. Sem cenário, zero.
               Aparecem as linhas com o realizado em algum mês e as que têm o orçado diferente de zero no cenário comparado (na PROVA, em algum
               deles); as zeradas nos dois ficam de fora.
             </li>
             <li>
               Na Comparação PROVA (dois a quatro dos cenários marcados), os cenários ficam lado a lado no lugar do orçado: depois do mês de referência,
-              o do mês de cada um (PREVISÃO AGO/26, ORÇADO AGO/26…); depois do total, o acumulado de cada um (PREVISÃO TOTAL/2026…), seguido da
+              o do mês de cada um (FORECAST AGO/26, ORÇADO AGO/26…); depois do total, o acumulado de cada um (FORECAST TOTAL/26…), com o exercício de cada cenário, seguido da
               Diferença (realizado − cenário) e do Atingimento (realizado ÷ cenário − 100%, com o sinal) dele, sem a Eficiência. Cada cenário tem a cor
               dos objetos PROVA dos Relatórios Executivos — o Forecast em cinza, o Orçado em preto, o Vendido em ouro forte e o Anterior em ouro fraco
               —, com as linhas nos tons mais fracos dela, também nas variações dele. Passe o mouse no rótulo para ver o nome do cenário. As abas

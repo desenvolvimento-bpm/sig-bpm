@@ -20,8 +20,8 @@ export const corDaMarcacao = (m: MarcacaoComparavel) => DA_MARCACAO.get(m)!.cor;
 /** O rótulo de uma marcação nos objetos PROVA (o Orçamento é “Orçado”). */
 export const rotuloNoProva = (m: MarcacaoComparavel) => DA_MARCACAO.get(m)!.rotulo;
 
-/** Um cenário marcado, como os dados o trazem: a marcação, o rótulo e o nome do cenário. */
-export type CenarioMarcado = { marcacao: MarcacaoComparavel; rotulo: string; cenario: string };
+/** Um cenário marcado, como os dados o trazem: a marcação, o rótulo, o nome do cenário e (17/12/2026) o exercício dele, para os rótulos das colunas. */
+export type CenarioMarcado = { marcacao: MarcacaoComparavel; rotulo: string; cenario: string; ano?: number };
 /** Um cenário da Comparação PROVA com a cor dele. */
 export type CenarioDoProva = CenarioMarcado & { cor: string };
 

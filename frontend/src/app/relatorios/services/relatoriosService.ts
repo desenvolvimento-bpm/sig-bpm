@@ -42,6 +42,8 @@ export type Resultados = {
   cenarioOrcado?: string | null;
   /** O nome do comparado nos rótulos (21/10/2026): "Orçado" ou o nome da marcação escolhida no Compara Com. */
   rotuloComparado?: string;
+  /** O exercício do comparado (17/12/2026): o dos rótulos das colunas dele (FORECAST TOTAL/26), e não o da referência. */
+  anoComparado?: number | null;
   /**
    * Nos cenários (13/10/2026): o cenário comparado, cujos totais vêm no lugar do orçado. `dica` (22/11/2026): a dica do rótulo
    * da coluna, quando os valores não são os do comparado (a Média de Referência × 12 na aba Centros de Custo).
@@ -58,7 +60,7 @@ export type Resultados = {
     comparacao: Record<string, { texto: string; dica: string }> | null;
   } | null;
   /** Nos Relatórios Executivos (31/10/2026, a Tabela PROVA): os cenários marcados que existem, na ordem do PROVA. */
-  prova?: Array<{ marcacao: MarcacaoComparavel; rotulo: string; cenario: string }>;
+  prova?: Array<{ marcacao: MarcacaoComparavel; rotulo: string; cenario: string; ano?: number }>;
   /** Nas visões das unidades (18/11/2026, a aba Variações): o valor de cada base do % em cada mês (null: o mês não apurado). */
   basesDoPercentual?: Record<string, Array<number | null>>;
   meses: MesRelatorio[];
@@ -166,7 +168,8 @@ export const TIPOS_DE_INDICADOR = [
 export type TipoDeIndicador = (typeof TIPOS_DE_INDICADOR)[number]["tipo"];
 /**
  * A ordem das abas dos Painéis de Bordo (17/12/2026, pedido do Adão: a Operação antes da Performance) — Fechamento Mensal, Resultados
- * Empresariais, Cenários, Realizado por Obra e Comparativos de Resultados. As abas de Cadastros Gerais / Analítico seguem os tipos.
+ * Empresariais, Cenários, Realizado por Obra e Comparativos de Resultados —, também a das abas de Cadastros Gerais / Analítico (17/12/2026,
+ * na configuração do menu).
  */
 export const TIPOS_NOS_PAINEIS = (["RESULTADOS", "OPERACAO", "PERFORMANCE", "EFICIENCIA", "PRECIFICACAO"] as const).map(
   (tipo) => TIPOS_DE_INDICADOR.find((t) => t.tipo === tipo)!,

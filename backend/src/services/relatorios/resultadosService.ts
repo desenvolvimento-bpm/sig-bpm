@@ -267,7 +267,9 @@ export const resultadosService = {
       cenarioOrcado: orcado.cenario?.nome ?? null,
       // O nome do comparado nos rótulos (21/10/2026): "Orçado" no Orçamento Empresarial; nos outros, o nome da marcação.
       rotuloComparado: rotuloDaComparacao(comparaCom, orcado.cenario),
-      ...(prova.length ? { prova: doProva.map((c) => ({ marcacao: c.marcacao, rotulo: rotuloDaComparacao(c.marcacao), cenario: c.orcado.cenario!.nome })) } : {}),
+      // O exercício do comparado (17/12/2026, pedido do Adão: os rótulos das colunas comparadas com o ano do comparado, não o da referência).
+      anoComparado: orcado.cenario?.ano ?? null,
+      ...(prova.length ? { prova: doProva.map((c) => ({ marcacao: c.marcacao, rotulo: rotuloDaComparacao(c.marcacao), cenario: c.orcado.cenario!.nome, ano: c.orcado.cenario!.ano })) } : {}),
       basesDoPercentual,
       linhas: montadas.map((l) => ({
         ...l,
@@ -485,11 +487,13 @@ export const resultadosService = {
       meses: meses.map(({ mes, rotulo, competenciaId }) => ({ mes, rotulo, apurado: competenciaId !== null })),
       cenarioOrcado: orcado.cenario?.nome ?? null,
       rotuloComparado: rotuloDaComparacao(comparaCom, orcado.cenario),
+      // O exercício do comparado (17/12/2026, pedido do Adão: os rótulos das colunas comparadas com o ano do comparado, não o da referência).
+      anoComparado: orcado.cenario?.ano ?? null,
       // O cenário do orçado é sintético (sem centros de custo): a tela avisa.
       orcadoSemCentros: orcado.cenario && centrosDoOrcado === null ? orcado.cenario.nome : null,
       ...(prova.length
         ? {
-            prova: doProva.map((c) => ({ marcacao: c.marcacao, rotulo: rotuloDaComparacao(c.marcacao), cenario: c.orcado.cenario!.nome })),
+            prova: doProva.map((c) => ({ marcacao: c.marcacao, rotulo: rotuloDaComparacao(c.marcacao), cenario: c.orcado.cenario!.nome, ano: c.orcado.cenario!.ano })),
             // Os cenários sintéticos da PROVA (sem centros de custo), pelo rótulo e o nome: a tela avisa.
             provaSemCentros: doProva.filter((_, k) => centrosDoProva[k] === null).map((c) => `${rotuloDaComparacao(c.marcacao)} (${c.orcado.cenario!.nome})`),
           }

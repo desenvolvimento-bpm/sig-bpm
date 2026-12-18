@@ -366,9 +366,10 @@ export const navGrupos: NavGrupo[] = [
             // Indicadores.
             abas: [
               { title: "Resultados", href: "/cadastros/indicadores-resultados", icon: Gauge, permission: "cadastro_analitico.resultados:ler" },
+              // A Operação antes da Performance (17/12/2026, pedido do Adão), como nas abas dos Painéis de Bordo.
+              { title: "Operação", href: "/cadastros/indicadores-operacao", icon: Gauge, permission: "cadastro_analitico.operacao:ler" },
               { title: "Performance", href: "/cadastros/indicadores-performance", icon: Gauge, permission: "cadastro_analitico.performance:ler" },
               { title: "Eficiência", href: "/cadastros/indicadores-eficiencia", icon: Gauge, permission: "cadastro_analitico.eficiencia:ler" },
-              { title: "Operação", href: "/cadastros/indicadores-operacao", icon: Gauge, permission: "cadastro_analitico.operacao:ler" },
               { title: "Precificação", href: "/cadastros/indicadores-precificacao", icon: Gauge, permission: "cadastro_analitico.precificacao:ler" },
             ],
           },

@@ -250,14 +250,16 @@ function respostaDaComparacao<L extends LinhaMontada>(
     return {
       cenarioOrcado: x.cenario?.nome ?? null,
       rotuloComparado: rotuloDaComparacao(c.comparaCom, x.cenario),
+      // O exercício do comparado (17/12/2026, pedido do Adão: os rótulos das colunas comparadas com o ano do comparado, não o da referência).
+      anoComparado: x.cenario?.ano ?? null,
       [sem]: x.cenario && !v ? x.cenario.nome : null,
       ...(bases ? { basesDosServicos: basesComAsComparacoes(bases, v, []) } : {}),
       linhas: linhas.map((l) => (v && l.tipo !== "SECAO" ? { ...l, orcado: parDaAba(v, visao, l) } : l)),
     };
   }
-  const com = cs.flatMap((x) => (x.cenario && x.valores ? [{ marcacao: x.marcacao, nome: x.cenario.nome, valores: x.valores }] : []));
+  const com = cs.flatMap((x) => (x.cenario && x.valores ? [{ marcacao: x.marcacao, nome: x.cenario.nome, ano: x.cenario.ano, valores: x.valores }] : []));
   return {
-    prova: com.map((x) => ({ marcacao: x.marcacao, rotulo: rotuloDaComparacao(x.marcacao), cenario: x.nome })),
+    prova: com.map((x) => ({ marcacao: x.marcacao, rotulo: rotuloDaComparacao(x.marcacao), cenario: x.nome, ano: x.ano })),
     [semNaProva]: cs.filter((x) => x.cenario && !x.valores).map((x) => comONome(x.marcacao, x.cenario!.nome)),
     ...(bases ? { basesDosServicos: basesComAsComparacoes(bases, null, com.map((x) => ({ chave: x.marcacao, valores: x.valores }))) } : {}),
     linhas: linhas.map((l) => (l.tipo === "SECAO" ? l : { ...l, prova: Object.fromEntries(com.map((x) => [x.marcacao, parDaAba(x.valores, visao, l)])) })),
