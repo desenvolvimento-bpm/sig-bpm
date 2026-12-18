@@ -108,6 +108,8 @@ export function TabelaDoBloco({
     dica: `${c.rotulo}: ${c.cenario}`,
     estilo: ESTILOS_NA_TABELA[c.marcacao],
     celulas: (l: LinhaResultado) => l.prova?.[c.marcacao],
+    // O exercício do cenário nos rótulos das colunas dele (17/12/2026).
+    ano: c.ano,
   }));
   return (
     <div ref={fora} className="relative size-full overflow-hidden">

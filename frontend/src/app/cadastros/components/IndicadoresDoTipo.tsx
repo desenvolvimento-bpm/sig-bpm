@@ -6,7 +6,7 @@ import { ListaCadastroContent } from "./ListaCadastroContent";
 
 /**
  * Uma aba de Cadastros Gerais / Analítico (07/12/2026, pedido do Adão: a Reformulação dos Indicadores): os indicadores de um tipo —
- * Resultados, Performance, Eficiência, Operação ou Precificação —, cada aba com o mesmo cadastro (a entidade do tipo, o modal, o
+ * Resultados, Operação, Performance, Eficiência ou Precificação (a ordem das abas, desde 17/12/2026) —, cada aba com o mesmo cadastro (a entidade do tipo, o modal, o
  * Testar e o arrastar das linhas para reordenar dentro do departamento).
  */
 export type AbaDoIndicador = "resultados" | "performance" | "eficiencia" | "operacao" | "precificacao";
