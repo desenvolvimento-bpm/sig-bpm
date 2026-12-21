@@ -4,7 +4,51 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 
 /** A rolagem a partir da qual o botão aparece (px). */
-const ROLAGEM_MINIMA = 200;
+export const ROLAGEM_MINIMA = 200;
+
+/**
+ * As barras suspensas (18/12/2026, pedido do Adão: "o botão Voltar ao Topo deve ficar junto da barra suspensa, à direita, como se fosse
+ * um botão a mais"): a barra da marcação das tabelas e o menu da edição dos slides levam este atributo e o botão deles; com uma delas na
+ * tela (à vista), o botão flutuante não aparece.
+ */
+export const COM_VOLTAR_AO_TOPO = "data-com-voltar-ao-topo";
+
+/** Leva a tela ao topo em pouco mais de um terço de segundo. */
+export function voltarAoTopo() {
+  const inicio = window.scrollY;
+  const t0 = performance.now();
+  const passo = (t: number) => {
+    const p = Math.min(1, (t - t0) / DURACAO);
+    window.scrollTo(0, inicio * (1 - (1 - (1 - p) ** 3)));
+    if (p < 1) requestAnimationFrame(passo);
+  };
+  requestAnimationFrame(passo);
+}
+
+/** Se a tela está rolada além do mínimo do Voltar ao Topo (o botão das barras suspensas só aparece assim). */
+export function useTelaRolada() {
+  const [rolada, setRolada] = useState(false);
+  useEffect(() => {
+    const ver = () => setRolada(window.scrollY >= ROLAGEM_MINIMA);
+    window.addEventListener("scroll", ver, { passive: true });
+    ver();
+    return () => window.removeEventListener("scroll", ver);
+  }, []);
+  return rolada;
+}
+/**
+ * Uma barra suspensa com o Voltar ao Topo à vista: na janela e não coberta pela parte fixa (o elemento no centro dela é dela). Fora da
+ * vista (a barra acima de todas as tabelas, já rolada para cima), o botão flutuante volta.
+ */
+function barraSuspensaNaTela() {
+  return [...document.querySelectorAll<HTMLElement>(`[${COM_VOLTAR_AO_TOPO}]`)].some((el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom <= 0 || r.top >= window.innerHeight) return false;
+    const y = Math.min(Math.max(r.top + r.height / 2, 0), window.innerHeight - 1);
+    const noCentro = document.elementFromPoint(r.left + r.width / 2, y);
+    return !!noCentro && el.contains(noCentro);
+  });
+}
 /** A altura do botão (px). */
 const ALTURA = 32;
 /** A largura aproximada do botão (px): as sondas da parte fixa cobrem a coluna dele. */
@@ -98,7 +142,8 @@ export function VoltarAoTopo() {
       return fundo;
     };
     const medir = () => {
-      if (window.scrollY < ROLAGEM_MINIMA) return setPosicao(null);
+      // Numa tela com barra suspensa, o botão fica nela (18/12/2026).
+      if (window.scrollY < ROLAGEM_MINIMA || barraSuspensaNaTela()) return setPosicao(null);
       // O centro da área das telas (sem o menu lateral); sem ela, o da janela.
       const area = document.querySelector('[data-slot="sidebar-inset"]')?.getBoundingClientRect();
       const centro = Math.round(area && area.width > 0 ? area.left + area.width / 2 : document.documentElement.clientWidth / 2);
@@ -126,22 +171,12 @@ export function VoltarAoTopo() {
       cancelAnimationFrame(quadro);
     };
   }, []);
-  const voltar = () => {
-    const inicio = window.scrollY;
-    const t0 = performance.now();
-    const passo = (t: number) => {
-      const p = Math.min(1, (t - t0) / DURACAO);
-      window.scrollTo(0, inicio * (1 - (1 - (1 - p) ** 3)));
-      if (p < 1) requestAnimationFrame(passo);
-    };
-    requestAnimationFrame(passo);
-  };
   if (!posicao) return null;
   return (
     <button
       ref={botao}
       type="button"
-      onClick={voltar}
+      onClick={voltarAoTopo}
       title="Voltar ao topo da tela"
       className="fixed z-40 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-sm bg-gray-700 px-3 text-xs font-medium whitespace-nowrap text-white shadow-md hover:bg-gray-800"
       style={{ top: posicao.topo, left: posicao.centro, height: ALTURA }}

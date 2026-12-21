@@ -98,13 +98,13 @@ export function RealizadoContent() {
               rótulos das colunas.
             </li>
             <li>
-              “Comparação”, ao lado do título, escolhe o cenário marcado (Forecast, Orçamento, Anterior ou Vendido, nos Cenários Sintéticos e Analíticos)
+              “Comparação”, na lista de ações, escolhe o cenário marcado (Forecast, Orçamento, Anterior ou Vendido, nos Cenários Sintéticos e Analíticos)
               com a versão congelada (o já escolhido neste navegador continua na lista mesmo sem estar congelado) ou Sem
               Comparação; a escolha fica guardada neste navegador e vale também no Painel de Bordo. Na tabela, as colunas Cenário (os colaboradores do centro e do
               cargo no mês, na aba Quadro de Lotação do cenário) e Diferença (Fim do Mês − Cenário) aparecem quando o cenário é analítico e tem linhas nessa
               aba; as linhas só do cenário entram com o realizado zero.
             </li>
-            <li>A situação da competência (Aberta ou Fechada) fica à direita da barra do topo, e o mês, no caminho do topo.</li>
+            <li>O mês e a situação da competência (Aberta ou Fechada) ficam nas etiquetas, à direita da barra do topo.</li>
           </ul>
         }
         acoes={<SeletorDaComparacao comparacao={comparacao} />}

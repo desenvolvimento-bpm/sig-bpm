@@ -93,9 +93,9 @@ export function CenarioPainelContent() {
                 a versão congelada: um indicador novo já aparece, e o inativado ou excluído sai.
               </li>
               <li>
-                Em “Configurar Gráficos”, à direita do título, escolha o Período (o mês de referência; o acumulado vai de janeiro até ele), os
-                Rótulos e o Tipo dos gráficos (os dois guardados neste navegador). As legendas (as cores das séries e os sinais) ficam antes do
-                botão.
+                Em “Configurar Gráficos”, na lista de ações, escolha o Período (o mês de referência; o acumulado vai de janeiro até ele), os
+                Rótulos e o Tipo dos gráficos (os dois guardados neste navegador). As legendas (as cores das séries e os sinais) ficam à direita
+                do nome de cada grupo de cards.
               </li>
               <ComoUsarDosCards comparado="o cenário comparado" />
               <li>
@@ -134,7 +134,6 @@ export function CenarioPainelContent() {
           }
           acoes={
             <div className="flex flex-wrap items-center justify-end gap-4">
-              {naAbaVariacoes ? null : <LegendaDoPainel tipo={tipoGrafico} cores={cores} comparado={comparado?.nome ?? null} />}
               {naAbaVariacoes ? null : (
                 <ConfigurarGraficos>
                   <Seletor rotulo="Período" valor={String(ate)} onMudar={(v) => setAte(Number(v))} largura="w-36" opcoes={MESES.map((m, k) => ({ valor: String(k + 1), rotulo: m }))} />
@@ -177,7 +176,7 @@ export function CenarioPainelContent() {
                     )}
                   </div>
                 )}
-                <SecoesDosIndicadores dados={dados} rotuloMes={rotuloDoMesDosCards(dados.ano, dados.ate)} tipo={tipoGrafico} cores={cores} comRotulos={comRotulos} />
+                <SecoesDosIndicadores dados={dados} rotuloMes={rotuloDoMesDosCards(dados.ano, dados.ate)} tipo={tipoGrafico} cores={cores} comRotulos={comRotulos} legenda={<LegendaDoPainel tipo={tipoGrafico} cores={cores} comparado={comparado?.nome ?? null} />} />
               </div>
             )}
           </>

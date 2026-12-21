@@ -1,29 +1,18 @@
 "use client";
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 
 import { podeSair } from "@/lib/alteracoesPendentes";
 import { useTema, type Tema } from "@/lib/tema";
 import { useAcessibilidade, type Acessibilidade } from "@/lib/acessibilidade";
 import { useZoom, ZOOMS, type Zoom } from "@/lib/zoom";
-import { Bell, ChevronRight, Eye, GraduationCap, House, KeyRound, LogOut, Palette, Settings, ZoomIn } from "lucide-react";
+import { Bell, ChevronRight, Eye, GraduationCap, House, KeyRound, LogOut, Palette, ZoomIn } from "lucide-react";
 
 import {
   Avatar,
   AvatarFallback,
 } from "@/components/ui/avatar";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,19 +27,12 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Separator } from "@/components/ui/separator";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
-import { etapasDoMes, rotulosDaEtapa } from "@/lib/etapasDoMes";
-import { migalhas } from "@/lib/navigation-config";
 import { gravarTelaInicial, lerTelaInicial, processosAcessiveis } from "@/lib/telaInicial";
 import type { Novidade } from "@/lib/novidades";
 
-import { relatoriosExecutivosService } from "@/app/analises-gerenciais/relatorios-executivos/services/relatoriosExecutivosService";
-import { paineisDeBordoService } from "@/app/analises-gerenciais/paineis-de-bordo/services/paineisDeBordoService";
 
-import { EtiquetaDoDesenvolvimento } from "./AmbienteDeDesenvolvimento";
 import { abrirIntroducao } from "./IntroducaoAoSig";
 import { NovidadesDialog, SinoDasNovidades, telasCom, useNovidades } from "./Novidades";
 import { TrocarSenhaDialog } from "./TrocarSenhaDialog";
@@ -136,8 +118,11 @@ function ListaDoMenu({
   );
 }
 
-export function AppHeader() {
-  const pathname = usePathname();
+/**
+ * Os controles do usuário (17/12/2026: na barra do topo, antes do botão Ações; antes, no cabeçalho de cima, com o caminho da tela):
+ * quantos usuários estão online (só o Administrador), o sino das novidades e as iniciais, que abrem o menu do usuário.
+ */
+export function ControlesDoUsuario() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const [trocandoSenha, setTrocandoSenha] = useState(false);
@@ -158,24 +143,6 @@ export function AppHeader() {
   const [zoom, escolherZoom] = useZoom();
   const { hasPermission } = usePermissions();
   const processos = processosAcessiveis(hasPermission);
-  const etapas = etapasDoMes(hasPermission, user?.acesso);
-  // O mês do relatório executivo aberto (16/10/2026), no caminho: a mesma consulta da tela, que o cache já tem.
-  const idDoRelatorio = pathname.match(/^\/analises-gerenciais\/relatorios-executivos\/([0-9a-f-]{36})/)?.[1] ?? null;
-  const relatorio = useQuery({
-    queryKey: ["relatorios-executivos", "relatorio", idDoRelatorio],
-    queryFn: () => relatoriosExecutivosService.obter(idDoRelatorio!),
-    enabled: !!idDoRelatorio,
-  });
-  // O nome do painel de bordo aberto (31/10/2026), no caminho, como o mês do relatório.
-  const idDoPainel = pathname.match(/^\/analises-gerenciais\/paineis-de-bordo\/([0-9a-f-]{36})/)?.[1] ?? null;
-  const painel = useQuery({
-    queryKey: ["paineis-de-bordo", "relatorio", idDoPainel],
-    queryFn: () => paineisDeBordoService.obter(idDoPainel!),
-    enabled: !!idDoPainel,
-  });
-  // O comparativo aberto (08/12/2026) fica na barra dele, como o cenário: o caminho traz só a tela.
-  const caminho = migalhas(pathname, (trecho) => rotulosDaEtapa(etapas, trecho), (idDoPainel ? painel.data?.nome : relatorio.data?.rotuloMes) ?? null);
-
   async function handleLogout() {
     if (!podeSair()) return;
     await logout();
@@ -184,58 +151,29 @@ export function AppHeader() {
   }
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
-      {/* No computador, o botão do menu fica no alto do menu lateral (16/12/2026); no celular, o menu se abre por aqui. */}
-      <SidebarTrigger className="-ml-1 md:hidden" />
-      <Separator orientation="vertical" className="mr-2 h-4 md:hidden" />
-      <EtiquetaDoDesenvolvimento />
-
-      <Breadcrumb className="hidden sm:block">
-        <BreadcrumbList>
-          {caminho.map((m, i) => (
-            <Fragment key={`${i}-${m.rotulo}`}>
-              {i > 0 ? <BreadcrumbSeparator /> : null}
-              <BreadcrumbItem>
-                {i === caminho.length - 1 ? (
-                  <BreadcrumbPage>{m.rotulo}</BreadcrumbPage>
-                ) : m.href ? (
-                  <BreadcrumbLink render={<Link href={m.href} />}>{m.rotulo}</BreadcrumbLink>
-                ) : (
-                  <span className="text-muted-foreground">{m.rotulo}</span>
-                )}
-              </BreadcrumbItem>
-            </Fragment>
-          ))}
-        </BreadcrumbList>
-      </Breadcrumb>
-
-      <div className="ml-auto flex items-center gap-2">
+    <div className="flex items-center gap-2">
         {/* Quantos usuários estão online (24/10/2026): só para o Administrador. */}
         <UsuariosOnline />
-        {/* O sino das novidades ainda não vistas (24/10/2026), ao lado do nome. */}
+        {/* O sino das novidades ainda não vistas (24/10/2026), antes das iniciais. */}
         <SinoDasNovidades novas={novidades.novas} onAbrir={abrirNovidades} />
-        {/* As iniciais ficam fora do botão (22/11/2026, pedido do Adão): o menu abre no nome e na engrenagem à direita dele. */}
-        <Avatar size="sm">
-          <AvatarFallback className="bg-bpm-primary text-xs font-semibold text-black">
-            {getInitials(user?.nome ?? "U")}
-          </AvatarFallback>
-        </Avatar>
+        {/* As iniciais abrem o menu do usuário (17/12/2026, a barra do topo; antes, o nome e a engrenagem ao lado delas). */}
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button
-                variant="ghost"
-                className="-ml-1 h-9 gap-1.5 px-2"
+              <button
+                type="button"
+                className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-gray-400"
                 aria-label="Menu do usuário"
-                title="Menu do usuário"
+                title={`Menu do usuário${user?.nome ? ` (${user.nome})` : ""}`}
                 data-tour="menu-do-usuario"
               />
             }
           >
-            <span className="hidden max-w-[140px] truncate text-sm font-medium md:inline">
-              {user?.nome ?? "Usuário"}
-            </span>
-            <Settings className="size-4 shrink-0" />
+            <Avatar size="sm">
+              <AvatarFallback className="bg-bpm-primary text-xs font-semibold text-black">
+                {getInitials(user?.nome ?? "U")}
+              </AvatarFallback>
+            </Avatar>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-72">
             <DropdownMenuGroup>
@@ -365,9 +303,8 @@ export function AppHeader() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
       {trocandoSenha ? <TrocarSenhaDialog onFechar={() => setTrocandoSenha(false)} /> : null}
       {vendoNovidades ? <NovidadesDialog lista={novidades.lista} novas={vendoNovidades} onFechar={() => setVendoNovidades(null)} /> : null}
-    </header>
+    </div>
   );
 }

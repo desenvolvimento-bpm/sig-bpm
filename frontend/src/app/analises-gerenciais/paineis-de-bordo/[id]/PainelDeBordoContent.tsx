@@ -54,11 +54,12 @@ function ComoUsarDoPainel() {
   return (
     <ul>
       <li>
-        A barra do topo mostra o nome do painel e a competência (na automática, “Automática” e a última competência fechada; na referência num
-        cenário, a descrição dele e o mês escolhido; clique neles para ir a outro painel), as Configurações e a tela Painel de Bordo (com o
-        check verde quando o painel está finalizado; a dica dele mostra quem o finalizou e quando) e, à direita, a situação (Em Elaboração ou
-        Finalizado) e a visualização: Privado (só quem criou o painel, os editores convidados e os Administradores o veem) ou Público (todos os que leem Painéis e Apresentações o
-        veem, depois de finalizado). Quem criou o painel, os editores convidados (Configurações / Geral / Compartilhar) e o Administrador o
+        No caminho da barra do topo, na etiqueta preta, Painéis e Apresentações (volta à lista dos painéis, para abrir outro) e a tela
+        aberta (clique nela para a lista: as Configurações e a tela Painel de Bordo, com o check verde quando o painel está finalizado; a dica dele
+        mostra quem o finalizou e quando); nas etiquetas à direita, primeiro o nome do painel e a competência (na automática, “Automática” e a
+        última competência fechada; na referência num cenário, a descrição dele e o mês escolhido), depois a situação do painel (Em Elaboração ou Finalizado) e a visualização: Privado
+        (só quem criou o painel, os editores convidados e os Administradores o veem) ou Público (todos os que leem Painéis e Apresentações o veem,
+        depois de finalizado); e, logo à esquerda dos usuários online, a situação do salvamento. Quem criou o painel, os editores convidados (Configurações / Geral / Compartilhar) e o Administrador o
         editam; os demais veem o público finalizado, o apresentam e o exportam, só para leitura.
       </li>
       <li>

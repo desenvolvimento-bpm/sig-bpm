@@ -1,6 +1,6 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { ACESSO_TOTAL, type Acesso } from "../acesso/acesso.js";
-import { PREVIAS_DA_OBRA, receitasDaObra } from "../dre/obrasService.js";
+import { DE_SERVICOS, PREVIAS_DA_OBRA, receitasDaObra } from "../dre/obrasService.js";
 import { ehContaDosCreditos, percentuaisDasCompetencias, type Percentuais } from "../impostos/creditosImpostosService.js";
 import { baseDoPercentual, baseDoUnitario } from "../relatorios/basesResultados.js";
 import { montar } from "../relatorios/resultadosService.js";
@@ -54,8 +54,11 @@ const divide = (a: number, b: number | undefined) => (b === undefined || b === 0
  */
 const AGRUPADAS = /^[A-Z]+\.(MOD|MOI|GGD|GGI)\./;
 export const semAsContasAgrupadas = (l: { codigo: string; tipo: string }) => !(l.tipo === "ITEM" && AGRUPADAS.test(l.codigo));
-/** As linhas da tabela: sem as contas agrupadas e sem a receita líquida por natureza (no modelo da aba Obras, só a ROL). */
-export const naTabela = (l: { codigo: string; tipo: string }) => semAsContasAgrupadas(l) && !(l.tipo === "ITEM" && l.codigo.startsWith("ROL."));
+/**
+ * As linhas da tabela: sem as contas agrupadas. A receita líquida por natureza entrou em 18/12/2026 (pedido do Adão: "Inclua as contas
+ * de receita bruta e líquida (pré-fabricado, frete, serviços...), conforme os movimentos relevantes"; `receitasPorLinha`).
+ */
+export const naTabela = (l: { codigo: string; tipo: string }) => semAsContasAgrupadas(l);
 
 /** A composição de um item num mês (as consultas): o direto (os lançamentos dos centros da obra), o rateio e os créditos. */
 type Composicao = { direto: number; rateio: number; creditos: number };
@@ -193,19 +196,37 @@ function mesesDaVenda(cs: Awaited<ReturnType<typeof fechadas>>, comValor: Set<st
 }
 
 /** A receita prévia bruta da venda: a natureza e a linha (sem ela, nula). */
-export type PreviaDaVenda = { natureza: string; linhaId: string | null; bruta: number };
+/** A receita prévia da venda num mês: a natureza, a linha, a bruta e (18/12/2026) a líquida e a unidade dela. */
+export type PreviaDaVenda = { natureza: string; linhaId: string | null; bruta: number; liquida?: number; unidade?: number };
 const IMPOSTOS = "IRB.IO.IMPOSTOS_OPERACIONAIS";
 const ROL = "ROL.RECEITA_OPERACIONAL_LIQUIDA_ROL";
+/** A receita líquida de cada natureza da receita bruta (as siglas RB… ↔ RL…), como na Estrutura da DRE. */
+const LIQUIDA_DA_BRUTA: Record<string, string> = {
+  "ROB.RBPF.RECEITA_BRUTA_DO_PRE_FABRICADO": "ROL.RLPF.RECEITA_LIQUIDA_DO_PRE_FABRICADO",
+  "ROB.RBF.RECEITA_BRUTA_DE_FRETE": "ROL.RLF.RECEITA_LIQUIDA_DE_FRETE",
+  "ROB.RBM.RECEITA_BRUTA_DE_MONTAGEM": "ROL.RLM.RECEITA_LIQUIDA_DE_MONTAGEM",
+  "ROB.RBC.RECEITA_BRUTA_COMPLEMENTAR": "ROL.RLC.RECEITA_LIQUIDA_COMPLEMENTAR",
+  "ROB.RBDI.RECEITA_BRUTA_DE_DEVOLUCOES_E_INVENTARIO": "ROL.RLDI.RECEITA_LIQUIDA_DE_DEVOLUCOES_E_INVENTAR",
+};
+/** As naturezas de Serviços (os impostos do balde OBRAS); as demais são as do pré-fabricado (Matriz e Filial). */
+const DE_SERVICOS_NA_BRUTA = new Set(["ROB.RBM.RECEITA_BRUTA_DE_MONTAGEM", "ROB.RBC.RECEITA_BRUTA_COMPLEMENTAR"]);
 
 /**
  * As receitas e os impostos da venda num mês, por linha (sem a linha, nula), no modelo da aba Obras da DRE do mês
  * (03/11/2026, pedido do Adão): os lançamentos dos centros da obra nas linhas da ROB e dos impostos (`lancadas`,
- * no sinal da DRE, em IMPOSTOS a soma dos impostos) e a receita prévia de frete e complementar da obra, que sai do
- * Pré-Fabricado e vai ao Frete, e sai da Montagem e vai à Complementar, cada uma na linha dela.
+ * no sinal da DRE; em IMPOSTOS a soma dos impostos do pré-fabricado e em IMPOSTOS + DE_SERVICOS a dos de Serviços, o balde
+ * OBRAS) e a receita prévia de frete e complementar da obra, que sai do Pré-Fabricado e vai ao Frete, e sai da Montagem e vai à
+ * Complementar, cada uma na linha dela.
  *
  * Os lançamentos não têm linha: cada item da ROB vai às linhas pela receita prévia bruta da obra na natureza dele (no mês; sem
- * ela, no período da venda; sem as duas, pela de todas as naturezas), e os impostos pela de todas as naturezas; sem nenhuma,
- * ficam sem linha (só no Consolidado). As devoluções (negativas) não são base.
+ * ela, no período da venda; sem as duas, pela de todas as naturezas); sem nenhuma, fica sem linha (só no Consolidado). As
+ * devoluções (negativas) não são base.
+ *
+ * A receita líquida de cada natureza (18/12/2026, pedido do Adão: "conforme os movimentos relevantes"), pela regra da DRE das
+ * unidades: a de frete e a complementar, a líquida da receita prévia da obra; as outras, a bruta menos os impostos do lado dela (os
+ * do pré-fabricado no Pré-Fabricado e nas Devoluções; os de Serviços na Montagem), sem os do frete e da complementar (a bruta menos
+ * a líquida da receita prévia), na proporção da bruta de cada linha. Sem a bruta no mês, os impostos do lado vão à líquida do
+ * Pré-Fabricado ou da Montagem, pela receita prévia (como a ROB). Os impostos de cada linha são a ROB menos a ROL dela.
  */
 export function receitasPorLinha(lancadas: Map<string, number>, doMes: PreviaDaVenda[], doPeriodo: PreviaDaVenda[]) {
   const r = new Map<string | null, Map<string, number>>();
@@ -226,15 +247,48 @@ export function receitasPorLinha(lancadas: Map<string, number>, doMes: PreviaDaV
     for (const [linha, x] of w) somar(linha, codigo, (v * x) / soma);
   };
   for (const [codigo, v] of lancadas) {
-    if (Math.abs(v) < 1e-9) continue;
-    dividir(codigo, v, codigo === IMPOSTOS ? undefined : NATUREZA_DA_RECEITA[codigo.split(".")[1]]);
+    if (Math.abs(v) < 1e-9 || !codigo.startsWith("ROB.")) continue;
+    dividir(codigo, v, NATUREZA_DA_RECEITA[codigo.split(".")[1]]);
   }
+  // A receita prévia de frete e complementar da obra: a bruta e a líquida em cada linha, e os impostos dela, por lado.
+  const conhecida = new Map<string | null, Map<string, { bruta: number; liquida: number }>>();
+  const conhecidos = { pre: 0, servicos: 0 };
   for (const p of PREVIAS_DA_OBRA) {
     for (const x of doMes) {
       if (x.natureza !== p.natureza || Math.abs(x.bruta) < 1e-9) continue;
       somar(x.linhaId, p.de, -x.bruta);
       somar(x.linhaId, p.item, x.bruta);
+      const liquida = x.liquida ?? x.bruta;
+      const m = conhecida.get(x.linhaId) ?? new Map<string, { bruta: number; liquida: number }>();
+      const a = m.get(p.item) ?? { bruta: 0, liquida: 0 };
+      m.set(p.item, { bruta: a.bruta + x.bruta, liquida: a.liquida + liquida });
+      conhecida.set(x.linhaId, m);
+      conhecidos[p.natureza === "COMPLEMENTAR" || x.unidade === 3 ? "servicos" : "pre"] += x.bruta - liquida;
     }
+  }
+  // A receita líquida de cada natureza em cada linha: a da receita prévia, mais a bruta sem ela menos a parte dos impostos do lado.
+  const ladoDa = (codigo: string) => (DE_SERVICOS_NA_BRUTA.has(codigo) ? "servicos" : "pre");
+  const semPrevia = (linha: string | null, codigo: string) => (r.get(linha)?.get(codigo) ?? 0) - (conhecida.get(linha)?.get(codigo)?.bruta ?? 0);
+  const bases = { pre: 0, servicos: 0 };
+  for (const [linha, itens] of r) for (const codigo of itens.keys()) if (LIQUIDA_DA_BRUTA[codigo]) bases[ladoDa(codigo)] += semPrevia(linha, codigo);
+  const restos = { pre: (lancadas.get(IMPOSTOS) ?? 0) - conhecidos.pre, servicos: (lancadas.get(`${IMPOSTOS}${DE_SERVICOS}`) ?? 0) - conhecidos.servicos };
+  const fator = (lado: "pre" | "servicos") => (Math.abs(bases[lado]) < 1e-9 ? 0 : restos[lado] / bases[lado]);
+  for (const [linha, itens] of [...r]) {
+    for (const codigo of [...itens.keys()]) {
+      const liquida = LIQUIDA_DA_BRUTA[codigo];
+      if (!liquida) continue;
+      const v = (conhecida.get(linha)?.get(codigo)?.liquida ?? 0) + semPrevia(linha, codigo) * (1 - fator(ladoDa(codigo)));
+      if (Math.abs(v) >= 1e-9) somar(linha, liquida, v);
+    }
+  }
+  // Sem a bruta do lado no mês: os impostos vão à líquida do Pré-Fabricado ou da Montagem, pela receita prévia (como a ROB).
+  if (Math.abs(bases.pre) < 1e-9 && Math.abs(restos.pre) >= 1e-9) dividir(LIQUIDA_DA_BRUTA["ROB.RBPF.RECEITA_BRUTA_DO_PRE_FABRICADO"], -restos.pre, "PRE_FABRICADO");
+  if (Math.abs(bases.servicos) < 1e-9 && Math.abs(restos.servicos) >= 1e-9) dividir(LIQUIDA_DA_BRUTA["ROB.RBM.RECEITA_BRUTA_DE_MONTAGEM"], -restos.servicos, "MONTAGEM");
+  // Os impostos de cada linha: a ROB menos a ROL dela.
+  for (const itens of r.values()) {
+    const soma = (prefixo: string) => [...itens].filter(([c]) => c.startsWith(prefixo)).reduce((s, [, v]) => s + v, 0);
+    const impostos = soma("ROB.") - soma("ROL.");
+    if (Math.abs(impostos) >= 1e-9) itens.set(IMPOSTOS, impostos);
   }
   return r;
 }
@@ -245,14 +299,20 @@ async function previasDaVenda(competenciaIds: string[], venda: Venda, linhas: Li
   const codigos = new Set(venda.codigos.map((c) => c.trim().toUpperCase()));
   const itens = await getPrismaClient().receitaPreviaItem.findMany({
     where: { receitaPrevia: { competenciaId: { in: competenciaIds } }, OR: [{ obraCodigo: { in: venda.codigos } }, ...(numero ? [{ obraCodigo: { endsWith: numero } }] : [])] },
-    select: { linha: true, obraCodigo: true, receitaBruta: true, receitaPrevia: { select: { competenciaId: true, natureza: true, unidadeNegocio: { select: { codigo: true } } } } },
+    select: { linha: true, obraCodigo: true, receitaBruta: true, receitaLiquida: true, receitaPrevia: { select: { competenciaId: true, natureza: true, unidadeNegocio: { select: { codigo: true } } } } },
   });
   const r = new Map<string, PreviaDaVenda[]>(competenciaIds.map((id) => [id, []]));
   for (const i of itens) {
     if (!i.obraCodigo || (!codigos.has(i.obraCodigo.trim().toUpperCase()) && numeroDaObra(i.obraCodigo) !== numero) || i.receitaBruta.isZero()) continue;
     const chave = chaveDaLinha(i.linha);
     const linha = chave ? linhas.find((l) => l.unidade === i.receitaPrevia.unidadeNegocio.codigo && l.codigo === chave) : undefined;
-    r.get(i.receitaPrevia.competenciaId)!.push({ natureza: i.receitaPrevia.natureza, linhaId: linha?.id ?? null, bruta: Number(i.receitaBruta) });
+    r.get(i.receitaPrevia.competenciaId)!.push({
+      natureza: i.receitaPrevia.natureza,
+      linhaId: linha?.id ?? null,
+      bruta: Number(i.receitaBruta),
+      liquida: Number(i.receitaLiquida),
+      unidade: i.receitaPrevia.unidadeNegocio.codigo,
+    });
   }
   return r;
 }
@@ -450,7 +510,9 @@ async function resultadosDaVenda(venda: Venda, pedida: number | null, acesso: Ac
       };
       const linhas = montar(estDaTabela.filter(naTabela), "obras", apurado, porMes, porMes, acesso, new Set(v ? v.keys() : [])).map((x) => {
         const l = estDaTabela.find((e) => e.codigo === x.codigo)!;
-        return { ...x, ...(comVendido ? { orcado: { total: celulaVendida(l) } } : {}) };
+        // A receita líquida de cada natureza (18/12/2026) é conta da bruta e dos impostos, sem lançamentos: sem o extrato.
+        const semExtrato = x.tipo === "ITEM" && x.codigo.startsWith("ROL.");
+        return { ...x, ...(semExtrato ? { podeDetalhar: false } : {}), ...(comVendido ? { orcado: { total: celulaVendida(l) } } : {}) };
       });
       const daAba = composicao.get(a.chave) ?? new Map<string, Array<Composicao | null>>();
       return {
@@ -520,8 +582,8 @@ export const realizadoObraService = {
    *
    * - A receita bruta, os impostos e a receita líquida no modelo da aba Obras da DRE do mês (03/11/2026, pedido
    *   do Adão; `receitasPorLinha`): a ROB e os impostos dos lançamentos dos centros da obra, com a receita prévia de frete e
-   *   complementar levada, e a ROL, a ROB menos os impostos (sem a receita líquida por natureza). O % é o da aba Obras: sobre a
-   *   ROB nas receitas e nos impostos, sobre a ROL no resto.
+   *   complementar levada, e a ROL, a ROB menos os impostos, com a receita líquida de cada natureza (18/12/2026). O % é o da aba
+   *   Obras: sobre a ROB nas receitas e nos impostos, sobre a ROL no resto.
    * - Os custos e os volumes, os gravados pela etapa Linhas (o direto nas obras da venda e a parte delas no rateio), com os
    *   créditos de impostos.
    * - Para as consultas: em cada aba, a composição de cada item em cada mês (o direto, o rateio e o ajuste dos créditos); em
@@ -535,10 +597,13 @@ export const realizadoObraService = {
 
   /**
    * O Painel de Bordo (07/12/2026, pedido do Adão: a Reformulação dos Indicadores): os indicadores dos tipos pedidos com a DRE da
-   * venda escolhida na lista Venda (painelDaObra.ts).
+   * venda escolhida na lista Venda (painelDaObra.ts). Os itens fora da tabela da obra (18/12/2026: os de depois da Margem de
+   * Contribuição e as contas agrupadas) ficam sem valor nos indicadores.
    */
   async painel(usuarioId: string, tipos: TipoDeIndicador[], acesso: Acesso = ACESSO_TOTAL) {
-    return painelDaObra(await this.resultados(usuarioId, acesso), tipos);
+    const [r, est] = await Promise.all([this.resultados(usuarioId, acesso), estruturaDaDRE()]);
+    const s = escopo(est, DO_RESULTADO);
+    return painelDaObra(r, tipos, new Set(est.filter((l) => s.has(l.codigo) && naTabela(l)).map((l) => l.codigo)));
   },
 
   /**

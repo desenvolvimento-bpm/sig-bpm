@@ -19,7 +19,7 @@ export default function ClassificacoesPage() {
           comoUsar={
             <ul>
               <li>
-                Use Novo, à direita do título, para criar uma classificação: o Tipo de Movimentação (Admissão, Demissão ou Atualização), a classificação e a
+                Use Novo, na lista de ações, para criar uma classificação: o Tipo de Movimentação (Admissão, Demissão ou Atualização), a classificação e a
                 descrição.
               </li>
               <li>

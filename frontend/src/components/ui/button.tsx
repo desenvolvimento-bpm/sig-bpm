@@ -1,7 +1,11 @@
+"use client";
+
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Children, type ComponentProps } from "react";
 
+import { BOTAO_DA_BARRA, textoDe, useNaBarraDeIcones } from "@/components/ui/barra-de-icones";
+import { ITEM_DA_LISTA, useNaListaDeAcoes } from "@/components/ui/lista-de-acoes";
 import { iniciaisMaiusculas } from "@/lib/texto";
 import { cn } from "@/lib/utils";
 
@@ -36,10 +40,24 @@ const buttonVariants = cva(
 type ButtonProps = ComponentProps<typeof ButtonPrimitive> &
   VariantProps<typeof buttonVariants>;
 
-/** Os textos dos botões saem com iniciais maiúsculas (padrão de nomes do SPEC). */
-function Button({ className, variant = "default", size = "default", children, ...props }: ButtonProps) {
+/**
+ * Os textos dos botões saem com iniciais maiúsculas (padrão de nomes do SPEC). Na lista suspensa das ações (18/12/2026), o botão é um
+ * item dela: na largura da lista, com o ícone e o nome à esquerda, sem a cor de fundo. Na barra suspensa de uma tabela (18/12/2026,
+ * BarraDaTabela), só o ícone, com o nome na dica (antes da dica própria do botão, quando ele tem uma).
+ */
+function Button({ className, variant = "default", size = "default", children, title, ...props }: ButtonProps) {
+  const naLista = useNaListaDeAcoes();
+  const naBarra = useNaBarraDeIcones();
+  const nome = naBarra && typeof children !== "function" ? iniciaisMaiusculas(textoDe(children).trim()) : "";
+  const dica = naBarra && nome ? (title ? `${nome}: ${title}` : nome) : title;
   return (
-    <ButtonPrimitive data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props}>
+    <ButtonPrimitive
+      data-slot="button"
+      className={cn(buttonVariants({ variant, size, className }), naLista && ITEM_DA_LISTA, naBarra && BOTAO_DA_BARRA)}
+      title={dica}
+      aria-label={naBarra && nome ? nome : undefined}
+      {...props}
+    >
       {typeof children === "function" ? children : Children.map(children, (c) => (typeof c === "string" ? iniciaisMaiusculas(c) : c))}
     </ButtonPrimitive>
   );

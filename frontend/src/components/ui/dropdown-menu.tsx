@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useNaListaDeAcoes } from "@/components/ui/lista-de-acoes"
 import { Menu as MenuPrimitive } from "@base-ui/react/menu"
 
 import { iniciaisMaiusculas } from "@/lib/texto"
@@ -31,13 +32,15 @@ function DropdownMenuContent({
     MenuPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
   >) {
+  // Na lista suspensa das ações (18/12/2026, pedido do Adão): o menu aberto por um item dela (o Exportar…) abre à esquerda do item.
+  const naLista = useNaListaDeAcoes()
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
         className="isolate z-50 outline-none"
-        align={align}
+        align={naLista ? "start" : align}
         alignOffset={alignOffset}
-        side={side}
+        side={naLista ? "left" : side}
         sideOffset={sideOffset}
       >
         <MenuPrimitive.Popup

@@ -22,7 +22,7 @@ export default function FuncoesPage() {
           comoUsar={
             <ul>
               <li>
-                Use Novo, à direita do título, para criar um cargo: o nome (que não se repete), o CBO, o Superior Imediato (um dos cargos ativos), a Descrição, a Missão
+                Use Novo, na lista de ações, para criar um cargo: o nome (que não se repete), o CBO, o Superior Imediato (um dos cargos ativos), a Descrição, a Missão
                 do Cargo, as Principais Atribuições, as Atividades, a Matriz de Diferenciação por Senioridade (a Experiência Mínima Exigida, a Formação / Requisitos
                 Técnicos, a Autonomia na Execução, a Supervisão Exercida sobre Outros e as Atividades Exclusivas do Nível, cada um para Júnior, Pleno e Sênior) e as
                 Competências Comportamentais.

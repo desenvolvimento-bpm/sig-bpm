@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { DestaqueFlutuante, useDestaqueFlutuante } from "@/components/shared/DestaqueFlutuante";
 import { type ColunaExportavel, ExportarTabela } from "@/components/shared/ExportarTabela";
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import { Button } from "@/components/ui/button";
@@ -13,13 +12,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { TabelaLarga } from "@/app/relatorios/components/TabelaLarga";
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 
-import { cenariosService, type DadosDoInvestimento, type InvestimentoDoCenario, type InvestimentosDoCenario as Dados, NOME_DO_DEPARTAMENTO_DO_INVESTIMENTO, type DepartamentoDoInvestimento } from "../services/cenariosService";
+import { cenariosService, type DadosDoInvestimento, type InvestimentoDoCenario, type InvestimentosDoCenario as Dados, NOME_DO_DEPARTAMENTO_DO_INVESTIMENTO, type OrigemDaGravacao, type DepartamentoDoInvestimento } from "../services/cenariosService";
 import { botaoPrimario, classeSelect, Erro } from "./CenarioDialog";
 import { lerNumero } from "./EdicaoDialogs";
-import { FUNDO_CALCULADO, TabelaEditavel } from "./TabelaPremissas";
+import { contagem, Destaque, TabelaComDestaque } from "./DestaqueDaAba";
+import { FUNDO_CALCULADO, MarcacaoUnica, TabelaEditavel } from "./TabelaPremissas";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 import { plural } from "@/lib/texto";
 
@@ -151,8 +150,6 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
   const [aberto, setAberto] = useState<InvestimentoDoCenario | "novo" | null>(null);
   const [marcados, setMarcados] = useState<Set<string>>(() => new Set());
   const [excluindo, setExcluindo] = useState(false);
-  // O destaque da lista flutua sobre ela ao rolar (16/11/2026), como o da Depreciação.
-  const { refOriginal, refArea, refFlutuante, flutuar, rotulos } = useDestaqueFlutuante(!!consulta.data);
   const pode = editavel && !!consulta.data?.editavel;
   // Os filtros padrão nos rótulos da lista (11/12/2026, pedido do Adão), com a ordem e o Exportar da lista filtrada.
   const contas = consulta.data?.contasDosInvestimentos;
@@ -191,39 +188,38 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
       }
       return novo;
     });
-  // O título e a descrição no card de destaque e, à direita dele, as funções da lista (12/11/2026, pedido do Adão), com o
-  // Exportar por último, como nas barras das telas; o Excluir Selecionados antes do Novo Investimento (07/12/2026, pedido do Adão).
+  // As funções da lista (12/11/2026, pedido do Adão), com o Exportar por último; o Excluir Selecionados antes do Novo Investimento
+  // (07/12/2026, pedido do Adão). Desde 18/12/2026 (pedido do Adão), na barra da tabela, só com os ícones, e o nome no rótulo da coluna
+  // do nome (a descrição, na dica dele), como nas outras tabelas (TabelaComDestaque).
   const destaqueDaLista = (
-    <div className="flex flex-wrap items-center gap-3 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-2 text-sm">
-      <div className="min-w-0 flex-1">
-        <h2 className="text-base font-bold tracking-wide text-gray-900 uppercase">Investimentos</h2>
-        <p className="text-xs text-gray-600">Depreciação Mensal = (Valor Total − Valor Pós Uso) ÷ Vida Útil, a partir do Início.</p>
-      </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        {pode ? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className="rounded-sm border-red-300 text-red-700 hover:bg-red-50"
-              disabled={!selecionados.length}
-              title={selecionados.length ? undefined : "Marque os investimentos na lista"}
-              onClick={() => setExcluindo(true)}
-            >
-              <Trash2 className="size-4" />
-              Excluir Selecionados
-            </Button>
-            <Button type="button" className={botaoPrimario} onClick={() => setAberto("novo")}>
-              <Plus className="size-4" />
-              Novo Investimento
-            </Button>
-          </>
-        ) : null}
-        {/* O Exportar (30/10/2026): a lista dos investimentos, com os filtros e a ordem dela e todas as colunas (11/12/2026: também a
-            Unidade, o Departamento, a Descrição e a Condição de Pagamento, que saíram da lista). */}
-        <ExportarTabela titulo="Cenário · Investimentos" colunas={colunasDosInvestimentos} linhas={tabela.filtradas} />
-      </div>
-    </div>
+    <Destaque
+      titulo="Investimentos"
+      descricao="Depreciação Mensal = (Valor Total − Valor Pós Uso) ÷ Vida Útil, a partir do Início."
+      texto={`${contagem(tabela.total, tabela.totalGeral, ["investimento", "investimentos"])}${selecionados.length ? ` · ${selecionados.length} ${plural(selecionados.length, "marcado", "marcados")}` : ""}`}
+    >
+      {pode ? (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-sm border-red-300 text-red-700 hover:bg-red-50"
+            disabled={!selecionados.length}
+            title={selecionados.length ? undefined : "Marque os investimentos na lista"}
+            onClick={() => setExcluindo(true)}
+          >
+            <Trash2 className="size-4" />
+            Excluir Selecionados
+          </Button>
+          <Button type="button" className={botaoPrimario} onClick={() => setAberto("novo")}>
+            <Plus className="size-4" />
+            Novo Investimento
+          </Button>
+        </>
+      ) : null}
+      {/* O Exportar (30/10/2026): a lista dos investimentos, com os filtros e a ordem dela e todas as colunas (11/12/2026: também a
+          Unidade, o Departamento, a Descrição e a Condição de Pagamento, que saíram da lista). */}
+      <ExportarTabela titulo="Cenário · Investimentos" colunas={colunasDosInvestimentos} linhas={tabela.filtradas} />
+    </Destaque>
   );
   return (
     <div className="space-y-8">
@@ -246,91 +242,86 @@ export function InvestimentosDoCenario({ id, editavel }: { id: string; editavel:
           mensagem={(n) => `${n} ${plural(n, "valor", "valores")} da depreciação base ${plural(n, "gravado", "gravados")}; a DRE fica pendente de recálculo (Resultados / Recalcular).`}
         />
       ) : null}
-      <section className="space-y-2">
-        <div ref={refOriginal}>{destaqueDaLista}</div>
-        <div ref={refArea}>
-          <DestaqueFlutuante refFlutuante={refFlutuante} flutuar={flutuar} rotulos={rotulos}>{destaqueDaLista}</DestaqueFlutuante>
-          <TabelaLarga
-            larguras={colunas.map((c) => c.largura)}
-            cabecalho={tabela.linhaDoCabecalhoCom({
-              // A caixa do rótulo marca e desmarca todos os da lista (com os filtros) que o usuário altera.
-              marcar: (
-                <input
-                  type="checkbox"
-                  aria-label="Marcar todos os investimentos"
-                  className="accent-black"
-                  checked={todos}
-                  disabled={!alteraveis.length}
-                  ref={(el) => {
-                    if (el) el.indeterminate = selecionados.length > 0 && !todos;
-                  }}
-                  onChange={() => marcar(alteraveis.map((i) => i.id), !todos)}
-                />
-              ),
-            })}
-            corpo={
-              dados.investimentos.length === 0 ? (
-                <tr>
-                  <td colSpan={colunas.length} className="px-3 py-6 text-center text-gray-500">
-                    Nenhum investimento no cenário.
+      <TabelaComDestaque
+        destaque={destaqueDaLista}
+        larguras={colunas.map((c) => c.largura)}
+        cabecalho={tabela.linhaDoCabecalhoCom({
+          // A caixa do rótulo marca e desmarca todos os da lista (com os filtros) que o usuário altera.
+          marcar: (
+            <input
+              type="checkbox"
+              aria-label="Marcar todos os investimentos"
+              className="accent-black"
+              checked={todos}
+              disabled={!alteraveis.length}
+              ref={(el) => {
+                if (el) el.indeterminate = selecionados.length > 0 && !todos;
+              }}
+              onChange={() => marcar(alteraveis.map((i) => i.id), !todos)}
+            />
+          ),
+        })}
+        corpo={
+          dados.investimentos.length === 0 ? (
+            <tr>
+              <td colSpan={colunas.length} className="px-3 py-6 text-center text-gray-500">
+                Nenhum investimento no cenário.
+              </td>
+            </tr>
+          ) : tabela.visiveis.length === 0 ? (
+            <SemResultado colunas={colunas.length} onLimpar={tabela.limpar} />
+          ) : (
+            tabela.visiveis.map((i) => {
+              // Com recorte, só os que ele incluiu se editam (19/11/2026); os outros, só na lista.
+              const edita = pode && i.podeAlterar;
+              return (
+                <tr
+                  key={i.id}
+                  className={`border-t border-gray-100 ${edita ? "cursor-pointer hover:bg-gray-100" : ""}`}
+                  onClick={edita ? () => setAberto(i) : undefined}
+                  title={
+                    edita
+                      ? "Editar ou excluir o investimento"
+                      : pode
+                        ? `Incluído ${i.incluidoPor ? `por ${i.incluidoPor}` : "antes do registro de quem inclui"}: você altera e exclui só os investimentos que incluiu.`
+                        : undefined
+                  }
+                >
+                  {pode ? (
+                    // A caixa marca sem abrir a edição (o clique na linha abre).
+                    <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Marcar ${i.nomeReferencia}`}
+                        className="accent-black disabled:opacity-30"
+                        disabled={!i.podeAlterar}
+                        checked={i.podeAlterar && marcados.has(i.id)}
+                        onChange={(e) => marcar([i.id], e.target.checked)}
+                      />
+                    </td>
+                  ) : null}
+                  <td className="px-3 py-1.5 font-medium break-words text-gray-900" title={i.nomeReferencia}>
+                    {i.nomeReferencia}
+                  </td>
+                  <td className="px-3 py-1.5 break-words" title={i.centroCusto ?? undefined}>
+                    {i.centroCusto ?? "—"}
+                  </td>
+                  <td className="px-3 py-1.5 break-words">{rotuloDaConta(dados.contasDosInvestimentos, i.unidade, i.departamento)}</td>
+                  <td className="px-3 py-1.5 text-right whitespace-nowrap">{MESES[i.inicio - 1]}</td>
+                  <td className="px-3 py-1.5 text-right whitespace-nowrap">{reais(i.valorTotal)}</td>
+                  <td className="px-3 py-1.5 text-right whitespace-nowrap">{reais(i.valorPosUso)}</td>
+                  <td className="px-3 py-1.5 text-right whitespace-nowrap">{mesesDeVida(i.vidaUtil)}</td>
+                  {/* A Depreciação Mensal, calculada pelo SIG, no amarelo claro (27/11/2026, pedido do Adão). */}
+                  <td className={`${FUNDO_CALCULADO} px-3 py-1.5 text-right font-bold whitespace-nowrap`}>{reais(i.depreciacaoMensal)}</td>
+                  <td className="px-3 py-1.5 break-words text-gray-600" title={i.incluidoPor ?? undefined}>
+                    {autorDoInvestimento(i)}
                   </td>
                 </tr>
-              ) : tabela.visiveis.length === 0 ? (
-                <SemResultado colunas={colunas.length} onLimpar={tabela.limpar} />
-              ) : (
-                tabela.visiveis.map((i) => {
-                  // Com recorte, só os que ele incluiu se editam (19/11/2026); os outros, só na lista.
-                  const edita = pode && i.podeAlterar;
-                  return (
-                    <tr
-                      key={i.id}
-                      className={`border-t border-gray-100 ${edita ? "cursor-pointer hover:bg-gray-100" : ""}`}
-                      onClick={edita ? () => setAberto(i) : undefined}
-                      title={
-                        edita
-                          ? "Editar ou excluir o investimento"
-                          : pode
-                            ? `Incluído ${i.incluidoPor ? `por ${i.incluidoPor}` : "antes do registro de quem inclui"}: você altera e exclui só os investimentos que incluiu.`
-                            : undefined
-                      }
-                    >
-                      {pode ? (
-                        // A caixa marca sem abrir a edição (o clique na linha abre).
-                        <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
-                          <input
-                            type="checkbox"
-                            aria-label={`Marcar ${i.nomeReferencia}`}
-                            className="accent-black disabled:opacity-30"
-                            disabled={!i.podeAlterar}
-                            checked={i.podeAlterar && marcados.has(i.id)}
-                            onChange={(e) => marcar([i.id], e.target.checked)}
-                          />
-                        </td>
-                      ) : null}
-                      <td className="px-3 py-1.5 font-medium break-words text-gray-900" title={i.nomeReferencia}>
-                        {i.nomeReferencia}
-                      </td>
-                      <td className="px-3 py-1.5 break-words" title={i.centroCusto ?? undefined}>
-                        {i.centroCusto ?? "—"}
-                      </td>
-                      <td className="px-3 py-1.5 break-words">{rotuloDaConta(dados.contasDosInvestimentos, i.unidade, i.departamento)}</td>
-                      <td className="px-3 py-1.5 text-right whitespace-nowrap">{MESES[i.inicio - 1]}</td>
-                      <td className="px-3 py-1.5 text-right whitespace-nowrap">{reais(i.valorTotal)}</td>
-                      <td className="px-3 py-1.5 text-right whitespace-nowrap">{reais(i.valorPosUso)}</td>
-                      <td className="px-3 py-1.5 text-right whitespace-nowrap">{mesesDeVida(i.vidaUtil)}</td>
-                      {/* A Depreciação Mensal, calculada pelo SIG, no amarelo claro (27/11/2026, pedido do Adão). */}
-                      <td className={`${FUNDO_CALCULADO} px-3 py-1.5 text-right font-bold whitespace-nowrap`}>{reais(i.depreciacaoMensal)}</td>
-                      <td className="px-3 py-1.5 break-words text-gray-600" title={i.incluidoPor ?? undefined}>
-                        {autorDoInvestimento(i)}
-                      </td>
-                    </tr>
-                  );
-                })
-              )
-            }
-          />
-        </div>
-      </section>
+              );
+            })
+          )
+        }
+      />
       {aberto ? <InvestimentoDialog id={id} dados={dados} investimento={aberto === "novo" ? null : aberto} onFechar={() => setAberto(null)} /> : null}
       {excluindo ? (
         <ExcluirInvestimentosDialog
@@ -556,25 +547,38 @@ export function ExtraDoCenario({ id, editavel }: { id: string; editavel: boolean
   if (consulta.isError) return <Erro erro={mensagemDeErro(consulta.error, "Erro ao carregar o extra-operacional.")} />;
   if (consulta.isPending) return <Carregando />;
   const dados = consulta.data;
+  const pode = editavel && dados.editavel;
+  const aoGravar = (alteracoes: Array<{ linha: string; mes: number; valor: number }>, origem: OrigemDaGravacao) => cenariosService.gravarMensais(id, "EXTRA", alteracoes, origem);
+  const mensagem = (n: number) => `${n} ${plural(n, "valor", "valores")} do extra-operacional ${plural(n, "gravado", "gravados")}; a DRE fica pendente de recálculo (Resultados / Recalcular).`;
   return (
+    // Uma barra da marcação só, para as tabelas de todas as unidades (18/12/2026, pedido do Adão): MarcacaoUnica.
+    <MarcacaoUnica
+      tabelas={pode ? dados.tabelas.map((t) => ({ id: String(t.unidade), titulo: t.nome, linhas: t.linhas, aoGravar })) : []}
+      meses={dados.meses}
+      editavel={pode}
+      item={["conta", "contas"]}
+      mensagem={mensagem}
+    >
     <div className="space-y-8">
       {dados.tabelas.map((t) => (
         <TabelaEditavel
           key={t.unidade}
+          chave={String(t.unidade)}
           titulo={t.nome}
           // O título no card de destaque, com as funções da tabela à direita (12/11/2026, pedido do Adão).
           tituloNoDestaque
           meses={dados.meses}
           linhas={t.linhas}
-          editavel={editavel && dados.editavel}
+          editavel={pode}
           item={["conta", "contas"]}
           cabecalho="CONTA"
           // Na largura útil da tela padrão do SIG, sem rolar para os lados, como a Depreciação (11/12/2026, pedido do Adão).
           naTelaPadrao
-          aoGravar={(alteracoes, origem) => cenariosService.gravarMensais(id, "EXTRA", alteracoes, origem)}
-          mensagem={(n) => `${n} ${plural(n, "valor", "valores")} do extra-operacional ${plural(n, "gravado", "gravados")}; a DRE fica pendente de recálculo (Resultados / Recalcular).`}
+          aoGravar={aoGravar}
+          mensagem={mensagem}
         />
       ))}
     </div>
+    </MarcacaoUnica>
   );
 }

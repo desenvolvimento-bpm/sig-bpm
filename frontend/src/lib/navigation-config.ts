@@ -408,6 +408,15 @@ function telaPermitida(t: NavItem, pode: (p: string) => boolean): NavItem | null
 }
 
 /**
+ * O processo do menu lateral pela tela inicial dele (18/12/2026: o botão preto no início do caminho da barra do topo): o nome, como no
+ * menu, e o endereço.
+ */
+export function processoDoMenu(href: string): { nome: string; href: string } {
+  for (const g of navGrupos) for (const i of g.itens) if (i.href === href || i.inicio?.href === href) return { nome: i.title, href };
+  return { nome: "", href };
+}
+
+/**
  * O item do menu com as telas que o perfil alcança: um grupo de telas abre na
  * primeira delas e some quando nenhuma é alcançada. Null: o item não aparece.
  */

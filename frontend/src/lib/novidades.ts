@@ -31,6 +31,82 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 21/12/2026, versão 1.32.0, pedidos do Adão: o Novo Cabeçalho (17 a 21/12/2026: a barra do topo numa linha só, a lista Ações, as barras
+  // das tabelas, o carrossel dos slides, as referências dos cenários em tabela) e o Painel de Bordo do Realizado por Obra (18/12/2026).
+  {
+    publicada: "2026-12-21T18:00",
+    versao: "1.32.0",
+    processo: TODO_O_SIG,
+    itens: [
+      "Todas as telas têm uma barra só no alto: à esquerda, o caminho da tela numa etiqueta preta (o processo, a tela e a aba, cada uma com a lista das outras) e o Sobre Esta Tela; à direita, as etiquetas (primeiro o que está aberto: o mês, o relatório, o painel ou o cenário), o Salvo, os usuários on-line, o menu do usuário (nas suas iniciais) e o botão Ações.",
+      "O botão Ações abre a lista dos botões da tela, um embaixo do outro, cada um com o ícone e o nome; as opções de marcar viram chaves liga/desliga, e o Exportar é sempre o último.",
+      "Nas tabelas, o nome fica no rótulo da primeira coluna, e os botões numa barra pequena logo acima, só com os ícones (o nome aparece ao passar o mouse), que acompanha a tabela ao rolar a tela e termina no Voltar ao Topo.",
+      "Nos Painéis de Bordo, as legendas ficam à direita do nome de cada grupo de cards.",
+      "A Introdução ao SIG (no menu do usuário) mostra as partes da barra nova.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T18:00",
+    versao: "1.32.0",
+    processo: "Relatórios Executivos",
+    rota: RE,
+    itens: [
+      "Os slides ficam num carrossel à esquerda do slide editado. O Adicionar e os botões dos slides (renomear, novo, duplicar, excluir, ocultar, fundo e transições) ficam no menu da edição, com o Zoom (Ajustar à Tela ou Ajustar à Largura).",
+    ],
+  },
+  {
+    publicada: "2026-12-21T18:00",
+    versao: "1.32.0",
+    processo: "Painéis e Apresentações",
+    rota: "/analises-gerenciais/paineis-de-bordo",
+    itens: [
+      "Os slides ficam num carrossel à esquerda do slide editado. O Adicionar e os botões dos slides (renomear, novo, duplicar, excluir, ocultar, fundo e transições) ficam no menu da edição, com o Zoom (Ajustar à Tela ou Ajustar à Largura).",
+    ],
+  },
+  {
+    publicada: "2026-12-21T18:00",
+    versao: "1.32.0",
+    processo: "Cenários Sintéticos",
+    tela: "Configurações",
+    rota: "/cenarios/sinteticos/0/configuracoes",
+    itens: [
+      "Na aba Cenário, as referências ficam numa tabela, até duas: o Incluir Referência escolhe a referência (o Realizado de um exercício ou um cenário congelado), os meses (De e Até) e o Tipo de Importação (Mês a Mês ou Médias Replicadas, com o Período da Média). Cada linha tem Recarregar e Excluir (os valores carregados ficam), e o SIG avisa os meses sem referência.",
+      "Os Cadastros Gerais do cenário são uma lista dos exercícios, e os botões da aba ficam na barra acima dela.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T18:00",
+    versao: "1.32.0",
+    processo: "Cenários Analíticos",
+    tela: "Configurações",
+    rota: "/cenarios/analiticos/0/configuracoes",
+    itens: [
+      "Na aba Cenário, a referência fica numa tabela, com o Tipo de Importação, o Quadro de Lotação, o Manter Valores dos Meses e as Movimentações Fora do Padrão (quantas contas). Editar, Recarregar e Realocar ficam no botão de ação da linha; Replicar Médias e Apagar Valores, na barra da tabela. No modal da referência, Importar Quadro de Lotação e Manter Valores dos Meses são listas Sim/Não.",
+      "Os Cadastros Gerais do cenário são uma lista dos exercícios, e os botões da aba ficam na barra acima dela.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T18:00",
+    versao: "1.32.0",
+    processo: "Realizado por Obra",
+    tela: "Painel de Bordo",
+    rota: "/realizado-por-obra/painel",
+    itens: [
+      "Os cards mostram só o Acumulado (o período da obra) contra o Vendido, e a Metodologia também; o gráfico mostra cada mês da obra.",
+      "As taxas por período, como o custo por dia, são as da empresa nos meses da obra.",
+      "Ficam sem valor (—) os indicadores que usam o que a DRE da obra não tem: as despesas, o EBITDA e os resultados depois da Margem de Contribuição, os centros de custo, as Listas Operacionais, os valores registrados e o Quadro de Lotação.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T18:00",
+    versao: "1.32.0",
+    processo: "Realizado por Obra",
+    tela: "Resultados",
+    rota: "/realizado-por-obra/resultados",
+    itens: [
+      "As linhas da obra têm a receita líquida de cada natureza (do pré-fabricado, de frete, de montagem…).",
+    ],
+  },
   // 17/12/2026, versão 1.31.0, pedidos do Adão: o exercício do cenário comparado nos rótulos das colunas e a Operação antes da Performance
   // nas abas do Analítico.
   {

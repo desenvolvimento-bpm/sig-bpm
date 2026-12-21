@@ -2,9 +2,10 @@
 
 import { Fragment, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Eye, CalendarArrowDown, CalendarArrowUp } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
+import { CAIXA_DO_CAMPO, CampoDaLista, OpcaoDasAcoes } from "@/components/ui/lista-de-acoes";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { Carregando, ErroCarga } from "@/components/shared/Estados";
@@ -130,7 +131,7 @@ export function AuditoriaContent() {
         comoUsar={
           <ul>
             <li>
-              Informe o período em De e Até, à direita do título, e use os filtros nos rótulos das colunas. O menu de cada rótulo limpa o filtro da coluna (Limpar Filtro de) ou os de todas
+              Informe o período em De e Até, na lista de ações, e use os filtros nos rótulos das colunas. O menu de cada rótulo limpa o filtro da coluna (Limpar Filtro de) ou os de todas
               as colunas (Limpar Todos os Filtros). Com uma pesquisa digitada no menu, marque “Adicionar seleção atual ao filtro” para somar os resultados marcados ao filtro que já
               havia, em vez de substituí-lo.
             </li>
@@ -139,21 +140,16 @@ export function AuditoriaContent() {
           </ul>
         }
         sobre={<p>Quem fez o quê, quando e em qual registro, com o estado antes e depois. O log é imutável: nenhum perfil altera ou apaga um registro.</p>}
-        // O período e os acessos à direita, na altura do título (21/10/2026; antes, numa barra abaixo, com o Limpar Filtros).
+        // O período e os acessos na lista das ações (18/12/2026; antes, na altura do título e, até 21/10/2026, numa barra abaixo).
         acoes={
           <div className="flex flex-wrap items-center gap-3">
-            <label htmlFor="a-de" className="flex items-center gap-2 text-sm font-medium text-gray-700">
-              De
-              <Input id="a-de" type="date" value={filtro.de ?? ""} onChange={(e) => muda({ de: e.target.value || undefined })} className="h-9 w-40 rounded-sm" />
-            </label>
-            <label htmlFor="a-ate" className="flex items-center gap-2 text-sm font-medium text-gray-700">
-              Até
-              <Input id="a-ate" type="date" value={filtro.ate ?? ""} onChange={(e) => muda({ ate: e.target.value || undefined })} className="h-9 w-40 rounded-sm" />
-            </label>
-            <label className="flex h-9 items-center gap-2 text-sm text-gray-700">
-              <input type="checkbox" checked={filtro.incluirAcessos} onChange={(e) => muda({ incluirAcessos: e.target.checked })} className="size-4 accent-black" />
-              Incluir Acessos às Telas
-            </label>
+            <CampoDaLista icone={CalendarArrowDown} rotulo="De">
+              <Input id="a-de" type="date" value={filtro.de ?? ""} onChange={(e) => muda({ de: e.target.value || undefined })} className={CAIXA_DO_CAMPO} />
+            </CampoDaLista>
+            <CampoDaLista icone={CalendarArrowUp} rotulo="Até">
+              <Input id="a-ate" type="date" value={filtro.ate ?? ""} onChange={(e) => muda({ ate: e.target.value || undefined })} className={CAIXA_DO_CAMPO} />
+            </CampoDaLista>
+            <OpcaoDasAcoes icone={Eye} rotulo="Incluir Acessos às Telas" marcada={filtro.incluirAcessos} onMudar={(m) => muda({ incluirAcessos: m })} />
           </div>
         }
       />

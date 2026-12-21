@@ -15,13 +15,21 @@ export function competenciaDoQuadroNaRota(pathname: string) {
 }
 
 /**
- * A situação da competência aberta (12/11/2026, pedido do Adão; antes, ao lado do título, depois do mês), à direita da barra
- * das telas, como a do Fechamento Mensal. A mesma consulta da lista das competências (o cache dela).
+ * A competência aberta (12/11/2026, pedido do Adão; antes, ao lado do título, depois do mês), nas etiquetas da barra do topo, como
+ * a do Fechamento Mensal: o mês (17/12/2026: antes, no caminho do topo, que saiu com a barra numa linha só) e a situação. A mesma
+ * consulta da lista das competências (o cache dela).
  */
 export function SituacaoDaCompetenciaDoQuadro({ anoMes }: { anoMes: string }) {
   const lista = useQuery({ queryKey: ["quadro", "competencias"], queryFn: quadroService.competencias });
   const c = lista.data?.itens.find((x) => `${x.ano}-${String(x.mes).padStart(2, "0")}` === anoMes);
-  return c ? <StatusCompetenciaBadge status={c.status} /> : null;
+  return (
+    <>
+      <span className="inline-flex items-center rounded-sm border border-gray-300 bg-gray-50 px-2 py-0.5 text-xs font-bold whitespace-nowrap text-gray-800">
+        Competência {anoMes.slice(5, 7)}/{anoMes.slice(0, 4)}
+      </span>
+      {c ? <StatusCompetenciaBadge status={c.status} /> : null}
+    </>
+  );
 }
 
 /** A última competência aberta neste navegador (o endereço com a aba), para o Quadro de Lotação da barra voltar a ela. */

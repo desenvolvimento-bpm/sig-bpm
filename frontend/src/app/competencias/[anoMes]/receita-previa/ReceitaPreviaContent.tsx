@@ -14,7 +14,7 @@ import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { atualizarCompetencia } from "@/lib/atualizarCompetencia";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
-import { Destaque, LinhaVazia, TabelaComDestaque } from "@/app/cenarios/components/DestaqueDaAba";
+import { contagem, Destaque, LinhaVazia, TabelaComDestaque } from "@/app/cenarios/components/DestaqueDaAba";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 
 import { AvisoCongelado } from "../../components/AvisoCongelado";
@@ -121,7 +121,7 @@ export function ReceitaPreviaContent() {
             <li>Clique numa linha com lupa para abrir a memória de cálculo, com uma aba por origem (Produção, Expedição, Saídas, Devoluções, Serviços e Lanç. Manuais). Filtre e ordene pelos rótulos das colunas; o total acompanha o filtro. “Exportar”, no canto de baixo do modal, à direita, baixa a memória de cálculo em Excel: uma aba por origem, com todos os itens dela e o total.</li>
             <li>A linha Variação do Estoque abre só as estacas que a movimentam.</li>
             <li>Em Lançamentos Manuais de Receita, “Novo Lançamento” inclui ajustes, que entram na próxima apuração; o lápis os edita e a lixeira os exclui, depois da confirmação num modal; “Exportar”, o último botão do destaque, leva a tabela em Excel ou PDF.</li>
-            <li>Cada tabela (os quadros de cada unidade e os Lançamentos Manuais) tem o destaque acima dela — o título, a descrição e os botões —, que flutua sobre a tabela ao rolar a tela, com os rótulos das colunas presos logo abaixo; os rótulos dos Lançamentos Manuais filtram e ordenam a tabela.</li>
+            <li>Cada tabela (os quadros de cada unidade e os Lançamentos Manuais) tem o nome no rótulo da primeira coluna (a descrição, na dica dele); a dos Lançamentos Manuais tem, acima dela, a barra da tabela — a contagem e os botões só com os ícones (o nome de cada um aparece ao parar o mouse em cima) —, que flutua sobre a tabela ao rolar a tela, com os rótulos das colunas presos logo abaixo e, com a tela rolada, o Voltar ao Topo no fim; os rótulos dos Lançamentos Manuais filtram e ordenam a tabela.</li>
             <li>Depois da apuração, a aba fica congelada: o que mudar só entra ao reapurar a competência, na tela Resultados.</li>
           </ul>
         }
@@ -188,12 +188,16 @@ export function ReceitaPreviaContent() {
 
       {/*
         Os Lançamentos Manuais de Receita (21/11/2026, pedido do Adão: o padrão das telas com mais de uma tabela, como os Investimentos
-        dos Cenários Analíticos): o destaque com o título, a descrição, o Novo Lançamento e o Exportar, por último, e a tabela com os
-        rótulos presos e os filtros padrão.
+        dos Cenários Analíticos; desde 18/12/2026, a barra da tabela, com o nome no rótulo da primeira coluna): a contagem, o Novo
+        Lançamento e o Exportar, por último, e a tabela com os rótulos presos e os filtros padrão.
       */}
       <TabelaComDestaque
         destaque={
-          <Destaque titulo="Lançamentos Manuais de Receita" descricao="Correções da prévia contra o contábil, redistribuições e inventário: entram na receita na próxima apuração.">
+          <Destaque
+            titulo="Lançamentos Manuais de Receita"
+            descricao="Correções da prévia contra o contábil, redistribuições e inventário: entram na receita na próxima apuração."
+            texto={contagem(tabela.total, tabela.totalGeral, ["lançamento", "lançamentos"])}
+          >
             {!fechada ? (
               <PermissionGuard permission="lancamentos_manuais:editar">
                 <Button type="button" onClick={() => setEditando(null)} className="bg-bpm-primary hover:bg-bpm-primary-hover rounded-sm font-bold text-black shadow-sm">

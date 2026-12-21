@@ -92,7 +92,6 @@ export function CentrosDoCenario({ id, editavel, grupoInicial = null }: { id: st
         <TabelaEditavel
           chave={doGrupo.grupo.grupo}
           titulo={doGrupo.grupo.grupo}
-          subtitulo={`${doGrupo.grupo.centros.map((c) => c.codigo ?? c.nome).join(", ")} · Regra de Rateio ${doGrupo.grupo.regra ?? "—"} · Vai para: ${doGrupo.grupo.destino}`}
           tituloNoDestaque
           // A lupa dos grupos antes do nome do grupo, no destaque (11/12/2026, pedido do Adão): no lugar da lista à esquerda da tabela.
           antesDoTitulo={lupa}

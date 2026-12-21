@@ -7,6 +7,8 @@ import { ArrowDown, ArrowDown01, ArrowDown10, ArrowDownAZ, ArrowDownZA, ArrowUp,
 import { distintos, ESTADO_INICIAL, filtrar, ordenar, type Coluna, type EstadoTabela } from "@/lib/filtrosDeTabela";
 import { iniciaisMaiusculas } from "@/lib/texto";
 
+import { RotuloDaColunaDoNome } from "./NomeDaTabela";
+
 /** Acima disso, a lista do filtro mostra só os primeiros; a pesquisa acha os demais. */
 const MAXIMO_NA_LISTA = 500;
 
@@ -265,27 +267,33 @@ export function useTabelaFiltravel<T>(linhas: T[] | undefined, colunas: Coluna<T
 
   // Nas colunas sem filtro, a tela pode pôr outro conteúdo no rótulo (a caixa de marcar todas, nas divergências); nas
   // com filtro, algo antes do rótulo (`antes`: a lista dos grupos, em Indicadores, 13/10/2026).
-  const linha = (extras: Record<string, ReactNode> = {}, antes: Record<string, ReactNode> = {}): ReactNode => (
-    // Rótulos no cinza do .tabela-sig th, mais escuro que as linhas.
-    <tr className="border-b border-gray-200">
-      {colunas.map((c) => (
-        <th
-          key={c.chave}
-          className={`px-4 py-3 text-xs font-bold text-gray-900 ${c.alinhamento === "direita" ? "text-right" : "text-left"} ${c.classe ?? ""}`}
-        >
-          {c.semFiltro ? (
-            (extras[c.chave] ?? iniciaisMaiusculas(c.rotulo))
-          ) : (
-            <span className={`inline-flex items-center gap-1 ${c.alinhamento === "direita" ? "flex-row-reverse" : ""}`}>
-              {antes[c.chave]}
-              {iniciaisMaiusculas(c.rotulo)}
-              <FiltroDeColuna coluna={c} linhas={todas} colunas={colunas} estado={estado} onMudar={mudar} />
-            </span>
-          )}
-        </th>
-      ))}
-    </tr>
-  );
+  // A coluna do nome da tabela (18/12/2026, NomeDaTabela: numa TabelaComDestaque, o nome dela no lugar do rótulo): a primeira, ou a
+  // primeira depois das colunas com conteúdo próprio (a caixa de marcar todas).
+  const linha = (extras: Record<string, ReactNode> = {}, antes: Record<string, ReactNode> = {}): ReactNode => {
+    const doNome = colunas.findIndex((c) => !(c.semFiltro && extras[c.chave] !== undefined));
+    const rotulo = (c: Coluna<T>, i: number) => (i === doNome ? <RotuloDaColunaDoNome rotulo={iniciaisMaiusculas(c.rotulo)} /> : iniciaisMaiusculas(c.rotulo));
+    return (
+      // Rótulos no cinza do .tabela-sig th, mais escuro que as linhas.
+      <tr className="border-b border-gray-200">
+        {colunas.map((c, i) => (
+          <th
+            key={c.chave}
+            className={`px-4 py-3 text-xs font-bold text-gray-900 ${c.alinhamento === "direita" ? "text-right" : "text-left"} ${c.classe ?? ""}`}
+          >
+            {c.semFiltro ? (
+              (extras[c.chave] ?? rotulo(c, i))
+            ) : (
+              <span className={`inline-flex max-w-full items-center gap-1 ${c.alinhamento === "direita" ? "flex-row-reverse" : ""}`}>
+                {antes[c.chave]}
+                {rotulo(c, i)}
+                <FiltroDeColuna coluna={c} linhas={todas} colunas={colunas} estado={estado} onMudar={mudar} />
+              </span>
+            )}
+          </th>
+        ))}
+      </tr>
+    );
+  };
   const montar = (extras: Record<string, ReactNode> = {}, antes: Record<string, ReactNode> = {}): ReactNode => <thead>{linha(extras, antes)}</thead>;
   // O rótulo de uma coluna com o filtro (21/11/2026), para as tabelas de cabeçalho próprio (o Quadro de Lotação dos cenários).
   const rotuloDe = (chave: string): ReactNode => {

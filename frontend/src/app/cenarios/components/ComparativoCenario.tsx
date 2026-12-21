@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Check, Eraser, Save } from "lucide-react";
 
 import { type ColunaExportavel, ExportarTabela } from "@/components/shared/ExportarTabela";
 import { CampoBusca } from "@/components/shared/Filtros";
@@ -211,41 +212,42 @@ function Formulario({ id, dados, podeEditar }: { id: string; dados: Comparativo;
   ];
   const tabela = useTabelaFiltravel(niveis.linhas, colunasDoFiltro);
   const visiveis = tabela.ativos ? tabela.filtradas : niveis.linhas.filter(niveis.visivel);
-  // O destaque da Variação Máxima, acima da tabela, que flutua sobre ela ao rolar (20/11/2026, pedido do Adão: o padrão das
-  // Premissas): o Preencher Selecionados, o Gravar Comparativo e, por último, o Exportar.
+  // O destaque da Variação Máxima (20/11/2026, pedido do Adão: o padrão das Premissas; desde 18/12/2026, a barra da tabela, com o nome no
+  // rótulo da primeira coluna): a contagem, o Preencher Selecionados, o Gravar Comparativo e, por último, o Exportar.
   const destaque = (
     <Destaque
       titulo={titulo}
       descricao="A variação aceita (em %, para mais ou para menos) em cada conta, na estrutura da DRE vigente. Variações em branco não serão verificadas."
+      // A contagem na barra (18/12/2026, no modelo da barra da marcação); os avisos, logo abaixo dela.
+      texto={`${marcadas.size ? `${marcadas.size} ${plural(marcadas.size, "conta marcada", "contas marcadas")} · ` : ""}${comLimite} de ${verificadas.length} ${plural(verificadas.length, "conta", "contas")} com variação máxima`}
       abaixo={
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {podeEditar ? (
-            <span className="text-xs text-gray-500">
-              {marcadas.size ? `${marcadas.size} ${plural(marcadas.size, "conta marcada", "contas marcadas")} · ` : ""}
-              {comLimite} de {verificadas.length} {plural(verificadas.length, "conta", "contas")} com variação máxima.
-            </span>
-          ) : null}
-          {invalidos.length ? (
-            <span className="text-xs text-red-700">
-              Variação inválida em {invalidos.length} {plural(invalidos.length, "conta", "contas")} (em vermelho): use um número a partir de zero.
-            </span>
-          ) : null}
-          <Erro erro={gravar.isError ? mensagemDeErro(gravar.error, "Não foi possível gravar o comparativo.") : null} />
-        </div>
+        invalidos.length || gravar.isError ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {invalidos.length ? (
+              <span className="text-xs text-red-700">
+                Variação inválida em {invalidos.length} {plural(invalidos.length, "conta", "contas")} (em vermelho): use um número a partir de zero.
+              </span>
+            ) : null}
+            <Erro erro={gravar.isError ? mensagemDeErro(gravar.error, "Não foi possível gravar o comparativo.") : null} />
+          </div>
+        ) : null
       }
     >
       {podeEditar ? (
         <>
-          <Label htmlFor="cmp-todos">Preencher Selecionados</Label>
-          <Input id="cmp-todos" value={todos} onChange={(e) => setTodos(e.target.value)} placeholder="%" inputMode="decimal" className="w-24 rounded-sm text-right" />
+          <Label htmlFor="cmp-todos" className="pl-1 text-xs font-normal text-gray-700">
+            Preencher Selecionados
+          </Label>
+          <Input id="cmp-todos" value={todos} onChange={(e) => setTodos(e.target.value)} placeholder="%" inputMode="decimal" className="h-7 w-16 rounded-sm text-right text-xs" />
           <Button
             type="button"
             variant="outline"
             className="rounded-sm"
             disabled={marcadas.size === 0 || typeof valorTodos !== "number" || valorTodos < 0}
-            title={marcadas.size === 0 ? "Marque as contas (a caixa de um total ou de uma atribuição marca as contas abaixo dele)" : undefined}
+            title={marcadas.size === 0 ? "Marque as contas (a caixa de um total ou de uma atribuição marca as contas abaixo dele)" : "O percentual de Preencher Selecionados nas contas marcadas"}
             onClick={() => preencherMarcadas(duasCasas(valorTodos as number))}
           >
+            <Check className="size-4" />
             Aplicar
           </Button>
           <Button
@@ -253,12 +255,14 @@ function Formulario({ id, dados, podeEditar }: { id: string; dados: Comparativo;
             variant="outline"
             className="rounded-sm"
             disabled={![...marcadas].some((c) => typeof lidos[c] === "number")}
-            title={marcadas.size === 0 ? "Marque as contas que perdem a variação" : undefined}
+            title={marcadas.size === 0 ? "Marque as contas que perdem a variação" : "Tira a variação máxima das contas marcadas"}
             onClick={() => preencherMarcadas("")}
           >
+            <Eraser className="size-4" />
             Limpar
           </Button>
           <Button type="button" className={botaoPrimario} disabled={!mudou || invalidos.length > 0 || gravar.isPending} onClick={() => gravar.mutate()}>
+            <Save className="size-4" />
             {gravar.isPending ? "Gravando…" : "Gravar Comparativo"}
           </Button>
         </>

@@ -82,8 +82,8 @@ export function ComparativoPainelContent() {
           comoUsar={
             <ul>
               <li>
-                A barra do topo traz o comparativo, em amarelo-ouro (a lista troca de comparativo e fica na mesma tela), e as telas Resultados
-                e Painel de Bordo; à direita, a visualização (Particular ou Pública).
+                No caminho da barra do topo, Comparativos de Resultados (volta à lista dos comparativos, para abrir outro) e as telas Resultados e
+                Painel de Bordo; à direita, as etiquetas com o nome do comparativo e a visualização (Particular ou Pública).
               </li>
               <li>
                 A tela é o Painel de Bordo de Resultados Empresariais com os valores do comparativo: os Valores de Referência no lugar do
@@ -91,13 +91,13 @@ export function ComparativoPainelContent() {
                 de outro usuário) fica fora da tela, com um destaque que diz qual e por quê.
               </li>
               <li>
-                “Configurar”, em amarelo-ouro, à direita do título e antes do Exportar, abre o modal Configurar Comparativo: o Nome, os Valores
+                “Configurar”, em amarelo-ouro, na lista de ações, antes do Exportar, abre o modal Configurar Comparativo: o Nome, os Valores
                 de Referência, os Valores para Comparação e a Visualização (só quem criou o comparativo e os Administradores os alteram; para os
                 outros, ficam só para leitura) e, no fim, os Gráficos — o Período (o mês de referência, também o da aba Variações: no realizado,
                 entre as competências fechadas; num cenário, os doze meses; o acumulado vai de janeiro até ele; é o mesmo Até o Mês da tela
                 Resultados do comparativo), os Rótulos e o Tipo dos gráficos (os dois guardados neste navegador). “Gravar” grava o comparativo, quando algo dele mudou, e aplica os Gráficos; para quem só lê,
                 o botão é “Aplicar”. Com os Valores de Referência indisponíveis, o Configurar aparece só para quem altera o comparativo, sem os
-                Gráficos. As legendas ficam antes do botão, como na tela Resultados: os sinais (Melhor, Até 5% Var. e
+                Gráficos. As legendas ficam à direita do nome de cada grupo de cards: os sinais (Melhor, Até 5% Var. e
                 Pior) e as cores das séries — a referência no quadrado amarelo-ouro e cada comparação na cor dela, com o rótulo (a marcação do
                 cenário, Realizado ou o nome e a versão do cenário); com duas a quatro, passe o mouse num rótulo para ver o nome do cenário. Na
                 aba Variações, a legenda dos sinais fica no destaque do Ordenar Por.
@@ -154,7 +154,6 @@ export function ComparativoPainelContent() {
             c && pronto ? (
               <div className="flex flex-wrap items-center justify-end gap-4">
                 {/* Na aba Variações, nenhuma legenda: a dos sinais fica no destaque do Ordenar Por. */}
-                {naAbaVariacoes ? null : <LegendaDasCores c={c} tipo={tipoGrafico} />}
                 <ConfigurarComparativo c={c} meses={meses} ate={ate} onAte={setAte} tipo={[tipoGrafico, setTipoGrafico]} rotulos={[comRotulos, setComRotulos]} />
                 {naAbaVariacoes ? (
                   <ExportarVariacoes ano={c.ano!} ate={ate!} comparacao={comparacaoDasVariacoes} fonte={fonte} />
@@ -199,7 +198,7 @@ export function ComparativoPainelContent() {
                     ))}
                   </div>
                 ) : null}
-                <SecoesDosIndicadores dados={dados} rotuloMes={rotuloDoMesDosCards(dados.ano, dados.ate)} tipo={tipoGrafico} cores={cores} comRotulos={comRotulos} prova={prova} />
+                <SecoesDosIndicadores dados={dados} rotuloMes={rotuloDoMesDosCards(dados.ano, dados.ate)} tipo={tipoGrafico} cores={cores} comRotulos={comRotulos} prova={prova} legenda={<LegendaDasCores c={c} tipo={tipoGrafico} />} />
               </div>
             )}
           </>

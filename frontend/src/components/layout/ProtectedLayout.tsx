@@ -5,9 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ShieldOff } from "lucide-react";
 
-import { AppHeader } from "@/components/layout/AppHeader";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { AvisoDeSaida } from "@/components/layout/AvisoDeSaida";
+import { EstruturaDaBarra } from "@/components/layout/BarraDoTopo";
 import { BarraDeTelas } from "@/components/layout/BarraDeTelas";
 import { EtapasDoMes } from "@/components/layout/EtapasDoMes";
 import { FaixaDaPublicacao } from "@/components/layout/FaixaDaPublicacao";
@@ -59,7 +59,7 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
   useEffect(() => {
     if (bloqueada && pathname === "/competencias" && inicio) router.replace(inicio);
   }, [bloqueada, pathname, inicio, router]);
-  // Nas telas de um mês, a barra de etapas fica no topo do conteúdo.
+  // Nas telas de um mês, as etapas na barra do topo (o mês no seletor, a etapa no caminho).
   const doMes = lerRotaDoMes(pathname);
   // Nas telas de um grupo (cadastros, usuários), a barra do grupo.
   const doGrupo = grupoDaTela(pathname);
@@ -84,13 +84,18 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
       <AppSidebar />
       {/* Fundo opaco (a mesma cor de antes), para o título fixo da tela cobrir o que passa por baixo. */}
       <SidebarInset className="min-w-0 bg-[color-mix(in_srgb,var(--muted)_30%,var(--background))]">
-        <AppHeader />
         {/* O modo de publicação (21/10/2026): só consulta enquanto o servidor é atualizado. */}
         <FaixaDaPublicacao />
         {/* O aviso das divergências abertas no alto saiu em 16/12/2026 (pedido do Adão): o número fica na etapa Divergências da barra do
             mês e na coluna Divergências da lista das competências. */}
         <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-          {doMes && user ? <EtapasDoMes anoMes={doMes.anoMes} chave={doMes.chave} resto={doMes.resto} /> : null}
+          {/*
+            A barra do topo (17/12/2026, pedido do Adão; antes, o cabeçalho com o caminho e o usuário, a barra do processo, o título com as
+            ações e as abas): uma linha só, fixa ao rolar. As barras dos processos abaixo não desenham nada no lugar: mandam o seletor, as
+            telas e as etiquetas para ela.
+          */}
+          <EstruturaDaBarra>
+          {doMes && user ? <EtapasDoMes anoMes={doMes.anoMes} chave={doMes.chave} /> : null}
           {/* Na tela inicial do processo (12/11/2026: a lista das competências da Gestão de Colaboradores), sem a barra, como na do Fechamento Mensal. */}
           {doGrupo?.tela && user ? (
             <BarraDeTelas
@@ -118,6 +123,7 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
           ) : (
             <AbasDaTela.Provider value={abas}>{children}</AbasDaTela.Provider>
           )}
+          </EstruturaDaBarra>
         </div>
       </SidebarInset>
     </SidebarProvider>

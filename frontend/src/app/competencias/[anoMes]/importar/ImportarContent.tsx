@@ -175,11 +175,12 @@ export function ImportarContent() {
         exportar={aba === "vigor" ? <ExportarTabela titulo={`Importações · Em Vigor · ${anoMes.slice(5)}/${anoMes.slice(0, 4)}`} colunas={COLUNAS_VIGOR} linhas={vigor.filtradas} /> : <ExportarTabela titulo={`Importações · Histórico · ${anoMes.slice(5)}/${anoMes.slice(0, 4)}`} colunas={COLUNAS_HISTORICO} linhas={historico.filtradas} />}
         selo={
           fechada ? (
+            // Na lista das ações (18/12/2026), um item só de aviso, com o ícone, na fonte dos outros.
             <span
-              className="inline-flex items-center gap-1 rounded-sm border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs text-gray-600"
+              className="flex w-full items-start gap-1.5 rounded-md px-1.5 py-1 text-sm text-gray-600"
               title="Competência fechada: só recebe o Cubo Contábil, para comparar com o que está gravado. As diferenças viram divergências e a competência não muda. Para substituir dados, ela precisa ser reaberta."
             >
-              <Lock className="size-3" />
+              <Lock className="mt-0.5 size-4 shrink-0" />
               Fechada · só comparação do Cubo Contábil
             </span>
           ) : null

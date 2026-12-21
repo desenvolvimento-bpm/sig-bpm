@@ -328,12 +328,12 @@ export function ComparativoResultadosContent() {
         comoUsar={
           <ul>
             <li>
-              A barra do topo traz o comparativo, em amarelo-ouro (a lista troca de comparativo e fica na mesma tela), e as telas Resultados e
-              Painel de Bordo; à direita, a visualização (Particular ou Pública).
+              No caminho da barra do topo, Comparativos de Resultados (volta à lista dos comparativos, para abrir outro) e as telas Resultados e
+              Painel de Bordo; à direita, as etiquetas com o nome do comparativo e a visualização (Particular ou Pública).
             </li>
             <li>
               A tela é a de Resultados Empresariais › Resultados com os valores do comparativo: os Valores de Referência no lugar do realizado
-              (os meses e o total) e os Valores para Comparação no lugar do orçado. A legenda, antes de Até o Mês, traz as cores das colunas: a
+              (os meses e o total) e os Valores para Comparação no lugar do orçado. A legenda, à direita, logo acima da tabela, traz as cores das colunas: a
               referência no quadrado amarelo-ouro e cada comparação no quadrado da cor das colunas dela, com o rótulo das colunas (a marcação do
               cenário, Realizado ou o nome e a versão do cenário); com uma comparação, o nome dela no fim, “(vs. …)”; com duas a quatro, passe o
               mouse num rótulo para ver o nome do cenário. Uma comparação indisponível (o cenário foi excluído ou ficou particular de outro usuário) fica fora da tela, com um
@@ -409,7 +409,6 @@ export function ComparativoResultadosContent() {
         acoes={
           c && pronto ? (
             <div className="flex flex-wrap items-center justify-end gap-4">
-              <LegendaDasCores c={c} semSinais />
               <Seletor rotulo="Até o Mês" valor={String(ate)} onMudar={(v) => setAte(Number(v))} largura="w-36" opcoes={meses.map((m) => ({ valor: String(m), rotulo: MESES[m - 1] }))} />
               <ConfigurarComparativo c={c} meses={meses} ate={ate} onAte={setAte} />
               <ExportarRelatorio
@@ -437,6 +436,10 @@ export function ComparativoResultadosContent() {
         <>
           <AvisoDasComparacoesFora c={c} soReferencia="a tabela mostra só a referência" />
           <Abas rotulo="Visão do comparativo" ativa={visao} onMudar={setVisao} abas={visoes.map((v) => ({ chave: v.chave, rotulo: v.nome }))} />
+          {/* A legenda das cores das colunas, à direita, logo acima da tabela (18/12/2026, pedido do Adão; antes, na linha do título). */}
+          <div className="flex justify-end">
+            <LegendaDasCores c={c} semSinais />
+          </div>
           {/* Uma comparação disponível no comparativo: a Comparação Padrão em todas as abas; duas a quatro: a PROVA (08/12/2026). */}
           {visao === "departamentos" ? (
             <VisaoDepartamentos id={id} ate={ate} umaSo={umaSo} />

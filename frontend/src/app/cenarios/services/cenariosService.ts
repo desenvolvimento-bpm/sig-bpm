@@ -393,9 +393,20 @@ export const tipoDaRota = (pathname: string): TipoCenario => (pathname.startsWit
 export const ROTULO_VISUALIZACAO: Record<Visualizacao, string> = { PARTICULAR: "Particular", PUBLICA: "Pública" };
 
 /** Uma parte da referência dos sintéticos (15/10/2026): a origem e os meses do cenário (`mesDe`–`mesAte`) que ela preenche. */
+/** Desde 18/12/2026, também a de outro cenário com o tipo de importação (Mês a Mês ou a média dos meses `de`–`ate`, replicada). */
 export type ParteDaReferencia =
   | { tipo: "REALIZADO"; ano: number; modo: "MES_A_MES" | "MEDIA"; de?: number; ate?: number; mesDe: number; mesAte: number }
-  | { tipo: "CENARIO"; origemId: string; mesDe: number; mesAte: number };
+  | { tipo: "CENARIO"; origemId: string; modo?: "MES_A_MES" | "MEDIA"; de?: number; ate?: number; mesDe: number; mesAte: number };
+/** Uma referência guardada dos sintéticos (18/12/2026, a tabela das referências): a parte, o nome dela e quando foi carregada. */
+export type ParteGravada = ParteDaReferencia & { nome: string; carregadaEm: string; carregadaPor: string };
+/**
+ * A referência guardada no cenário (18/12/2026): nos sintéticos, a lista das referências (COMPOSTA); nos analíticos, a carregada, com as
+ * opções da carga (as carregadas antes de 18/12/2026 não têm as opções).
+ */
+export type DetalheDaReferencia =
+  | { tipo: "COMPOSTA"; partes: ParteGravada[] }
+  | { tipo: "REALIZADO"; ano: number; meses: number[]; modo?: "MES_A_MES" | "MEDIA"; de?: number; ate?: number; manterMeses?: boolean; importarQuadro?: boolean }
+  | { tipo: "CENARIO"; cenarioId: string; manterMeses?: boolean };
 
 /** O Acesso às Informações de um cenário analítico (12/11/2026). */
 export type AcessoInformacoes = "GERAL" | "POR_RECORTE";
@@ -518,6 +529,8 @@ export type Cenario = {
   recorte: RecorteDoCenario | null;
   /** As movimentações fora dos padrões da última carga do realizado e as realocações delas (analíticos, 14/10/2026). */
   realocacoes: Realocacoes | null;
+  /** A referência guardada (18/12/2026: a tabela das referências, em Configurações / Cenário). */
+  referenciaDetalhe: DetalheDaReferencia | null;
   /** Nos analíticos (14/10/2026): os avisos dos rateios no exercício e se as regras mudaram depois do último cálculo. */
   rateios?: { avisos: string[]; desatualizados: boolean } | null;
   /**
@@ -865,6 +878,12 @@ export const cenariosService = {
   /** A referência dos sintéticos por cenários e realizados (15/10/2026): uma ou duas partes, sem meses em comum. */
   referenciaComposta: async (id: string, partes: ParteDaReferencia[]) =>
     (await api.post<{ data: Cenario & { avisos?: string[] } }>(`/proxy/cenarios/${id}/referencia/composta`, { partes })).data.data,
+  /** Incluir Referência (18/12/2026, a tabela das referências dos sintéticos): a parte nova, carregada só nos meses dela. */
+  incluirReferencia: async (id: string, parte: ParteDaReferencia) => (await api.post<{ data: Cenario }>(`/proxy/cenarios/${id}/referencia/partes`, { parte })).data.data,
+  /** Recarregar a referência da linha (18/12/2026), só nos meses dela. */
+  recarregarReferencia: async (id: string, indice: number) => (await api.post<{ data: Cenario }>(`/proxy/cenarios/${id}/referencia/partes/${indice}/recarregar`)).data.data,
+  /** Excluir a referência da linha (18/12/2026): os valores dos meses dela ficam. */
+  excluirReferencia: async (id: string, indice: number) => (await api.delete<{ data: Cenario }>(`/proxy/cenarios/${id}/referencia/partes/${indice}`)).data.data,
   /** A referência de um analítico por outro analítico (14/10/2026). */
   referenciaCenario: async (id: string, origemId: string, manterMeses = false) =>
     (await api.post<{ data: Cenario }>(`/proxy/cenarios/${id}/referencia/cenario`, { origemId, manterMeses })).data.data,

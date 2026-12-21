@@ -6,7 +6,6 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 import { exerciciosService } from "@/app/cadastros/services/exerciciosService";
@@ -19,40 +18,43 @@ const classeSelect = "h-9 rounded-sm border border-gray-300 bg-white px-3 text-s
 
 /**
  * O exercício dos Cadastros Gerais do cenário (14/12/2026, pedido do Adão: o Exercício Escolhido, "só troca quando alguém muda esse
- * campo"), na aba Cenário das Configurações: o campo e, para quem altera as Configurações do cenário editável, o Trocar, com a prévia do
- * que muda (as contas sem par no exercício novo, cujos valores saem; as cópias que ficam só no cenário) antes de gravar.
+ * campo"), na aba Cenário das Configurações. Desde 18/12/2026 (pedido do Adão: "Mude o campo de digitação dos cadastros gerais para uma
+ * lista suspensa com os exercícios disponíveis, e remova o botão Trocar"), a lista dos exercícios dos Cadastros Gerais: escolher outro
+ * abre a prévia do que muda (as contas sem par no exercício novo, cujos valores saem; as cópias que ficam só no cenário) antes de gravar;
+ * Cancelar deixa o de antes. Para quem não altera, a lista fica apagada, com o motivo na dica.
  */
 export function ExercicioDoCenario({ cenario, podeTrocar, motivo }: { cenario: Cenario; podeTrocar: boolean; motivo: string | null }) {
-  const [aberto, setAberto] = useState(false);
+  const [para, setPara] = useState<number | null>(null);
+  const anos = useQuery({ queryKey: ["exercicios", "anos"], queryFn: exerciciosService.anos });
+  const opcoes = [...new Set([cenario.exercicio, ...(anos.data ?? [])])].sort((a, b) => b - a);
   return (
     <div className="space-y-1.5">
       <Label htmlFor="cfg-exercicio">Cadastros Gerais</Label>
-      <div className="flex gap-1.5">
-        <Input
-          id="cfg-exercicio"
-          value={`Exercício ${cenario.exercicio}`}
-          readOnly
-          title="O exercício dos Cadastros Gerais de onde vêm a Estrutura da DRE e as cópias das Configurações do cenário."
-          className="rounded-sm bg-gray-50 text-gray-700"
-        />
-        <Button type="button" variant="outline" className="rounded-sm" disabled={!podeTrocar} title={motivo ?? "Trocar o exercício dos Cadastros Gerais do cenário"} onClick={() => setAberto(true)}>
-          Trocar
-        </Button>
-      </div>
-      {aberto ? <TrocarExercicioDialog cenario={cenario} onFechar={() => setAberto(false)} /> : null}
+      <select
+        id="cfg-exercicio"
+        value={cenario.exercicio}
+        disabled={!podeTrocar}
+        title={motivo ?? "O exercício dos Cadastros Gerais de onde vêm a Estrutura da DRE e as cópias das Configurações do cenário: escolha outro para trocar."}
+        onChange={(e) => setPara(Number(e.target.value))}
+        className={`${classeSelect} w-full disabled:bg-gray-50 disabled:text-gray-700`}
+      >
+        {opcoes.map((a) => (
+          <option key={a} value={a}>
+            Exercício {a}
+          </option>
+        ))}
+      </select>
+      {para !== null && para !== cenario.exercicio ? <TrocarExercicioDialog cenario={cenario} para={para} onFechar={() => setPara(null)} /> : null}
     </div>
   );
 }
 
-function TrocarExercicioDialog({ cenario, onFechar }: { cenario: Cenario; onFechar: () => void }) {
+/** A prévia da troca para o exercício escolhido na lista e o Trocar. */
+function TrocarExercicioDialog({ cenario, para, onFechar }: { cenario: Cenario; para: number; onFechar: () => void }) {
   const queryClient = useQueryClient();
-  const anos = useQuery({ queryKey: ["exercicios", "anos"], queryFn: exerciciosService.anos });
-  const outros = (anos.data ?? []).filter((a) => a !== cenario.exercicio);
-  const [escolhido, setEscolhido] = useState<number | null>(null);
-  const para = escolhido ?? outros[0] ?? null;
-  const previa = useQuery({ queryKey: ["cenarios", cenario.id, "exercicio", "previa", para], queryFn: () => cenariosService.previaDoExercicio(cenario.id, para!), enabled: para !== null });
+  const previa = useQuery({ queryKey: ["cenarios", cenario.id, "exercicio", "previa", para], queryFn: () => cenariosService.previaDoExercicio(cenario.id, para) });
   const trocar = useMutation({
-    mutationFn: () => cenariosService.trocarExercicio(cenario.id, para!),
+    mutationFn: () => cenariosService.trocarExercicio(cenario.id, para),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cenarios"] });
       toast.success(`O cenário passou aos Cadastros Gerais do Exercício ${para}. Recalcule a DRE em Resultados.`);
@@ -78,18 +80,10 @@ function TrocarExercicioDialog({ cenario, onFechar }: { cenario: Cenario; onFech
             Departamentos, Centros de Custo, Regras de Rateio e Redistribuições de Gastos) passam a ter a origem nele. As edições do cenário ficam.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-1.5">
-          <Label htmlFor="troca-exercicio">Para o Exercício</Label>
-          <select id="troca-exercicio" value={para ?? ""} onChange={(e) => setEscolhido(Number(e.target.value))} className={`${classeSelect} w-48`}>
-            {outros.map((a) => (
-              <option key={a} value={a}>
-                Exercício {a}
-              </option>
-            ))}
-          </select>
-          {anos.data && !outros.length ? <p className="text-sm text-gray-600">Não há outro exercício nos Cadastros Gerais.</p> : null}
-        </div>
-        {previa.isPending && para !== null ? <p className="text-sm text-gray-500">Conferindo o que muda…</p> : null}
+        <p className="text-sm text-gray-700">
+          Do Exercício {cenario.exercicio} para o <span className="font-bold text-gray-900">Exercício {para}</span>.
+        </p>
+        {previa.isPending ? <p className="text-sm text-gray-500">Conferindo o que muda…</p> : null}
         {previa.isError ? <Erro erro={mensagemDeErro(previa.error, "Não foi possível conferir a troca.")} /> : null}
         {p ? (
           <ul className="list-disc space-y-1 pl-5 text-sm text-gray-700">

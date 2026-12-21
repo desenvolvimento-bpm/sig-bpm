@@ -20,7 +20,7 @@ import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 
 import { cenariosService, type BeneficiosDoCenario } from "../services/cenariosService";
 import { botaoPrimario, Erro } from "./CenarioDialog";
-import { Destaque, LinhaVazia, TabelaComDestaque, TD } from "./DestaqueDaAba";
+import { contagem, Destaque, LinhaVazia, TabelaComDestaque, TD } from "./DestaqueDaAba";
 
 /**
  * A aba Benefícios Padrão das Configurações dos cenários analíticos (21/11/2026, pedido do Adão), depois de Centros de Custo: os
@@ -55,6 +55,7 @@ export function BeneficiosDoCenarioAba({ id, podeEditar }: { id: string; podeEdi
     <Destaque
       titulo="Benefícios Padrão"
       descricao="Os benefícios do cenário, com o valor mensal por colaborador. Na aba Quadro de Lotação das Premissas, o botão Benefícios os aplica às linhas e aos meses marcados."
+      texto={contagem(tabela.total, tabela.totalGeral, ["benefício", "benefícios"])}
     >
       {pode ? (
         <Button type="button" className={botaoPrimario} onClick={() => setAberto(null)}>

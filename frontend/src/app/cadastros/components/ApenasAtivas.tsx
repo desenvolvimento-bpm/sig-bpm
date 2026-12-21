@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { CircleCheck } from "lucide-react";
+import { OpcaoDasAcoes } from "@/components/ui/lista-de-acoes";
 
 export type ControleApenasAtivas = { marcado: boolean; onMudar: (marcado: boolean) => void };
 
@@ -14,14 +16,9 @@ export function useApenasAtivas<T>(itens: T[] | undefined, ativo: (t: T) => bool
   return { itens: visiveis, controle: { marcado, onMudar: setMarcado } satisfies ControleApenasAtivas };
 }
 
-/** A caixa, na linha do título da tela, logo antes dos botões. */
+/** A opção, na lista das ações da tela (18/12/2026: a chave de ligar e desligar), logo antes dos botões. */
 export function CaixaApenasAtivas({ marcado, onMudar }: ControleApenasAtivas) {
-  return (
-    <label className="flex items-center gap-2 text-sm whitespace-nowrap text-gray-700">
-      <input type="checkbox" checked={marcado} onChange={(e) => onMudar(e.target.checked)} className="size-4 accent-black" />
-      Apenas Ativas
-    </label>
-  );
+  return <OpcaoDasAcoes icone={CircleCheck} rotulo="Apenas Ativas" marcada={marcado} onMudar={onMudar} />;
 }
 
 /** O registro está ativo: o campo Ativo/Ativa; sem ele, a vigência (a Tabela de Estacas) ainda não encerrada. */

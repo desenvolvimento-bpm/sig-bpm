@@ -16,7 +16,7 @@ import { NOMES_DO_TIPO, RegraDeRateioDialog, type FonteDasRegras } from "@/app/c
 import { cenariosService, type RegraDoCenario, type RegrasDoCenario } from "../services/cenariosService";
 import { useTrazerNovos } from "./CadastrosDoCenario";
 import { botaoPrimario, Erro } from "./CenarioDialog";
-import { Destaque, LinhaVazia, TabelaComDestaque, TD } from "./DestaqueDaAba";
+import { contagem, Destaque, LinhaVazia, TabelaComDestaque, TD } from "./DestaqueDaAba";
 
 /**
  * A aba Regras de Rateio das Configurações dos cenários analíticos (21/11/2026, pedido do Adão; 03/12/2026, Etapa 3 da reformulação
@@ -83,6 +83,7 @@ export function RegrasDoCenarioAba({ id, podeEditar }: { id: string; podeEditar:
   const destaque = (
     <Destaque
       titulo="Regras de Rateio"
+      texto={contagem(tabela.total, tabela.totalGeral, ["regra", "regras"])}
       descricao="A cópia das Regras de Rateio dos Cadastros Gerais neste cenário, com as incluídas só nele: o cálculo do cenário usa estas regras. As das chaves dividem pelas bases das premissas do cenário; as Fixas, pelos percentuais."
       abaixo={
         dados.avisos.length ? (

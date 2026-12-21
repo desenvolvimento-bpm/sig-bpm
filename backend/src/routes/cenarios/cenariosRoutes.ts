@@ -71,6 +71,10 @@ cenariosRoutes.post("/:id/referencia/realizado", autenticacao, tela("configuraco
 cenariosRoutes.put("/:id/realocacoes", autenticacao, tela("configuracoes", "editar", "referencia"), express.json(), asyncHandler(c.gravarRealocacoes));
 // A referência dos sintéticos por cenários e realizados (15/10/2026).
 cenariosRoutes.post("/:id/referencia/composta", autenticacao, tela("configuracoes", "editar", "referencia"), express.json(), asyncHandler(c.referenciaComposta));
+// A tabela das referências dos sintéticos (18/12/2026, em Configurações / Cenário): Incluir Referência, Recarregar e Excluir.
+cenariosRoutes.post("/:id/referencia/partes", autenticacao, tela("configuracoes", "editar", "referencia"), express.json(), asyncHandler(c.incluirReferencia));
+cenariosRoutes.post("/:id/referencia/partes/:indice/recarregar", autenticacao, tela("configuracoes", "editar", "referencia"), asyncHandler(c.recarregarReferencia));
+cenariosRoutes.delete("/:id/referencia/partes/:indice", autenticacao, tela("configuracoes", "editar", "referencia"), asyncHandler(c.excluirReferencia));
 cenariosRoutes.post("/:id/referencia/cenario", autenticacao, tela("configuracoes", "editar", "referencia"), express.json(), asyncHandler(c.referenciaCenario));
 // O versionamento (13/10/2026): Congelar Versão, Reabrir Versão e Criar Revisão.
 // O Recalcular dos Resultados dos analíticos (14/10/2026): depois de editar uma regra de rateio (os reajustes ficam como estão).

@@ -29,6 +29,14 @@ const reais = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency",
 function notaDaConsulta(aba: AbaDaObra, l: LinhaResultado, i: number, mes: string): ReactNode {
   const valor = l.meses[i]?.valor ?? 0;
   const consolidado = aba.chave === "consolidado";
+  if (!consolidado && l.codigo.startsWith("IRB.")) {
+    return (
+      <>
+        Na linha {aba.nome}, {mes}: <strong>{reais(valor)}</strong>, a receita bruta menos a receita líquida da linha: os impostos do pré-fabricado ou de
+        Serviços, na proporção da receita bruta dela. Abaixo, os lançamentos da obra inteira.
+      </>
+    );
+  }
   if (l.codigo.startsWith("ROB.") || l.codigo.startsWith("IRB.")) {
     return consolidado ? (
       <>
@@ -130,7 +138,7 @@ export function ResultadosDaObraContent() {
             />
           ) : null
         }
-        comoExportar="Aqui, a tabela é a da aba aberta (o Consolidado ou a linha)."
+        comoExportar="Nesta tela, o arquivo leva a tabela da aba aberta: o Consolidado ou a linha."
         sobre={
           <>
             <NotaCustosDeServicosAgrupados />
@@ -150,10 +158,18 @@ export function ResultadosDaObraContent() {
             <p>
               Na receita bruta, nos impostos e na receita líquida: a receita bruta é a dos
               lançamentos dos centros da obra (1.98 e 1.99), sem as contas de Reconhecimento do CPV, com a receita prévia de frete da obra levada do
-              Pré-Fabricado ao Frete e a complementar levada da Montagem à Complementar; os impostos são os lançados nos centros da obra; a receita líquida é
-              a receita bruta menos os impostos. Nas abas das linhas, cada receita vai às linhas pela Receita Prévia da obra na natureza dela (no mês; sem
-              ela, no período), e os impostos pela de todas as naturezas; sem a Receita Prévia, ficam só no Consolidado. O % é sobre a receita bruta nas
-              receitas e nos impostos, e sobre a receita líquida no resto.
+              Pré-Fabricado ao Frete e a complementar levada da Montagem à Complementar; os impostos são os lançados nos centros da obra; a receita
+              operacional líquida é a receita bruta menos os impostos. Nas abas das linhas, cada receita bruta vai às linhas pela Receita Prévia da obra na
+              natureza dela (no mês; sem ela, no período); sem a Receita Prévia, fica só no Consolidado. O % é sobre a receita bruta nas receitas e nos
+              impostos, e sobre a receita líquida no resto.
+            </p>
+            <p>
+              A receita líquida de cada natureza segue a regra da DRE das unidades: a de frete e a complementar são a receita líquida da Receita Prévia da
+              obra; a do pré-fabricado (e a das devoluções) é a receita bruta menos os impostos do pré-fabricado, os lançados nos centros da obra fora do
+              balde OBRAS, sem os do frete; a de montagem é a receita bruta menos os impostos de Serviços, os do balde OBRAS, sem os da complementar. Os
+              impostos do frete e da complementar são a receita bruta menos a líquida da Receita Prévia. Os impostos de cada natureza vão às linhas na
+              proporção da receita bruta dela, e os de cada linha são a receita bruta menos a líquida dela. As linhas da receita líquida não abrem extrato:
+              são conta da receita bruta e dos impostos.
             </p>
             <p>
               Os custos de cada mês são a soma do direto na obra — os lançamentos dos centros de custo dela que foram às linhas pela tarefa e os volumes
@@ -231,7 +247,7 @@ export function ResultadosDaObraContent() {
       ) : !dados ? (
         <Carregando />
       ) : !dados.obra ? (
-        <p className={MENSAGEM}>Escolha a venda na lista Venda, no alto da tela.</p>
+        <p className={MENSAGEM}>Escolha a venda no campo Venda, na lista de ações (o botão Ações, no fim da barra do topo).</p>
       ) : !aba ? (
         <>
           <AvisosDaObra dados={dados} />

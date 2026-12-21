@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Pencil, Plus, Trash2 } from "lucide-react";
+import { Import, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmacaoDialog } from "@/components/shared/ConfirmacaoDialog";
@@ -31,7 +31,7 @@ import {
   type UnidadesDoCenario,
 } from "../services/cenariosService";
 import { botaoPrimario, classeSelect, Erro } from "./CenarioDialog";
-import { Destaque, LinhaVazia, TabelaComDestaque, TD } from "./DestaqueDaAba";
+import { contagem, Destaque, LinhaVazia, TabelaComDestaque, TD } from "./DestaqueDaAba";
 
 /**
  * As abas Unidades, Departamentos, Centros de Custo e Redistribuições de Gastos das Configurações dos cenários analíticos
@@ -66,8 +66,9 @@ export function useTrazerNovos(id: string) {
     },
   });
   const botao = (
+    // O ícone de importar (18/12/2026; antes, o de baixar, o mesmo do Exportar, na barra da tabela, que só mostra os ícones).
     <Button type="button" variant="outline" className="rounded-sm" onClick={() => (trazer.reset(), setConfirmando(true))}>
-      <Download className="size-4" />
+      <Import className="size-4" />
       Trazer Novos
     </Button>
   );
@@ -133,7 +134,11 @@ export function UnidadesDoCenarioAba({ id, podeEditar }: { id: string; podeEdita
   const dados = consulta.data;
   const pode = podeEditar && dados.editavel;
   const destaque = (
-    <Destaque titulo="Unidades" descricao="A cópia das unidades dos Cadastros Gerais neste cenário e as incluídas só nele: o nome, a ordem e a situação valem só aqui.">
+    <Destaque
+      titulo="Unidades"
+      descricao="A cópia das unidades dos Cadastros Gerais neste cenário e as incluídas só nele: o nome, a ordem e a situação valem só aqui."
+      texto={contagem(tabela.total, tabela.totalGeral, ["unidade", "unidades"])}
+    >
       {pode ? (
         <>
           {trazerNovos.botao}
@@ -293,11 +298,7 @@ export function CentrosDoCadastroDoCenarioAba({ id, podeEditar }: { id: string; 
     <Destaque
       titulo="Centros de Custo"
       descricao="A cópia dos centros de custo neste cenário: a Regra de Rateio de cada um leva o custo dele às unidades da DRE. Cada mudança deixa a DRE do cenário pendente de recálculo (Resultados / Recalcular)."
-      abaixo={
-        <span className="text-xs text-gray-500">
-          {tabela.total} de {dados.centros.length} {plural(dados.centros.length, "centro", "centros")} · {grupos.length} {plural(grupos.length, "grupo", "grupos")} no cenário
-        </span>
-      }
+      texto={`${contagem(tabela.total, dados.centros.length, ["centro", "centros"])} · ${grupos.length} ${plural(grupos.length, "grupo", "grupos")} no cenário`}
     >
       {pode ? (
         <>
@@ -638,7 +639,11 @@ export function DepartamentosDoCenarioAba({ id, podeEditar }: { id: string; pode
   const dados = consulta.data;
   const pode = podeEditar && dados.editavel;
   const destaque = (
-    <Destaque titulo="Departamentos" descricao="A cópia dos departamentos neste cenário: valem como o departamento das Redistribuições de Gastos dele.">
+    <Destaque
+      titulo="Departamentos"
+      descricao="A cópia dos departamentos neste cenário: valem como o departamento das Redistribuições de Gastos dele."
+      texto={contagem(tabela.total, tabela.totalGeral, ["departamento", "departamentos"])}
+    >
       {pode ? (
         <>
           {trazerNovos.botao}
@@ -838,7 +843,7 @@ export function RedistribuicoesDoCenarioAba({ id, podeEditar }: { id: string; po
       fornecedores: (departamentosIds, linhasDREIds) => cenariosService.fornecedoresDaRedistribuicaoDoCenario(id, departamentosIds, linhasDREIds),
       gravar: async (rid, d) => {
         await cenariosService.gravarRedistribuicaoDoCenario(id, rid, d);
-        return "Vale na próxima carga do realizado (aba Referência).";
+        return "Vale na próxima carga do realizado (a tabela da Referência, em Configurações / Cenário).";
       },
       excluir: async (rid) => {
         await cenariosService.excluirRedistribuicaoDoCenario(id, rid);
@@ -871,6 +876,7 @@ export function RedistribuicoesDoCenarioAba({ id, podeEditar }: { id: string; po
     <Destaque
       titulo="Redistribuições de Gastos"
       descricao="Valem na carga do realizado da referência deste cenário, no lugar das dos Cadastros Gerais: carregue o realizado de novo para uma mudança chegar às Médias de Referência."
+      texto={contagem(tabela.total, tabela.totalGeral, ["redistribuição", "redistribuições"])}
     >
       {pode ? (
         <>

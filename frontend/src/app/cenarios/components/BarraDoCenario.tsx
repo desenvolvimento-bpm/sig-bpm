@@ -1,16 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 
 import { usePermissions } from "@/context/PermissionContext";
-import { podeSair } from "@/lib/alteracoesPendentes";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { processoDoMenu } from "@/lib/navigation-config";
+import { ETIQUETA_DO_SELETOR, SeletorNaBarra, TelasNaBarra } from "@/components/layout/BarraDoTopo";
 import { EtiquetasDaBarra } from "@/components/layout/EtiquetasDaBarra";
 
-import { cenariosService, rotuloDoCenario, rotuloVersao } from "../services/cenariosService";
+import { cenariosService, rotuloVersao } from "../services/cenariosService";
 import { EtiquetaMarcacao, EtiquetaVigente } from "./EtiquetasCenario";
 
 const ETIQUETA = "rounded-sm border border-gray-300 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-gray-700";
@@ -39,58 +37,36 @@ export function lerRotaDoCenario(pathname: string): { id: string; tela: string }
 }
 
 /**
- * A barra de um cenário, no formato da barra de etapas do mês: o cenário em amarelo-ouro no início (com a troca
- * de cenário, que mantém a tela) e as telas Configurações, Resultados, Painel de Bordo (com a aba Indicadores) e
- * Reajustes (Histórico, nos analíticos) — cada uma com a permissão dela no perfil —, com a atual em destaque.
+ * As partes de um cenário na barra do topo (17/12/2026; antes, numa barra própria, no formato da barra de etapas do mês): o cenário
+ * na primeira etiqueta (18/12/2026, sem a lista: outro cenário, pela lista do tipo, no início do caminho); o processo e a tela aberta no caminho, com a lista das telas
+ * Configurações, Resultados, Painel de Bordo (com a aba Indicadores) e Reajustes (Histórico, nos analíticos) — cada uma com a
+ * permissão dela no perfil —; e a versão e a marcação nas etiquetas.
  */
 export function BarraDoCenario({ id, tela }: { id: string; tela: string }) {
-  const router = useRouter();
   const { hasPermission } = usePermissions();
   // A lista do tipo do cenário aberto: a troca de cenário fica entre os do mesmo tipo.
   const t = useTipoDoCenario();
   const lista = useQuery({ queryKey: ["cenarios", t.tipo], queryFn: () => cenariosService.listar(t.tipo) });
   const atual = lista.data?.find((c) => c.id === id);
   return (
-    <nav aria-label="Telas do cenário" data-tour="barra-de-atividades" className="flex min-w-0 flex-col gap-1 rounded-sm border border-gray-200 bg-white px-2 py-1.5 xl:flex-row xl:items-center">
-      <div className="flex shrink-0 items-center gap-2 px-1">
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <button type="button" className="bg-bpm-primary hover:bg-bpm-primary-hover inline-flex max-w-96 items-center gap-1 rounded-sm px-2.5 py-1 text-sm font-bold text-black">
-                <span className="truncate">{atual?.nome ?? "Cenário"}</span>
-                {atual ? <span className="font-medium text-black/70">{atual.ano}</span> : null}
-                <ChevronDown className="size-3.5 shrink-0 text-black/70" />
-              </button>
-            }
-          />
-          <DropdownMenuContent align="start" className="max-h-80 w-auto max-w-[min(40rem,calc(100vw-2rem))] min-w-72 overflow-y-auto">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>{t.titulo}</DropdownMenuLabel>
-              {(lista.data ?? []).map((c) => (
-                <DropdownMenuItem key={c.id} onClick={() => podeSair() && router.push(`${t.base}/${c.id}/${tela}`)} className={`whitespace-nowrap ${c.id === id ? "font-bold" : ""}`}>
-                  {rotuloDoCenario(c)}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <ol className="flex min-w-0 flex-wrap items-center gap-y-1 xl:ml-2">
-        {TELAS_DO_CENARIO.filter((x) => hasPermission(t.perm(x.caminho)) && (!x.soAnaliticos || t.tipo === "ANALITICO")).map((x) => {
-          const ativa = x.caminho === tela;
-          return (
-            <li key={x.caminho} className="flex shrink-0 items-center">
-              <Link
-                href={`${t.base}/${id}/${x.caminho}`}
-                aria-current={ativa ? "page" : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-sm whitespace-nowrap ${ativa ? "bg-black font-bold text-white" : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"}`}
-              >
-                {t.tipo === "ANALITICO" && x.rotuloAnalitico ? x.rotuloAnalitico : x.rotulo}
-              </Link>
-            </li>
-          );
-        })}
-      </ol>
+    <>
+      {/* O cenário, na primeira etiqueta (18/12/2026, pedido do Adão: branca com borda cinza, como as outras, sem a lista; outro cenário, pela lista do tipo dele, no início do caminho). */}
+      <SeletorNaBarra>
+        <span className={ETIQUETA_DO_SELETOR} title={atual?.nome}>
+          <span className="truncate">{atual?.nome ?? "Cenário"}</span>
+          {atual ? <span className="text-gray-500">{atual.ano}</span> : null}
+        </span>
+      </SeletorNaBarra>
+      <TelasNaBarra
+        rotulo="Telas do cenário"
+        processo={processoDoMenu(t.base)}
+        atual={tela}
+        telas={TELAS_DO_CENARIO.filter((x) => hasPermission(t.perm(x.caminho)) && (!x.soAnaliticos || t.tipo === "ANALITICO")).map((x) => ({
+          chave: x.caminho,
+          rotulo: t.tipo === "ANALITICO" && x.rotuloAnalitico ? x.rotuloAnalitico : x.rotulo,
+          href: `${t.base}/${id}/${x.caminho}`,
+        }))}
+      />
       {/* As etiquetas da versão e da marcação à direita da barra (13/10/2026; o padrão das barras desde 27/10/2026, EtiquetasDaBarra). */}
       <EtiquetasDaBarra>
         {atual ? (
@@ -113,6 +89,6 @@ export function BarraDoCenario({ id, tela }: { id: string; tela: string }) {
           </span>
         ) : null}
       </EtiquetasDaBarra>
-    </nav>
+    </>
   );
 }

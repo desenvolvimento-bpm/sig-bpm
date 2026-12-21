@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Power, PowerOff, Trash2 } from "lucide-react";
+import { Pencil, Plus, Power, PowerOff, Trash2, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { ExportarTabela } from "@/components/shared/ExportarTabela";
+import { OpcaoDasAcoes } from "@/components/ui/lista-de-acoes";
 import { ConfirmacaoDialog } from "@/components/shared/ConfirmacaoDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import { useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
@@ -121,10 +122,13 @@ export function PerfisContent() {
         }
         acoes={
         <div className="flex flex-wrap items-center gap-4">
-          <label className="flex items-center gap-2 text-sm text-gray-700" title="Mostra também os perfis inativos, em cinza">
-            <input type="checkbox" checked={mostrarInativados} onChange={(e) => setMostrarInativados(e.target.checked)} className="size-4 accent-black" />
-            Mostrar Inativados{inativos ? <span className="text-gray-500">({inativos})</span> : null}
-          </label>
+          <OpcaoDasAcoes
+            icone={EyeOff}
+            rotulo={`Mostrar Inativados${inativos ? ` (${inativos})` : ""}`}
+            dica="Mostra também os perfis inativos, em cinza"
+            marcada={mostrarInativados}
+            onMudar={setMostrarInativados}
+          />
         <PermissionGuard permission="perfis:editar">
           <Button
             type="button"

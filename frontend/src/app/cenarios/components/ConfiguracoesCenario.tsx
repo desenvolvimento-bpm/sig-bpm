@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Eye, Globe, ListFilter, Lock, Trash2 } from "lucide-react";
+import { Bookmark, Eye, Globe, ListFilter, Lock, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAbaLembrada } from "@/hooks/useAbaLembrada";
 import { Abas } from "@/components/shared/Abas";
+import { BarraDaTabela } from "@/components/shared/BarraDaMarcacao";
 import { usePermissions } from "@/context/PermissionContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,7 @@ import { useAlteracoesPendentes } from "@/lib/alteracoesPendentes";
 
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 
-import { cenariosService, rotuloMarcacao, type AcessoInformacoes, type Cenario, type Visualizacao } from "../services/cenariosService";
+import { cenariosService, rotuloMarcacao, rotuloVersao, type AcessoInformacoes, type Cenario, type Visualizacao } from "../services/cenariosService";
 import { useTipoDoCenario } from "./tipoDoCenario";
 import { AvisoMarcado, estaTravado } from "./AvisoMarcado";
 import { botaoPrimario, CampoVisualizacao, Erro, ExcluirCenarioDialog, OpcaoEmLinha } from "./CenarioDialog";
@@ -34,10 +35,11 @@ import { BotoesDeVersao } from "./VersaoCenario";
 import { CentrosDoCadastroDoCenarioAba, DepartamentosDoCenarioAba, RedistribuicoesDoCenarioAba, UnidadesDoCenarioAba } from "./CadastrosDoCenario";
 
 /**
- * As configurações do cenário, em duas abas (12/10/2026; antes, dois quadros lado a lado): Cenário (nome, descrição,
- * visualização) e Referência (nos sintéticos, um arquivo ou até duas referências de cenários e realizados; nos analíticos, o
- * resultado realizado ou outro analítico). Os quadros ocupam a largura da tela, com o
- * destaque amarelo-ouro à esquerda, e as opções ficam uma embaixo da outra, com o texto ao lado (13/10/2026).
+ * As configurações do cenário, em abas (12/10/2026; antes, dois quadros lado a lado). Na aba Cenário: a barra com os botões do cenário
+ * (18/12/2026, pedido do Adão: Gravar Configurações, Marcar Cenário, Excluir Cenário e os das versões, só com os ícones), o quadro com o
+ * nome, o exercício, os Cadastros Gerais (a lista dos exercícios), a descrição e as opções e, desde 18/12/2026 (pedido do Adão; antes, a
+ * aba Referência), a tabela da referência: nos sintéticos, até duas referências de cenários e realizados (ou um arquivo); nos
+ * analíticos, uma, o resultado realizado ou outro analítico.
  */
 export type AbaDasConfiguracoes = "cenario" | "referencia" | "unidades" | "departamentos" | "centros_custo" | "beneficios" | "regras_rateio" | "redistribuicoes" | "indices" | "comparativo" | "reajustes";
 /** As abas das cópias dos cadastros do cenário (20/11/2026) e o que cada uma edita, para os avisos. */
@@ -74,12 +76,17 @@ export function ConfiguracoesCenario({ cenario, abaInicial = "cenario" }: { cena
   const lerReajustes = analitico && pode("reajustes");
   // As cópias dos cadastros dos analíticos (20/11/2026, Cadastros por cenário, etapas 1 e 2), depois da Referência.
   // Os Benefícios Padrão e as Regras de Rateio do cenário (21/11/2026, pedidos do Adão), logo depois de Centros de Custo.
-  const abas = (["cenario", "referencia", ...(analitico ? ["unidades", "departamentos", "centros_custo", "beneficios", "regras_rateio", "redistribuicoes"] : []), "comparativo"] as AbaDasConfiguracoes[]).filter(
+  // A Referência saiu das abas (18/12/2026): a tabela dela fica na aba Cenário, com a permissão dela.
+  const abas = (["cenario", ...(analitico ? ["unidades", "departamentos", "centros_custo", "beneficios", "regras_rateio", "redistribuicoes"] : []), "comparativo"] as AbaDasConfiguracoes[]).filter(
     (a) => pode(a) || (a === "comparativo" && (lerIndices || lerReajustes)),
   );
-  // As abas Índices e Reajustes lembradas (ou num endereço) abrem o Comparativo (e Reajustes).
-  const pedida = escolhida === "indices" || escolhida === "reajustes" ? "comparativo" : escolhida;
-  const aba: AbaDasConfiguracoes | null = abas.includes(pedida) ? pedida : (abas[0] ?? null);
+  // As abas Índices e Reajustes lembradas (ou num endereço) abrem o Comparativo (e Reajustes); a Referência, a aba Cenário (18/12/2026).
+  const pedida = escolhida === "indices" || escolhida === "reajustes" ? "comparativo" : escolhida === "referencia" ? "cenario" : escolhida;
+  // Sem a aba Cenário no perfil, mas com a Referência, a aba Cenário aparece só com a tabela da referência.
+  const comCenario = pode("cenario");
+  const lerReferencia = pode("referencia");
+  const abasDaTela = comCenario || !lerReferencia || abas.includes("cenario") ? abas : (["cenario", ...abas] as AbaDasConfiguracoes[]);
+  const aba: AbaDasConfiguracoes | null = abasDaTela.includes(pedida) ? pedida : (abasDaTela[0] ?? null);
   // A marcação vale para os dois tipos (uma só por vez): o diálogo de marcar olha os sintéticos e os analíticos.
   const sinteticos = useQuery({ queryKey: ["cenarios", "SINTETICO"], queryFn: () => cenariosService.listar("SINTETICO") });
   const analiticos = useQuery({ queryKey: ["cenarios", "ANALITICO"], queryFn: () => cenariosService.listar("ANALITICO"), retry: false });
@@ -114,7 +121,6 @@ export function ConfiguracoesCenario({ cenario, abaInicial = "cenario" }: { cena
         onMudar={(a) => setAba(a as AbaDasConfiguracoes)}
         abas={[
           { chave: "cenario", rotulo: "Cenário" },
-          { chave: "referencia", rotulo: "Referência" },
           { chave: "unidades", rotulo: "Unidades" },
           { chave: "departamentos", rotulo: "Departamentos" },
           { chave: "centros_custo", rotulo: "Centros de Custo" },
@@ -124,11 +130,43 @@ export function ConfiguracoesCenario({ cenario, abaInicial = "cenario" }: { cena
           // O comparativo com outro cenário (13/10/2026; antes, a aba Referência da tela Comparativo); nos analíticos (21/11/2026),
           // com os reajustes.
           { chave: "comparativo", rotulo: analitico ? "Comparativo e Reajustes" : "Comparativo" },
-        ].filter((a) => abas.includes(a.chave as AbaDasConfiguracoes))}
+        ].filter((a) => abasDaTela.includes(a.chave as AbaDasConfiguracoes))}
       />
       {aba === null ? (
         <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Seu perfil não tem acesso a nenhuma aba desta tela.</p>
       ) : aba === "cenario" ? (
+        <div className="space-y-8">
+        {comCenario ? (
+        <div className="space-y-3">
+        {/*
+          A barra dos botões do cenário (18/12/2026, pedido do Adão: "mova os botões desta aba para uma barra suspensa"), acima do quadro: a
+          versão e, só com os ícones, Gravar Configurações, Marcar Cenário, Excluir Cenário e os botões das versões (Congelar ou Reabrir Versão e
+          Criar Revisão, com a permissão de editar a tela Resultados).
+        */}
+        {edita("cenario") || editaVersoes ? (
+          <BarraDaTabela rotulo="Funções do cenário" texto={`${rotuloVersao(cenario.versao)} ${cenario.versaoSalvaEm ? "congelada" : "aberta para edição"}`}>
+            {edita("cenario") ? (
+              <>
+                <Button type="button" className={botaoPrimario} disabled={!nome.trim() || !mudou || salvar.isPending} title={mudou ? undefined : "Nada mudou no nome, na descrição ou nas opções"} onClick={() => salvar.mutate()}>
+                  <Save className="size-4" />
+                  {salvar.isPending ? "Gravando…" : "Gravar Configurações"}
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setAcao("marcar")}>
+                  <Bookmark className="size-4" />
+                  Marcar Cenário
+                </Button>
+                {/* O cenário marcado não se exclui: o botão fica apagado, com o motivo na dica. */}
+                <span title={cenario.marcacao ? `Marcado como ${rotuloMarcacao(cenario.marcacao)}: tire a marcação antes de excluir` : undefined}>
+                  <Button type="button" variant="outline" disabled={!!cenario.marcacao} onClick={() => setAcao("excluir")}>
+                    <Trash2 className="size-4" />
+                    Excluir Cenário
+                  </Button>
+                </span>
+              </>
+            ) : null}
+            {editaVersoes ? <BotoesDeVersao cenario={cenario} /> : null}
+          </BarraDaTabela>
+        ) : null}
         <section className="space-y-4 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white p-5">
           {/* A grade do Nome, do Exercício e dos Cadastros Gerais; abaixo, a Descrição e as opções na largura toda do destaque (15/12/2026, pedido do Adão). */}
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem_15rem]">
@@ -266,42 +304,19 @@ export function ConfiguracoesCenario({ cenario, abaInicial = "cenario" }: { cena
           {travado && edita("cenario") ? <AvisoMarcado cenario={cenario} oQue="o nome e a descrição" varios /> : null}
           <Erro erro={salvar.isError ? mensagemDeErro(salvar.error, "Não foi possível gravar as configurações.") : null} />
           {!edita("cenario") ? <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-2 text-sm text-gray-600">{soLe("cenario", "os dados do cenário")}</p> : null}
-          {edita("cenario") || editaVersoes ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {edita("cenario") ? (
-              <>
-                <Button type="button" variant="outline" className="rounded-sm" onClick={() => setAcao("marcar")}>
-                  <Bookmark className="size-4" />
-                  Marcar Cenário
-                </Button>
-                {/* O cenário marcado não se exclui: o botão fica apagado, com o motivo na dica. */}
-                <span title={cenario.marcacao ? `Marcado como ${rotuloMarcacao(cenario.marcacao)}: tire a marcação antes de excluir` : undefined}>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="rounded-sm border-red-300 text-red-700 hover:bg-red-50 hover:text-red-800"
-                    disabled={!!cenario.marcacao}
-                    onClick={() => setAcao("excluir")}
-                  >
-                    <Trash2 className="size-4" />
-                    Excluir Cenário
-                  </Button>
-                </span>
-                <Button type="button" className={`${botaoPrimario} ml-auto`} disabled={!nome.trim() || !mudou || salvar.isPending} onClick={() => salvar.mutate()}>
-                  {salvar.isPending ? "Gravando…" : "Gravar Configurações"}
-                </Button>
-              </>
-            ) : null}
-            {/* Congelar / Reabrir Versão e Criar Revisão (27/11/2026, pedido do Adão; antes, na tela Resultados), logo depois de
-                "Gravar Configurações", com a permissão de editar a tela Resultados, como antes. */}
-            {editaVersoes ? (
-              <div className={edita("cenario") ? "" : "ml-auto"}>
-                <BotoesDeVersao cenario={cenario} />
-              </div>
-            ) : null}
-          </div>
-          ) : null}
         </section>
+        </div>
+        ) : null}
+        {/* A referência (18/12/2026, pedido do Adão; antes, a aba Referência), numa tabela abaixo do quadro, com a permissão dela. */}
+        {lerReferencia ? (
+          analitico ? (
+            // Nos analíticos (14/10/2026): o realizado (com as Médias de Referência e os centros de custo) ou outro analítico.
+            <ReferenciaAnalitica cenario={cenario} podeEditar={edita("referencia")} aviso={soLe("referencia", "a referência")} />
+          ) : (
+            <ReferenciaSintetica cenario={cenario} podeEditar={edita("referencia")} aviso={soLe("referencia", "a referência")} />
+          )
+        ) : null}
+        </div>
       ) : aba === "comparativo" && analitico ? (
         // A aba Comparativo e Reajustes dos analíticos (21/11/2026, pedido do Adão): o Cenário Comparado, os Índices de Comparação e,
         // abaixo deles, os Índices de Reajuste, cada quadro com a sua permissão e os avisos de quem só lê.
@@ -380,12 +395,7 @@ export function ConfiguracoesCenario({ cenario, abaInicial = "cenario" }: { cena
             <RedistribuicoesDoCenarioAba id={cenario.id} podeEditar={edita(aba) && !travado} />
           )}
         </div>
-      ) : analitico ? (
-        // A referência dos analíticos (14/10/2026): o realizado (com as Médias de Referência e os centros de custo) ou outro analítico.
-        <ReferenciaAnalitica cenario={cenario} podeEditar={edita("referencia")} aviso={soLe("referencia", "a referência")} />
-      ) : (
-        <ReferenciaSintetica cenario={cenario} podeEditar={edita("referencia")} aviso={soLe("referencia", "a referência")} />
-      )}
+      ) : null}
 
       {acao === "marcar" ? <MarcarCenarioDialog cenario={cenario} cenarios={[...(sinteticos.data ?? []), ...(analiticos.data ?? [])]} onFechar={() => setAcao(null)} /> : null}
       {acao === "excluir" ? <ExcluirCenarioDialog cenario={cenario} onFechar={() => setAcao(null)} aoExcluir={() => router.push(t.base)} /> : null}

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useNaListaDeAcoes } from "@/components/ui/lista-de-acoes"
 import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { cn } from "cn"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
@@ -69,14 +70,16 @@ function SelectContent({
     SelectPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
   >) {
+  // Na lista suspensa das ações (18/12/2026, pedido do Adão): a lista de um campo dela (o Exercício…) abre à esquerda do campo.
+  const naLista = useNaListaDeAcoes()
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
-        side={side}
+        side={naLista ? "left" : side}
         sideOffset={sideOffset}
-        align={align}
+        align={naLista ? "start" : align}
         alignOffset={alignOffset}
-        alignItemWithTrigger={alignItemWithTrigger}
+        alignItemWithTrigger={naLista ? false : alignItemWithTrigger}
         className="isolate z-50"
       >
         <SelectPrimitive.Popup

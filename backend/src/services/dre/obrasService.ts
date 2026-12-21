@@ -155,10 +155,17 @@ export function comAsPrevias(itens: Map<string, { valor: Decimal; n: number }>, 
 }
 
 /**
+ * O sufixo dos impostos de Serviços nas receitas da obra (18/12/2026, a receita líquida por natureza): os do balde OBRAS, como na
+ * DRE de Serviços; os dos demais baldes são os do pré-fabricado, como na DRE da Matriz e da Filial.
+ */
+export const DE_SERVICOS = "@OBRAS";
+
+/**
  * As receitas e os impostos de uma obra (o número) em cada competência, pelas regras da obra (03/11/2026, o Realizado por
  * Obra): os lançamentos dos centros de obra dela (1.98 e 1.99) nas linhas da ROB e dos impostos (IRB), sem as contas de
- * Reconhecimento do CPV, no sinal da DRE. Também os centros da obra com lançamento no mês (em qualquer linha), com quantos
- * lançamentos cada um tem. A receita prévia de frete e complementar fica com quem chama.
+ * Reconhecimento do CPV, no sinal da DRE; os impostos do balde OBRAS no código com `DE_SERVICOS` (18/12/2026). Também os
+ * centros da obra com lançamento no mês (em qualquer linha), com quantos lançamentos cada um tem. A receita prévia de frete e
+ * complementar fica com quem chama.
  */
 export async function receitasDaObra(competenciaIds: string[], numero: string) {
   const [ls, cpv] = await Promise.all([
@@ -166,7 +173,7 @@ export async function receitasDaObra(competenciaIds: string[], numero: string) {
       .lancamentoContabil.findMany({
         where: { competenciaId: { in: competenciaIds }, linhaDREId: { not: null }, ...ondeOCentroVale({ endsWith: numero }) },
         // O reclassificado por item (12/12/2026) pelas partes: a conta da DRE e o valor de cada uma.
-        select: { competenciaId: true, codigoCentroCusto: true, centroCustoId: true, centroCusto: { select: { codigoRM: true } }, valorMovimento: true, contaResultadoId: true, contaAdotadaId: true, linhaDREId: true, linhaDRE: { select: { codigo: true } }, reclassificacaoItemId: true, partesRedistribuidas: { where: { reclassificacaoItemId: { not: null } }, select: { linhaDREId: true, valorMovimento: true, linhaDRE: { select: { codigo: true } } } } },
+        select: { competenciaId: true, codigoCentroCusto: true, centroCustoId: true, centroCusto: { select: { codigoRM: true } }, balde: true, valorMovimento: true, contaResultadoId: true, contaAdotadaId: true, linhaDREId: true, linhaDRE: { select: { codigo: true } }, reclassificacaoItemId: true, partesRedistribuidas: { where: { reclassificacaoItemId: { not: null } }, select: { linhaDREId: true, valorMovimento: true, linhaDRE: { select: { codigo: true } } } } },
       })
       .then((ms) =>
         ms
@@ -183,7 +190,8 @@ export async function receitasDaObra(competenciaIds: string[], numero: string) {
     const codigo = m.linhaDRE.codigo;
     if (!codigo.startsWith("ROB.") && !codigo.startsWith("IRB.")) continue;
     if (codigo.startsWith("ROB.") && cpv.has(m.contaAdotadaId ?? m.contaResultadoId)) continue;
-    x.receitas.set(codigo, (x.receitas.get(codigo) ?? 0) + Number(m.valorMovimento) * sinalDaLinha(codigo));
+    const chave = codigo.startsWith("IRB.") && m.balde === "OBRAS" ? `${codigo}${DE_SERVICOS}` : codigo;
+    x.receitas.set(chave, (x.receitas.get(chave) ?? 0) + Number(m.valorMovimento) * sinalDaLinha(codigo));
   }
   return r;
 }

@@ -4,10 +4,10 @@ import { Fragment, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
-import { Download } from "lucide-react";
+import { Download, Save } from "lucide-react";
 import { toast } from "sonner";
 
-import { Destaque, LinhaVazia, TabelaComDestaque } from "@/app/cenarios/components/DestaqueDaAba";
+import { contagem, Destaque, LinhaVazia, TabelaComDestaque } from "@/app/cenarios/components/DestaqueDaAba";
 import { TabelaLarga } from "@/app/relatorios/components/TabelaLarga";
 import { Abas } from "@/components/shared/Abas";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
@@ -157,7 +157,7 @@ const LARGURAS_DOS_GRAVADOS = [140, 280, 420, 180, 180, 160];
 
 /**
  * Os créditos gravados de cada unidade por conta dos Créditos de Impostos, com o total de cada unidade e o Total Geral, que somam as
- * linhas que passam nos filtros. A ordem escolhida num rótulo vale dentro de cada unidade. O Exportar, à direita do título, leva as
+ * linhas que passam nos filtros. A ordem escolhida num rótulo vale dentro de cada unidade. O Exportar, na lista de ações, leva as
  * linhas como a tabela as mostra.
  */
 function TabelaDosGravados({ itens, vazia, rotuloMes }: { itens: CreditoGravado[]; vazia: string; rotuloMes: string }) {
@@ -287,8 +287,9 @@ function CampoPercentual({
 }) {
   const invalido = lerPercentual(texto) === undefined;
   return (
+    // Na barra da tabela (18/12/2026), compacto: o nome e a caixa do percentual, na altura dos ícones.
     <Label
-      className="flex items-center gap-2 font-normal whitespace-nowrap text-gray-700"
+      className="flex items-center gap-1.5 pl-1 text-xs font-normal whitespace-nowrap text-gray-700"
       title={invalido ? "Digite o percentual de 0 a 100, com até 4 casas depois da vírgula" : undefined}
     >
       {rotulo}
@@ -301,7 +302,7 @@ function CampoPercentual({
         }}
         inputMode="decimal"
         placeholder="0,00"
-        className={`h-8 w-24 rounded-sm ${invalido || (falta && !texto.trim()) ? "border-red-600" : "border-gray-300"}`}
+        className={`h-7 w-20 rounded-sm text-xs ${invalido || (falta && !texto.trim()) ? "border-red-600" : "border-gray-300"}`}
       />
     </Label>
   );
@@ -328,7 +329,7 @@ type PropsDaUnidade = {
  * A tabela de uma unidade (16/12/2026, pedido do Adão: "Separe as tabelas da Matriz e Filial, e inclua linhas de totais em ambas"):
  * as contas do RM da unidade e o Total dela, com a barra de ações das Premissas, que flutua sobre a tabela ao rolar. Na barra, o
  * "Aprov. % PIS/COFINS" da unidade (o mesmo no PIS e no COFINS), o "Aprov. % ICMS" (com ICMS creditado na unidade), o Gravar e, por
- * último, o Exportar. Os campos ficam aqui, e não no destaque, porque o destaque aparece duas vezes (no lugar e flutuando).
+ * último, o Exportar (18/12/2026: na barra da tabela, os botões só com os ícones, e o nome da unidade no rótulo da primeira coluna).
  */
 function TabelaDaUnidade({
   anoMes,
@@ -390,7 +391,7 @@ function TabelaDaUnidade({
   const estornadoPendente = tabela.filtradas.some((c) => !c.fora && c.estornado === null);
 
   const leitura = (rotulo: string, fracao: number | null, pendente: boolean) => (
-    <span className="whitespace-nowrap text-gray-700">
+    <span className="px-1 text-xs whitespace-nowrap text-gray-700">
       {rotulo} <span className={`font-bold ${pendente ? "text-red-700" : "text-gray-900"}`}>{fracao === null ? "—" : pct(fracao)}</span>
     </span>
   );
@@ -398,6 +399,7 @@ function TabelaDaUnidade({
     <Destaque
       titulo={unidade.nome}
       descricao={`Os créditos de ICMS, PIS e COFINS das notas de entrada da ${unidade.nome} no TOTVS RM, por conta, e o Estornado pelo aproveitamento da unidade.`}
+      texto={contagem(tabela.total, tabela.totalGeral, ["conta", "contas"])}
     >
       {podeEditar ? (
         <>
@@ -420,6 +422,7 @@ function TabelaDaUnidade({
             />
           ) : null}
           <Button type="button" className={botaoPrimario} disabled={!podeGravar} onClick={aoGravar} title="Grava os percentuais de aproveitamento da unidade">
+            <Save className="size-4" />
             {gravar.isPending ? "Gravando…" : "Gravar"}
           </Button>
         </>
@@ -637,8 +640,9 @@ export function ListaEstornosImpostos() {
               importação dessa aba fica de fora, e os créditos vêm só da busca.
             </li>
             <li>
-              Na barra da tabela de cada unidade, digite o “Aprov. % PIS/COFINS” do mês (o mesmo no PIS e no COFINS) e, quando a unidade tem ICMS creditado, o
-              “Aprov. % ICMS”, e clique em “Gravar” (ou tecle Enter). O campo em vermelho é o que falta.
+              Na barra da tabela de cada unidade (o nome da unidade fica no rótulo da primeira coluna; a barra começa pela contagem das contas), digite o
+              “Aprov. % PIS/COFINS” do mês (o mesmo no PIS e no COFINS) e, quando a unidade tem ICMS creditado, o “Aprov. % ICMS”, e clique em Gravar (o
+              disquete, depois dos campos) ou tecle Enter. O campo em vermelho é o que falta.
             </li>
             <li>
               Na coluna Conta da DRE, escolha a conta dos Créditos de Impostos de cada conta do RM, ou Fora dos Créditos. Marque Sem Estorno nas contas cujo
@@ -647,8 +651,8 @@ export function ListaEstornosImpostos() {
             </li>
             <li>
               Os valores finais vão para os Créditos de Impostos do mês quando toda conta tem a Conta da DRE e todo imposto creditado (fora os das contas Sem
-              Estorno) tem o aproveitamento da unidade. Até lá, o quadro vermelho diz o que falta, os créditos gravados antes ficam como estão, e a etapa Listas
-              da barra do mês mostra, em amarelo, o número das tabelas sem o aproveitamento gravado.
+              Estorno) tem o aproveitamento da unidade. Até lá, o quadro vermelho diz o que falta, os créditos gravados antes ficam como estão, e a etapa Listas,
+              na lista das etapas (o caminho da barra do topo), mostra, em amarelo, o número das tabelas sem o aproveitamento gravado.
             </li>
             <li>
               A linha Total de cada tabela soma as contas que passam nos filtros. A tabela Créditos de Impostos Gravados, no fim, traz os valores gravados no

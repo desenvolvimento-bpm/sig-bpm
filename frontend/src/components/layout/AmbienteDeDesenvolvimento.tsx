@@ -121,7 +121,7 @@ function IconeDoDesenvolvimento() {
   return null;
 }
 
-/** A etiqueta antes do caminho das telas. */
+/** A etiqueta da base, no centro da barra do topo (18/12/2026; antes, no início do caminho das telas). */
 export function EtiquetaDoDesenvolvimento() {
   if (EH_PRE_CONTESTACOES) {
     return (

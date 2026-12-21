@@ -139,12 +139,12 @@ export function DivergenciasContent() {
         comoUsar={
           <ul>
             <li>
-              A etapa Divergências fica logo depois da Classificação, na barra de etapas; o número em amarelo nela são as divergências abertas do mês (a
+              A etapa Divergências fica logo depois da Classificação, na lista das etapas (o caminho da barra do topo); o número em amarelo nela são as divergências abertas do mês (a
               coluna Divergências da lista das competências mostra as de cada mês).
             </li>
-            <li>Troque de mês na barra de etapas, no início da tela; filtre o tipo e a situação nos rótulos da tabela (as abertas vêm primeiro).</li>
+            <li>Para trocar de mês, clique em Fechamento Mensal, no início do caminho da barra do topo, e abra outro mês na lista; filtre o tipo e a situação nos rótulos da tabela (as abertas vêm primeiro).</li>
             <li>Marque as divergências e clique em “Justificar”, com o motivo (ao menos 15 caracteres).</li>
-            <li>Para corrigir em vez de justificar, use “Resolver por Reabertura”, ao lado do título, na competência fechada: o mês é reaberto para reimportar e reapurar.</li>
+            <li>Para corrigir em vez de justificar, use “Resolver por Reabertura”, na lista de ações, na competência fechada: o mês é reaberto para reimportar e reapurar.</li>
             <li>
               Na Tarefa sem linha, ligue a tarefa a uma linha da unidade em Cadastros Gerais › Linhas › Correspondência Tarefa × Linha, ou ajuste a Regra
               de Rateio do centro ou da conta (Cadastros Gerais › Contábil) ou a própria regra (Cadastros Gerais › Controladoria › Regras de Rateio), e

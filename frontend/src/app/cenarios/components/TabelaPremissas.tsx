@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useRef, useState } from "react";
+import { createContext, Fragment, useContext, useRef, useState } from "react";
 import { Copy, Percent } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { BarraDeRolagem } from "@/components/shared/BarraDeRolagem";
 import { ConfirmacaoDialog } from "@/components/shared/ConfirmacaoDialog";
 import { DestaqueFlutuante, useDestaqueFlutuante } from "@/components/shared/DestaqueFlutuante";
+import { BarraDaMarcacao } from "@/components/shared/BarraDaMarcacao";
 import { Button } from "@/components/ui/button";
 
 import { Agrupador, FUNDO_DE_RESULTADO, guardarNivel, nivelGuardado, SeletorNivel, type Nivel, type OpcaoDeNivel } from "@/app/competencias/[anoMes]/dre/components/NiveisDRE";
@@ -328,6 +329,208 @@ function Caixa({ marcada, alguns, rotulo, onMudar }: { marcada: boolean; alguns?
   );
 }
 
+/** Uma alteração gravada pela tabela: a linha, o mês e o valor. */
+type Alteracao = { linha: string; mes: number; valor: number };
+type Gravar = (alteracoes: Alteracao[], origem: OrigemDaGravacao) => Promise<{ alteradas: number }>;
+
+/**
+ * Os valores marcados de uma tabela: as linhas de premissa marcadas × os meses marcados (com o valor atual), os da Média de Referência
+ * (Replicar Referências: as linhas sem a média ficam como estão) e quantas linhas marcadas não têm a média.
+ */
+function marcacaoDaTabela(linhasDaTabela: LinhaDaPremissa[], mesesDaTabela: Array<{ mes: number }>, linhas: Set<string>, meses: Set<number>) {
+  const porChave = new Map(linhasDaTabela.map((l) => [l.chave, l]));
+  const ordem = [...meses].filter((i) => i < mesesDaTabela.length).sort((a, b) => a - b);
+  const marcados = [...linhas]
+    .filter((c) => porChave.get(c)?.tipo === "PREMISSA")
+    .flatMap((c) => ordem.map((i) => ({ linha: c, mes: mesesDaTabela[i].mes, atual: porChave.get(c)!.valores[i] ?? 0 })));
+  const referencia = (c: string) => porChave.get(c)!.referencia;
+  const dasReferencias = marcados.flatMap((m) => {
+    const r = referencia(m.linha);
+    return r === null || r === undefined ? [] : [{ linha: m.linha, mes: m.mes, valor: r }];
+  });
+  const linhasSemReferencia = new Set(marcados.filter((m) => referencia(m.linha) === null || referencia(m.linha) === undefined).map((m) => m.linha)).size;
+  return { marcados, dasReferencias, linhasSemReferencia };
+}
+
+/** A marcação de várias tabelas numa barra só (MarcacaoUnica): os meses de todas, as linhas de cada uma, a barra e onde ela fica. */
+type MarcacaoCompartilhada = {
+  meses: Set<number>;
+  setMeses: React.Dispatch<React.SetStateAction<Set<number>>>;
+  linhasDe: (id: string) => Set<string>;
+  marcarLinhas: (id: string, chaves: string[], marcar: boolean) => void;
+  barra: React.ReactNode;
+  original: HTMLDivElement | null;
+};
+const MarcacaoContexto = createContext<MarcacaoCompartilhada | null>(null);
+const NENHUMA = new Set<string>();
+
+/** Uma tabela da barra única: o nome dela na marcação (a `chave` da TabelaEditavel ou o título), o título, as linhas e a gravação. */
+export type TabelaDaMarcacao = { id: string; titulo: string; linhas: LinhaDaPremissa[]; aoGravar?: Gravar };
+
+/**
+ * A barra única da marcação (18/12/2026, pedido do Adão: "Nas premissas, deixe apenas uma barra suspensa para todas as tabelas"): numa
+ * aba com várias tabelas editáveis (as linhas da Matriz, da Filial e de Serviços; as unidades do Extra-Operacional), uma barra só, acima
+ * da primeira tabela e flutuando sobre a tabela que se rola. Os meses marcados valem para todas as tabelas (a caixa de um mês, em
+ * qualquer uma, marca o mês em todas); as linhas, cada tabela as suas. O texto soma os valores marcados de todas; Reajustar Marcados e
+ * Replicar Referências gravam os de todas as tabelas de uma vez (cada uma pela gravação dela), com uma mensagem só.
+ */
+export function MarcacaoUnica({
+  tabelas,
+  meses: mesesDasTabelas,
+  editavel,
+  item = ["premissa", "premissas"],
+  comReferencia = true,
+  mensagem,
+  children,
+}: {
+  tabelas: TabelaDaMarcacao[];
+  meses: Array<{ mes: number; rotulo: string }>;
+  editavel: boolean;
+  item?: [string, string];
+  comReferencia?: boolean;
+  mensagem?: (alteradas: number) => string;
+  children: React.ReactNode;
+}) {
+  const queryClient = useQueryClient();
+  const [meses, setMeses] = useState<Set<number>>(new Set());
+  const [linhas, setLinhas] = useState<Map<string, Set<string>>>(new Map());
+  const [original, setOriginal] = useState<HTMLDivElement | null>(null);
+  const [reajuste, setReajuste] = useState(false);
+  const [replicando, setReplicando] = useState(false);
+  const porTabela = tabelas
+    .filter((t) => t.aoGravar)
+    .map((t) => ({ t, ...marcacaoDaTabela(t.linhas, mesesDasTabelas, linhas.get(t.id) ?? NENHUMA, meses) }));
+  const marcados = porTabela.flatMap((p) => p.marcados);
+  const dasReferencias = porTabela.flatMap((p) => p.dasReferencias);
+  const linhasSemReferencia = porTabela.reduce((s, p) => s + p.linhasSemReferencia, 0);
+  const linhasMarcadas = porTabela.reduce((s, p) => s + (linhas.get(p.t.id)?.size ?? 0), 0);
+  const nomesDasMarcadas = porTabela.filter((p) => p.marcados.length).map((p) => p.t.titulo).join(", ");
+  const gravar = useMutation({
+    // Uma tabela depois da outra; numa falha, as já gravadas ficam (a consulta recarrega de qualquer jeito).
+    mutationFn: async ({ partes, origem }: { partes: Array<{ aoGravar: Gravar; alteracoes: Alteracao[] }>; origem: OrigemDaGravacao }) => {
+      let alteradas = 0;
+      for (const p of partes) if (p.alteracoes.length) alteradas += (await p.aoGravar(p.alteracoes, origem)).alteradas;
+      return { alteradas };
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["cenarios"] });
+      queryClient.invalidateQueries({ queryKey: ["relatorios"] });
+    },
+    onSuccess: (r) => {
+      toast.success(mensagem ? mensagem(r.alteradas) : `${r.alteradas} ${plural(r.alteradas, "valor gravado", "valores gravados")}.`);
+      setReajuste(false);
+      setReplicando(false);
+    },
+  });
+  const erroGravar = gravar.isError ? mensagemDeErro(gravar.error, "Não foi possível gravar.") : null;
+  const todosOsMeses = meses.size === mesesDasTabelas.length;
+  const barra = editavel ? (
+    <BarraDaMarcacao
+      texto={
+        <>
+          <span className="font-bold text-gray-900">{marcados.length}</span> {plural(marcados.length, "valor marcado", "valores marcados")} · {linhasMarcadas} {plural(linhasMarcadas, ...item)} × {meses.size} {plural(meses.size, "mês", "meses")}
+        </>
+      }
+      todosOsMeses={todosOsMeses}
+      onMeses={() => setMeses(todosOsMeses ? new Set() : new Set(mesesDasTabelas.map((_, i) => i)))}
+      temMarcacao={linhasMarcadas > 0 || meses.size > 0}
+      onLimpar={() => {
+        setLinhas(new Map());
+        setMeses(new Set());
+      }}
+      grupos={[
+        [
+          { icone: Percent, nome: "Reajustar Marcados", dica: "um reajuste percentual ou absoluto em todos os valores marcados, em todas as tabelas", desabilitado: marcados.length === 0, onClicar: () => setReajuste(true) },
+          ...(comReferencia
+            ? [{ icone: Copy, nome: "Replicar Referências", dica: "a Média de Referência de cada linha marcada nos meses marcados, em todas as tabelas", desabilitado: dasReferencias.length === 0, onClicar: () => setReplicando(true) }]
+            : []),
+        ],
+      ]}
+    />
+  ) : null;
+  const valor: MarcacaoCompartilhada = {
+    meses,
+    setMeses,
+    linhasDe: (id) => linhas.get(id) ?? NENHUMA,
+    marcarLinhas: (id, chaves, marcar) =>
+      setLinhas((m) => {
+        const s = new Set(m.get(id) ?? []);
+        for (const c of chaves) if (marcar) s.add(c);
+        else s.delete(c);
+        return new Map(m).set(id, s);
+      }),
+    barra,
+    original,
+  };
+  return (
+    <MarcacaoContexto.Provider value={valor}>
+      <div className="space-y-2">
+        {barra ? <div ref={setOriginal}>{barra}</div> : null}
+        {children}
+      </div>
+      {reajuste ? (
+        <ReajusteDialog
+          valores={marcados}
+          rotulo={`${nomesDasMarcadas}. O reajuste vale para todos os valores marcados.`}
+          gravando={gravar.isPending}
+          erro={erroGravar}
+          onAplicar={(novos, r) => {
+            // Os novos valores vêm na ordem dos marcados: cada tabela leva os dela.
+            let k = 0;
+            const partes = porTabela.map((p) => {
+              const alteracoes = novos.slice(k, k + p.marcados.length);
+              k += p.marcados.length;
+              return { aoGravar: p.t.aoGravar!, alteracoes };
+            });
+            gravar.mutate({ partes, origem: { tipo: "MARCADOS", modo: r.modo, reajuste: r.valor, replicado: false } });
+          }}
+          onFechar={() => {
+            setReajuste(false);
+            gravar.reset();
+          }}
+        />
+      ) : null}
+      {replicando ? (
+        <ConfirmacaoDialog
+          titulo="Replicar Referências"
+          descricao={`${nomesDasMarcadas}. A Média de Referência de cada ${item[0]} marcada vai para os meses marcados: ${dasReferencias.length} ${plural(dasReferencias.length, "valor", "valores")}.`}
+          acao="Replicar"
+          acaoPendente="Replicando…"
+          destrutiva={false}
+          pendente={gravar.isPending}
+          onConfirmar={() =>
+            gravar.mutate({
+              partes: porTabela.map((p) => ({ aoGravar: p.t.aoGravar!, alteracoes: p.dasReferencias })),
+              origem: { tipo: "MARCADOS", modo: "REFERENCIA", reajuste: null, replicado: false },
+            })
+          }
+          onFechar={() => {
+            setReplicando(false);
+            gravar.reset();
+          }}
+        >
+          {linhasSemReferencia ? (
+            <p className="text-sm text-gray-600">
+              {linhasSemReferencia} {plural(linhasSemReferencia, `${item[0]} marcada não tem`, `${item[1]} marcadas não têm`)} a Média de Referência e{" "}
+              {plural(linhasSemReferencia, "fica", "ficam")} como {plural(linhasSemReferencia, "está", "estão")}.
+            </p>
+          ) : null}
+          {erroGravar ? <p className="text-sm text-red-700">{erroGravar}</p> : null}
+        </ConfirmacaoDialog>
+      ) : null}
+    </MarcacaoContexto.Provider>
+  );
+}
+
+/** A gravação das premissas de uma venda da unidade. */
+const gravarDaVenda = (id: string, unidade: PremissasDaUnidade["unidade"], venda: TabelaDePremissas["venda"]): Gravar => (alteracoes, origem) =>
+  cenariosService.gravarPremissas(
+    id,
+    unidade,
+    alteracoes.map((a) => ({ venda, chave: a.linha, mes: a.mes, valor: a.valor })),
+    origem,
+  );
+
 /**
  * As tabelas das premissas de uma unidade (13/10/2026; desde 11/12/2026, pedidos do Adão, uma por linha e venda, com o nome no
  * destaque, que flutua sobre ela ao rolar: tabelasPorLinha). Cada uma traz as seções da linha (Jornada, Produção e Serviços, Receita
@@ -340,31 +543,31 @@ function Caixa({ marcada, alguns, rotulo, onMudar }: { marcada: boolean; alguns?
 export function TabelaPremissas({ id, dados, editavel }: { id: string; dados: PremissasDaUnidade; editavel: boolean }) {
   const comVenda = dados.tabelas.length > 1;
   const [nivel, setNivel] = useState<Nivel>(() => nivelGuardado(NIVEIS_DAS_UNIDADES.chave));
+  const tabelas = tabelasPorLinha(dados);
+  const mensagem = (n: number) => `${n} ${plural(n, "premissa gravada", "premissas gravadas")}; a DRE fica pendente de recálculo (Resultados / Recalcular).`;
   return (
+    // Uma barra da marcação só, para todas as tabelas da unidade (18/12/2026, pedido do Adão): MarcacaoUnica.
+    <MarcacaoUnica
+      tabelas={tabelas.flatMap((t) => (editavel && t.venda ? [{ id: t.chave, titulo: t.titulo, linhas: t.linhas, aoGravar: gravarDaVenda(id, dados.unidade, t.venda) }] : []))}
+      meses={dados.meses}
+      editavel={editavel}
+      mensagem={mensagem}
+    >
     <div className="space-y-8">
-      {tabelasPorLinha(dados).map((t) => {
+      {tabelas.map((t) => {
         const venda = t.venda;
         return (
           <TabelaEditavel
             key={t.chave}
+            chave={t.chave}
             titulo={t.titulo}
             // O nome da linha (e da venda) dentro do destaque (16/11/2026 e 11/12/2026, pedidos do Adão), como na aba Centros de Custo.
             tituloNoDestaque
             meses={dados.meses}
             linhas={t.linhas}
             editavel={editavel && !!venda}
-            aoGravar={
-              venda
-                ? (alteracoes, origem) =>
-                    cenariosService.gravarPremissas(
-                      id,
-                      dados.unidade,
-                      alteracoes.map((a) => ({ venda, chave: a.linha, mes: a.mes, valor: a.valor })),
-                      origem,
-                    )
-                : undefined
-            }
-            mensagem={(n) => `${n} ${plural(n, "premissa gravada", "premissas gravadas")}; a DRE fica pendente de recálculo (Resultados / Recalcular).`}
+            aoGravar={venda ? gravarDaVenda(id, dados.unidade, venda) : undefined}
+            mensagem={mensagem}
             // Recolher e expandir as seções, e os níveis Totais, Volumes e Unitários (02/12/2026 e 11/12/2026, pedidos do Adão), os mesmos em todas as tabelas.
             // Com os totais dos unitários nas seções e os subtotais dos subgrupos dos custos (11/12/2026, pedido do Adão).
             niveis={niveisDaTabela(t.linhas)}
@@ -384,6 +587,7 @@ export function TabelaPremissas({ id, dados, editavel }: { id: string; dados: Pr
         );
       })}
     </div>
+    </MarcacaoUnica>
   );
 }
 
@@ -485,8 +689,14 @@ export function TabelaEditavel({
   const px = naTela ? "px-2" : "px-3";
   const vaoDoMes = naTela ? "gap-1" : "gap-1.5";
   const fundoDoTitulo = titulosFortes ? FUNDO_DE_RESULTADO : "bg-yellow-100";
-  const [linhas, setLinhas] = useState<Set<string>>(new Set());
-  const [meses, setMeses] = useState<Set<number>>(new Set());
+  // Dentro da barra única (MarcacaoUnica), os meses são os de todas as tabelas e as linhas, as desta guardadas lá.
+  const marcacao = useContext(MarcacaoContexto);
+  const idNaMarcacao = chave ?? titulo;
+  const [linhasProprias, setLinhas] = useState<Set<string>>(new Set());
+  const [mesesProprios, setMesesProprios] = useState<Set<number>>(new Set());
+  const linhas = marcacao ? marcacao.linhasDe(idNaMarcacao) : linhasProprias;
+  const meses = marcacao ? marcacao.meses : mesesProprios;
+  const setMeses = marcacao ? marcacao.setMeses : setMesesProprios;
   const [reajuste, setReajuste] = useState(false);
   const [replicandoReferencias, setReplicandoReferencias] = useState(false);
   const [valor, setValor] = useState<{ l: LinhaDaPremissa; i: number } | null>(null);
@@ -499,7 +709,7 @@ export function TabelaEditavel({
   if (chave !== chaveAtual) {
     setChaveAtual(chave);
     setLinhas(new Set());
-    setMeses(new Set());
+    setMesesProprios(new Set());
     setReajuste(false);
     setReplicandoReferencias(false);
     setValor(null);
@@ -548,25 +758,19 @@ export function TabelaEditavel({
       setValor(null);
     },
   });
-  const porChave = new Map(linhasDaTabela.map((l) => [l.chave, l]));
   const premissas = linhasDaTabela.filter((l) => l.tipo === "PREMISSA");
-  const marcados = [...linhas]
-    .filter((c) => porChave.get(c)?.tipo === "PREMISSA")
-    .flatMap((c) => [...meses].sort((a, b) => a - b).map((i) => ({ linha: c, mes: mesesDaTabela[i].mes, atual: porChave.get(c)!.valores[i] ?? 0 })));
   // Replicar Referências (13/11/2026, pedido do Adão): a Média de Referência de cada linha marcada nos meses marcados; as
   // linhas sem a média ficam como estão.
-  const dasReferencias = marcados.flatMap((m) => {
-    const referencia = porChave.get(m.linha)!.referencia;
-    return referencia === null || referencia === undefined ? [] : [{ linha: m.linha, mes: m.mes, valor: referencia }];
-  });
-  const linhasSemReferencia = new Set(marcados.filter((m) => porChave.get(m.linha)!.referencia === null || porChave.get(m.linha)!.referencia === undefined).map((m) => m.linha)).size;
+  const { marcados, dasReferencias, linhasSemReferencia } = marcacaoDaTabela(linhasDaTabela, mesesDaTabela, linhas, meses);
   const marcarLinhas = (chaves: string[], marcar: boolean) =>
-    setLinhas((s) => {
-      const n = new Set(s);
-      for (const c of chaves) if (marcar) n.add(c);
-      else n.delete(c);
-      return n;
-    });
+    marcacao
+      ? marcacao.marcarLinhas(idNaMarcacao, chaves, marcar)
+      : setLinhas((s) => {
+          const n = new Set(s);
+          for (const c of chaves) if (marcar) n.add(c);
+          else n.delete(c);
+          return n;
+        });
   const todosOsMeses = meses.size === mesesDaTabela.length;
   const erroGravar = gravar.isError ? mensagemDeErro(gravar.error, "Não foi possível gravar.") : null;
   const colunas = (comReferencia ? 3 : 2) + mesesDaTabela.length + (comTotais ? (comMedia ? 2 : 1) : 0);
@@ -723,6 +927,17 @@ export function TabelaEditavel({
     );
   }
 
+  // O nome da tabela no rótulo da primeira coluna (18/12/2026, pedido do Adão: "Montagem" no lugar de "Premissas"), com a lupa dos grupos
+  // antes dele (a aba Centros de Custo) e o subtítulo embaixo, menor (o rótulo antigo, como "Conta", fica na dica).
+  const rotuloComNome = tituloNoDestaque ? (
+    <span className="flex min-w-0 items-center gap-2" title={cabecalho !== "PREMISSAS" ? `${titulo} (${cabecalho.toLowerCase()})` : undefined}>
+      {antesDoTitulo ? <span className="shrink-0 normal-case">{antesDoTitulo}</span> : null}
+      <span className="min-w-0">
+        <span className="block uppercase">{titulo}</span>
+        {subtitulo ? <span className="block text-[11px] font-normal text-gray-700 normal-case">{subtitulo}</span> : null}
+      </span>
+    </span>
+  ) : null;
   const tituloESubtitulo = (
     <div className="min-w-0">
       <h2 className="text-base font-bold tracking-wide text-gray-900 uppercase">{titulo}</h2>
@@ -738,68 +953,39 @@ export function TabelaEditavel({
   ) : (
     tituloESubtitulo
   );
-  // A marcação: os valores marcados, Marcar Todos os Meses, Limpar Seleção e Reajustar Marcados.
-  const marcacao = (
-    <>
-      <span className="text-gray-700">
-        <span className="font-bold text-gray-900">{marcados.length}</span> {plural(marcados.length, "valor marcado", "valores marcados")} · {linhas.size} {plural(linhas.size, ...item)} × {meses.size} {plural(meses.size, "mês", "meses")}
-      </span>
-      <button type="button" className={botaoCinza} onClick={() => setMeses(todosOsMeses ? new Set() : new Set(mesesDaTabela.map((_, i) => i)))}>
-        {todosOsMeses ? "Desmarcar os Meses" : "Marcar Todos os Meses"}
-      </button>
-      {linhas.size || meses.size ? (
-        <button
-          type="button"
-          className={botaoCinza}
-          onClick={() => {
-            setLinhas(new Set());
-            setMeses(new Set());
-          }}
-        >
-          Limpar Seleção
-        </button>
-      ) : null}
-    </>
+  // A barra da marcação (18/12/2026, pedido do Adão: no modelo do menu da edição dos slides; antes, um card de destaque com o nome da
+  // tabela e os botões com nome): os valores marcados, Marcar Todos os Meses e Limpar Seleção e, depois, Reajustar Marcados e, nas
+  // tabelas com a Média de Referência, Replicar Referências. Só na edição; o nome da tabela vai para o rótulo da primeira coluna. Na
+  // barra única (MarcacaoUnica), a barra é a de todas as tabelas: fica acima da primeira e flutua sobre esta.
+  const destaque = !editavel ? null : marcacao ? marcacao.barra : (
+    <BarraDaMarcacao
+      texto={
+        <>
+          <span className="font-bold text-gray-900">{marcados.length}</span> {plural(marcados.length, "valor marcado", "valores marcados")} · {linhas.size} {plural(linhas.size, ...item)} × {meses.size} {plural(meses.size, "mês", "meses")}
+        </>
+      }
+      todosOsMeses={todosOsMeses}
+      onMeses={() => setMesesProprios(todosOsMeses ? new Set() : new Set(mesesDaTabela.map((_, i) => i)))}
+      temMarcacao={linhas.size > 0 || meses.size > 0}
+      onLimpar={() => {
+        setLinhas(new Set());
+        setMesesProprios(new Set());
+      }}
+      grupos={[
+        [
+          { icone: Percent, nome: "Reajustar Marcados", dica: "um reajuste percentual ou absoluto em todos os valores marcados", desabilitado: marcados.length === 0, onClicar: () => setReajuste(true) },
+          ...(comReferencia
+            ? [{ icone: Copy, nome: "Replicar Referências", dica: "a Média de Referência de cada linha marcada nos meses marcados", desabilitado: dasReferencias.length === 0, onClicar: () => setReplicandoReferencias(true) }]
+            : []),
+        ],
+      ]}
+    />
   );
-  const reajustar = (
-    <>
-      <Button type="button" className={`${botaoPrimario} ${tituloNoDestaque ? "" : "ml-auto"}`} disabled={marcados.length === 0} onClick={() => setReajuste(true)}>
-        <Percent className="size-4" />
-        Reajustar Marcados
-      </Button>
-      {/* Logo depois do Reajustar Marcados, nas tabelas com a Média de Referência (13/11/2026, pedido do Adão). */}
-      {comReferencia ? (
-        <Button type="button" className={botaoPrimario} disabled={dasReferencias.length === 0} onClick={() => setReplicandoReferencias(true)}>
-          <Copy className="size-4" />
-          Replicar Referências
-        </Button>
-      ) : null}
-    </>
-  );
-  // O destaque: com o título dentro dele (as unidades, os centros, a depreciação e o extra-operacional), também sem a edição;
-  // sem o título, só a marcação (com a edição).
-  const destaque = tituloNoDestaque ? (
-    // O título dentro do card de destaque, à esquerda, e a marcação à direita, antes de Reajustar Marcados (11/11/2026).
-    <div className="flex items-center gap-3 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-2 text-sm">
-      <div className="min-w-0 flex-1">{cabecalhoDaTabela}</div>
-      {editavel ? (
-        <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
-          {marcacao}
-          {reajustar}
-        </div>
-      ) : null}
-    </div>
-  ) : editavel ? (
-    <div className="flex flex-wrap items-center gap-3 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-2 text-sm">
-      {marcacao}
-      {reajustar}
-    </div>
-  ) : null;
-  const { refOriginal, refArea, refFlutuante, flutuar, rotulos } = useDestaqueFlutuante(!!destaque);
-  const noLugar = destaque ? <div ref={refOriginal}>{destaque}</div> : null;
+  const { refOriginal, refArea, refFlutuante, flutuar, rotulos } = useDestaqueFlutuante(!!destaque, marcacao ? marcacao.original : undefined);
+  const noLugar = destaque && !marcacao ? <div ref={refOriginal}>{destaque}</div> : null;
   const tabela = (
     <div ref={refArea}>
-      {destaque ? <DestaqueFlutuante refFlutuante={refFlutuante} flutuar={flutuar} rotulos={rotulos}>{destaque}</DestaqueFlutuante> : null}
+      {destaque ? <DestaqueFlutuante refFlutuante={refFlutuante} flutuar={flutuar} rotulos={rotulos} centralizada>{destaque}</DestaqueFlutuante> : null}
       {/* Na tela padrão (11/12/2026), as larguras arrastadas pelo usuário ficam guardadas à parte (LargurasDasColunas): as do
           Extra-Operacional, com os mesmos rótulos, não alargam a Depreciação. */}
       <div className="rounded-sm border border-gray-200 bg-white" data-larguras={naTela ? "tela-padrao" : undefined}>
@@ -811,10 +997,10 @@ export function TabelaEditavel({
               {/* !z-20: a regra .tabela-sig th (z-index 1) venceria o z-20, e os meses passariam por cima do rótulo fixo ao correr a tabela. */}
               <th className={`sticky left-0 !z-20 py-2 text-left text-xs font-bold ${niveis ? "px-3" : "px-4"}`}>
                 {/* O botão dos níveis (24/11/2026), antes do rótulo, como na DRE de Resultados. */}
-                {niveis ? (
+                {niveis || rotuloComNome ? (
                   <span className="flex items-center gap-2">
-                    <SeletorNivel nivel={nivelGeral} onEscolher={escolherNivel} nome="Níveis das Premissas" legenda="Mostrar as premissas até" opcoes={niveis.opcoes} />
-                    {cabecalho}
+                    {niveis ? <SeletorNivel nivel={nivelGeral} onEscolher={escolherNivel} nome="Níveis das Premissas" legenda="Mostrar as premissas até" opcoes={niveis.opcoes} /> : null}
+                    {rotuloComNome ?? cabecalho}
                   </span>
                 ) : (
                   cabecalho

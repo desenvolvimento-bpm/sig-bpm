@@ -28,7 +28,7 @@ import {
   type VendaDoIndice,
 } from "../services/cenariosService";
 import { botaoPrimario, Erro } from "./CenarioDialog";
-import { Destaque, LinhaVazia, TabelaComDestaque, TD } from "./DestaqueDaAba";
+import { contagem, Destaque, LinhaVazia, TabelaComDestaque, TD } from "./DestaqueDaAba";
 import { lerNumero } from "./EdicaoDialogs";
 
 /**
@@ -202,6 +202,7 @@ export function IndicesDeComparacao({ id, podeEditar }: { id: string; podeEditar
   const destaque = (
     <Destaque
       titulo="Índices de Comparação"
+      texto={contagem(tabela.total, tabela.totalGeral, ["índice", "índices"])}
       descricao="A variação máxima aceita (em %, para mais ou para menos), contra o cenário comparado, nas contas das combinações de cada índice. Clique numa linha para abrir o índice."
     >
       {podeEditar ? (
@@ -324,15 +325,17 @@ export function IndicesDeReajuste({ id, podeEditar, motivo }: { id: string; pode
   const destaque = (
     <Destaque
       titulo="Índices de Reajuste"
+      texto={contagem(tabela.total, tabela.totalGeral, ["índice", "índices"])}
       descricao="Até quatro reajustes por índice (o Valor (%) e o mês em que ele Inicia Em, cada um sobre os anteriores, até o fim do exercício), nas contas das combinações dele. Clique numa linha para abrir o índice."
     >
+      {/* Na barra da tabela (18/12/2026), compacta: a caixa e o nome, na altura dos ícones. */}
       <label
-        className={`flex items-center gap-2 rounded-sm border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-900 ${mudaCaixa ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
+        className={`flex h-7 items-center gap-1.5 px-1 text-xs whitespace-nowrap text-gray-700 ${mudaCaixa ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
         title={dicaDaCaixa}
       >
         <input
           type="checkbox"
-          className="size-4 accent-black"
+          className="size-3.5 accent-black"
           checked={dados.aplicados}
           disabled={!mudaCaixa || caixa.isPending}
           onChange={(e) => caixa.mutate(e.target.checked)}

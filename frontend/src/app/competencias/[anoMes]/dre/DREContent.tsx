@@ -501,7 +501,7 @@ export function DREContent() {
               linha na Receita Prévia (o andamento e as receitas de cada uma) e, na Montagem, o saldo: os lançamentos de serviços de montagem, menos os
               impostos (na receita líquida), a Vedação e as complementares. A lista traz as linhas das unidades (Matriz, Filial e Serviços) cujas abas o seu perfil lê nesta tela, e a linha inativa só quando tem
               valor no mês. A apuração grava as linhas por último; enquanto faltarem as linhas ou as obras delas, um destaque acima da tabela diz o
-              que fazer. Uma competência fechada sem as linhas gravadas mostra o botão Gravar, à direita do título: grava as linhas e as obras uma
+              que fazer. Uma competência fechada sem as linhas gravadas mostra o botão Gravar, na lista de ações: grava as linhas e as obras uma
               vez, com as Regras de Rateio e as tarefas de hoje; a fechada com as linhas e sem as obras grava só as obras. Depois, só reabrindo e
               reapurando. O exercício de cada linha, mês a mês, fica em Resultados Empresariais › Resultados, na aba Linhas.
             </li>
@@ -513,7 +513,7 @@ export function DREContent() {
             <li>
               Em Rateios, cada seção é uma chave de rateio, com o volume total no título e um card por destino: o percentual em destaque e o volume
               apurado. Um “Hoje:” em amarelo, sob o volume, é o volume atual das listas, diferente do apurado: reapure para usá-lo. Para conferir os
-              volumes de origem, veja as Listas Operacionais. “Apurar Rateios” (ou “Reapurar Rateios”), à direita do título, apura os percentuais
+              volumes de origem, veja as Listas Operacionais. “Apurar Rateios” (ou “Reapurar Rateios”), na lista de ações, apura os percentuais
               do mês; depois da apuração da competência, a aba fica congelada: o que mudar só entra ao reapurar a competência.
             </li>
             <li>Clique numa linha com lupa para ver os lançamentos de origem; nas linhas de volume (Produção, Expedição, Montagem, Acompanhamento), as listas somadas por obra, com o “Exportar” no canto de baixo, à direita (a tabela em Excel, com o total). Nas linhas de Receita Bruta e Líquida de Frete, de Montagem e Complementar, a parte da receita prévia traz no extrato a tabela dos itens importados (os valores e, nos serviços, o andamento de cada medição); nas demais receitas (Pré-Fabricado e Devoluções e Inventários), o botão abre a memória de cálculo.</li>
@@ -605,7 +605,7 @@ export function DREContent() {
             <li>Com o mês conferido, “Fechar Competência” congela os valores — os meses se fecham em ordem: com uma competência anterior em aberto, o botão fica desabilitado (passe o mouse para ver o motivo). Na confirmação, um aviso lista as telas do mês sem nenhum valor (Importações sem requisições nem notas fiscais, Lançamentos, Prévias › Receita, Painel de Bordo (os indicadores importados ou digitados), Prévias › Estoque), para conferir antes de fechar; ele não impede o fechamento. “Reaberturas” mostra o histórico das reaberturas.</li>
             <li>Se o Cubo Contábil em vigor tem linhas recusadas de contas que já estão no cadastro, a apuração e a confirmação do fechamento avisam: essas linhas ficam fora dos resultados até o Cubo Contábil ser importado de novo (Importações) e a competência reapurada. O aviso não impede o fechamento.</li>
             <li>
-              “Exportar”, na linha do título, baixa a DRE da aba aberta em Excel ou PDF; em Excel, também um arquivo por centro de custo (num ZIP, com o
+              “Exportar”, o último item da lista de ações, baixa a DRE da aba aberta em Excel ou PDF; em Excel, também um arquivo por centro de custo (num ZIP, com o
               departamento e o centro no nome de cada arquivo). Em Impostos, ele leva as duas tabelas, com a unidade de cada linha. Linhas e Rateios
               não têm Exportar: a DRE das linhas se exporta em Resultados Empresariais › Resultados, na aba Linhas.
             </li>
@@ -691,16 +691,13 @@ export function DREContent() {
         <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Seu perfil não tem acesso a nenhuma aba desta tela.</p>
       ) : (
       <>
-      <div className="flex items-end gap-3">
-        <div className="min-w-0 flex-1">
-          <Abas
-            rotulo="Visão da DRE"
-            ativa={String(visao)}
-            onMudar={(c) => setVisao(VISOES.find((v) => String(v.visao) === c)!.visao)}
-            abas={visoes.map((v) => ({ chave: String(v.visao), rotulo: v.nome }))}
-          />
-        </div>
-      </div>
+      {/* As visões no caminho da barra do topo (17/12/2026). */}
+      <Abas
+        rotulo="Visão da DRE"
+        ativa={String(visao)}
+        onMudar={(c) => setVisao(VISOES.find((v) => String(v.visao) === c)!.visao)}
+        abas={visoes.map((v) => ({ chave: String(v.visao), rotulo: v.nome }))}
+      />
 
       {visao === "centros" ? (
         <VisaoCentros key={anoMes} anoMes={anoMes} centros={centros} onEscolher={setCentro} />

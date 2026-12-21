@@ -292,7 +292,26 @@ const BLOCO_DOS_INVESTIMENTOS = "Investimentos (a lista)";
 /** Uma parte da referência composta dos sintéticos (15/10/2026): a origem e os meses do cenário (`mesDe`–`mesAte`) que ela preenche. */
 export type ParteDaReferencia =
   | { tipo: "REALIZADO"; ano: number; modo: "MES_A_MES" | "MEDIA"; de?: number; ate?: number; mesDe: number; mesAte: number }
-  | { tipo: "CENARIO"; origemId: string; mesDe: number; mesAte: number };
+  | { tipo: "CENARIO"; origemId: string; modo?: "MES_A_MES" | "MEDIA"; de?: number; ate?: number; mesDe: number; mesAte: number };
+/** Uma referência guardada dos sintéticos (18/12/2026, a tabela das referências): a parte, o nome dela e quando foi carregada. */
+export type ParteGravada = ParteDaReferencia & { nome: string; carregadaEm: string; carregadaPor: string };
+/** As referências dos sintéticos guardadas no cenário (referenciaDetalhe). */
+export type ReferenciasDoSintetico = { tipo: "COMPOSTA"; partes: ParteGravada[] };
+const partesGravadas = (c: { referenciaDetalhe: unknown }): ParteGravada[] => {
+  const d = c.referenciaDetalhe as Partial<ReferenciasDoSintetico> | null;
+  return d?.tipo === "COMPOSTA" && Array.isArray(d.partes) ? d.partes : [];
+};
+/** A parte sem o nome nem a carga. */
+const soAParte = ({ nome: _nome, carregadaEm: _em, carregadaPor: _por, ...p }: ParteGravada): ParteDaReferencia => p as ParteDaReferencia;
+/** A mesma origem, os mesmos meses e o mesmo modo. */
+const mesmaParte = (a: ParteDaReferencia, b: ParteDaReferencia) =>
+  a.tipo === b.tipo &&
+  a.mesDe === b.mesDe &&
+  a.mesAte === b.mesAte &&
+  (a.modo ?? "MES_A_MES") === (b.modo ?? "MES_A_MES") &&
+  (a.de ?? null) === (b.de ?? null) &&
+  (a.ate ?? null) === (b.ate ?? null) &&
+  (a.tipo === "REALIZADO" ? a.ano === (b as typeof a).ano : a.origemId === (b as typeof a).origemId);
 /** O que a tela fez numa gravação de valores (o histórico de reajustes, 12/10/2026). */
 /** `modo` REFERENCIA (13/11/2026): o Replicar Referências dos marcados (a Média de Referência de cada conta nos meses marcados). */
 export type OrigemDaGravacao = { tipo: "MARCADOS" | "VALOR"; modo: "PERCENTUAL" | "ABSOLUTO" | "DIGITADO" | "REFERENCIA"; reajuste: number | null; replicado: boolean };
@@ -1032,7 +1051,13 @@ const SALARIOS_DO_QUADRO: Array<{ tipo: TipoDeColaborador; sufixo: string; rotul
 const SALARIOS_POR_MAO_DE_OBRA = /^Salários dos (Aprendizes|Estagiários) \(.+\)$/;
 
 /** A referência carregada no cenário analítico (11/11/2026): o realizado (o ano e os meses do período) ou o cenário de origem. */
-export type DetalheDaReferencia = { tipo: "REALIZADO"; ano: number; meses: number[] } | { tipo: "CENARIO"; cenarioId: string };
+/**
+ * A referência carregada no cenário analítico. Desde 18/12/2026 (a tabela da referência, em Configurações / Cenário), também as opções da
+ * carga: o modo e o período da média, o Manter os Valores dos Meses e o Importar Quadro de Lotação Vigente.
+ */
+export type DetalheDaReferencia =
+  | { tipo: "REALIZADO"; ano: number; meses: number[]; modo?: "MES_A_MES" | "MEDIA"; de?: number; ate?: number; manterMeses?: boolean; importarQuadro?: boolean }
+  | { tipo: "CENARIO"; cenarioId: string; manterMeses?: boolean };
 
 /**
  * Os meses da referência do cenário para o Exportar Premissas (11/11/2026, pedido do Adão): com as mesmas chaves das
@@ -2500,7 +2525,15 @@ export const cenariosService = {
         await gravarEmLotes(semQuadros, (lote) => tx.cenarioIndicador.createMany({ data: lote.map(({ nome: _nome, ...v }) => ({ cenarioId: id, ...v, origem: "IMPORTADO" as const })) }));
         await alteradoSemRecalcular(tx, id, "configuracoes");
         // O detalhe da referência (11/11/2026): o ano e os meses do período, para os realizados do Exportar Premissas.
-        const referenciaDetalhe: DetalheDaReferencia = { tipo: "REALIZADO", ano, meses: fechadas.map((f) => f.mes) };
+        const referenciaDetalhe: DetalheDaReferencia = {
+          tipo: "REALIZADO",
+          ano,
+          meses: fechadas.map((f) => f.mes),
+          modo: opcoes.modo,
+          ...(media ? { de, ate } : {}),
+          manterMeses: manter,
+          importarQuadro,
+        };
         await tx.cenario.update({ where: { id }, data: { nomeArquivo, importadoEm: new Date(), realocacoes: realocacoes as unknown as Prisma.InputJsonValue, referenciaDetalhe } });
       },
       { timeout: 300_000 },
@@ -2535,16 +2568,19 @@ export const cenariosService = {
    * referência realizada: no Mês a Mês, as competências fechadas do exercício que caem nos meses da parte, cada uma no
    * seu mês; na Média Replicada, a média do período `de`–`ate` (todo de competências fechadas) em todos os meses da
    * parte. A parte de outro cenário (sintético ou analítico, de qualquer exercício) leva a DRE e os indicadores dele,
-   * mês a mês, para os mesmos meses. A DRE e os indicadores do cenário são substituídos: os meses fora das partes ficam
-   * vazios.
+   * mês a mês, para os mesmos meses, ou (18/12/2026) a média dos meses `de`–`ate` dele, replicada nos meses da parte.
+   * Sem `carga`, a DRE e os indicadores do cenário são substituídos (os meses fora das partes ficam vazios); com ela
+   * (18/12/2026, a tabela das referências: Incluir Referência e Recarregar), só os meses da parte `carga.indice` mudam.
+   * As partes ficam guardadas no cenário (referenciaDetalhe), com o nome e quando cada uma foi carregada.
    */
-  async referenciaComposta(id: string, partes: ParteDaReferencia[], usuario: Usuario) {
+  async referenciaComposta(id: string, partes: ParteDaReferencia[], usuario: Usuario, carga?: { indice: number }) {
     const c = await obterOuFalhar(id, usuario);
     exigirQuemCriou(c, usuario);
     exigirEditavel(c);
     if (c.tipo !== "SINTETICO") throw new CenarioError(400, "A referência por cenários e realizados é dos cenários sintéticos.");
     if (!partes.length || partes.length > 2) throw new CenarioError(400, "Escolha uma ou duas referências.");
-    const faixa = (p: ParteDaReferencia) => Array.from({ length: Math.max(0, p.mesAte - p.mesDe + 1) }, (_, k) => p.mesDe + k);
+    if (carga && !partes[carga.indice]) throw new CenarioError(404, "Referência não encontrada: atualize a tela.");
+    const faixa = (p: { mesDe: number; mesAte: number }) => Array.from({ length: Math.max(0, p.mesAte - p.mesDe + 1) }, (_, k) => p.mesDe + k);
     const doisDigitos = (m: number) => String(m).padStart(2, "0");
     const rotuloFaixa = (ms: number[]) => (ms.length === 1 ? doisDigitos(ms[0]) : `${doisDigitos(ms[0])} a ${doisDigitos(ms[ms.length - 1])}`);
     partes.forEach((p, i) => {
@@ -2555,12 +2591,13 @@ export const cenariosService = {
       if (comuns.length) throw new CenarioError(400, `As duas referências têm meses em comum (${comuns.map((m) => MESES[m - 1].charAt(0) + MESES[m - 1].slice(1).toLowerCase()).join(", ")}): escolha meses distintos.`);
     }
     const prisma = getPrismaClient();
-    const dre: Array<{ visao: number; linhaDREId: string; mes: number; valor: Prisma.Decimal }> = [];
-    // Pelo ID do indicador (25/11/2026).
-    const indicadores: Array<{ indicador: string; mes: number; valor: Prisma.Decimal }> = [];
-    const nomes: string[] = [];
-    const preenchidos: number[] = [];
-    for (const [i, p] of partes.entries()) {
+    const anteriores = partesGravadas(c);
+    type LinhaDaDRE = { visao: number; linhaDREId: string; mes: number; valor: Prisma.Decimal };
+    type ValorDoIndicador = { indicador: string; mes: number; valor: Prisma.Decimal };
+    /** O que uma parte carrega: a DRE e os indicadores (pelo ID do indicador, 25/11/2026) nos meses dela, os meses preenchidos e o nome. */
+    const calcularParte = async (p: ParteDaReferencia, i: number): Promise<{ dre: LinhaDaDRE[]; indicadores: ValorDoIndicador[]; preenchidos: number[]; nome: string }> => {
+      const dre: LinhaDaDRE[] = [];
+      const indicadores: ValorDoIndicador[] = [];
       const alvo = faixa(p);
       const todos = alvo.length === 12;
       if (p.tipo === "CENARIO") {
@@ -2569,11 +2606,37 @@ export const cenariosService = {
         // Só de um cenário congelado (08/12/2026, pedido do Adão: a lista da Origem traz só os congelados).
         const recusa = recusaDoNaoCongelado(o);
         if (recusa) throw new CenarioError(400, recusa);
+        const nomeDaOrigem = `Cenário ${o.nome} ${rotuloVersao(o.versao)}${o.ano !== c.ano ? ` de ${o.ano}` : ""}`;
+        if (p.modo === "MEDIA") {
+          // A média dos meses `de`–`ate` da origem (18/12/2026), em todos os meses da parte: a soma de cada linha ÷ os meses do período.
+          const de = p.de ?? 1;
+          const ate = p.ate ?? 12;
+          if (de > ate) throw new CenarioError(400, `Na ${i + 1}ª referência, o mês inicial do período da média vem depois do final.`);
+          const periodo = faixa({ mesDe: de, mesAte: ate });
+          const somas = new Map<string, Prisma.Decimal>();
+          for (const r of await prisma.cenarioResultado.findMany({ where: { cenarioId: o.id, mes: { in: periodo } }, select: { visao: true, linhaDREId: true, valor: true } })) {
+            const k = `${r.visao}|${r.linhaDREId}`;
+            somas.set(k, (somas.get(k) ?? new Prisma.Decimal(0)).plus(r.valor));
+          }
+          for (const [k, soma] of somas) {
+            const [visao, linhaDREId] = k.split("|");
+            const valor = new Prisma.Decimal(soma.div(periodo.length).toFixed(4));
+            for (const mes of alvo) dre.push({ visao: Number(visao), linhaDREId, mes, valor });
+          }
+          // Os indicadores: a média simples dos meses do período com valor.
+          const porIndicador = new Map<string, number[]>();
+          for (const v of await prisma.cenarioIndicador.findMany({ where: { cenarioId: o.id, mes: { in: periodo } }, select: { indicador: true, valor: true } })) {
+            porIndicador.set(v.indicador, [...(porIndicador.get(v.indicador) ?? []), Number(v.valor)]);
+          }
+          for (const [indicador, vs] of porIndicador) {
+            const valor = new Prisma.Decimal((vs.reduce((s, x) => s + x, 0) / vs.length).toFixed(8));
+            for (const mes of alvo) indicadores.push({ indicador, mes, valor });
+          }
+          return { dre, indicadores, preenchidos: alvo, nome: `Média do ${nomeDaOrigem} (${rotuloFaixa(periodo)}), ${todos ? "nos 12 meses" : `em ${rotuloFaixa(alvo)}`}` };
+        }
         dre.push(...(await prisma.cenarioResultado.findMany({ where: { cenarioId: o.id, mes: { in: alvo } }, select: { visao: true, linhaDREId: true, mes: true, valor: true } })));
         indicadores.push(...(await prisma.cenarioIndicador.findMany({ where: { cenarioId: o.id, mes: { in: alvo } }, select: { indicador: true, mes: true, valor: true } })));
-        preenchidos.push(...alvo);
-        nomes.push(`Cenário ${o.nome} ${rotuloVersao(o.versao)}${o.ano !== c.ano ? ` de ${o.ano}` : ""}${todos ? "" : ` (${rotuloFaixa(alvo)})`}`);
-        continue;
+        return { dre, indicadores, preenchidos: alvo, nome: `${nomeDaOrigem}${todos ? "" : ` (${rotuloFaixa(alvo)})`}` };
       }
       const todas = await prisma.competencia.findMany({ where: { ano: p.ano, status: "FECHADA" }, select: { id: true, mes: true }, orderBy: { mes: "asc" } });
       if (todas.length === 0) throw new CenarioError(400, `Nenhuma competência de ${p.ano} está fechada.`);
@@ -2623,37 +2686,101 @@ export const cenariosService = {
         const valor = new Prisma.Decimal((vs.reduce((s, v) => s + v, 0) / vs.length).toFixed(8));
         for (const mes of alvo) indicadores.push({ indicador: ind.id ?? ind.nome, mes, valor });
       }
-      preenchidos.push(...(media ? alvo : fechadas.map((f) => f.mes)));
       const periodo = rotuloFaixa(fechadas.map((f) => f.mes));
-      nomes.push(media ? `Média do realizado de ${p.ano} (${periodo}), ${todos ? "nos 12 meses" : `em ${rotuloFaixa(alvo)}`}` : `Resultado realizado de ${p.ano} (${periodo})`);
-    }
+      return {
+        dre,
+        indicadores,
+        preenchidos: media ? alvo : fechadas.map((f) => f.mes),
+        nome: media ? `Média do realizado de ${p.ano} (${periodo}), ${todos ? "nos 12 meses" : `em ${rotuloFaixa(alvo)}`}` : `Resultado realizado de ${p.ano} (${periodo})`,
+      };
+    };
+    // Na carga de uma parte, só ela se calcula; as outras ficam como estão (o nome delas vem do que está guardado).
+    const calculadas: Array<Awaited<ReturnType<typeof calcularParte>> | null> = [];
+    for (const [i, p] of partes.entries()) calculadas.push(!carga || carga.indice === i ? await calcularParte(p, i) : null);
+    const dre = calculadas.flatMap((x) => x?.dre ?? []);
+    const indicadores = calculadas.flatMap((x) => x?.indicadores ?? []);
+    const nomes = calculadas.map((x, i) => x?.nome ?? anteriores.find((a) => mesmaParte(a, partes[i]))?.nome ?? `${i + 1}ª Referência`);
     const nomeArquivo = nomes.join(" + ");
-    const meses = [...new Set(preenchidos)].sort((a, b) => a - b);
+    const alvoDaCarga = carga ? faixa(partes[carga.indice]) : null;
+    const meses = alvoDaCarga ?? [...new Set(calculadas.flatMap((x) => x?.preenchidos ?? []))].sort((a, b) => a - b);
+    const agora = new Date();
+    const gravadas: ParteGravada[] = partes.map((p, i) => {
+      const antes = anteriores.find((a) => mesmaParte(a, p));
+      return calculadas[i]
+        ? { ...p, nome: nomes[i], carregadaEm: agora.toISOString(), carregadaPor: usuario.nome }
+        : { ...p, nome: nomes[i], carregadaEm: antes?.carregadaEm ?? agora.toISOString(), carregadaPor: antes?.carregadaPor ?? usuario.nome };
+    });
     // As linhas da DRE do exercício do cenário (14/12/2026, os Exercícios): a origem (outro cenário ou o realizado de outro ano) pode
     // ter a Estrutura da DRE de outro exercício; as linhas se casam pelo código.
     const linhaNoCenario = await linhasDREPeloCodigo(dre.map((r) => r.linhaDREId), c.exercicio);
     const dreDoCenario = dre.flatMap((r) => (linhaNoCenario.has(r.linhaDREId) ? [{ ...r, linhaDREId: linhaNoCenario.get(r.linhaDREId)! }] : []));
     await prisma.$transaction(
       async (tx) => {
-        await tx.cenarioResultado.deleteMany({ where: { cenarioId: id } });
+        const nosMeses = alvoDaCarga ? { mes: { in: alvoDaCarga } } : {};
+        await tx.cenarioResultado.deleteMany({ where: { cenarioId: id, ...nosMeses } });
         await gravarEmLotes(dreDoCenario, (lote) => tx.cenarioResultado.createMany({ data: lote.map((r) => ({ cenarioId: id, ...r })) }));
         await recalcular(tx, id, meses, UNIDADES);
-        await tx.cenarioIndicador.deleteMany({ where: { cenarioId: id } });
+        await tx.cenarioIndicador.deleteMany({ where: { cenarioId: id, ...nosMeses } });
         await gravarEmLotes(indicadores, (lote) => tx.cenarioIndicador.createMany({ data: lote.map((v) => ({ cenarioId: id, ...v, origem: "IMPORTADO" as const })) }));
-        await tx.cenario.update({ where: { id }, data: { nomeArquivo, importadoEm: new Date(), referenciaDetalhe: Prisma.DbNull } });
+        const detalhe: ReferenciasDoSintetico = { tipo: "COMPOSTA", partes: gravadas };
+        await tx.cenario.update({ where: { id }, data: { nomeArquivo, importadoEm: agora, referenciaDetalhe: detalhe as unknown as Prisma.InputJsonValue } });
       },
       { timeout: 120_000 },
     );
+    const descricao = carga ? `${nomes[carga.indice]} (só os meses ${rotuloFaixa(alvoDaCarga!)})` : nomeArquivo;
     await auditar({
       usuarioId: usuario.id,
       usuarioNome: usuario.nome,
       acao: "IMPORTACAO",
       entidade: "cenario",
       entidadeId: id,
-      metadados: { cenario: c.nome, referencia: nomeArquivo, partes: partes.map((p) => ({ ...p })), meses, indicadores: indicadores.length },
+      metadados: { cenario: c.nome, referencia: descricao, partes: partes.map((p) => ({ ...p })), meses, indicadores: indicadores.length, ...(carga ? { carregada: carga.indice + 1 } : {}) },
     });
-    await prisma.cenarioReajuste.create({ data: { cenarioId: id, usuarioId: usuario.id || null, usuarioNome: usuario.nome, tipo: "REFERENCIA", descricao: nomeArquivo } });
+    await prisma.cenarioReajuste.create({ data: { cenarioId: id, usuarioId: usuario.id || null, usuarioNome: usuario.nome, tipo: "REFERENCIA", descricao } });
     return { ...(await this.obter(id, usuario)), avisos: [] as string[] };
+  },
+
+  /**
+   * Incluir Referência (18/12/2026, pedido do Adão: a tabela das referências dos sintéticos, em Configurações / Cenário): a parte nova
+   * entra na lista (até duas, sem meses em comum, em ordem dos meses) e se carrega só nos meses dela; os outros meses ficam.
+   */
+  async incluirReferencia(id: string, parte: ParteDaReferencia, usuario: Usuario) {
+    const c = await obterOuFalhar(id, usuario);
+    const lista = partesGravadas(c).map(soAParte);
+    if (lista.length >= 2) throw new CenarioError(400, "O cenário já tem duas referências: exclua uma antes de incluir outra.");
+    const partes = [...lista, parte].sort((a, b) => a.mesDe - b.mesDe);
+    return this.referenciaComposta(id, partes, usuario, { indice: partes.indexOf(parte) });
+  },
+
+  /** Recarregar (18/12/2026): a referência da linha de novo, só nos meses dela. */
+  async recarregarReferencia(id: string, indice: number, usuario: Usuario) {
+    const c = await obterOuFalhar(id, usuario);
+    const partes = partesGravadas(c).map(soAParte);
+    if (!partes[indice]) throw new CenarioError(404, "Referência não encontrada: atualize a tela.");
+    return this.referenciaComposta(id, partes, usuario, { indice });
+  },
+
+  /** Excluir (18/12/2026): a referência sai da lista; os valores dos meses dela ficam como estão. */
+  async excluirReferencia(id: string, indice: number, usuario: Usuario) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirQuemCriou(c, usuario);
+    exigirEditavel(c);
+    if (c.tipo !== "SINTETICO") throw new CenarioError(400, "A tabela das referências é dos cenários sintéticos.");
+    const gravadas = partesGravadas(c);
+    const saiu = gravadas[indice];
+    if (!saiu) throw new CenarioError(404, "Referência não encontrada: atualize a tela.");
+    const ficam = gravadas.filter((_, i) => i !== indice);
+    const prisma = getPrismaClient();
+    await prisma.cenario.update({
+      where: { id },
+      data: {
+        nomeArquivo: ficam.length ? ficam.map((p) => p.nome).join(" + ") : null,
+        referenciaDetalhe: ficam.length ? ({ tipo: "COMPOSTA", partes: ficam } satisfies ReferenciasDoSintetico as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+      },
+    });
+    await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "EXCLUSAO", entidade: "cenario_referencia", entidadeId: id, metadados: { cenario: c.nome, referencia: saiu.nome } });
+    await prisma.cenarioReajuste.create({ data: { cenarioId: id, usuarioId: usuario.id || null, usuarioNome: usuario.nome, tipo: "REFERENCIA", descricao: `Referência excluída: ${saiu.nome} (os valores dos meses dela ficaram)` } });
+    return this.obter(id, usuario);
   },
 
   /**
@@ -2667,7 +2794,7 @@ export const cenariosService = {
     exigirAnalitico(c);
     exigirEditavel(c);
     const r = lerRealocacoes(c.realocacoes);
-    if (!r.movimentacoes.length) throw new CenarioError(400, "Não há movimentações fora dos padrões: carregue o resultado realizado na aba Referência.");
+    if (!r.movimentacoes.length) throw new CenarioError(400, "Não há movimentações fora dos padrões: carregue o resultado realizado na tabela da Referência (Configurações / Cenário).");
     for (const [chave, grupo] of Object.entries(decisoes)) {
       const m = r.movimentacoes.find((x) => x.chave === chave);
       if (!m) throw new CenarioError(400, "A lista das movimentações mudou: abra o modal de novo.");
@@ -2779,7 +2906,7 @@ export const cenariosService = {
         await alteradoSemRecalcular(tx, id, "configuracoes");
         // As realocações da origem vêm junto: os centros copiados já têm o que ela realocou (14/10/2026); desde 08/12/2026, com os
         // grupos do cenário.
-        const referenciaDetalhe: DetalheDaReferencia = { tipo: "CENARIO", cenarioId: origem.id };
+        const referenciaDetalhe: DetalheDaReferencia = { tipo: "CENARIO", cenarioId: origem.id, manterMeses };
         const realocacoes = origem.realocacoes ? (ligar.realocacoes(origem.realocacoes) as unknown as Prisma.InputJsonValue) : Prisma.DbNull;
         await tx.cenario.update({ where: { id }, data: { nomeArquivo, importadoEm: new Date(), realocacoes, referenciaDetalhe } });
       },
@@ -3532,7 +3659,7 @@ export const cenariosService = {
               // comparado), porque os valores são a Média de Referência, e não o comparado; a dica diz de onde vem.
               ...comparadoDaResposta(comparado)!,
               rotulo: `RITMO REALIZADO/${String(anoDaReferencia(c) ?? comparado.ano).slice(2)}`,
-              dica: `A Média de Referência de cada conta do grupo × 12 (Configurações / Referência), no lugar do cenário comparado (${comparado.nome}), que é sintético e não tem centros de custo.`,
+              dica: `A Média de Referência de cada conta do grupo × 12 (Configurações / Cenário, na tabela da Referência), no lugar do cenário comparado (${comparado.nome}), que é sintético e não tem centros de custo.`,
             };
     return {
       ano: c.ano,
