@@ -127,7 +127,7 @@ export function PremissasContent() {
               inteiros).
             </li>
             <li>
-              “Exportar”, o último botão à direita do título: em Rateios por Linha, baixa em Excel ou PDF a Linha Atual ou Todas as Linhas (uma por aba
+              “Exportar”, o último item da lista de ações: em Rateios por Linha, baixa em Excel ou PDF a Linha Atual ou Todas as Linhas (uma por aba
               no Excel, uma por página no PDF), ou a tabela da tela numa imagem (PNG), do jeito que está, mas inteira; em Créditos e Estornos, baixa as
               duas tabelas em Excel ou PDF.
             </li>

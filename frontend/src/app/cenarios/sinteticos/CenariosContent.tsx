@@ -4,9 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Globe, Lock, Plus } from "lucide-react";
+import { Globe, Lock, Plus, Bookmark, Star } from "lucide-react";
 
 import { ExportarTabela } from "@/components/shared/ExportarTabela";
+import { OpcaoDasAcoes } from "@/components/ui/lista-de-acoes";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { DataTable } from "@/components/shared/DataTable";
 import { PermissionGuard } from "@/components/shared/PermissionGuard";
@@ -135,7 +136,7 @@ export function CenariosContent({ tipo = "SINTETICO" }: { tipo?: TipoCenario }) 
           <ul>
             <li>
               Use “Novo Cenário” para um cenário vazio, num exercício de 2024 a dois anos depois do atual, ou a cópia de outro com a versão congelada (o Copiar de traz só os congelados). Para partir de uma planilha, crie o cenário e importe o arquivo em
-              Configurações / Referência: a ferramenta lê e confere as abas e mostra, aba por aba, o que vai entrar e o que muda no cenário antes de
+              Configurações / Cenário (Importar Arquivo, na barra da tabela das Referências): a ferramenta lê e confere as abas e mostra, aba por aba, o que vai entrar e o que muda no cenário antes de
               gravar.
             </li>
             <li>
@@ -174,21 +175,15 @@ export function CenariosContent({ tipo = "SINTETICO" }: { tipo?: TipoCenario }) 
               exercício, com as metas dos indicadores.
             </p>
             <p>
-              Na importação (Configurações / Referência), cada linha da DRE se liga à da Estrutura da DRE pela descrição, na ordem.
+              Na importação (Configurações / Cenário, Importar Arquivo), cada linha da DRE se liga à da Estrutura da DRE pela descrição, na ordem.
             </p>
             <p>Os cenários analíticos (montados pelas premissas) ficam em Cenários Analíticos.</p>
           </>
         )}
         acoes={
           <div className="flex flex-wrap items-center gap-4">
-            <label className="inline-flex items-center gap-2 text-sm text-gray-700">
-              <input type="checkbox" className="accent-black" checked={soMarcados} onChange={(e) => setSoMarcados(e.target.checked)} />
-              Apenas com Marcação
-            </label>
-            <label className="inline-flex items-center gap-2 text-sm text-gray-700">
-              <input type="checkbox" className="accent-black" checked={soVigentes} onChange={(e) => setSoVigentes(e.target.checked)} />
-              Apenas Vigentes
-            </label>
+            <OpcaoDasAcoes icone={Bookmark} rotulo="Apenas com Marcação" marcada={soMarcados} onMudar={setSoMarcados} />
+            <OpcaoDasAcoes icone={Star} rotulo="Apenas Vigentes" marcada={soVigentes} onMudar={setSoVigentes} />
             <PermissionGuard permission={t.editar}>
               <Button type="button" className={botaoPrimario} onClick={() => setDialogo({ tipo: "novo" })}>
                 <Plus className="size-4" />

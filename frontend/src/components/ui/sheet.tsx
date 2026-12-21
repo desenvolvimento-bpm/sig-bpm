@@ -1,6 +1,8 @@
 "use client"
 
 import * as React from "react"
+import { BarraDeIcones } from "@/components/ui/barra-de-icones"
+import { ListaDeAcoes } from "@/components/ui/lista-de-acoes"
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 
 import { iniciaisMaiusculas } from "@/lib/texto"
@@ -14,6 +16,10 @@ import { XIcon } from "lucide-react"
  * espaçamento no topo (-top-6 com p-6), porque o Firefox prende o sticky dentro dele.
  */
 const CabecalhoDoPainel = React.createContext<{ fechar: boolean; registrar: () => () => void } | null>(null)
+/** Se o componente está dentro de um painel lateral (17/12/2026: as abas dele ficam nele, e não vão para a barra do topo). */
+function useDentroDoPainel() {
+  return React.useContext(CabecalhoDoPainel) !== null
+}
 
 function BotaoFechar() {
   return (
@@ -97,7 +103,12 @@ function SheetContent({
         )}
         {...props}
       >
-        <CabecalhoDoPainel.Provider value={contexto}>{children}</CabecalhoDoPainel.Provider>
+        {/* O painel aberto a partir da lista das ações ou de uma barra suspensa (18/12/2026) volta ao normal. */}
+        <ListaDeAcoes.Provider value={false}>
+          <BarraDeIcones.Provider value={false}>
+            <CabecalhoDoPainel.Provider value={contexto}>{children}</CabecalhoDoPainel.Provider>
+          </BarraDeIcones.Provider>
+        </ListaDeAcoes.Provider>
         {showCloseButton && cabecalhos === 0 && <BotaoFechar />}
       </SheetPrimitive.Popup>
     </SheetPortal>
@@ -160,6 +171,7 @@ function SheetDescription({
 }
 
 export {
+  useDentroDoPainel,
   Sheet,
   SheetTrigger,
   SheetClose,

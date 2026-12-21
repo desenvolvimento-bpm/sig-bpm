@@ -35,6 +35,15 @@ const origemSchema = z.object({
 /** O erro da Ferramenta (ExternoError) no formato do SIG (nunca o 401). */
 const respostaDoErroExterno = (response: Response, e: ExternoError) => response.status(e.status).json({ error: e.message, codigo: e.codigo });
 const MESES_CURTOS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const MES_DO_ANO = z.number().int().min(1).max(12);
+/**
+ * Uma parte da referência dos sintéticos: o realizado de um exercício ou outro cenário, os meses do cenário que ela preenche e, desde
+ * 18/12/2026, também no cenário, o tipo de importação (Mês a Mês ou a média dos meses `de`–`ate`, replicada).
+ */
+const PARTE_DA_REFERENCIA = z.discriminatedUnion("tipo", [
+  z.object({ tipo: z.literal("REALIZADO"), ano: z.number().int().min(2000).max(2100), modo: z.enum(["MES_A_MES", "MEDIA"]), de: MES_DO_ANO.optional(), ate: MES_DO_ANO.optional(), mesDe: MES_DO_ANO, mesAte: MES_DO_ANO }),
+  z.object({ tipo: z.literal("CENARIO"), origemId: z.string().min(1), modo: z.enum(["MES_A_MES", "MEDIA"]).optional(), de: MES_DO_ANO.optional(), ate: MES_DO_ANO.optional(), mesDe: MES_DO_ANO, mesAte: MES_DO_ANO }),
+]);
 const numeroNoBrasil = (v: number | null) => (v === null ? "em branco" : v.toLocaleString("pt-BR", { maximumFractionDigits: 6 }));
 
 /**
@@ -921,14 +930,36 @@ export const cenariosController = {
   referenciaComposta(request: Request, response: Response) {
     const c = id(request, response);
     if (!c) return;
-    const mes = z.number().int().min(1).max(12);
-    const parte = z.discriminatedUnion("tipo", [
-      z.object({ tipo: z.literal("REALIZADO"), ano: anoSchema, modo: z.enum(["MES_A_MES", "MEDIA"]), de: mes.optional(), ate: mes.optional(), mesDe: mes, mesAte: mes }),
-      z.object({ tipo: z.literal("CENARIO"), origemId: z.string().min(1), mesDe: mes, mesAte: mes }),
-    ]);
-    const corpo = z.object({ partes: z.array(parte).min(1).max(2) }).safeParse(request.body);
+    const corpo = z.object({ partes: z.array(PARTE_DA_REFERENCIA).min(1).max(2) }).safeParse(request.body);
     if (!corpo.success) return response.status(400).json({ error: "Referência inválida: escolha uma ou duas, com a origem e os meses de cada uma." });
     return responder(response, () => cenariosService.referenciaComposta(c, corpo.data.partes, usuario(request)));
+  },
+
+  /** Incluir Referência (18/12/2026, a tabela das referências dos sintéticos): { parte }, carregada só nos meses dela. */
+  incluirReferencia(request: Request, response: Response) {
+    const c = id(request, response);
+    if (!c) return;
+    const corpo = z.object({ parte: PARTE_DA_REFERENCIA }).safeParse(request.body);
+    if (!corpo.success) return response.status(400).json({ error: "Referência inválida: escolha a origem, os meses e o tipo de importação." });
+    return responder(response, () => cenariosService.incluirReferencia(c, corpo.data.parte, usuario(request)));
+  },
+
+  /** Recarregar a referência da linha (18/12/2026): o índice dela na lista. */
+  recarregarReferencia(request: Request, response: Response) {
+    const c = id(request, response);
+    const indice = Number(request.params.indice);
+    if (!c) return;
+    if (!Number.isInteger(indice) || indice < 0) return response.status(400).json({ error: "Referência inválida." });
+    return responder(response, () => cenariosService.recarregarReferencia(c, indice, usuario(request)));
+  },
+
+  /** Excluir a referência da linha (18/12/2026): os valores dos meses dela ficam. */
+  excluirReferencia(request: Request, response: Response) {
+    const c = id(request, response);
+    const indice = Number(request.params.indice);
+    if (!c) return;
+    if (!Number.isInteger(indice) || indice < 0) return response.status(400).json({ error: "Referência inválida." });
+    return responder(response, () => cenariosService.excluirReferencia(c, indice, usuario(request)));
   },
 
   /** Congelar Versão: trava o cenário. */

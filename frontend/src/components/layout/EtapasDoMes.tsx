@@ -1,35 +1,31 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 
-import { podeSair } from "@/lib/alteracoesPendentes";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
 import { chaveDaEtapa, etapasDoMes, rotuloDoMes } from "@/lib/etapasDoMes";
+import { processoDoMenu } from "@/lib/navigation-config";
 
 import { estornosImpostosService, LISTA_ESTORNOS } from "@/app/competencias/[anoMes]/listas/services/estornosImpostosService";
 import { apuracaoService } from "@/app/competencias/services/apuracaoService";
 import { competenciasService } from "@/app/competencias/services/competenciasService";
 import { StatusCompetenciaBadge } from "@/app/competencias/components/StatusCompetenciaBadge";
 import { SinalDadosNovos } from "@/components/shared/SinalDadosNovos";
+import { ETIQUETA_DO_SELETOR, SeletorNaBarra, TelasNaBarra } from "./BarraDoTopo";
 import { EtiquetasDaBarra } from "./EtiquetasDaBarra";
 
-type Props = { anoMes: string; chave: string | null; resto: string };
+type Props = { anoMes: string; chave: string | null };
 
 /**
- * A barra de etapas do mês (decisão D1 do levantamento de layout): as telas do
- * fechamento na ordem em que se trabalha, a atual em destaque, com os sinais
- * que pedem atenção (pendências de classificação, tabelas dos Estornos de Impostos
- * sem o aproveitamento, entradas alteradas depois da apuração), e a troca de mês
- * sem voltar à lista de competências.
+ * As etapas do mês (decisão D1 do levantamento de layout), na barra do topo (17/12/2026; antes, numa barra própria): o mês na primeira
+ * etiqueta (18/12/2026, sem a lista: outro mês, pelo Fechamento Mensal, no início do caminho); a etapa aberta no caminho, com a lista das etapas na ordem
+ * em que se trabalha e os sinais que pedem atenção (pendências de classificação, tabelas dos Estornos de Impostos sem o
+ * aproveitamento, entradas alteradas depois da apuração); e a situação da competência nas etiquetas.
  */
-export function EtapasDoMes({ anoMes, chave, resto }: Props) {
-  const router = useRouter();
+export function EtapasDoMes({ anoMes, chave }: Props) {
   const { user } = useAuth();
   const { hasPermission } = usePermissions();
   const etapas = etapasDoMes(hasPermission, user?.acesso);
@@ -49,9 +45,6 @@ export function EtapasDoMes({ anoMes, chave, resto }: Props) {
   });
   const atual = competencias.data?.itens.find((c) => `${c.ano}-${String(c.mes).padStart(2, "0")}` === anoMes);
   const s = situacao.data;
-
-  // Trocar de mês mantém a etapa (e a lista aberta).
-  const irPara = (outro: string) => podeSair() && router.push(`/competencias/${outro}/${resto || etapas[0]?.caminho || ""}`);
 
   const semAproveitamento = estornos.data?.semAproveitamento.length ?? 0;
   const sinal = (k: string) => {
@@ -74,6 +67,11 @@ export function EtapasDoMes({ anoMes, chave, resto }: Props) {
   };
   // As divergências abertas do mês, no número em amarelo (como as pendências da classificação).
   const abertas = atual?._count.divergencias ?? 0;
+  // Os sinais que pedem atenção (o cadeado da competência fechada, não): acendem o ponto amarelo no caminho da barra do topo.
+  const avisoDe = (k: string) =>
+    (k === "listas" && semAproveitamento > 0) ||
+    (k === "divergencias" && abertas > 0) ||
+    (!!s && ((k === "classificacao" && s.pendenciasClassificacao > 0) || (k === "dre" && s.mudancas.length > 0)));
   const sinalDe = (k: string) =>
     k === "divergencias" && abertas > 0 ? (
       <span className="bg-bpm-primary rounded-sm px-1.5 text-xs font-bold text-black" title="Divergências abertas">
@@ -84,62 +82,27 @@ export function EtapasDoMes({ anoMes, chave, resto }: Props) {
     );
 
   return (
-    <nav aria-label="Etapas do mês" data-tour="barra-de-atividades" className="flex min-w-0 flex-col gap-1 rounded-sm border border-gray-200 bg-white px-2 py-1.5 xl:flex-row xl:items-center">
-      <div className="flex shrink-0 items-center gap-1.5 px-1">
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              // A competência em trabalho, em destaque no amarelo-ouro da marca, como no menu.
-              <button type="button" className="bg-bpm-primary hover:bg-bpm-primary-hover inline-flex items-center gap-1 rounded-sm px-2.5 py-1 text-sm font-bold text-black">
-                {rotuloDoMes(anoMes)}
-                <span className="font-medium text-black/70">{atual?.nomeMes}</span>
-                {atual?.dadosNovos ? <SinalDadosNovos /> : null}
-                <ChevronDown className="size-3.5 text-black/70" />
-              </button>
-            }
-          />
-          <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
-            {/* O rótulo do menu precisa estar num grupo (base-ui). */}
-            <DropdownMenuGroup>
-            <DropdownMenuLabel className="text-xs text-gray-500">Ir para outro mês</DropdownMenuLabel>
-            {(competencias.data?.itens ?? []).map((c) => {
-              const am = `${c.ano}-${String(c.mes).padStart(2, "0")}`;
-              return (
-                <DropdownMenuItem key={c.id} onClick={() => irPara(am)} className={am === anoMes ? "font-bold" : ""}>
-                  <span className="w-16">{rotuloDoMes(am)}</span>
-                  <span className="text-xs text-gray-500">{c.nomeMes}</span>
-                  {c.dadosNovos ? <SinalDadosNovos /> : null}
-                </DropdownMenuItem>
-              );
-            })}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      {/* Quebra em duas linhas quando falta largura, sem rolar a página. */}
-      <ol className="flex min-w-0 flex-wrap items-center gap-y-1 xl:ml-2">
-        {etapas.map((e) => {
-          const ativa = e.chave === etapaAtual;
-          return (
-            <li key={e.chave} className="flex shrink-0 items-center">
-              <Link
-                href={`/competencias/${anoMes}/${e.caminho}`}
-                aria-current={ativa ? "page" : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-sm px-1.5 py-1.5 text-sm whitespace-nowrap ${ativa ? "bg-black font-bold text-white" : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"}`}
-              >
-                {e.rotulo}
-                {sinalDe(e.chave)}
-              </Link>
-            </li>
-          );
-        })}
-      </ol>
+    <>
+      {/* O mês aberto, na primeira etiqueta (18/12/2026, pedido do Adão: branca com borda cinza, como as outras, sem a lista; outro mês, pelo Fechamento Mensal, no início do caminho). */}
+      <SeletorNaBarra>
+        <span className={ETIQUETA_DO_SELETOR}>
+          {rotuloDoMes(anoMes)}
+          <span className="text-gray-500">{atual?.nomeMes}</span>
+          {atual?.dadosNovos ? <SinalDadosNovos /> : null}
+        </span>
+      </SeletorNaBarra>
+      <TelasNaBarra
+        rotulo="Etapas do mês"
+        processo={processoDoMenu("/competencias")}
+        atual={etapaAtual ?? ""}
+        telas={etapas.map((e) => ({ chave: e.chave, rotulo: e.rotulo, href: `/competencias/${anoMes}/${e.caminho}`, sinal: sinalDe(e.chave), aviso: avisoDe(e.chave) }))}
+      />
       {/* A situação da competência à direita da barra (27/10/2026; antes, ao lado do mês), como nas barras dos cenários e dos relatórios. */}
       {atual ? (
         <EtiquetasDaBarra>
           <StatusCompetenciaBadge status={atual.status} />
         </EtiquetasDaBarra>
       ) : null}
-    </nav>
+    </>
   );
 }

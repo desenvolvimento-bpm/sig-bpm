@@ -118,11 +118,10 @@ export function CompetenciasDoQuadro() {
         }
         comoUsar={
           <ul>
-            <li>Use Abrir Competência, à direita do título, para abrir um mês; o modal sugere o seguinte ao mais recente.</li>
+            <li>Use Abrir Competência, na lista de ações, para abrir um mês; o modal sugere o seguinte ao mais recente.</li>
             <li>
-              Clique numa linha para abrir o Quadro de Lotação da competência, com as abas Movimentações, Aprovações e Realizado. Na barra do topo, “Gestão de
-              Colaboradores” volta a esta lista, e “Quadro de Lotação” abre a última competência aberta (ou a mais recente); no caminho do topo, o nome do
-              processo também volta aqui.
+              Clique numa linha para abrir o Quadro de Lotação da competência, com as abas Movimentações, Aprovações e Realizado. No caminho da barra do topo, “Gestão de
+              Colaboradores” volta a esta lista, e “Quadro de Lotação”, depois dele, abre a última competência aberta (ou a mais recente).
             </li>
             <li>
               No menu Ações, Fechar trava as movimentações do mês (só fecha sem movimentações pendentes), Reabrir as libera de novo e Excluir apaga a competência

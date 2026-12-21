@@ -30,9 +30,11 @@ export type DestaqueQueFlutua = {
  * com `ref={refOriginal}`, e a tabela dentro de um quadro com `ref={refArea}`, que começa pelo <DestaqueFlutuante> (com os
  * outros três); os rótulos presos da tabela levam `data-topo-da-tabela` (TabelaLarga, TabelaEditavel).
  */
-export function useDestaqueFlutuante(ativo = true): DestaqueQueFlutua {
-  // Os elementos em estado (refs de função): a medida recomeça quando eles entram na tela.
-  const [original, setOriginal] = useState<Elemento>(null);
+export function useDestaqueFlutuante(ativo = true, originalDeFora?: Elemento): DestaqueQueFlutua {
+  // Os elementos em estado (refs de função): a medida recomeça quando eles entram na tela. `originalDeFora`: o destaque no lugar dele
+  // é de outro componente (a barra única da marcação das tabelas das Premissas, MarcacaoUnica), acima de todas as tabelas.
+  const [originalProprio, setOriginal] = useState<Elemento>(null);
+  const original = originalDeFora === undefined ? originalProprio : originalDeFora;
   const [area, setArea] = useState<Elemento>(null);
   const [flutuante, setFlutuante] = useState<Elemento>(null);
   const [estado, setEstado] = useState({ flutuar: false, rotulos: 0 });
@@ -47,8 +49,9 @@ export function useDestaqueFlutuante(ativo = true): DestaqueQueFlutua {
     const rTopo = topo.getBoundingClientRect();
     const rOriginal = original.getBoundingClientRect();
     const altura = flutuante?.offsetHeight || rOriginal.height;
-    // Os rótulos presos, com o destaque original já acima deles (escondido pelo título da tela)…
-    const preso = rTopo.top <= parada + 0.5 && rOriginal.bottom <= rTopo.top + 0.5;
+    // Os rótulos presos (ou a poucos pixels de prender: numa página que acaba antes, 18/12/2026, a cópia logo abaixo deles não os cobre),
+    // com o destaque original já acima deles (escondido pelo título da tela)…
+    const preso = rTopo.top <= parada + DISTANCIA - 1.5 && rOriginal.bottom <= rTopo.top + 0.5;
     // …e a tabela ainda embaixo da cópia (no fim dela, a cópia sai antes de passar para a próxima).
     const cabe = area.getBoundingClientRect().bottom >= rTopo.bottom + DISTANCIA + altura;
     const flutuar = preso && cabe;
@@ -84,12 +87,30 @@ export function useDestaqueFlutuante(ativo = true): DestaqueQueFlutua {
  * A cópia flutuante do destaque, no começo da área da tabela: presa logo abaixo dos rótulos presos (sem altura no lugar
  * dela, para não mexer na tabela), por cima das linhas, com a sombra de um cartão solto.
  */
-export function DestaqueFlutuante({ refFlutuante, flutuar, rotulos, children }: Omit<DestaqueQueFlutua, "refOriginal" | "refArea"> & { children: ReactNode }) {
+export function DestaqueFlutuante({
+  refFlutuante,
+  flutuar,
+  rotulos,
+  centralizada = false,
+  children,
+}: Omit<DestaqueQueFlutua, "refOriginal" | "refArea"> & {
+  /** A barra da marcação (18/12/2026, BarraDaMarcacao): na largura dela, no centro, com a sombra só nela. */
+  centralizada?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="pointer-events-none sticky z-30 h-0" style={{ top: `calc(var(--topo-tabela, 0px) + ${rotulos + DISTANCIA}px)` }}>
       {flutuar ? (
         // Fora da imagem da tabela.
-        <div ref={refFlutuante} data-fora-da-imagem className="pointer-events-auto absolute inset-x-0 top-0 rounded-sm shadow-lg">
+        <div
+          ref={refFlutuante}
+          data-fora-da-imagem
+          className={
+            centralizada
+              ? "absolute inset-x-0 top-0 flex justify-center [&>*]:pointer-events-auto [&>*]:shadow-lg"
+              : "pointer-events-auto absolute inset-x-0 top-0 rounded-sm shadow-lg"
+          }
+        >
           {children}
         </div>
       ) : null}

@@ -501,3 +501,21 @@ html[data-zoom="125"] {
     transform: rotate(-4deg);
   }
 }
+
+/*
+ * A lista suspensa das ações (18/12/2026, pedido do Adão), aberta pelo botão Ações da barra do topo: os grupos de botões das telas
+ * (os envoltórios em linha) quebram, e cada botão, na largura da lista (ITEM_DA_LISTA), fica numa linha; o espaço entre as linhas é o
+ * dos itens da lista.
+ */
+.lista-de-acoes div.flex {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+/* Um grupo dentro de outro (o Exercício e o Até o Mês, a legenda) ocupa a linha inteira, alinhado à esquerda como os itens. */
+.lista-de-acoes div.flex > div.flex {
+  width: 100%;
+}
+/* Os envoltórios só para a dica (um botão ou um campo dentro de um span com title) ocupam a linha inteira, como os itens. */
+.lista-de-acoes span:has(> [data-slot="button"], > label) {
+  width: 100%;
+}

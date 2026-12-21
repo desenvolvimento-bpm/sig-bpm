@@ -64,7 +64,7 @@ export function MovimentacoesContent() {
               no centro de um ano para o outro.
             </li>
             <li>
-              Use Novo, à direita do título, para registrar uma movimentação: a movimentação e a classificação (a lista traz as do Tipo de Movimentação da
+              Use Novo, na lista de ações, para registrar uma movimentação: a movimentação e a classificação (a lista traz as do Tipo de Movimentação da
               movimentação, no cadastro Cadastros Auxiliares / Colaboradores / Classificações), a data (hoje, por padrão), a Matrícula (só números) e o tipo (CLT, PJ, Aprendiz ou Estagiário) ao lado dela, o centro de custo, o cargo e o motivo.
             </li>
             <li>

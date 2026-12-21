@@ -396,9 +396,14 @@ describe("Realizado por Obra: a receita no modelo da aba Obras (03/11/2026)", ()
   const RBM = "ROB.RBM.RECEITA_BRUTA_DE_MONTAGEM";
   const RBC = "ROB.RBC.RECEITA_BRUTA_COMPLEMENTAR";
   const IMPOSTOS = "IRB.IO.IMPOSTOS_OPERACIONAIS";
+  const DE_SERVICOS = `${IMPOSTOS}@OBRAS`;
+  const RLPF = "ROL.RLPF.RECEITA_LIQUIDA_DO_PRE_FABRICADO";
+  const RLF = "ROL.RLF.RECEITA_LIQUIDA_DE_FRETE";
+  const RLM = "ROL.RLM.RECEITA_LIQUIDA_DE_MONTAGEM";
+  const RLC = "ROL.RLC.RECEITA_LIQUIDA_COMPLEMENTAR";
   const valor = (r: Map<string | null, Map<string, number>>, linha: string | null, codigo: string) => Math.round((r.get(linha)?.get(codigo) ?? 0) * 100) / 100;
 
-  it("os lançamentos vão às linhas pela receita prévia da natureza; os impostos, pela de todas", () => {
+  it("os lançamentos vão às linhas pela receita prévia da natureza; os impostos do pré-fabricado, pela bruta do Pré-Fabricado (18/12/2026)", () => {
     const r = receitasPorLinha(
       new Map([
         [RBPF, 1000],
@@ -413,8 +418,45 @@ describe("Realizado por Obra: a receita no modelo da aba Obras (03/11/2026)", ()
     );
     assert.equal(valor(r, "estrutura", RBPF), 750);
     assert.equal(valor(r, "alveolares", RBPF), 250);
-    assert.equal(valor(r, "estrutura", IMPOSTOS), 30);
-    assert.equal(valor(r, "montagem", IMPOSTOS), 50);
+    assert.equal(valor(r, "estrutura", IMPOSTOS), 67.5);
+    assert.equal(valor(r, "alveolares", IMPOSTOS), 22.5);
+    assert.equal(valor(r, "montagem", IMPOSTOS), 0);
+    assert.equal(valor(r, "estrutura", RLPF), 682.5);
+  });
+
+  it("a receita líquida de cada natureza: a do frete e a complementar da receita prévia; as outras, a bruta menos os impostos do lado dela (18/12/2026)", () => {
+    const r = receitasPorLinha(
+      new Map([
+        [RBPF, 1000],
+        [RBM, 500],
+        [IMPOSTOS, 100],
+        [DE_SERVICOS, 60],
+      ]),
+      [
+        { natureza: "PRE_FABRICADO", linhaId: "estrutura", bruta: 1000, liquida: 900, unidade: 1 },
+        { natureza: "MONTAGEM", linhaId: "montagem", bruta: 500, liquida: 440, unidade: 3 },
+        { natureza: "FRETE", linhaId: "estrutura", bruta: 40, liquida: 36, unidade: 1 },
+        { natureza: "COMPLEMENTAR", linhaId: "montagem", bruta: 50, liquida: 45, unidade: 3 },
+      ],
+      [],
+    );
+    // O frete (40, líquida 36) sai do Pré-Fabricado; os outros 96 dos impostos do pré-fabricado ficam com os 960 da bruta dele.
+    assert.equal(valor(r, "estrutura", RBPF), 960);
+    assert.equal(valor(r, "estrutura", RLF), 36);
+    assert.equal(valor(r, "estrutura", RLPF), 864);
+    // A complementar (50, líquida 45) sai da Montagem; os outros 55 dos impostos de Serviços ficam com os 450 da bruta dela.
+    assert.equal(valor(r, "montagem", RBM), 450);
+    assert.equal(valor(r, "montagem", RLC), 45);
+    assert.equal(valor(r, "montagem", RLM), 395);
+    // Os impostos de cada linha, a ROB menos a ROL: os lançados de cada lado.
+    assert.equal(valor(r, "estrutura", IMPOSTOS), 100);
+    assert.equal(valor(r, "montagem", IMPOSTOS), 60);
+  });
+
+  it("sem a bruta do lado no mês, os impostos vão à líquida da Montagem (ou do Pré-Fabricado) pela receita prévia", () => {
+    const r = receitasPorLinha(new Map([[DE_SERVICOS, 30]]), [], [{ natureza: "MONTAGEM", linhaId: "montagem", bruta: 100 }]);
+    assert.equal(valor(r, "montagem", RLM), -30);
+    assert.equal(valor(r, "montagem", IMPOSTOS), 30);
   });
 
   it("o frete e a complementar da receita prévia saem do Pré-Fabricado e da Montagem, na linha deles", () => {

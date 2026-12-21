@@ -3,10 +3,11 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Handshake, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
+import { CAIXA_DO_CAMPO, CampoDaLista, useNaListaDeAcoes } from "@/components/ui/lista-de-acoes";
 
 import { realizadoObraService, ROTULO_DA_VENDA, rotuloDaVersao, type OpcaoDeVenda } from "../services/realizadoObraService";
 
@@ -64,10 +65,11 @@ export function SeletorVenda({ doPainel = false }: { /** No Painel de Bordo (07/
   const dica = atual ? `${rotuloDa(atual)} — ${atual.nome}` : "Escolha a venda";
   // Ao abrir, a lista rola até a escolhida (só quando ela aparece, não a cada letra digitada).
   const rolarAte = useCallback((li: HTMLLIElement | null) => li?.scrollIntoView({ block: "nearest" }), []);
+  // Na lista das ações (18/12/2026): o nome à esquerda e o botão à direita, na largura do item.
+  const naLista = useNaListaDeAcoes();
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs font-medium whitespace-nowrap text-gray-600">Venda</span>
+    <CampoOuRotulo naLista={naLista}>
       <Popover.Root
         open={aberto}
         onOpenChange={(sim) => {
@@ -79,7 +81,11 @@ export function SeletorVenda({ doPainel = false }: { /** No Painel de Bordo (07/
           disabled={!dados || escolher.isPending}
           title={consulta.isError ? mensagemDeErro(consulta.error, "Erro ao carregar as vendas.") : dica}
           aria-label={`Venda: ${dica}`}
-          className="flex h-8 w-72 items-center justify-between gap-1.5 rounded-sm border border-input bg-white py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+          className={
+            naLista
+              ? `${CAIXA_DO_CAMPO} disabled:opacity-60`
+              : "flex h-8 w-72 items-center justify-between gap-1.5 rounded-sm border border-input bg-white py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+          }
         >
           <span className="min-w-0 truncate">
             {escolher.isPending ? (
@@ -95,7 +101,8 @@ export function SeletorVenda({ doPainel = false }: { /** No Painel de Bordo (07/
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner sideOffset={4} align="end" className="z-50">
+          {/* Na lista das ações (18/12/2026), a lista das vendas abre à esquerda do campo. */}
+          <Popover.Positioner sideOffset={4} side={naLista ? "left" : "bottom"} align={naLista ? "start" : "end"} className="z-50">
             <Popover.Popup className="w-[28rem] max-w-[calc(100vw-2rem)] rounded-sm border border-gray-200 bg-white p-1.5 text-gray-900 shadow-lg outline-none">
               <div className="relative px-1">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-gray-400" />
@@ -146,6 +153,22 @@ export function SeletorVenda({ doPainel = false }: { /** No Painel de Bordo (07/
           </Popover.Positioner>
         </Popover.Portal>
       </Popover.Root>
+    </CampoOuRotulo>
+  );
+}
+
+/** O nome "Venda" e o campo: na lista das ações (18/12/2026), como os outros campos (o ícone e o nome à esquerda); fora dela, o nome ao lado. */
+function CampoOuRotulo({ naLista, children }: { naLista: boolean; children: React.ReactNode }) {
+  if (naLista)
+    return (
+      <CampoDaLista icone={Handshake} rotulo="Venda">
+        {children}
+      </CampoDaLista>
+    );
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-xs font-medium whitespace-nowrap text-gray-600">Venda</span>
+      {children}
     </div>
   );
 }

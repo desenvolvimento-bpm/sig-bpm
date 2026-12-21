@@ -101,7 +101,7 @@ export function ArquivosGeraisContent({ tela }: { tela: TelaDosArquivos }) {
             {podeEditar ? (
               <>
                 <li>
-                  “Adicionar”, à direita do título, envia um arquivo (de qualquer tipo, até 500 MB): escolha o arquivo, escreva a descrição, que
+                  “Adicionar”, na lista de ações, envia um arquivo (de qualquer tipo, até 500 MB): escolha o arquivo, escreva a descrição, que
                   aparece na lista e serve para buscá-lo (ela começa pelo nome do arquivo, sem a extensão), e escolha o Processo (Geral ou um dos
                   processos do menu).
                 </li>
@@ -133,7 +133,7 @@ export function ArquivosGeraisContent({ tela }: { tela: TelaDosArquivos }) {
           isLoading={consulta.isPending}
           error={consulta.isError ? mensagemDeErro(consulta.error, "Erro ao carregar os arquivos.") : null}
           emptyMessage="Nenhum arquivo"
-          emptyHint={podeEditar ? "Adicione o primeiro pelo botão Adicionar, à direita do título." : "Nenhum arquivo foi adicionado nesta tela."}
+          emptyHint={podeEditar ? "Adicione o primeiro pelo botão Adicionar, na lista de ações (o botão Ações, no fim da barra do topo)." : "Nenhum arquivo foi adicionado nesta tela."}
           columns={COLUNAS.map((c) => c.rotulo)}
           renderRow={(a) => (
             <tr key={a.id} className="border-b border-gray-100 align-top text-sm">

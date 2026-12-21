@@ -377,6 +377,7 @@ function CardIndicador({
   corDoOrcado,
   rotuloDoAcumulado,
   alto = false,
+  soAcumulado = false,
 }: {
   i: ItemPainel;
   rotuloMes: string;
@@ -395,6 +396,11 @@ function CardIndicador({
    * os gráficos terem mais altura com os rótulos compridos (a Precificação, em R$/dia); fora deles (os slides), a altura do bloco.
    */
   alto?: boolean;
+  /**
+   * Só o Acumulado (18/12/2026, pedido do Adão: o Realizado por Obra, em que o Atual não faz sentido): o valor e o destaque do desvio
+   * na primeira coluna (2/5 do card, com o nome em cima), o gráfico ao lado; o modal da Metodologia, sem a coluna do Atual.
+   */
+  soAcumulado?: boolean;
 }) {
   const fm = formatacao?.mes ?? formatacaoDo(i.formato);
   const fa = formatacao?.acumulado ?? formatacaoDo(i.formatoAcumulado);
@@ -411,30 +417,35 @@ function CardIndicador({
     // data-card-indicador e data-grafico-do-card: a imagem sem os gráficos (globals.css, 14/10/2026).
     <article
       data-card-indicador
-      className={`grid gap-4 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 card-lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,3fr)] card-lg:grid-rows-[auto_1fr] card-lg:gap-x-0 card-lg:gap-y-2 ${alto ? "card-lg:min-h-[193px]" : ""}`}
+      className={`grid gap-4 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 ${soAcumulado ? "card-lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "card-lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,3fr)]"} card-lg:grid-rows-[auto_1fr] card-lg:gap-x-0 card-lg:gap-y-2 ${alto ? "card-lg:min-h-[193px]" : ""}`}
     >
       {/*
         O nome e, à direita dele, o botão da Metodologia (02/12/2026, pedido do Adão; antes, a Metodologia e o comportamento
         escritos): o modal com a Metodologia, o comportamento e os valores do Atual e do Acumulado. O botão fica fora da imagem e
         do PDF. O mês fica no nome do grupo (13/10/2026).
       */}
-      <header data-cabecalho-do-card className="flex min-w-0 items-baseline justify-between gap-3 card-lg:col-span-2 card-lg:pr-3">
+      <header data-cabecalho-do-card className={`flex min-w-0 items-baseline justify-between gap-3 card-lg:pr-3 ${soAcumulado ? "" : "card-lg:col-span-2"}`}>
         <h3 className="min-w-0 text-xl leading-snug font-bold text-gray-900" title={i.titulo}>
           {i.titulo}
         </h3>
-        <BotaoDaMetodologia i={i} rotuloMes={rotuloMes} rotuloAcumulado={acumulado} fm={fm} fa={fa} comparacoes={comparacoes} />
+        <BotaoDaMetodologia i={i} rotuloMes={rotuloMes} rotuloAcumulado={acumulado} fm={fm} fa={fa} comparacoes={comparacoes} soAcumulado={soAcumulado} />
       </header>
-      <div data-valor-atual className="self-end card-lg:col-start-1 card-lg:row-start-2 card-lg:pr-3">
-        <GrupoPeriodo periodo="Atual" b={i.mes} f={fm} base={percentualDaBase(i, i.mes)} dica={`Atual: ${rotuloMes}`} comparacoes={doPeriodo("mes")} />
-      </div>
-      <div data-valor-acumulado className={`self-end card-lg:col-start-2 card-lg:row-start-2 card-lg:pr-3 ${coluna}`}>
+      {soAcumulado ? null : (
+        <div data-valor-atual className="self-end card-lg:col-start-1 card-lg:row-start-2 card-lg:pr-3">
+          <GrupoPeriodo periodo="Atual" b={i.mes} f={fm} base={percentualDaBase(i, i.mes)} dica={`Atual: ${rotuloMes}`} comparacoes={doPeriodo("mes")} />
+        </div>
+      )}
+      <div data-valor-acumulado className={`self-end card-lg:row-start-2 card-lg:pr-3 ${soAcumulado ? "card-lg:col-start-1" : `card-lg:col-start-2 ${coluna}`}`}>
         <GrupoPeriodo periodo="Acumulado" b={i.acumulado} f={fa} base={percentualDaBase(i, i.acumulado)} dica={`Acumulado: ${acumulado}`} comparacoes={doPeriodo("acumulado")} />
       </div>
       {/*
         O gráfico dos meses e, ao lado, o do acumulado (realizado × orçado), como na planilha, na altura do card: os meses e
         o ACUM. perto do pé dele. O gráfico fica preso à célula (absolute), para a altura do card vir dos valores.
       */}
-      <div data-grafico-do-card className={`relative ${alto ? "min-h-40" : "min-h-32"} min-w-0 card-lg:col-start-3 card-lg:row-span-2 card-lg:row-start-1 card-lg:border-l card-lg:border-gray-100`}>
+      <div
+        data-grafico-do-card
+        className={`relative ${alto ? "min-h-40" : "min-h-32"} min-w-0 ${soAcumulado ? "card-lg:col-start-2" : "card-lg:col-start-3"} card-lg:row-span-2 card-lg:row-start-1 card-lg:border-l card-lg:border-gray-100`}
+      >
         <div className="absolute inset-0 flex gap-3 card-lg:left-5">
           {/*
             O acumulado na largura de um mês (23/10/2026; antes, 96 px com os rótulos e 144 px com a escala): os dois gráficos
@@ -754,7 +765,11 @@ function SecaoDoDepartamento({
   comRotulos,
   prova,
   rotuloDoAcumulado,
+  legenda,
+  soAcumulado,
 }: {
+  /** A legenda (18/12/2026, pedido do Adão: à direita, na altura do nome de cada grupo; antes, na linha do título da tela). */
+  legenda?: React.ReactNode;
   nome: string;
   indicadores: Indicador[];
   dados: Pick<Indicadores, "ate" | "meses" | "cenarioOrcado">;
@@ -763,6 +778,7 @@ function SecaoDoDepartamento({
   comRotulos: boolean;
   prova?: CenarioDoProva[] | null;
   rotuloDoAcumulado?: string;
+  soAcumulado?: boolean;
 }) {
   const secao = useRef<HTMLElement>(null);
   const [recolhido, alternar] = useGrupoRecolhido(nome);
@@ -776,6 +792,7 @@ function SecaoDoDepartamento({
         </h2>
         <CopiarComoImagem alvo={secao} nome={`${nome} ${rotuloMes}`} dica="Copiar o departamento como imagem" />
         <CopiarComoImagem alvo={secao} nome={`${nome} ${rotuloMes}`} dica="Copiar o departamento como imagem (sem gráficos)" semGraficos />
+        {legenda ? <div className="ml-auto pl-4">{legenda}</div> : null}
       </div>
       <div className={recolhido ? "hidden" : "space-y-3"}>
         {indicadores.map((i) => {
@@ -791,6 +808,7 @@ function SecaoDoDepartamento({
               comparacoes={prova ? c.comparacoes : undefined}
               rotuloDoAcumulado={rotuloDoAcumulado}
               alto
+              soAcumulado={soAcumulado}
             />
           );
         })}
@@ -812,7 +830,11 @@ export function SecoesDosIndicadores({
   comRotulos = false,
   prova,
   rotuloDoAcumulado,
+  legenda,
+  soAcumulado,
 }: {
+  /** A legenda das cores e dos sinais, repetida à direita do nome de cada grupo (18/12/2026). */
+  legenda?: React.ReactNode;
   dados: Indicadores;
   rotuloMes: string;
   tipo: TipoGrafico;
@@ -820,6 +842,8 @@ export function SecoesDosIndicadores({
   comRotulos?: boolean;
   prova?: CenarioDoProva[] | null;
   rotuloDoAcumulado?: string;
+  /** Os cards só com o Acumulado (18/12/2026: o Realizado por Obra). */
+  soAcumulado?: boolean;
 }) {
   const grupos = departamentosDosIndicadores(dados.indicadores);
   if (!grupos.length) return <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Nenhum indicador ativo nesta aba (Cadastros Gerais / Analítico).</p>;
@@ -837,6 +861,8 @@ export function SecoesDosIndicadores({
             comRotulos={comRotulos}
             prova={prova}
             rotuloDoAcumulado={rotuloDoAcumulado}
+            legenda={legenda}
+            soAcumulado={soAcumulado}
           />
         ))}
       </div>
@@ -932,7 +958,16 @@ export const AVISO_DO_PAINEL = "rounded-sm border border-l-4 border-gray-200 bor
  * Os textos comuns dos Painéis de Bordo com as abas dos tipos (07/12/2026, a Reformulação dos Indicadores): o card de um indicador e
  * o Metodologia, para o Como Usar de cada tela.
  */
-export function ComoUsarDosCards({ comparado = "o orçado", acumulado = "o acumulado de janeiro até o mês" }: { comparado?: string; acumulado?: string }) {
+export function ComoUsarDosCards({
+  comparado = "o orçado",
+  acumulado = "o acumulado de janeiro até o mês",
+  soAcumulado = false,
+}: {
+  comparado?: string;
+  acumulado?: string;
+  /** Os cards só com o Acumulado (18/12/2026: o Realizado por Obra). */
+  soAcumulado?: boolean;
+}) {
   return (
     <>
       <li>
@@ -942,10 +977,10 @@ export function ComoUsarDosCards({ comparado = "o orçado", acumulado = "o acumu
       </li>
       <li>
         Cada card, da largura da tela: em cima, o nome do indicador e, à direita dele, o botão Metodologia (o ícone “i”: a Metodologia, o
-        departamento, o comportamento e os valores do card); embaixo, o Atual (o mês) e o Acumulado ({acumulado}), com a unidade do indicador
-        no rótulo, cada um com o valor em destaque, o Percentual sob o Valor do indicador embaixo dele, quando ele tem (como 48,4% (/RL)), e,
-        à direita, o destaque do desvio contra {comparado}, num quadro cinza com a faixa na cor do sinal; ao lado, o gráfico dos meses e o do
-        acumulado (ACUM.).
+        departamento, o comportamento e os valores do card); embaixo, {soAcumulado ? `o Acumulado (${acumulado})` : `o Atual (o mês) e o Acumulado (${acumulado})`}, com a
+        unidade do indicador no rótulo, {soAcumulado ? "com" : "cada um com"} o valor em destaque, o Percentual sob o Valor do indicador embaixo dele, quando ele tem (como
+        48,4% (/RL)), e, à direita, o destaque do desvio contra {comparado}, num quadro cinza com a faixa na cor do sinal; ao lado, o gráfico dos
+        meses e o do acumulado (ACUM.).
       </li>
       <li>A seta antes do nome de cada departamento recolhe e expande os cards dele; os dois botões ao lado copiam o departamento como imagem (com e sem os gráficos).</li>
     </>
@@ -998,10 +1033,10 @@ export function PainelContent() {
           comoUsar={
             <ul>
               <li>
-                Em “Configurar Gráficos”, à direita do título, escolha o Exercício, o Período (o mês de referência, entre as competências
+                Em “Configurar Gráficos”, na lista de ações, escolha o Exercício, o Período (o mês de referência, entre as competências
                 fechadas; o acumulado vai de janeiro até ele), os Rótulos (os valores de cada mês escritos nos gráficos) e o Tipo dos gráficos
-                (Barras ou Área); o Tipo e os Rótulos ficam guardados neste navegador. As legendas (as cores das séries e os sinais) ficam antes
-                do botão.
+                (Barras ou Área); o Tipo e os Rótulos ficam guardados neste navegador. As legendas (as cores das séries e os sinais) ficam à
+                direita do nome de cada grupo de cards.
               </li>
               <li>
                 As abas: Variações e uma por tipo de indicador — Resultados, Operação, Performance, Eficiência e Precificação. Aparecem só as que
@@ -1050,7 +1085,6 @@ export function PainelContent() {
             ano && ate ? (
               <div className="flex flex-wrap items-center justify-end gap-4">
                 {/* Na aba Variações, nenhuma legenda: a dos sinais fica no destaque do Ordenar Por. */}
-                {naAbaVariacoes ? null : <LegendaDoPainel tipo={tipoGrafico} cores={cores} comparado={prova ? null : dados?.cenarioOrcado} comparados={comparados} />}
                 <SeletorComparaCom comparacao={comparacao} />
                 <ConfigurarGraficos>
                   <Seletor
@@ -1113,7 +1147,7 @@ export function PainelContent() {
                     Análises Gerenciais / Cenários Sintéticos.
                   </div>
                 )}
-                <SecoesDosIndicadores dados={dados} rotuloMes={rotuloDoMesDosCards(dados.ano, dados.ate)} tipo={tipoGrafico} cores={cores} comRotulos={comRotulos} prova={prova} />
+                <SecoesDosIndicadores dados={dados} rotuloMes={rotuloDoMesDosCards(dados.ano, dados.ate)} tipo={tipoGrafico} cores={cores} comRotulos={comRotulos} prova={prova} legenda={<LegendaDoPainel tipo={tipoGrafico} cores={cores} comparado={prova ? null : dados?.cenarioOrcado} comparados={comparados} />} />
               </div>
             )}
           </>

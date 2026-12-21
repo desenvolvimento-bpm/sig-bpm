@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useRef, useState, useLayoutEffect } from "react";
+
+import { COM_VOLTAR_AO_TOPO, useTelaRolada, voltarAoTopo } from "@/components/layout/VoltarAoTopo";
 import GridLayout, { type Layout } from "react-grid-layout";
-import { CalendarDays, ChartColumn, CircleAlert, CirclePlay, ClipboardPaste, Columns2, Copy, Crop, ImagePlus, Redo2, Settings, Shapes, Sigma, SlidersHorizontal, Square, Table2, ThumbsDown, ThumbsUp, Trash2, Undo2, ZoomIn } from "lucide-react";
+import { ArrowUp, CalendarDays, ChartColumn, CircleAlert, CirclePlay, ClipboardPaste, Columns2, Copy, Crop, ImagePlus, Redo2, Settings, Shapes, Sigma, SlidersHorizontal, Square, Table2, ThumbsDown, ThumbsUp, Trash2, Undo2, ZoomIn } from "lucide-react";
 
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
@@ -39,6 +41,9 @@ import { GraficoDoSlide } from "./GraficoDoSlide";
 import { DadosDoGraficoDialog, EditarGraficoDialog, TiposDeGraficoDialog } from "./DialogosDoGrafico";
 import { dadosParaOTipo, nomeDoTipo, opcoesDoTipo } from "./graficos";
 
+
+/** O Zoom do slide na edição (17/12/2026): Ajustar à Tela ou Ajustar à Largura. */
+export type AjusteDoSlide = "tela" | "largura";
 
 /** A grade: 12 colunas, linhas de 24 px, 12 px entre os blocos. */
 export const COLUNAS = 12;
@@ -425,9 +430,20 @@ export function GradeDoRelatorio({
   refazer,
   colar,
   escolher,
+  ajuste = "largura",
+  adicionar,
+  doSlide,
   onMudar,
 }: {
   relatorioId: string;
+  /** O Adicionar e a parte do slide do menu da edição (17/12/2026); para quem só lê, o menu só com a parte do slide. */
+  adicionar?: React.ReactNode;
+  doSlide?: React.ReactNode;
+  /**
+   * O Zoom do slide na edição (17/12/2026, pedido do Adão; no Zoom do fim do menu da edição): Ajustar à Largura (a largura toda da
+   * tela, o modelo de antes) ou Ajustar à Tela (o slide inteiro à vista, sem rolar, no centro).
+   */
+  ajuste?: AjusteDoSlide;
   /** O Desfazer e o Refazer do menu da edição (24/10/2026); sem eles, quase apagados. */
   desfazer?: () => void;
   refazer?: () => void;
@@ -469,19 +485,31 @@ export function GradeDoRelatorio({
   const alturaDaPagina = linhas * (ALTURA_DA_LINHA + MARGEM) + MARGEM;
   const [escala, setEscala] = useState(1);
   const [alturaDoSlide, setAlturaDoSlide] = useState(alturaDaPagina);
+  // No Ajustar à Tela, o recuo da esquerda que põe o slide no centro da área.
+  const [recuo, setRecuo] = useState(0);
   useLayoutEffect(() => {
     const a = area.current;
     const c = caixa.current;
     if (!a || !c) return;
     const medir = () => {
-      setEscala(a.clientWidth / LARGURA || 1);
+      const naLargura = a.clientWidth / LARGURA || 1;
+      // Ajustar à Tela: a página inteira (a altura do espaço útil do slide) entre o alto da área e o pé da janela, com 16 px de folga,
+      // medida com a tela no alto (o topo da área na página).
+      const disponivel = window.innerHeight - (a.getBoundingClientRect().top + window.scrollY) - 16;
+      const e = ajuste === "tela" && disponivel > 0 ? Math.min(naLargura, disponivel / alturaDaPagina) : naLargura;
+      setEscala(e);
+      setRecuo(Math.max(0, (a.clientWidth - LARGURA * e) / 2));
       setAlturaDoSlide(c.offsetHeight);
     };
     const obs = new ResizeObserver(medir);
     obs.observe(a);
     obs.observe(c);
-    return () => obs.disconnect();
-  }, [LARGURA]);
+    window.addEventListener("resize", medir);
+    return () => {
+      obs.disconnect();
+      window.removeEventListener("resize", medir);
+    };
+  }, [LARGURA, ajuste, alturaDaPagina]);
   // Os campos de texto formatado dos blocos (anotações e legendas), para a barra de formatação do menu da edição.
   const campos = useRef(new Map<string, HTMLElement>());
   // O bloco escolhido na edição (24/10/2026, como no Canva): o clique o destaca, com os quadrados de ancoragem para
@@ -751,10 +779,13 @@ export function GradeDoRelatorio({
   return (
     <>
       {/* O menu único da edição (24/10/2026; antes, a barra de cada bloco, com o mouse sobre ele), logo abaixo das abas. */}
+      {!editavel && doSlide ? <BarraDeEdicao somenteDoSlide doSlide={doSlide} /> : null}
       {editavel ? (
         <>
           <style>{ESTILO_DA_EDICAO}</style>
           <BarraDeEdicao
+            adicionar={adicionar}
+            doSlide={doSlide}
             b={escolhido}
             campo={campoDoEscolhido}
             desfazer={desfazer}
@@ -774,8 +805,8 @@ export function GradeDoRelatorio({
     <div ref={area} className="relative -mx-3" style={{ height: alturaDoSlide * escala }}>
       <div
         ref={caixa}
-        className={`grade-do-relatorio absolute top-0 left-0 [&_.react-grid-placeholder]:!bg-gray-400 ${ajustando ? "em-ajuste" : ""}`}
-        style={{ width: LARGURA, minHeight: alturaDaPagina, transform: escala === 1 ? undefined : `scale(${escala})`, transformOrigin: "top left", ["--escala" as string]: escala, cursor: ajustando?.cursor }}
+        className={`grade-do-relatorio absolute top-0 [&_.react-grid-placeholder]:!bg-gray-400 ${ajustando ? "em-ajuste" : ""}`}
+        style={{ left: recuo, width: LARGURA, minHeight: alturaDaPagina, transform: escala === 1 ? undefined : `scale(${escala})`, transformOrigin: "top left", ["--escala" as string]: escala, cursor: ajustando?.cursor }}
         // O clique fora dos blocos solta o escolhido.
         onMouseDown={editavel ? (e) => (!(e.target as HTMLElement).closest(".react-grid-item") ? setSelecionado(null) : undefined) : undefined}
       >
@@ -1288,7 +1319,16 @@ export function BarraDeEdicao({
   onCortar = () => undefined,
   onGrafico = () => undefined,
   onExcluir = () => undefined,
+  adicionar,
+  doSlide,
+  somenteDoSlide = false,
 }: {
+  /** O Adicionar (17/12/2026, pedido do Adão: no menu da edição, como ícone, antes do Dados do Card). */
+  adicionar?: React.ReactNode;
+  /** Os botões do slide e o Zoom (17/12/2026, pedido do Adão): no fim do menu da edição, na parte cinza-escuro, com os ícones em branco. */
+  doSlide?: React.ReactNode;
+  /** Para quem só lê o documento: o menu só com a parte do slide (a página anterior e a próxima e o Zoom). */
+  somenteDoSlide?: boolean;
   b?: Bloco;
   campo?: () => HTMLElement | null;
   /** O Desfazer e o Refazer (24/10/2026); sem eles (nada a desfazer ou a refazer), quase apagados. */
@@ -1328,10 +1368,44 @@ export function BarraDeEdicao({
   const textoLivre = b?.tipo === "TEXTO" ? b : undefined;
   const [bordas, setBordas] = useState(false);
   const separador = <span aria-hidden className="mx-1 h-5 w-px bg-gray-200" />;
+  // O Voltar ao Topo (18/12/2026, pedido do Adão), um botão a mais no fim do menu, com a tela rolada (o flutuante some: COM_VOLTAR_AO_TOPO).
+  const rolada = useTelaRolada();
+  const botaoVoltar = rolada ? (
+    <>
+      <span aria-hidden className="mx-1 h-5 w-px bg-white/30" />
+      <button
+        type="button"
+        className="inline-flex size-7 items-center justify-center rounded-sm text-white hover:bg-white/15"
+        title="Voltar ao topo da tela"
+        aria-label="Voltar ao topo"
+        onClick={voltarAoTopo}
+      >
+        <ArrowUp className="size-4" />
+      </button>
+    </>
+  ) : null;
+  // A parte do slide, cinza-escuro, encostada na borda direita do menu, na altura toda dele.
+  const parteDoSlide = doSlide ? (
+    <div
+      role="group"
+      aria-label="Slide"
+      className={`-my-1 -mr-2 flex items-center gap-0.5 self-stretch bg-gray-800 px-1.5 ${somenteDoSlide ? "-ml-2 rounded-sm" : "ml-1 rounded-r-sm"}`}
+    >
+      {doSlide}
+      {botaoVoltar}
+    </div>
+  ) : null;
+  if (somenteDoSlide)
+    return (
+      <div role="toolbar" aria-label="Slide" {...{ [COM_VOLTAR_AO_TOPO]: "" }} className="sticky top-[var(--topo-tabela,0px)] z-30 mx-auto flex w-fit max-w-full items-center rounded-sm border border-gray-800 px-2 py-1 shadow-sm">
+        {parteDoSlide}
+      </div>
+    );
   return (
     <div
       role="toolbar"
       aria-label="Edição do bloco escolhido"
+      {...{ [COM_VOLTAR_AO_TOPO]: "" }}
       title={b ? undefined : "Clique num bloco para editá-lo"}
       className="sticky top-[var(--topo-tabela,0px)] z-30 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-0.5 rounded-sm border border-gray-200 bg-white px-2 py-1 shadow-sm"
     >
@@ -1351,6 +1425,12 @@ export function BarraDeEdicao({
         <ClipboardPaste className="size-4" />
       </button>
       {separador}
+      {adicionar ? (
+        <>
+          {adicionar}
+          {separador}
+        </>
+      ) : null}
       {/* Os dados do card (12/11/2026), em ciclo, antes do gráfico: o Atual e o Acumulado → só o Atual → só o Acumulado → os dois. */}
       {card ? (
         <BotaoDosDados dados={dadosDoCard(card)} botao={botao} onClicar={() => onMudar(proximosDados(card))} />
@@ -1457,6 +1537,7 @@ export function BarraDeEdicao({
       <button type="button" className={`${botao} hover:text-red-700`} disabled={!b} title="Excluir o bloco (Delete)" aria-label="Excluir o bloco" onClick={onExcluir}>
         <Trash2 className="size-4" />
       </button>
+      {parteDoSlide}
     </div>
   );
 }

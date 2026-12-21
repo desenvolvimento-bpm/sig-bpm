@@ -79,7 +79,7 @@ function Visao({ id, visao, nome, analitico }: { id: string; visao: number; nome
       <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">
         {analitico
           ? `O cenário ainda não tem a DRE de ${nome}: ela é calculada a partir das premissas do cenário.`
-          : `O cenário não tem a DRE de ${nome}. Importe um arquivo com a aba dela em Configurações / Referência.`}
+          : `O cenário não tem a DRE de ${nome}. Importe um arquivo com a aba dela em Configurações / Cenário (Importar Arquivo, na barra da tabela das Referências).`}
       </p>
     );
   }
@@ -178,7 +178,7 @@ function VisaoCentros({ id, escolhido, onEscolher }: { id: string; escolhido: st
             {centro.data.comparadoSemCentros ? (
               <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
                 O cenário comparado, {centro.data.comparadoSemCentros.nome}, é sintético e não tem centros de custo, e este cenário não tem a Média de
-                Referência (Configurações / Referência): esta aba fica sem o comparativo.
+                Referência (Configurações / Cenário, na tabela da Referência): esta aba fica sem o comparativo.
               </p>
             ) : null}
             <TabelaResultados
@@ -457,7 +457,7 @@ export function CenarioResultadosContent() {
         }
         comoUsar={
           <ul>
-            <li>Troque de cenário no nome dele, na barra do topo; ao lado, o Painel de Bordo, com as Variações e uma aba por tipo de indicador.</li>
+            <li>O nome do cenário fica na primeira etiqueta, à direita da barra do topo; para abrir outro, clique no nome do processo ({analitico ? "Cenários Analíticos" : "Cenários Sintéticos"}), no início do caminho, que volta à lista. No caminho, depois do processo, o Painel de Bordo, com as Variações e uma aba por tipo de indicador.</li>
             {analitico ? <li>No cenário analítico, a DRE é calculada a partir das premissas e não se edita aqui: os valores mudam com as premissas.</li> : null}
             {analitico ? (
               <li>
@@ -521,7 +521,7 @@ export function CenarioResultadosContent() {
                 Matriz e na Filial, a do Maquinário de Serviços em Serviços e, em Despesas, a Depreciação do Patrimônio do Departamento dele: das
                 Despesas de Logística, Técnicas, Comerciais ou Administrativas), como na DRE do cenário (com os reajustes, quando ela os aplica). O
                 resto da Depreciação do Patrimônio das Despesas Administrativas (a Depreciação Base de Despesas e os investimentos sem Centro de Custo
-                nela) entra no grupo pela participação dele na mesma conta do realizado da Referência do cenário (Configurações / Referência; os
+                nela) entra no grupo pela participação dele na mesma conta do realizado da Referência do cenário (Configurações / Cenário, na tabela da Referência; os
                 centros em que o Cubo Contábil traz a depreciação), sobre o valor da conta na DRE do cenário; assim, a soma dos grupos dá a conta da DRE.
                 A Depreciação Base do maquinário e os investimentos sem Centro de Custo do maquinário e da Logística, do Técnico e do Comercial ficam
                 fora dos grupos. A lista soma a depreciação no total de cada grupo. A lista traz só os grupos do recorte do seu perfil: todos, os dos seus
@@ -529,7 +529,7 @@ export function CenarioResultadosContent() {
                 analítico, o grupo traz também o comparativo, como nas unidades: o total do grupo com os mesmos centros de custo no comparado (pelo
                 Código RM, mesmo com outro nome; o % sobre o Consolidado dele), a Diferença, o Atingimento e a Eficiência. Um comparado sintético não tem centros de custo: no lugar dele, a
                 coluna do comparado (com o rótulo Ritmo Realizado e o exercício da referência, como RITMO REALIZADO/26) traz a Média de Referência de cada conta do grupo (a média do realizado
-                carregada em Configurações / Referência, a de todos os centros do grupo, também os juntados a ele) × 12 — parado sobre o rótulo, a dica diz isso; a da Depreciação do Patrimônio, a Média de Referência da Depreciação Base de Despesas × 12, na participação do grupo —, sem o % (a referência não tem as bases do Consolidado; a Eficiência fica com o traço). Sem a Média de
+                carregada em Configurações / Cenário (a tabela da Referência), a de todos os centros do grupo, também os juntados a ele) × 12 — parado sobre o rótulo, a dica diz isso; a da Depreciação do Patrimônio, a Média de Referência da Depreciação Base de Despesas × 12, na participação do grupo —, sem o % (a referência não tem as bases do Consolidado; a Eficiência fica com o traço). Sem a Média de
                 Referência no cenário, a aba fica sem o comparativo, com o aviso.
               </li>
             ) : null}
@@ -574,7 +574,7 @@ export function CenarioResultadosContent() {
             {analitico ? (
               <>
               <li>
-                As gravações das Configurações, das Premissas e dos Índices de Reajuste não refazem a DRE: abaixo das abas, o destaque Pendente
+                As gravações das Configurações, das Premissas e dos Índices de Reajuste não refazem a DRE: logo abaixo da barra do topo, o destaque Pendente
                 de Recálculo, com a borda esquerda vermelha, conta as alterações ainda fora dela, por tela (Configurações, Premissas e Reajustes; parado
                 sobre o número, o que cada um conta). “Recalcular” só fica clicável com alguma alteração pendente: ele refaz a DRE com todas (as
                 premissas, as regras de rateio e os cadastros do cenário), zera o destaque e fica no histórico (tela Histórico). Congelar a
@@ -624,10 +624,10 @@ export function CenarioResultadosContent() {
             {podeEditar ? (
               <>
                 <li>Edição (para quem edita a aba): nas abas Matriz, Filial, Serviços, Despesas, Extra-Operacional, RN e Leben, só os valores mensais das contas se editam; os totais, os percentuais e os valores por m³ são calculados. O Consolidado soma as unidades e não se edita.</li>
-                <li>Para reajustar vários valores: marque as contas (a caixa de um total ou de uma atribuição marca as contas dele) e os meses (a caixa no rótulo de cada mês, ou “Marcar Todos os Meses”). Os valores marcados ficam contornados. Clique numa linha (ou em “Reajustar Marcados”) e informe o reajuste, percentual ou absoluto: ele vale para todos os marcados. Ao rolar a tela, o destaque com os valores marcados e os botões continua à vista, flutuando sobre a tabela, um pouco abaixo dos rótulos presos.</li>
+                <li>Para reajustar vários valores: marque as contas (a caixa de um total ou de uma atribuição marca as contas dele) e os meses (a caixa no rótulo de cada mês, ou o Marcar Todos os Meses, o calendário da barra da marcação, acima da tabela). Os valores marcados ficam contornados. Clique numa linha (ou no Reajustar Marcados, o % da barra) e informe o reajuste, percentual ou absoluto: ele vale para todos os marcados. Ao rolar a tela, a barra da marcação continua à vista, flutuando sobre a tabela, um pouco abaixo dos rótulos presos, com o Voltar ao Topo (a seta para cima) como último botão.</li>
                 <li>Para editar um valor: clique nele. O modal mostra o valor atual, o reajuste (percentual ou absoluto) e o valor recalculado, que também se digita direto: ele começa com o valor atual em cinza, que some ao digitar (em branco, fica o valor atual), e o valor digitado ganha os pontos de milhar e a vírgula dos centavos (1.234,56). A chave “Replicar aos meses posteriores” copia o valor recalculado aos meses seguintes. Essa edição não olha as caixas marcadas.</li>
                 <li>Na aba Serviços, as contas do CUSTOS DE SERVIÇOS (CS) e as receitas de serviços (Receita Bruta e Receita Líquida de Serviços) se editam como as outras linhas, e o valor vai às contas de origem (o CSM e o CSC; as receitas de montagem e complementar): o reajuste percentual, o mesmo em cada uma; o valor digitado e o reajuste absoluto, divididos na proporção dos valores delas no mês (com as duas em zero, na do total do exercício; com ele também em zero, tudo no CSM ou na receita de montagem). A caixa de uma linha ou de um total do CS marca as contas de origem dele.</li>
-                <li>Cada gravação recalcula os totais da unidade e o Consolidado e fica no histórico (tela Reajustes, na barra do topo). “Limpar Seleção” desmarca as contas e os meses. Com os meses anteriores recolhidos, os meses marcados e escondidos continuam marcados (a barra mostra quantos). Nome, descrição, visualização e a referência (arquivo ou resultado realizado) ficam na tela Configurações, na barra do topo.</li>
+                <li>Cada gravação recalcula os totais da unidade e o Consolidado e fica no histórico (tela Reajustes, na barra do topo). O Limpar Seleção (a borracha da barra) desmarca as contas e os meses. Com os meses anteriores recolhidos, os meses marcados e escondidos continuam marcados (a barra mostra quantos). Nome, descrição, visualização e a referência (arquivo ou resultado realizado) ficam na tela Configurações, na barra do topo.</li>
               </>
             ) : null}
           </ul>

@@ -19,7 +19,7 @@ export default function MovimentacoesPage() {
           comoUsar={
             <ul>
               <li>
-                Use Novo, à direita do título, para criar uma movimentação: o nome (Movimentação) e, ao lado, o Tipo de Movimentação, a descrição, o Tipo de
+                Use Novo, na lista de ações, para criar uma movimentação: o nome (Movimentação) e, ao lado, o Tipo de Movimentação, a descrição, o Tipo de
                 Contagem e o Modelo de Aprovação.
               </li>
               <li>

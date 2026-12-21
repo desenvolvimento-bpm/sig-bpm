@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCheck } from "lucide-react";
+import { CheckCheck, ListChecks, ListX, Undo2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -99,21 +99,19 @@ export function VerificacoesDoCenario({ id, podeEditar, onAbrirAba }: { id: stri
   const destaque = (
     <Destaque
       titulo="Verificações"
-      descricao={
-        <>
-          {dados.pendentes ? `${dados.pendentes} ${plural(dados.pendentes, "pendente", "pendentes")} de ${dados.verificacoes.length}` : dados.verificacoes.length ? "Nenhuma pendente" : "Nenhuma inconsistência"}
-          {dados.pendentesNoCenario > dados.pendentes ? ` (${dados.pendentesNoCenario} no cenário inteiro)` : ""}. Corrija os valores na aba de cada uma ou, se estiverem certos, dê o De Acordo
-          (o responsável, ou o Administrador). Com alguma pendente, a versão do cenário não se congela.
-        </>
-      }
+      descricao="Corrija os valores na aba de cada uma ou, se estiverem certos, dê o De Acordo (o responsável, ou o Administrador). Com alguma pendente, a versão do cenário não se congela."
+      // As pendentes na barra da tabela (18/12/2026, no modelo da barra da marcação).
+      texto={`${dados.pendentes ? `${dados.pendentes} ${plural(dados.pendentes, "pendente", "pendentes")} de ${dados.verificacoes.length}` : dados.verificacoes.length ? "Nenhuma pendente" : "Nenhuma inconsistência"}${dados.pendentesNoCenario > dados.pendentes ? ` (${dados.pendentesNoCenario} no cenário inteiro)` : ""}`}
       abaixo={acordar.isError ? <Erro erro={mensagemDeErro(acordar.error, "Não foi possível gravar o De Acordo.")} /> : null}
     >
       {pode ? (
         <>
           <Button type="button" variant="outline" className="rounded-sm" disabled={!marcaveis.length} onClick={marcarTodas} title="Marcar ou desmarcar as verificações da tabela (com os filtros) que você pode confirmar">
+            {todasMarcadas ? <ListX className="size-4" /> : <ListChecks className="size-4" />}
             {todasMarcadas ? "Desmarcar Todas" : "Marcar Todas"}
           </Button>
-          <Button type="button" variant="outline" className="rounded-sm" disabled={!paraRetirar || acordar.isPending} onClick={() => acordar.mutate(false)}>
+          <Button type="button" variant="outline" className="rounded-sm" disabled={!paraRetirar || acordar.isPending} onClick={() => acordar.mutate(false)} title="Retira o De Acordo das verificações marcadas">
+            <Undo2 className="size-4" />
             Retirar Acordo
           </Button>
           <Button type="button" className={botaoPrimario} disabled={!paraAcordo || acordar.isPending} onClick={() => acordar.mutate(true)}>

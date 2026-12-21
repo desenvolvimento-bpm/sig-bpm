@@ -2,9 +2,10 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, GitCompareArrows } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { CAIXA_DO_CAMPO, CampoDaLista, useNaListaDeAcoes } from "@/components/ui/lista-de-acoes";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { botaoPrimario, OpcaoEmLinha } from "@/app/cenarios/components/CenarioDialog";
 
@@ -144,33 +145,60 @@ export type Comparacao = ReturnType<typeof useComparaCom>;
  */
 export function SeletorComparaCom({ comparacao }: { comparacao: Comparacao }) {
   const [aberto, setAberto] = useState(false);
+  // Na lista das ações (18/12/2026): o nome à esquerda e o botão à direita, na largura do item.
+  const naLista = useNaListaDeAcoes();
   if (!comparacao.opcoes.length) return null;
   const { prova } = comparacao;
   const dica = prova ? `Comparação PROVA: ${listaDosCenarios(prova)}` : `Comparação Padrão: ${comparacao.atual?.rotulo ?? ""} (${comparacao.atual?.cenario.nome ?? ""})`;
   return (
     <>
-      <div className="flex items-center gap-2">
-        <span className="text-xs font-medium whitespace-nowrap text-gray-600">Comparação</span>
-        <button
-          type="button"
-          onClick={() => setAberto(true)}
-          title={dica}
-          aria-label={dica}
-          className="flex h-8 w-36 items-center justify-between gap-1.5 rounded-sm border border-input bg-white py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            <span className="truncate">{prova ? "PROVA" : (comparacao.atual?.rotulo ?? "")}</span>
-            {prova ? (
-              <span className="inline-flex items-center gap-0.5">
-                {prova.map((c) => (
-                  <Quadradinho key={c.marcacao} cor={c.cor} />
-                ))}
+      {naLista ? (
+        // Na lista das ações (18/12/2026): o ícone e o nome à esquerda e o botão na metade direita, como os outros campos.
+        <CampoDaLista icone={GitCompareArrows} rotulo="Comparação">
+            <button
+              type="button"
+              onClick={() => setAberto(true)}
+              title={dica}
+              aria-label={dica}
+              className={naLista ? CAIXA_DO_CAMPO : "flex h-8 w-36 items-center justify-between gap-1.5 rounded-sm border border-input bg-white py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"}
+            >
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <span className="truncate">{prova ? "PROVA" : (comparacao.atual?.rotulo ?? "")}</span>
+                {prova ? (
+                  <span className="inline-flex items-center gap-0.5">
+                    {prova.map((c) => (
+                      <Quadradinho key={c.marcacao} cor={c.cor} />
+                    ))}
+                  </span>
+                ) : null}
               </span>
-            ) : null}
-          </span>
-          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-        </button>
-      </div>
+              <ChevronDown className={`${naLista ? "size-3.5" : "size-4"} shrink-0 text-muted-foreground`} />
+            </button>
+        </CampoDaLista>
+      ) : (
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium whitespace-nowrap text-gray-600">Comparação</span>
+          <button
+            type="button"
+            onClick={() => setAberto(true)}
+            title={dica}
+            aria-label={dica}
+            className={naLista ? CAIXA_DO_CAMPO : "flex h-8 w-36 items-center justify-between gap-1.5 rounded-sm border border-input bg-white py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"}
+          >
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <span className="truncate">{prova ? "PROVA" : (comparacao.atual?.rotulo ?? "")}</span>
+              {prova ? (
+                <span className="inline-flex items-center gap-0.5">
+                  {prova.map((c) => (
+                    <Quadradinho key={c.marcacao} cor={c.cor} />
+                  ))}
+                </span>
+              ) : null}
+            </span>
+            <ChevronDown className={`${naLista ? "size-3.5" : "size-4"} shrink-0 text-muted-foreground`} />
+          </button>
+        </div>
+      )}
       {aberto ? (
         <ComparacaoDialog
           opcoes={comparacao.opcoes}

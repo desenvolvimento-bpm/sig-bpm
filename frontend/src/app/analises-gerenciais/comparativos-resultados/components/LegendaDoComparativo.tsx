@@ -33,7 +33,7 @@ export function ReferenciaIndisponivel({ c }: { c: Comparativo }) {
   return (
     <p className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
       Os Valores de Referência ({c.referencia?.nome ?? "nenhum"}) não estão disponíveis{c.referencia?.motivo ? `: ${c.referencia.motivo}` : ""}.{" "}
-      {c.podeAlterar ? "Use Configurar, à direita do título, para escolher outros." : "Quem criou o comparativo pode escolher outros."}
+      {c.podeAlterar ? "Use Configurar, na lista de ações, para escolher outros." : "Quem criou o comparativo pode escolher outros."}
     </p>
   );
 }

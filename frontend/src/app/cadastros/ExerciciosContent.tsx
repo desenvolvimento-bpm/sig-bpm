@@ -128,8 +128,8 @@ export function ExerciciosContent() {
           <ul>
             <li>Use os filtros nos rótulos das colunas.</li>
             <li>
-              Clique numa linha para abrir os Cadastros Gerais do exercício, nas telas Contábil, Controladoria e Analítico. Na barra do topo, “Cadastros Gerais”
-              volta a esta lista; no caminho do topo, o nome do processo também volta aqui.
+              Clique numa linha para abrir os Cadastros Gerais do exercício, nas telas Contábil, Controladoria e Analítico. No início do caminho da barra do topo, “Cadastros Gerais”
+              volta a esta lista.
             </li>
             <li>
               Use “Novo Exercício” para criar um ano. Em “Com Base em”, escolha um exercício para copiar todos os cadastros dele, ou “Nenhum (Vazio)” para começar

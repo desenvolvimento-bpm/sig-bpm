@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { ConfirmacaoDialog } from "@/components/shared/ConfirmacaoDialog";
 import { DestaqueFlutuante, useDestaqueFlutuante } from "@/components/shared/DestaqueFlutuante";
+import { BarraDaMarcacao } from "@/components/shared/BarraDaMarcacao";
 import { useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -193,70 +194,45 @@ export function QuadroDoCenario({ id, editavel }: { id: string; editavel: boolea
   ];
   const todasMarcadas = linhas.length > 0 && linhas.every((l) => marcadas.has(l.id));
   const classeFixa = "sticky z-10 bg-white";
-  // O destaque (11/11/2026; 16/11/2026, pedido do Adão: o nome da tabela dentro dele, sem o texto e sem a lista dos meses; 21/11/2026:
-  // sem a busca, com os filtros nos rótulos): à direita, a marcação (como nas tabelas das outras abas) e os botões, com o Replicar
-  // Referências logo antes da Nova Entrada.
-  const destaque = (
-    <div className="flex flex-wrap items-center gap-3 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-2">
-      {/* O título numa linha só: sem espaço, os blocos da direita é que descem. */}
-      <h2 className="flex-1 text-base font-bold tracking-wide whitespace-nowrap text-gray-900 uppercase">Quadro de Lotação</h2>
-      {/* Em blocos que quebram juntos, alinhados à direita: a marcação e os botões. */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {pode ? (
-          <>
-            <div className="flex items-center gap-2 whitespace-nowrap">
-              <span className="text-sm text-gray-700">
-                <span className="font-bold text-gray-900">{nMarcados}</span> {plural(nMarcados, "valor marcado", "valores marcados")} · {linhasMarcadas.length}{" "}
-                {plural(linhasMarcadas.length, "linha", "linhas")} × {mesesMarcados.size} {plural(mesesMarcados.size, "mês", "meses")}
-              </span>
-              <button type="button" className={botaoCinza} onClick={() => setMesesMarcados(todosOsMeses ? new Set() : new Set(meses.map((m) => m.mes)))}>
-                {todosOsMeses ? "Desmarcar os Meses" : "Marcar Todos os Meses"}
-              </button>
-              {marcadas.size || mesesMarcados.size ? (
-                <button
-                  type="button"
-                  className={botaoCinza}
-                  onClick={() => {
-                    setMarcadas(new Set());
-                    setMesesMarcados(new Set());
-                  }}
-                >
-                  Limpar Seleção
-                </button>
-              ) : null}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                className={botaoPrimario}
-                disabled={dasReferencias.length === 0}
-                title={comReferencia ? "Os Colaboradores da referência de cada linha marcada vão para os meses marcados" : "O cenário não tem referência carregada (Configurações / Referência)"}
-                onClick={() => setReplicando(true)}
-              >
-                <Copy className="size-4" />
-                Replicar Referências
-              </Button>
-              <Button type="button" className={botaoPrimario} onClick={() => setDialogo({ linha: null })}>
-                <Plus className="size-4" />
-                Nova Entrada
-              </Button>
-              {/* Os Benefícios Padrão das linhas e dos meses marcados (21/11/2026, pedido do Adão). */}
-              <Button
-                type="button"
-                className={botaoPrimario}
-                disabled={nMarcados === 0}
-                title={nMarcados === 0 ? "Marque ao menos uma linha e um mês (as caixas das linhas e dos meses)" : "Aplicar os Benefícios Padrão às linhas e aos meses marcados"}
-                onClick={() => setAplicandoBeneficios(true)}
-              >
-                <Gift className="size-4" />
-                Benefícios
-              </Button>
-            </div>
-          </>
-        ) : null}
-      </div>
-    </div>
-  );
+  // A barra da marcação (18/12/2026, pedido do Adão: no modelo do menu da edição dos slides; antes, um card de destaque com o nome da
+  // tabela, que é o da aba no caminho da barra do topo, e os botões com nome): os valores marcados, Marcar Todos os Meses e Limpar
+  // Seleção; Replicar Referências e Benefícios (os das linhas e dos meses marcados); e Nova Entrada. Só para quem edita.
+  const destaque = pode ? (
+    <BarraDaMarcacao
+      texto={
+        <>
+          <span className="font-bold text-gray-900">{nMarcados}</span> {plural(nMarcados, "valor marcado", "valores marcados")} · {linhasMarcadas.length}{" "}
+          {plural(linhasMarcadas.length, "linha", "linhas")} × {mesesMarcados.size} {plural(mesesMarcados.size, "mês", "meses")}
+        </>
+      }
+      todosOsMeses={todosOsMeses}
+      onMeses={() => setMesesMarcados(todosOsMeses ? new Set() : new Set(meses.map((m) => m.mes)))}
+      temMarcacao={marcadas.size > 0 || mesesMarcados.size > 0}
+      onLimpar={() => {
+        setMarcadas(new Set());
+        setMesesMarcados(new Set());
+      }}
+      grupos={[
+        [
+          {
+            icone: Copy,
+            nome: "Replicar Referências",
+            dica: comReferencia ? "os Colaboradores da referência de cada linha marcada vão para os meses marcados" : "o cenário não tem referência carregada (Configurações / Cenário, na tabela da Referência)",
+            desabilitado: dasReferencias.length === 0,
+            onClicar: () => setReplicando(true),
+          },
+          {
+            icone: Gift,
+            nome: "Benefícios",
+            dica: nMarcados === 0 ? "marque ao menos uma linha e um mês (as caixas das linhas e dos meses)" : "aplicar os Benefícios Padrão às linhas e aos meses marcados",
+            desabilitado: nMarcados === 0,
+            onClicar: () => setAplicandoBeneficios(true),
+          },
+        ],
+        [{ icone: Plus, nome: "Nova Entrada", dica: "uma linha nova no quadro", onClicar: () => setDialogo({ linha: null }) }],
+      ]}
+    />
+  ) : null;
 
 
   return (
@@ -267,10 +243,14 @@ export function QuadroDoCenario({ id, editavel }: { id: string; editavel: boolea
           estoque e investimento) e não {plural(foraDosGrupos, "conta", "contam")}. Edite o centro da linha.
         </p>
       ) : null}
-      <div ref={refOriginal}>{destaque}</div>
+      {destaque ? <div ref={refOriginal}>{destaque}</div> : null}
       {/* Os rótulos presos logo abaixo do título da tela, numa tabela à parte, e a barra de rolagem lateral no pé da janela (TabelaLarga). */}
       <div ref={refArea}>
-        <DestaqueFlutuante refFlutuante={refFlutuante} flutuar={flutuar} rotulos={rotulos}>{destaque}</DestaqueFlutuante>
+        {destaque ? (
+          <DestaqueFlutuante refFlutuante={refFlutuante} flutuar={flutuar} rotulos={rotulos} centralizada>
+            {destaque}
+          </DestaqueFlutuante>
+        ) : null}
         <TabelaLarga
           larguras={larguras}
           cabecalho={

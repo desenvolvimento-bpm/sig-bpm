@@ -13,7 +13,7 @@ import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { Vazio } from "@/components/shared/Estados";
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
-import { Destaque, TabelaComDestaque } from "@/app/cenarios/components/DestaqueDaAba";
+import { contagem, Destaque, TabelaComDestaque } from "@/app/cenarios/components/DestaqueDaAba";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 
 import { AvisoCongelado } from "../../components/AvisoCongelado";
@@ -94,7 +94,7 @@ export function EstoqueContent() {
             <li>A tela Prévias (Prévias de Receita e Estoque) tem duas abas: Receita (a receita prévia do mês) e Estoque (esta, com o saldo de estoque prévio).</li>
             <li>Os cards no alto trazem o saldo de cada linha (Estrutura, Alveolares, Estacas) e o geral, em m³ e em reais, com o Preço Médio (com o saldo do TOTVS RM, o Custo Médio).</li>
             <li>Use os filtros nos rótulos das colunas; nas colunas de Movimento, por exemplo, para ver só as obras que se moveram no mês. A coluna Valoração diz como o saldo da obra foi valorado.</li>
-            <li>A tabela dos saldos tem o destaque acima dela — o título, a descrição e o “Exportar” (Excel ou PDF, o que está filtrado) —, que flutua sobre a tabela ao rolar a tela, com os rótulos das colunas presos logo abaixo.</li>
+            <li>A tabela dos saldos tem o nome, Saldos por Obra, no rótulo da primeira coluna (a descrição, na dica dele) e, acima dela, a barra da tabela — a contagem dos saldos e o “Exportar” (Excel ou PDF, o que está filtrado), só com o ícone —, que flutua sobre a tabela ao rolar a tela, com os rótulos das colunas presos logo abaixo e, com a tela rolada, o Voltar ao Topo no fim.</li>
             <li>
               Use “Apurar Estoque” para apurar o saldo. Com o Saldo do Estoque do TOTVS RM importado no mês (Fechamento Mensal › Importações), o saldo é a
               posição das peças acabadas do RM no último dia do mês, com o volume e o valor de custo do RM, e o movimento é a diferença para o saldo
@@ -184,6 +184,7 @@ export function EstoqueContent() {
                     ? "A posição do TOTVS RM no fim do mês, por obra e linha, com o valor de custo do RM e o movimento do mês (a diferença para o saldo anterior)."
                     : "O saldo do mês anterior mais a produção, menos a expedição, por obra e linha, com o movimento do mês e a valoração."
                 }
+                texto={contagem(tabela.total, tabela.totalGeral, ["saldo", "saldos"])}
               >
                 <ExportarTabela titulo={`Estoque Prévio · ${anoMes.slice(5)}/${anoMes.slice(0, 4)}`} colunas={COLUNAS} linhas={tabela.filtradas} />
               </Destaque>

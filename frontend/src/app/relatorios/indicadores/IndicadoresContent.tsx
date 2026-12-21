@@ -55,8 +55,8 @@ export function IndicadoresContent({ periodoFixo }: { periodoFixo?: { ano: numbe
             {periodoFixo ? <li>A tela Totais tem duas abas: Indicadores (esta, com os indicadores gerenciais do mês) e Rateios (os percentuais de cada chave de rateio).</li> : null}
             <li>
               {periodoFixo
-                ? "Os valores do mês desta competência; troque o mês no seletor da barra de etapas. Num mês não apurado, os indicadores da DRE ficam sem valor."
-                : "Em “Configurar Gráficos”, à direita do título, escolha o Exercício e o mês até onde ver (só as competências fechadas aparecem; os meses abertos ou em conferência ficam de fora), os Rótulos e o Tipo do gráfico do indicador; cada escolha vale na hora. A legenda (Realizado e Orçado) fica antes do botão."}
+                ? "Os valores do mês desta competência; para trocar o mês, clique em Fechamento Mensal, no início do caminho da barra do topo, e abra outro mês na lista. Num mês não apurado, os indicadores da DRE ficam sem valor."
+                : "Em “Configurar Gráficos”, na lista de ações, escolha o Exercício e o mês até onde ver (só as competências fechadas aparecem; os meses abertos ou em conferência ficam de fora), os Rótulos e o Tipo do gráfico do indicador; cada escolha vale na hora."}
             </li>
             <li>Na lista antes do rótulo Indicador (a seta), escolha Todos os Grupos ou um grupo (Produção, Serviços, Logística, Técnico, Comercial, Administrativo, Geral, Metas Estratégicas (GME)), como a lista dos níveis em Resultados.</li>
             <li>Use os filtros nos rótulos das colunas para escolher indicadores ou ordenar por um valor.</li>
@@ -69,7 +69,7 @@ export function IndicadoresContent({ periodoFixo }: { periodoFixo?: { ano: numbe
             {periodoFixo ? null : (
               <li>As colunas de rótulo preto trazem o orçado (o cenário marcado como Orçamento, ou o escolhido na Comparação; zero sem ele): o do último mês, depois dele, e o acumulado, depois do Acumulado.</li>
             )}
-            <li>As colunas Indicador, Sent. e Und. ficam fixas à esquerda; ao rolar a página, os rótulos ficam presos logo abaixo do título, como em Resultados, e a barra de rolagem lateral fica no pé da janela.</li>
+            <li>As colunas Indicador, Sent. e Und. ficam fixas à esquerda; ao rolar a página, os rótulos ficam presos logo abaixo da barra do topo, como em Resultados, e a barra de rolagem lateral fica no pé da janela.</li>
             <li>Passe o mouse sobre a seta do sentido para ver se o indicador é melhor quanto maior ou quanto menor.</li>
             {periodoFixo ? null : (
               <>
@@ -117,9 +117,6 @@ export function IndicadoresContent({ periodoFixo }: { periodoFixo?: { ano: numbe
               {/* A legenda e o botão Configurar Gráficos, com as listas no modal (14/10/2026; antes, as listas na linha do título). */}
               {abreGrafico ? (
                 <>
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-600">
-                    <LegendaRealizadoOrcado tipo={tipoGrafico} />
-                  </div>
                   <ConfigurarGraficos>
                     <Seletor
                       rotulo="Exercício"

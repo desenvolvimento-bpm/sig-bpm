@@ -113,7 +113,6 @@ export function PainelDoMes() {
           }
           acoes={
             <div className="flex flex-wrap items-center justify-end gap-4">
-              {naAbaVariacoes ? null : <LegendaDoPainel tipo={tipoGrafico} cores={cores} comparado={prova ? null : dados?.cenarioOrcado} comparados={comparados} />}
               <SeletorComparaCom comparacao={comparacao} />
               <ConfigurarGraficos>
                 <SeletorRotulos com={comRotulos} onMudar={setComRotulos} />
@@ -158,7 +157,7 @@ export function PainelDoMes() {
                     Análises Gerenciais / Cenários Sintéticos.
                   </div>
                 )}
-                <SecoesDosIndicadores dados={dados} rotuloMes={rotuloDoMesDosCards(dados.ano, dados.ate)} tipo={tipoGrafico} cores={cores} comRotulos={comRotulos} prova={prova} />
+                <SecoesDosIndicadores dados={dados} rotuloMes={rotuloDoMesDosCards(dados.ano, dados.ate)} tipo={tipoGrafico} cores={cores} comRotulos={comRotulos} prova={prova} legenda={<LegendaDoPainel tipo={tipoGrafico} cores={cores} comparado={prova ? null : dados?.cenarioOrcado} comparados={comparados} />} />
               </div>
             )}
           </>

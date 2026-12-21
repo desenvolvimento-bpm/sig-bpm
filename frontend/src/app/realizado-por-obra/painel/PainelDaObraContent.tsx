@@ -20,7 +20,9 @@ const ROTULOS = { realizado: "Realizado", orcado: "Vendido" };
 /**
  * O Painel de Bordo do Realizado por Obra (07/12/2026, pedido do Adão: a Reformulação dos Indicadores), depois de Resultados: uma aba
  * por tipo de indicador (Resultados, Operação, Performance, Eficiência e Precificação), em cards, com a DRE da venda escolhida na lista
- * Venda (a mesma dos Resultados): o Atual (o último mês da obra), o Acumulado (o período da obra) e, no acumulado, o Vendido.
+ * Venda (a mesma dos Resultados): o Acumulado (o período da obra) contra o Vendido. Sem o Atual (18/12/2026, pedido do Adão: "não faz
+ * sentido o valor Atual dos cards (apenas o acumulado)"); o gráfico mostra os meses da obra. As taxas por período, como o custo por dia,
+ * são as da empresa nos meses da obra (painelDaObra.ts).
  */
 export function PainelDaObraContent() {
   useRegistrarAcessoTela("/realizado-por-obra/painel");
@@ -42,9 +44,9 @@ export function PainelDaObraContent() {
           titulo="Painel de Bordo"
           comoUsar={
             <ul>
-              <li>Escolha a venda na lista Venda, à direita do título (a mesma dos Resultados: a escolha vale nas duas telas).</li>
+              <li>Escolha a venda no campo Venda, na lista de ações (a mesma dos Resultados: a escolha vale nas duas telas).</li>
               <li>As abas: uma por tipo de indicador — Resultados, Operação, Performance, Eficiência e Precificação.</li>
-              <ComoUsarDosCards comparado="o Vendido (só no Acumulado: o Vendido não tem meses)" acumulado="o período da obra, do primeiro ao último mês dos Resultados" />
+              <ComoUsarDosCards comparado="o Vendido" acumulado="o período da obra, do primeiro ao último mês dos Resultados" soAcumulado />
               <li>Em “Configurar Gráficos”, os Rótulos e o Tipo dos gráficos (guardados neste navegador).</li>
             </ul>
           }
@@ -53,18 +55,28 @@ export function PainelDaObraContent() {
               <p>
                 Os indicadores do cadastro de Cadastros Gerais / Analítico, uma aba por tipo, calculados com a DRE da venda escolhida — a mesma da
                 tela Resultados, mês a mês, nas competências fechadas com as obras gravadas. Os itens da DRE de cada unidade (Matriz, Filial e
-                Serviços) são os das linhas da venda nessa unidade; o Consolidado, todas. Os indicadores que usam as Listas Operacionais, os
-                valores registrados ou o Quadro de Lotação ficam sem valor na obra (—), e um item da DRE que a venda não tem vale zero.
+                Serviços) são os das linhas da venda nessa unidade; o Consolidado, todas; os de uma Linha de Negócio, os da aba dela. Um item da
+                DRE que a venda não tem vale zero.
               </p>
               <p>
-                O Acumulado é o do período da obra, pelo Acumulado de cada indicador, contra o mesmo indicador calculado com o total vendido na
-                versão escolhida.
+                Ficam sem valor na obra (—) os indicadores que usam o que a DRE da obra não tem: as despesas, o EBITDA e os resultados depois da
+                Margem de Contribuição, os centros de custo, as Listas Operacionais, os valores registrados e o Quadro de Lotação. A receita líquida de
+                cada natureza (do pré-fabricado, de frete, de montagem…) é a da tela Resultados.
+              </p>
+              <p>
+                O card mostra só o Acumulado, o do período da obra, pelo Acumulado de cada indicador, contra o mesmo indicador calculado com o
+                total vendido na versão escolhida; o gráfico, cada mês da obra.
+              </p>
+              <p>
+                As taxas por período, como o custo por dia (a Mão de Obra Direta ÷ 20), são as da empresa: a obra tem a mesma participação no
+                custo e no volume. Em cada mês, o valor é o de Resultados Empresariais (sem o item na obra, sem valor); o Acumulado, a média deles
+                pesada pela participação da obra em cada mês (o custo da obra pelos dias que ela usou); o Vendido, o custo vendido pelos mesmos
+                dias.
               </p>
             </>
           }
           acoes={
             <div className="flex flex-wrap items-center justify-end gap-4">
-              <LegendaDoPainel tipo={tipoGrafico} cores={cores} comparado={dados?.cenarioOrcado ?? null} />
               <ConfigurarGraficos>
                 <SeletorRotulos com={comRotulos} onMudar={setComRotulos} />
                 <SeletorTipoGrafico tipo={tipoGrafico} onMudar={setTipoGrafico} />
@@ -81,7 +93,7 @@ export function PainelDaObraContent() {
         ) : !dados ? (
           <div className="h-64 animate-pulse rounded-sm bg-gray-100" />
         ) : dados.semVenda || !dados.obra ? (
-          <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Escolha a venda na lista Venda, à direita do título.</p>
+          <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Escolha a venda no campo Venda, na lista de ações (o botão Ações, no fim da barra do topo).</p>
         ) : !ultimo ? (
           <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">A venda não tem meses com o realizado gravado.</p>
         ) : (
@@ -95,7 +107,17 @@ export function PainelDaObraContent() {
                 </ul>
               </div>
             ) : null}
-            <SecoesDosIndicadores dados={dados} rotuloMes={ultimo.rotulo} tipo={tipoGrafico} cores={cores} comRotulos={comRotulos} rotuloDoAcumulado={dados.rotuloDoAcumulado} />
+            {/* O período da obra no nome de cada departamento (18/12/2026: os cards só com o Acumulado). */}
+            <SecoesDosIndicadores
+              dados={dados}
+              rotuloMes={dados.rotuloDoAcumulado || ultimo.rotulo}
+              tipo={tipoGrafico}
+              cores={cores}
+              comRotulos={comRotulos}
+              rotuloDoAcumulado={dados.rotuloDoAcumulado}
+              soAcumulado
+              legenda={<LegendaDoPainel tipo={tipoGrafico} cores={cores} comparado={dados?.cenarioOrcado ?? null} />}
+            />
           </div>
         )}
       </div>

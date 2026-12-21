@@ -167,7 +167,6 @@ export function PainelDoQuadro({ aba }: { aba: "resultados" | "operacao" }) {
           }
           acoes={
             <div className="flex flex-wrap items-center justify-end gap-4">
-              {cenario ? <LegendaDoPainel tipo={tipo} cores={cores} comparado={cenario.cenario.nome} /> : null}
               {filtrado ? null : <SeletorDaComparacao comparacao={comparacao} />}
               <FiltrarResultados filtros={filtros} onAplicar={setFiltros} />
               {/* O Configurar Gráficos (12/11/2026, pedido do Adão), como no Painel de Bordo de Resultados Empresariais: só os Rótulos e
@@ -190,8 +189,14 @@ export function PainelDoQuadro({ aba }: { aba: "resultados" | "operacao" }) {
           indicadores.length === 0 ? (
             <Vazio titulo="Nenhum indicador ativo" dica="Quadro de Lotação, Turnover e Abertura de Vagas x Contratações estão inativos no cadastro dos indicadores." />
           ) : (
-            // Os cards padrão (12/11/2026), um embaixo do outro.
+            // Os cards padrão (12/11/2026), um embaixo do outro; a legenda à direita, logo acima deles (18/12/2026, pedido do Adão; antes,
+            // na linha do título).
             <div className="space-y-3">
+              {cenario ? (
+                <div className="flex justify-end">
+                  <LegendaDoPainel tipo={tipo} cores={cores} comparado={cenario.cenario.nome} />
+                </div>
+              ) : null}
               {indicadores.map((ind) => (
                 <CardDoPainel
                   key={ind.chave}

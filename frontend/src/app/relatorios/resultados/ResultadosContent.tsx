@@ -1419,11 +1419,8 @@ export function ResultadosContent() {
           {!visoes.length ? (
             <p className="rounded-sm border border-gray-200 bg-white p-6 text-sm text-gray-600">Seu perfil não tem acesso a nenhuma aba desta tela.</p>
           ) : null}
-          <div className="flex items-end gap-3" hidden={!visoes.length}>
-            <div className="min-w-0 flex-1">
-              <Abas rotulo="Visão dos resultados" ativa={visao} onMudar={setVisao} abas={visoes.map((v) => ({ chave: v.chave, rotulo: v.nome }))} />
-            </div>
-          </div>
+          {/* As visões no caminho da barra do topo (17/12/2026). */}
+          {visoes.length ? <Abas rotulo="Visão dos resultados" ativa={visao} onMudar={setVisao} abas={visoes.map((v) => ({ chave: v.chave, rotulo: v.nome }))} /> : null}
           {!visao ? null : visao === "departamentos" ? (
             <VisaoDepartamentos ano={ano} ate={ate} comparaCom={comparacao.comparaCom} prova={comparacao.prova} />
           ) : visao === "centros" ? (

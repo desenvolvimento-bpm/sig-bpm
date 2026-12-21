@@ -37,6 +37,8 @@ export function BotaoDaMetodologia(props: {
   fm: FormatacaoDoCard;
   fa: FormatacaoDoCard;
   comparacoes?: ComparacaoDoCard[];
+  /** Sem a coluna do Atual (18/12/2026: os cards só com o Acumulado, no Realizado por Obra). */
+  soAcumulado?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   return (
@@ -69,6 +71,7 @@ function MetodologiaDoCard({
   fm,
   fa,
   comparacoes,
+  soAcumulado = false,
   onFechar,
 }: {
   i: ItemPainel;
@@ -77,8 +80,10 @@ function MetodologiaDoCard({
   fm: FormatacaoDoCard;
   fa: FormatacaoDoCard;
   comparacoes?: ComparacaoDoCard[];
+  soAcumulado?: boolean;
   onFechar: () => void;
 }) {
+  const colunas = soAcumulado ? 3 : 4;
   const rotulos = useRotulosDoGrafico();
   const prova = comparacoes?.length ? comparacoes : null;
   const unidade = fm.unidade === fa.unidade ? fm.unidade : `${fm.unidade} / ${fa.unidade}`;
@@ -155,7 +160,7 @@ function MetodologiaDoCard({
               <tr className="border-b border-gray-200 text-left text-xs font-bold text-gray-900">
                 <th className="px-3 py-2">Valores Usados</th>
                 <th className="px-3 py-2">Und.</th>
-                <th className="px-3 py-2 text-right">Atual · {rotuloMes}</th>
+                {soAcumulado ? null : <th className="px-3 py-2 text-right">Atual · {rotuloMes}</th>}
                 <th className="px-3 py-2 text-right">Acumulado · {rotuloAcumulado}</th>
               </tr>
             </thead>
@@ -164,13 +169,13 @@ function MetodologiaDoCard({
                 <Fragment key={`${k}|${g.titulo}`}>
                   {k === 1 ? (
                     <tr className="border-b border-gray-200">
-                      <td colSpan={4} className="px-3 pt-3 text-xs font-bold text-gray-900">
+                      <td colSpan={colunas} className="px-3 pt-3 text-xs font-bold text-gray-900">
                         Termos da Metodologia
                       </td>
                     </tr>
                   ) : null}
                   <tr className="border-b border-gray-100 bg-gray-50">
-                    <td colSpan={4} className="px-3 font-semibold text-gray-900">
+                    <td colSpan={colunas} className="px-3 font-semibold text-gray-900">
                       {g.titulo}
                     </td>
                   </tr>
@@ -183,7 +188,7 @@ function MetodologiaDoCard({
                         </span>
                       </td>
                       <td className="px-3 whitespace-nowrap">{l.unidade}</td>
-                      <td className="px-3 text-right whitespace-nowrap">{l.mes}</td>
+                      {soAcumulado ? null : <td className="px-3 text-right whitespace-nowrap">{l.mes}</td>}
                       <td className="px-3 text-right whitespace-nowrap">{l.acumulado}</td>
                     </tr>
                   ))}
@@ -195,8 +200,10 @@ function MetodologiaDoCard({
         <p className="text-xs text-gray-600">
           {termos.length ? (
             <>
-              O valor do card é a Metodologia com os valores dos termos: no Atual, os do mês; no Acumulado, o acumulado de cada indicador no período
-              (pelo modo de acumular dele, no cadastro dos Indicadores). O valor {doComparado} é a mesma conta sobre os valores dele.{" "}
+              {soAcumulado
+                ? "O valor do card é a Metodologia com o acumulado de cada termo no período (pelo modo de acumular dele, no cadastro dos Indicadores). "
+                : "O valor do card é a Metodologia com os valores dos termos: no Atual, os do mês; no Acumulado, o acumulado de cada indicador no período (pelo modo de acumular dele, no cadastro dos Indicadores). "}
+              O valor {doComparado} é a mesma conta sobre os valores dele.{" "}
             </>
           ) : null}
           A variação é o {rotulos.realizado} sobre o valor {doComparado}, menos 1 (com esse valor negativo, o sinal se inverte).

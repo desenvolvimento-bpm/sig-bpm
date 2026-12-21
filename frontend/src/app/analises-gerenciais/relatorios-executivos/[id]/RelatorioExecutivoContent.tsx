@@ -3,16 +3,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CloudAlert, CloudCheck, CloudOff, CopyPlus, Crop, EyeOff, FilePlus2, FileX2, Image as Imagem, ImageOff, ImagePlus, ImageUp, LayoutGrid, LayoutList, ListOrdered, LoaderCircle, LockOpen, Pencil, Plus, Presentation, Settings, StickyNote, Table2, TableProperties, Trash2, Type, Video } from "lucide-react";
+import { Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CloudAlert, CloudCheck, CloudOff, CopyPlus, Crop, EyeOff, FilePlus2, FileX2, Image as Imagem, ImageOff, ImagePlus, ImageUp, LayoutGrid, LayoutList, ListOrdered, LoaderCircle, LockOpen, Maximize, MoveHorizontal, Pencil, Plus, Presentation, StickyNote, Table2, TableProperties, Trash2, Type, Video, ZoomIn } from "lucide-react";
 import { toast } from "sonner";
 
+import { ETIQUETA_DO_SELETOR, SalvamentoNaBarra, SeletorNaBarra, TelasNaBarra } from "@/components/layout/BarraDoTopo";
+import { processoDoMenu } from "@/lib/navigation-config";
 import { EtiquetasDaBarra } from "@/components/layout/EtiquetasDaBarra";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
-import { podeSair, useAlteracoesPendentes, useSalvamentoPendente } from "@/lib/alteracoesPendentes";
+import { useAlteracoesPendentes, useSalvamentoPendente } from "@/lib/alteracoesPendentes";
 import { plural } from "@/lib/texto";
 
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
@@ -30,7 +32,8 @@ import { ConfigurarTabelaDialog } from "../components/TabelaDoRelatorio";
 import { ExportarPdfDoRelatorio } from "../components/ExportarPdfDoRelatorio";
 import { CONFIGURACOES, ConfiguracoesDoRelatorio } from "../components/ConfiguracoesDoRelatorio";
 import { MAXIMO_DO_VIDEO, proporcaoDoArquivo, TIPOS_DE_VIDEO, VideoDialog, videoDoTexto, type VideoEscolhido } from "../components/VideoDialog";
-import { BarraDeEdicao, COLUNAS, escrevendoAgora, GradeDoRelatorio, larguraDoSlide, linhasDaFoto, linhasDaPagina, linhasDoTexto, lugarLivre, tamanhoInicial } from "../components/GradeDoRelatorio";
+import { BarraDeEdicao, COLUNAS, escrevendoAgora, GradeDoRelatorio, larguraDoSlide, linhasDaFoto, linhasDaPagina, linhasDoTexto, lugarLivre, tamanhoInicial, type AjusteDoSlide } from "../components/GradeDoRelatorio";
+import { CarrosselDosSlides } from "../components/CarrosselDosSlides";
 import { ColarNoSlideDialog, type Colado, type ComoColar } from "../components/ColarNoSlideDialog";
 import { DadosDoGraficoDialog, IconeDoGrafico, MiniaturaDaTabela, TiposDeGraficoDialog, tiposSemDados } from "../components/DialogosDoGrafico";
 import { dadosParaOTipo, nomeDoTipo, opcoesDoTipo, tabelaDoExcel, TIPOS_DE_GRAFICO } from "../components/graficos";
@@ -39,7 +42,7 @@ import { copiaDe, copiaPeloTexto, formatacaoBasica, TIPO_DA_COPIA, useCopia, typ
 import { deTexto, limparHtml, TAMANHO_PADRAO } from "../components/TextoRico";
 import { useProcesso } from "../components/processo";
 import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
-import { ABAS_SEM_NUMERO, relatoriosExecutivosService, type Bloco, type ConteudoDoBloco, type DadosDoGrafico, type Fundo, type Pagina, type Relatorio, type TelaDoSumario, type TipoDeGrafico } from "../services/relatoriosExecutivosService";
+import { ABAS_SEM_NUMERO, type Bloco, type ConteudoDoBloco, type DadosDoGrafico, type Fundo, type Pagina, type Relatorio, type TelaDoSumario, type TipoDeGrafico } from "../services/relatoriosExecutivosService";
 
 /** Um id para o bloco novo (sem o crypto.randomUUID, que o navegador só dá em https). */
 const novoId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -56,6 +59,9 @@ function conflitoDe(e: unknown): Conflito | null {
 const nomeDaPagina = (p: Pagina, k: number) => p.nome?.trim() || `Página ${k + 1}`;
 /** As páginas de uma aba: no máximo 30 (o limite da gravação). */
 const MAXIMO_DE_PAGINAS = 30;
+
+/** Onde o Zoom do slide fica guardado no navegador (17/12/2026). */
+const CHAVE_DO_AJUSTE = "sig-zoom-do-slide";
 
 /** A aba e a página abertas. */
 type Aberta = { chave: string; pagina: string | null };
@@ -217,11 +223,24 @@ function Editor({
   // O Adicionar Gráfico (14/12/2026): o tipo escolhido no menu, no modal dos dados.
   const [adicionandoGrafico, setAdicionandoGrafico] = useState<TipoDeGrafico | null>(null);
   const [confirmar, setConfirmar] = useState<"finalizar" | "excluir" | "excluirPagina" | null>(null);
-  // A página com o nome em edição (16/10/2026), na própria aba dela.
+  // A página com o nome em edição (16/10/2026; no carrossel dos slides desde 17/12/2026).
   const [renomeando, setRenomeando] = useState<string | null>(null);
-  // A página arrastada para trocar de lugar (17/10/2026) e a aba sobre a qual ela está.
-  const [arrastando, setArrastando] = useState<string | null>(null);
-  const [sobre, setSobre] = useState<string | null>(null);
+  // O Zoom do slide (17/12/2026, pedido do Adão), guardado neste navegador: Ajustar à Largura (o padrão, o modelo de antes) ou à Tela.
+  const [ajuste, setAjuste] = useState<AjusteDoSlide>(() => {
+    try {
+      return window.localStorage.getItem(CHAVE_DO_AJUSTE) === "tela" ? "tela" : "largura";
+    } catch {
+      return "largura";
+    }
+  });
+  const mudarAjusteDoZoom = (a: AjusteDoSlide) => {
+    setAjuste(a);
+    try {
+      window.localStorage.setItem(CHAVE_DO_AJUSTE, a);
+    } catch {
+      // sem armazenamento: o Zoom vale só nesta visita
+    }
+  };
   const moverPagina = (de: string, para: string) => {
     const origem = daAba.findIndex((x) => x.id === de);
     const destino = daAba.findIndex((x) => x.id === para);
@@ -241,19 +260,6 @@ function Editor({
   // A página aberta: a escolhida, se ainda existe; senão, a primeira da aba.
   const pagina = daAba.find((p) => p.id === aberta.pagina) ?? daAba[0];
   const nPagina = pagina ? daAba.indexOf(pagina) : -1;
-  // As abas das páginas sem a barra de rolagem (12/11/2026, pedido do Adão): a lista rola sozinha até a aba da página aberta
-  // quando ela muda (Página Anterior, Próxima Página, uma página nova ou duplicada), para ela ficar à vista.
-  const listaDasPaginas = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const lista = listaDasPaginas.current;
-    const atual = lista?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (!lista || !atual) return;
-    const [l, a] = [lista.getBoundingClientRect(), atual.getBoundingClientRect()];
-    // Uma folga, para a vizinha aparecer um pouco e se ver que há mais abas.
-    const folga = 32;
-    if (a.left < l.left) lista.scrollBy({ left: a.left - l.left - folga, behavior: "smooth" });
-    else if (a.right > l.right) lista.scrollBy({ left: a.right - l.right + folga, behavior: "smooth" });
-  }, [chave, pagina?.id, daAba.length]);
   const mudadas = relatorio.abas.filter((a) => a.podeEditar && JSON.stringify(paginas[a.chave] ?? []) !== JSON.stringify(gravadas[a.chave] ?? []));
   const mudouAba = mudadas.some((a) => a.chave === chave);
   // Os grupos que o salvamento automático grava: os alterados, menos o em conflito (espera a escolha do usuário).
@@ -657,7 +663,8 @@ function Editor({
   const editaAlgum = relatorio.abas.some((a) => a.podeEditar);
   // O Colar do menu da edição (24/10/2026): o último bloco copiado no SIG (o botão não lê a área de transferência).
   const colarDoMenu = editavel && copia ? () => void colarBlocos(copia) : undefined;
-  const classeDaSituacao = "inline-flex h-9 items-center gap-1.5 rounded-sm px-2 text-sm whitespace-nowrap";
+  // Nas etiquetas da barra do topo (17/12/2026): do tamanho das etiquetas.
+  const classeDaSituacao = "inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs whitespace-nowrap";
   // O Ctrl+Z e o Ctrl+Y (ou Ctrl+Shift+Z) fora dos textos em edição (neles, valem os do navegador, na digitação) e dos modais.
   useEffect(() => {
     if (configuracoes || !editaAlgum) return;
@@ -708,6 +715,197 @@ function Editor({
     window.addEventListener("paste", aoColar);
     return () => window.removeEventListener("paste", aoColar);
   });
+  // O Adicionar (17/12/2026, pedido do Adão): no menu da edição, como ícone, antes do Dados do Card; enviando, o andamento no lugar do ícone.
+  const enviandoAlgo = foto.isPending || video.isPending || imagemDeFundo.isPending;
+  const menuAdicionar = editavel ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            className="inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-sm px-1 text-gray-700 hover:bg-gray-100 hover:text-gray-900 disabled:cursor-default disabled:text-gray-400"
+            disabled={enviandoAlgo}
+            title={enviando !== null ? `Enviando… ${Math.round(enviando * 100)}%` : enviandoAlgo ? "Enviando…" : "Adicionar (objetos, texto, imagem, vídeo e gráficos)"}
+            aria-label="Adicionar"
+          >
+            {enviandoAlgo ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
+            {enviando !== null ? <span className="text-xs">{Math.round(enviando * 100)}%</span> : null}
+          </button>
+        }
+      />
+      {/* Na largura das opções, sem quebrar linha (22/10/2026: "Imagem com Legenda" quebrava). */}
+      {/* Em três grupos (30/10/2026, pedido do Adão): Objetos, Texto e Imagem e Vídeo; a Imagem de Fundo vai para os botões das páginas. */}
+      <DropdownMenuContent align="start" className="w-max min-w-44 [&_[role=menuitem]]:whitespace-nowrap">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="text-xs text-gray-500">Objetos</DropdownMenuLabel>
+          <DropdownMenuItem disabled={!dados.data} onClick={() => setAdicionando("padrao")}>
+            <LayoutGrid className="size-4" />
+            Cards Padrão
+          </DropdownMenuItem>
+          {/* Os Cards PROVA (31/10/2026, pedido do Adão): o realizado contra até quatro cenários marcados. */}
+          <DropdownMenuItem disabled={!dados.data} onClick={() => setAdicionando("prova")}>
+            <LayoutList className="size-4" />
+            Cards PROVA
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setAdicionandoTabela("padrao")}>
+            <Table2 className="size-4" />
+            Tabela Padrão
+          </DropdownMenuItem>
+          {/* A Tabela PROVA (31/10/2026, pedido do Adão): os cenários marcados lado a lado. */}
+          <DropdownMenuItem onClick={() => setAdicionandoTabela("prova")}>
+            <TableProperties className="size-4" />
+            Tabela PROVA
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="text-xs text-gray-500">Texto</DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => incluir([{ tipo: "ANOTACAO", tamanho: TAMANHO_PADRAO, nota: "POSITIVO", texto: "" }])}>
+            <StickyNote className="size-4" />
+            Anotação
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => incluir([{ tipo: "TEXTO", tamanho: TAMANHO_PADRAO, texto: "" }])}>
+            <Type className="size-4" />
+            Texto Livre
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setAdicionandoSumario(true)}>
+            <ListOrdered className="size-4" />
+            Sumário
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="text-xs text-gray-500">Imagem e Vídeo</DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => seletorDeFoto.current?.click()}>
+            <ImagePlus className="size-4" />
+            Imagem com Legenda
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => seletorDeImagem.current?.click()}>
+            <Imagem className="size-4" />
+            Imagem Livre
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setEscolhendoVideo("novo")}>
+            <Video className="size-4" />
+            Vídeo
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        {/* Os Gráficos (14/12/2026, pedido do Adão): os dados do SIG (as séries pela Metodologia) ou uma tabela. */}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="text-xs text-gray-500">Gráficos</DropdownMenuLabel>
+          {TIPOS_DE_GRAFICO.map((t) => (
+            <DropdownMenuItem key={t.tipo} onClick={() => setAdicionandoGrafico(t.tipo)}>
+              <IconeDoGrafico tipo={t.tipo} className="size-4" />
+              {t.nome}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : null;
+  // Os botões do slide e o Zoom (17/12/2026, pedido do Adão): no fim do menu da edição, na parte cinza-escuro, com os ícones em branco.
+  const botaoDoSlide = "inline-flex size-7 items-center justify-center rounded-sm text-white hover:bg-white/15 disabled:pointer-events-none disabled:opacity-40";
+  const botoesDoSlide =
+    configuracoes || !aba?.visivel ? null : (
+      <>
+        {editavel ? (
+          <>
+            <button type="button" className={botaoDoSlide} disabled={!pagina} onClick={() => pagina && setRenomeando(pagina.id)} title="Mudar o nome da página (o do slide)" aria-label="Mudar o nome da página">
+              <Pencil className="size-4" />
+            </button>
+            <button
+              type="button"
+              className={botaoDoSlide}
+              disabled={cheia}
+              onClick={novaPagina}
+              title={cheia ? `A aba já tem ${MAXIMO_DE_PAGINAS} páginas (o máximo)` : "Nova Página (depois da aberta)"}
+              aria-label="Nova Página"
+            >
+              <FilePlus2 className="size-4" />
+            </button>
+            {/* Duplicar Página (12/11/2026, pedido do Adão): a cópia inteira da aberta, logo depois dela. */}
+            <button
+              type="button"
+              className={botaoDoSlide}
+              disabled={!pagina || cheia}
+              onClick={duplicarPagina}
+              title={cheia ? `A aba já tem ${MAXIMO_DE_PAGINAS} páginas (o máximo)` : "Duplicar Página (a cópia da aberta entra depois dela)"}
+              aria-label="Duplicar Página"
+            >
+              <CopyPlus className="size-4" />
+            </button>
+            <button
+              type="button"
+              className={`${botaoDoSlide} hover:text-red-300`}
+              disabled={daAba.length <= 1}
+              onClick={() => (daPagina.length ? setConfirmar("excluirPagina") : excluirPagina())}
+              title={daAba.length <= 1 ? "A única página da aba não se exclui" : "Excluir a página aberta"}
+              aria-label="Excluir a página"
+            >
+              <FileX2 className="size-4" />
+            </button>
+            {/* Ocultar Página (12/11/2026, pedido do Adão): ativo, o Apresentar pula a página (e ela fica fora do PDF). */}
+            <button
+              type="button"
+              className={`${botaoDoSlide} ${pagina?.oculta ? "bg-white/25" : ""}`}
+              disabled={!pagina}
+              aria-pressed={!!pagina?.oculta}
+              onClick={ocultarPagina}
+              title={pagina?.oculta ? "Página oculta: o Apresentar a pula (clique para mostrá-la de novo)" : "Ocultar Página (o Apresentar a pula e passa à próxima)"}
+              aria-label="Ocultar Página"
+            >
+              <EyeOff className="size-4" />
+            </button>
+            {/* A Imagem de Fundo da página (20/10/2026): sem ela, o ícone que a envia (30/10/2026, pedido do Adão; antes, no
+                Adicionar); com ela, no lugar dele, os de ajustar e remover. */}
+            {pagina?.fundo ? (
+              <>
+                <button type="button" className={botaoDoSlide} onClick={() => setAjustandoFundo(pagina.fundo ?? null)} title="Ajustar a Imagem de Fundo da página" aria-label="Ajustar a Imagem de Fundo">
+                  <Crop className="size-4" />
+                </button>
+                <button type="button" className={`${botaoDoSlide} hover:text-red-300`} onClick={() => mudarFundo(undefined)} title="Remover a Imagem de Fundo da página" aria-label="Remover a Imagem de Fundo">
+                  <ImageOff className="size-4" />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={botaoDoSlide}
+                disabled={!pagina || imagemDeFundo.isPending}
+                onClick={() => seletorDeFundo.current?.click()}
+                title={imagemDeFundo.isPending ? "Enviando a Imagem de Fundo…" : "Imagem de Fundo da página"}
+                aria-label="Imagem de Fundo da página"
+              >
+                <ImageUp className="size-4" />
+              </button>
+            )}
+            {/* As Transições do slide (30/10/2026, pedido do Adão; antes, o botão Transições do topo): o ícone abre o modal
+                com a Animação e o Cronômetro, do slide aberto ou do grupo. */}
+            {pagina ? (
+              <TransicoesDoSlide
+                key={pagina.id}
+                className={botaoDoSlide}
+                ajuste={ajusteDaPagina}
+                nomeDoSlide={nomeDaPagina(pagina, nPagina)}
+                uniformes={uniformes}
+                onMudar={mudarAjuste}
+                recomecar={processo.rota === "paineis-de-bordo" ? { marcado: recomecarAoTerminar, onMudar: mudarRecomecar } : undefined}
+              />
+            ) : null}
+            <span aria-hidden className="mx-1 h-5 w-px bg-white/30" />
+          </>
+        ) : null}
+        <button type="button" className={botaoDoSlide} disabled={aqui <= 0} onClick={() => ir(-1)} title="Página anterior" aria-label="Página anterior">
+          <ChevronLeft className="size-4" />
+        </button>
+        <button type="button" className={botaoDoSlide} disabled={aqui < 0 || aqui >= sequencia.length - 1} onClick={() => ir(1)} title="Próxima página" aria-label="Próxima página">
+          <ChevronRight className="size-4" />
+        </button>
+        <span aria-hidden className="mx-1 h-5 w-px bg-white/30" />
+        {/* O Zoom do slide (17/12/2026, pedido do Adão): Ajustar à Tela (o slide inteiro à vista) ou Ajustar à Largura. */}
+        <ZoomDoSlide ajuste={ajuste} onMudar={mudarAjusteDoZoom} />
+      </>
+    );
   return (
     // O nome do comparado (22/10/2026: o cenário das Configurações) no "vs." dos cards e na legenda, na tela, na apresentação e no PDF.
     // A Referência do painel num cenário (11/12/2026): a descrição dele (Orçado, Vendido, Forecast, Anterior…) no lugar do "Realizado".
@@ -715,124 +913,84 @@ function Editor({
     {/* A largura da área (a da grade, menos as margens de fora), para a altura da foto nova. */}
     <div ref={area} className="space-y-6">
       {barra(relatorio, chave, (c) => setAberta({ chave: c, pagina: null }))}
+      {/* Os seletores de arquivo do Adicionar (a Imagem com Legenda e a Livre) e da Imagem de Fundo. */}
+      <input
+        ref={seletorDeFoto}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        className="hidden"
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0];
+          e.target.value = "";
+          if (arquivo) foto.mutate({ arquivo, livre: false });
+        }}
+      />
+      <input
+        ref={seletorDeImagem}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        className="hidden"
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0];
+          e.target.value = "";
+          if (arquivo) foto.mutate({ arquivo, livre: true });
+        }}
+      />
+      <input
+        ref={seletorDeFundo}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        className="hidden"
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0];
+          e.target.value = "";
+          if (arquivo) imagemDeFundo.mutate(arquivo);
+        }}
+      />
+      {/*
+        A situação do salvamento automático (24/10/2026, no lugar do Gravar), na barra do topo, sempre logo à esquerda dos usuários online
+        (18/12/2026, pedido do Adão; antes, antes do Adicionar, na linha do título).
+      */}
+      {configuracoes ? null : (
+        <SalvamentoNaBarra>
+        {editaAlgum ? (
+          conflito ? (
+            <button
+              type="button"
+              className={`${classeDaSituacao} font-semibold text-red-700 hover:bg-red-50`}
+              title={`${conflito.atualizadoPor ?? "Outro usuário"} gravou ${conflito.nome} depois que você abriu o ${documento}: clique para escolher o que fazer.`}
+              onClick={() => setVendoConflito(true)}
+            >
+              <CloudAlert className="size-3.5" />
+              Não Salvo
+            </button>
+          ) : salvamento.fase === "erro" ? (
+            <button type="button" className={`${classeDaSituacao} font-semibold text-red-700 hover:bg-red-50`} title={`${salvamento.erro} Tentando de novo; clique para tentar agora.`} onClick={() => void autoSalvar()}>
+              <CloudOff className="size-3.5" />
+              Não Salvo
+            </button>
+          ) : haPendentes || salvamento.fase === "salvando" ? (
+            <span className={`${classeDaSituacao} text-gray-500`} role="status">
+              <LoaderCircle className="size-3.5 animate-spin" />
+              Salvando…
+            </span>
+          ) : (
+            <span className={`${classeDaSituacao} text-gray-500`} role="status" title="As alterações se salvam sozinhas.">
+              <CloudCheck className="size-3.5" />
+              {salvamento.em ? `Salvo às ${salvamento.em.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "Salvo"}
+            </span>
+          )
+        ) : null}
+        </SalvamentoNaBarra>
+      )}
       <CabecalhoDaTela
-        // O título da tela é o da aba aberta (17/10/2026: Introdução, Performance da Produção…); o mês fica na barra do topo.
+        // O título da tela é o da aba aberta (17/10/2026: Introdução, Performance da Produção…); o mês fica no seletor da barra do topo.
         // No painel (31/10/2026), o nome da tela, Painel de Bordo (o título da aba, o nome do painel, fica nos slides).
         titulo={configuracoes ? "Configurações" : processo.comGrupos ? (aba?.titulo ?? `RE - ${relatorio.rotuloMes}`) : (aba?.nome ?? processo.nome)}
         acoes={
           // Na aba Configurações (22/10/2026), sem as ações: ela não tem páginas nem slides (não se apresenta nem se exporta).
           configuracoes ? undefined : (
           <div className="flex flex-wrap items-center gap-2">
-            {/* A situação do salvamento automático (24/10/2026), no lugar do Gravar; antes do Adicionar. */}
-            {editaAlgum ? (
-              conflito ? (
-                <button
-                  type="button"
-                  className={`${classeDaSituacao} font-semibold text-red-700 hover:bg-red-50`}
-                  title={`${conflito.atualizadoPor ?? "Outro usuário"} gravou ${conflito.nome} depois que você abriu o ${documento}: clique para escolher o que fazer.`}
-                  onClick={() => setVendoConflito(true)}
-                >
-                  <CloudAlert className="size-4" />
-                  Não Salvo
-                </button>
-              ) : salvamento.fase === "erro" ? (
-                <button type="button" className={`${classeDaSituacao} font-semibold text-red-700 hover:bg-red-50`} title={`${salvamento.erro} Tentando de novo; clique para tentar agora.`} onClick={() => void autoSalvar()}>
-                  <CloudOff className="size-4" />
-                  Não Salvo
-                </button>
-              ) : haPendentes || salvamento.fase === "salvando" ? (
-                <span className={`${classeDaSituacao} text-gray-500`} role="status">
-                  <LoaderCircle className="size-4 animate-spin" />
-                  Salvando…
-                </span>
-              ) : (
-                <span className={`${classeDaSituacao} text-gray-500`} role="status" title="As alterações se salvam sozinhas.">
-                  <CloudCheck className="size-4" />
-                  {salvamento.em ? `Salvo às ${salvamento.em.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "Salvo"}
-                </span>
-              )
-            ) : null}
-            {editavel ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button type="button" className={botaoPrimario} disabled={foto.isPending || video.isPending || imagemDeFundo.isPending}>
-                      <Plus className="size-4" />
-                      {enviando !== null ? `Enviando… ${Math.round(enviando * 100)}%` : foto.isPending || video.isPending || imagemDeFundo.isPending ? "Enviando…" : "Adicionar"}
-                      <ChevronDown className="size-4" />
-                    </Button>
-                  }
-                />
-                {/* Na largura das opções, sem quebrar linha (22/10/2026: "Imagem com Legenda" quebrava). */}
-                {/* Em três grupos (30/10/2026, pedido do Adão): Objetos, Texto e Imagem e Vídeo; a Imagem de Fundo vai para os botões das páginas. */}
-                <DropdownMenuContent align="end" className="w-max min-w-44 [&_[role=menuitem]]:whitespace-nowrap">
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel className="text-xs text-gray-500">Objetos</DropdownMenuLabel>
-                    <DropdownMenuItem disabled={!dados.data} onClick={() => setAdicionando("padrao")}>
-                      <LayoutGrid className="size-4" />
-                      Cards Padrão
-                    </DropdownMenuItem>
-                    {/* Os Cards PROVA (31/10/2026, pedido do Adão): o realizado contra até quatro cenários marcados. */}
-                    <DropdownMenuItem disabled={!dados.data} onClick={() => setAdicionando("prova")}>
-                      <LayoutList className="size-4" />
-                      Cards PROVA
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setAdicionandoTabela("padrao")}>
-                      <Table2 className="size-4" />
-                      Tabela Padrão
-                    </DropdownMenuItem>
-                    {/* A Tabela PROVA (31/10/2026, pedido do Adão): os cenários marcados lado a lado. */}
-                    <DropdownMenuItem onClick={() => setAdicionandoTabela("prova")}>
-                      <TableProperties className="size-4" />
-                      Tabela PROVA
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel className="text-xs text-gray-500">Texto</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => incluir([{ tipo: "ANOTACAO", tamanho: TAMANHO_PADRAO, nota: "POSITIVO", texto: "" }])}>
-                      <StickyNote className="size-4" />
-                      Anotação
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => incluir([{ tipo: "TEXTO", tamanho: TAMANHO_PADRAO, texto: "" }])}>
-                      <Type className="size-4" />
-                      Texto Livre
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setAdicionandoSumario(true)}>
-                      <ListOrdered className="size-4" />
-                      Sumário
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel className="text-xs text-gray-500">Imagem e Vídeo</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => seletorDeFoto.current?.click()}>
-                      <ImagePlus className="size-4" />
-                      Imagem com Legenda
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => seletorDeImagem.current?.click()}>
-                      <Imagem className="size-4" />
-                      Imagem Livre
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setEscolhendoVideo("novo")}>
-                      <Video className="size-4" />
-                      Vídeo
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  {/* Os Gráficos (14/12/2026, pedido do Adão): os dados do SIG (as séries pela Metodologia) ou uma tabela. */}
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel className="text-xs text-gray-500">Gráficos</DropdownMenuLabel>
-                    {TIPOS_DE_GRAFICO.map((t) => (
-                      <DropdownMenuItem key={t.tipo} onClick={() => setAdicionandoGrafico(t.tipo)}>
-                        <IconeDoGrafico tipo={t.tipo} className="size-4" />
-                        {t.nome}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
             {/* O Finalizar do grupo (no painel, desde 01/11/2026, o do painel). */}
             {editavel ? (
               <Button type="button" className={botaoPrimario} onClick={() => (conflito?.aba === chave ? setVendoConflito(true) : setConfirmar("finalizar"))}>
@@ -869,260 +1027,83 @@ function Editor({
               cores={cores}
               tipo={tipo}
             />
-            <input
-              ref={seletorDeFoto}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="hidden"
-              onChange={(e) => {
-                const arquivo = e.target.files?.[0];
-                e.target.value = "";
-                if (arquivo) foto.mutate({ arquivo, livre: false });
-              }}
-            />
-            <input
-              ref={seletorDeImagem}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="hidden"
-              onChange={(e) => {
-                const arquivo = e.target.files?.[0];
-                e.target.value = "";
-                if (arquivo) foto.mutate({ arquivo, livre: true });
-              }}
-            />
-            <input
-              ref={seletorDeFundo}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="hidden"
-              onChange={(e) => {
-                const arquivo = e.target.files?.[0];
-                e.target.value = "";
-                if (arquivo) imagemDeFundo.mutate(arquivo);
-              }}
-            />
           </div>
           )
         }
         comoUsar={comoUsar}
         sobre={sobreDoDocumento(relatorio)}
       />
-      {/*
-        As páginas da aba (16/10/2026), no formato das abas das telas, com o nome de cada uma (o do slide; na sua aba, dois
-        cliques ou o lápis o editam) e, na altura delas, os botões só com ícones: renomear, incluir, excluir, recuar e avançar.
-      */}
       {configuracoes ? conteudoDasConfiguracoes(relatorio, botaoExcluir) : null}
-      {!configuracoes && aba?.visivel ? (
-        <div className="flex items-end">
-          <div
-            ref={listaDasPaginas}
-            role="tablist"
-            aria-label={`Páginas de ${aba.nome}`}
-            data-tour="abas"
-            className="flex min-w-0 flex-1 gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {daAba.map((p, k) => {
-              const atual = p.id === pagina?.id;
-              const classe = `-mb-px inline-flex shrink-0 items-center border-b-2 px-3 py-2 text-sm whitespace-nowrap ${atual ? "border-black font-bold text-gray-900" : "border-transparent text-gray-600 hover:border-gray-300 hover:text-gray-900"}`;
-              return renomeando === p.id ? (
-                <input
-                  key={p.id}
-                  autoFocus
-                  defaultValue={p.nome ?? ""}
-                  placeholder={`Página ${k + 1}`}
-                  maxLength={60}
-                  aria-label="Nome da página"
-                  onFocus={(e) => e.target.select()}
-                  onBlur={(e) => {
-                    const nome = e.target.value.trim();
-                    mudarPaginas(daAba.map((x) => (x.id === p.id ? { ...x, nome: nome || undefined } : x)));
-                    setRenomeando(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                    if (e.key === "Escape") {
-                      e.currentTarget.value = p.nome ?? "";
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  className={`${classe} w-48 rounded-t-sm bg-white outline-none`}
-                />
-              ) : (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={atual}
-                  onClick={() => setAberta({ chave, pagina: p.id })}
-                  onDoubleClick={() => (editavel ? setRenomeando(p.id) : undefined)}
-                  title={
-                    [p.oculta ? "Página oculta: fora da apresentação" : "", editavel ? "Dois cliques para mudar o nome (o do slide); arraste para trocar de lugar" : ""].filter(Boolean).join(". ") ||
-                    undefined
-                  }
-                  // Arrastar a aba para trocar a página de lugar (17/10/2026), na aba que se edita.
-                  draggable={editavel}
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData("text/plain", p.id);
-                    e.dataTransfer.effectAllowed = "move";
-                    setArrastando(p.id);
-                  }}
-                  onDragOver={(e) => {
-                    if (!arrastando || arrastando === p.id) return;
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = "move";
-                    setSobre(p.id);
-                  }}
-                  onDragLeave={() => setSobre((s) => (s === p.id ? null : s))}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    if (arrastando) moverPagina(arrastando, p.id);
-                    setArrastando(null);
-                    setSobre(null);
-                  }}
-                  onDragEnd={() => {
-                    setArrastando(null);
-                    setSobre(null);
-                  }}
-                  className={`${classe} ${editavel ? "cursor-grab active:cursor-grabbing" : ""} ${sobre === p.id ? "rounded-t-sm bg-gray-100" : ""} ${arrastando === p.id ? "opacity-50" : ""}`}
-                >
-                  {/* A página oculta (12/11/2026): o olho cortado antes do nome. */}
-                  {p.oculta ? <EyeOff className="mr-1.5 size-3.5 text-gray-400" aria-label="Oculta na apresentação" /> : null}
-                  {nomeDaPagina(p, k)}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex shrink-0 items-center gap-0.5 border-b border-gray-200 pb-0.5 pl-2">
-            {editavel ? (
-              <>
-                <button type="button" className={botaoIcone} disabled={!pagina} onClick={() => pagina && setRenomeando(pagina.id)} title="Mudar o nome da página (o do slide)" aria-label="Mudar o nome da página">
-                  <Pencil className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  className={botaoIcone}
-                  disabled={cheia}
-                  onClick={novaPagina}
-                  title={cheia ? `A aba já tem ${MAXIMO_DE_PAGINAS} páginas (o máximo)` : "Nova Página (depois da aberta)"}
-                  aria-label="Nova Página"
-                >
-                  <FilePlus2 className="size-4" />
-                </button>
-                {/* Duplicar Página (12/11/2026, pedido do Adão): a cópia inteira da aberta, logo depois dela. */}
-                <button
-                  type="button"
-                  className={botaoIcone}
-                  disabled={!pagina || cheia}
-                  onClick={duplicarPagina}
-                  title={cheia ? `A aba já tem ${MAXIMO_DE_PAGINAS} páginas (o máximo)` : "Duplicar Página (a cópia da aberta entra depois dela)"}
-                  aria-label="Duplicar Página"
-                >
-                  <CopyPlus className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  className={`${botaoIcone} hover:text-red-700`}
-                  disabled={daAba.length <= 1}
-                  onClick={() => (daPagina.length ? setConfirmar("excluirPagina") : excluirPagina())}
-                  title={daAba.length <= 1 ? "A única página da aba não se exclui" : "Excluir a página aberta"}
-                  aria-label="Excluir a página"
-                >
-                  <FileX2 className="size-4" />
-                </button>
-                {/* Ocultar Página (12/11/2026, pedido do Adão): ativo, o Apresentar pula a página (e ela fica fora do PDF). */}
-                <button
-                  type="button"
-                  className={`${botaoIcone} ${pagina?.oculta ? "bg-gray-200 text-gray-900 hover:bg-gray-300" : ""}`}
-                  disabled={!pagina}
-                  aria-pressed={!!pagina?.oculta}
-                  onClick={ocultarPagina}
-                  title={pagina?.oculta ? "Página oculta: o Apresentar a pula (clique para mostrá-la de novo)" : "Ocultar Página (o Apresentar a pula e passa à próxima)"}
-                  aria-label="Ocultar Página"
-                >
-                  <EyeOff className="size-4" />
-                </button>
-                {/* A Imagem de Fundo da página (20/10/2026): sem ela, o ícone que a envia (30/10/2026, pedido do Adão; antes, no
-                    Adicionar); com ela, no lugar dele, os de ajustar e remover. */}
-                {pagina?.fundo ? (
-                  <>
-                    <button type="button" className={botaoIcone} onClick={() => setAjustandoFundo(pagina.fundo ?? null)} title="Ajustar a Imagem de Fundo da página" aria-label="Ajustar a Imagem de Fundo">
-                      <Crop className="size-4" />
-                    </button>
-                    <button type="button" className={`${botaoIcone} hover:text-red-700`} onClick={() => mudarFundo(undefined)} title="Remover a Imagem de Fundo da página" aria-label="Remover a Imagem de Fundo">
-                      <ImageOff className="size-4" />
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    className={botaoIcone}
-                    disabled={!pagina || imagemDeFundo.isPending}
-                    onClick={() => seletorDeFundo.current?.click()}
-                    title={imagemDeFundo.isPending ? "Enviando a Imagem de Fundo…" : "Imagem de Fundo da página"}
-                    aria-label="Imagem de Fundo da página"
-                  >
-                    <ImageUp className="size-4" />
-                  </button>
-                )}
-                {/* As Transições do slide (30/10/2026, pedido do Adão; antes, o botão Transições do topo): o ícone abre o modal
-                    com a Animação e o Cronômetro, do slide aberto ou do grupo. */}
-                {pagina ? (
-                  <TransicoesDoSlide
-                    key={pagina.id}
-                    className={botaoIcone}
-                    ajuste={ajusteDaPagina}
-                    nomeDoSlide={nomeDaPagina(pagina, nPagina)}
-                    uniformes={uniformes}
-                    onMudar={mudarAjuste}
-                    recomecar={processo.rota === "paineis-de-bordo" ? { marcado: recomecarAoTerminar, onMudar: mudarRecomecar } : undefined}
-                  />
-                ) : null}
-                <span className="mx-1 h-5 w-px bg-gray-200" />
-              </>
-            ) : null}
-            <button type="button" className={botaoIcone} disabled={aqui <= 0} onClick={() => ir(-1)} title="Página anterior" aria-label="Página anterior">
-              <ChevronLeft className="size-4" />
-            </button>
-            <button type="button" className={botaoIcone} disabled={aqui < 0 || aqui >= sequencia.length - 1} onClick={() => ir(1)} title="Próxima página" aria-label="Próxima página">
-              <ChevronRight className="size-4" />
-            </button>
-          </div>
-        </div>
-      ) : null}
       {dados.isError ? <Erro erro={mensagemDeErro(dados.error, "Erro ao carregar os dados dos cards.")} /> : null}
       {configuracoes ? null : !aba?.visivel ? (
         <p className="rounded-sm border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-600">
           A aba {aba?.nome} não está disponível.
         </p>
-      ) : daPagina.length === 0 && !pagina?.fundo ? (
-        <>
-          {/* O menu da edição também na página vazia (o Desfazer traz de volta o último bloco excluído). */}
-          {editavel ? <BarraDeEdicao desfazer={desfazer} refazer={refazer} colar={colarDoMenu} /> : null}
-          <p className="rounded-sm border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-600">
-            {editavel ? "A página está vazia: use “Adicionar”, na linha do título." : "Nada nesta página."}
-          </p>
-        </>
       ) : (
-        <GradeDoRelatorio
-          key={pagina?.id}
-          relatorioId={relatorio.id}
-          blocos={daPagina}
-          sumario={sumario}
-          fundo={pagina?.fundo}
-          dados={dados.data}
-          editavel={editavel}
-          cores={cores}
-          tipo={tipo}
-          linhas={linhasDaPagina()}
-          onCarregarImagem={(id, arquivo) => imagemNoQuadro.mutate({ id, arquivo })}
-          onEscolherVideo={(id) => setEscolhendoVideo(id)}
-          desfazer={desfazer}
-          refazer={refazer}
-          colar={colarDoMenu}
-          escolher={escolher}
-          onMudar={mudarPagina}
-        />
+        // O carrossel dos slides à esquerda do slide em edição (17/12/2026, pedido do Adão, como no PowerPoint).
+        <div className="flex items-start gap-4">
+          <CarrosselDosSlides
+            rotulo={`Páginas de ${aba.nome}`}
+            paginas={daAba}
+            aberta={pagina?.id}
+            editavel={editavel}
+            nomeDaPagina={nomeDaPagina}
+            renomeando={renomeando}
+            onRenomear={(id, nome) => {
+              if (id) setRenomeando(id);
+              else {
+                if (renomeando !== null && nome !== undefined) mudarPaginas(daAba.map((x) => (x.id === renomeando ? { ...x, nome: nome || undefined } : x)));
+                setRenomeando(null);
+              }
+            }}
+            onAbrir={(id) => setAberta({ chave, pagina: id })}
+            onMover={moverPagina}
+            relatorioId={relatorio.id}
+            dados={dados.data}
+            cores={cores}
+            tipo={tipo}
+            sumario={sumario}
+          />
+          {/* A área da grade tem 12 px a mais de cada lado (as margens de fora dos blocos): o recuo põe o contorno do slide nas bordas da coluna. */}
+          <div className="min-w-0 flex-1 space-y-6 px-3">
+            {daPagina.length === 0 && !pagina?.fundo ? (
+              <>
+                {/* O menu da edição também na página vazia (o Desfazer traz de volta o último bloco excluído). */}
+                {editavel ? (
+                  <BarraDeEdicao desfazer={desfazer} refazer={refazer} colar={colarDoMenu} adicionar={menuAdicionar} doSlide={botoesDoSlide} />
+                ) : (
+                  <BarraDeEdicao somenteDoSlide doSlide={botoesDoSlide} />
+                )}
+                <p className="rounded-sm border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-600">
+                  {editavel ? "A página está vazia: use o Adicionar (o ícone +), no menu da edição, acima." : "Nada nesta página."}
+                </p>
+              </>
+            ) : (
+              <GradeDoRelatorio
+                key={pagina?.id}
+                relatorioId={relatorio.id}
+                blocos={daPagina}
+                sumario={sumario}
+                fundo={pagina?.fundo}
+                dados={dados.data}
+                editavel={editavel}
+                cores={cores}
+                tipo={tipo}
+                linhas={linhasDaPagina()}
+                ajuste={ajuste}
+                adicionar={menuAdicionar}
+                doSlide={botoesDoSlide}
+                onCarregarImagem={(id, arquivo) => imagemNoQuadro.mutate({ id, arquivo })}
+                onEscolherVideo={(id) => setEscolhendoVideo(id)}
+                desfazer={desfazer}
+                refazer={refazer}
+                colar={colarDoMenu}
+                escolher={escolher}
+                onMudar={mudarPagina}
+              />
+            )}
+          </div>
+        </div>
       )}
       {/*
         O grupo gravado por outro usuário depois que este abriu o relatório (23/10/2026): recarregar (as alterações não
@@ -1357,16 +1338,64 @@ function Editor({
   );
 }
 
+/** As opções do Zoom do slide (17/12/2026). */
+const AJUSTES: Array<{ valor: AjusteDoSlide; rotulo: string; dica: string; Icone: typeof Maximize }> = [
+  { valor: "tela", rotulo: "Ajustar à Tela", dica: "O slide inteiro à vista, sem rolar a tela", Icone: Maximize },
+  { valor: "largura", rotulo: "Ajustar à Largura", dica: "O slide na largura toda da tela (rolando para ver a parte de baixo)", Icone: MoveHorizontal },
+];
+
+/** O Zoom do slide (17/12/2026, pedido do Adão), no fim do menu da edição: a lista com Ajustar à Tela e Ajustar à Largura, a escolhida em amarelo. */
+function ZoomDoSlide({ ajuste, onMudar }: { ajuste: AjusteDoSlide; onMudar: (a: AjusteDoSlide) => void }) {
+  const atual = AJUSTES.find((a) => a.valor === ajuste) ?? AJUSTES[1];
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          // Na parte cinza-escuro do menu da edição: o ícone branco, com a seta da lista.
+          <button
+            type="button"
+            className="inline-flex h-7 items-center justify-center gap-0.5 rounded-sm px-1 text-white hover:bg-white/15"
+            title={`Zoom do slide: ${atual.rotulo}`}
+            aria-label="Zoom do slide"
+          >
+            <ZoomIn className="size-4" />
+            <ChevronDown className="size-3" />
+          </button>
+        }
+      />
+      <DropdownMenuContent align="end" className="w-max min-w-52">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="text-xs text-gray-500">Zoom do slide</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={ajuste} onValueChange={(v) => onMudar(v as AjusteDoSlide)}>
+            {AJUSTES.map((a) => (
+              <DropdownMenuRadioItem
+                key={a.valor}
+                value={a.valor}
+                title={a.dica}
+                className={a.valor === ajuste ? "bg-bpm-primary font-bold text-black focus:bg-bpm-primary focus:text-black" : undefined}
+              >
+                <a.Icone className="size-4" />
+                {a.rotulo}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** O Como Usar do relatório executivo: a barra do topo e as Configurações, o que é comum aos painéis e o Finalizar. */
 function ComoUsarDoRelatorio() {
   return (
     <ul>
       <li>
-        A barra do topo mostra o mês (clique nele para ir a outro relatório), as oito abas — Capa, Introdução, Resultados (Demonstrativo de
-        Resultados), Comercial (Performance Comercial), Produção (Performance da Produção), Serviços (Performance de Serviços), Administrativo
-        (Performance Administrativa) e Encerramento — e, à direita, a situação do relatório. Todos os que leem a tela veem todas as
+        No caminho da barra do topo, na etiqueta preta, Relatórios Executivos (volta à lista dos relatórios, para abrir outro) e a aba
+        aberta (clique nela para a lista das abas: as Configurações e as oito abas — Capa, Introdução, Resultados (Demonstrativo de Resultados),
+        Comercial (Performance Comercial), Produção (Performance da Produção), Serviços (Performance de Serviços), Administrativo (Performance
+        Administrativa) e Encerramento); nas etiquetas à direita, primeiro o mês do relatório, depois a situação do relatório; e, logo à esquerda dos usuários online, a do salvamento. Todos os que leem a tela veem todas as
         abas, e todos os que a editam editam todas (sem o recorte de departamentos). Os slides da Capa abrem a apresentação e os do Encerramento a fecham; os dois têm os blocos onde se põem e não entram
-        na contagem dos slides nem no Sumário (o contador do topo e os números do Sumário começam na Introdução). O check verde ao lado do nome (o das etapas feitas do Fechamento Mensal) diz que o grupo está finalizado (a dica dele mostra quem o
+        na contagem dos slides nem no Sumário (o contador do topo e os números do Sumário começam na Introdução). O check verde ao lado do nome da aba, no caminho e na lista (o das etapas feitas do Fechamento Mensal), diz que o grupo está finalizado (a dica dele mostra quem o
         finalizou e quando).
       </li>
       <li>
@@ -1387,7 +1416,7 @@ function ComoUsarDoRelatorio() {
       <ItensDoComoUsar />
       <li>
         “Finalizar” salva o que falta e finaliza o grupo aberto (Capa, Introdução,
-        Administrativo…), com todas as abas dele, só para leitura, e o grupo ganha o check verde na barra do topo; “Reabrir” o devolve à elaboração. O relatório
+        Administrativo…), com todas as abas dele, só para leitura, e o grupo ganha o check verde no caminho da barra do topo e na lista das abas; “Reabrir” o devolve à elaboração. O relatório
         fica Finalizado quando todos os grupos estão finalizados.
       </li>
     </ul>
@@ -1409,28 +1438,40 @@ export function ItensDoComoUsar() {
       <li>
         {g ? (
           <>
-            Cada aba tem uma ou mais páginas, logo abaixo do título. O nome da página é o do slide na apresentação (de início, “Página 1”): na sua aba,
-            dois cliques nele (ou o lápis) o editam, e arrastar a aba de uma página para outra posição a troca de lugar (a ordem dos slides acompanha). Os outros botões ao lado delas incluem uma página nova (depois da aberta), duplicam a página aberta (a
-            cópia inteira, com os blocos, a Imagem de Fundo e as transições, entra logo depois dela; o nome escolhido ganha “(Cópia)”), excluem a página aberta (com
-            blocos, pede confirmação; a única página não se exclui), ocultam a página aberta (ativo, o olho cortado aparece antes do nome da página, e a
-            apresentação a pula e passa à próxima; ela também fica fora do PDF, do contador dos slides e do Sumário; outro clique a mostra de novo) e recuam ou
-            avançam pelas páginas, passando de uma aba para a outra. Cada aba tem até 30 páginas.
+            Cada aba tem uma ou mais páginas, no carrossel à esquerda do slide, como no PowerPoint: cada página com o número, a miniatura e o nome,
+            que é o do slide na apresentação (de início, “Página 1”); clique numa para abri-la (a aberta tem a borda preta). Na sua aba, dois cliques
+            no nome (ou o lápis) o editam, e arrastar a miniatura para outra posição troca a página de lugar (a ordem dos slides acompanha). Os botões
+            das páginas ficam no fim do menu da edição, na parte cinza-escuro, só com ícones (para quem só lê, o menu mostra só essa parte): depois
+            do lápis, os de incluir uma página nova (depois da aberta), duplicar a página
+            aberta (a cópia inteira, com os blocos, a Imagem de Fundo e as transições, entra logo depois dela; o nome escolhido ganha “(Cópia)”), excluir
+            a página aberta (com blocos, pede confirmação; a única página não se exclui) e ocultar a página aberta (ativo, a miniatura fica apagada, com
+            o olho cortado, e a apresentação a pula e passa à próxima; ela também fica fora do PDF, do contador dos slides e do Sumário; outro clique a
+            mostra de novo) e, para todos, os de recuar e avançar pelas páginas, passando de uma aba para a outra. Cada aba tem até 30 páginas.
           </>
         ) : (
           <>
-            A tela tem uma ou mais abas (as páginas do painel), logo abaixo do título. O nome da aba é o do slide na apresentação (de início, “Página 1”):
-            dois cliques nele (ou o lápis) o editam, e arrastar uma aba para outra posição a troca de lugar (a ordem dos slides acompanha). Os outros botões
-            ao lado delas incluem uma aba nova (depois da aberta), duplicam a aba aberta (a cópia inteira, com os blocos, a Imagem de Fundo e as transições,
-            entra logo depois dela; o nome escolhido ganha “(Cópia)”), excluem a aba aberta (com blocos, pede confirmação; a única não se exclui), ocultam a
-            aba aberta (ativo, o olho cortado aparece antes do nome da aba, e a apresentação a pula e passa à próxima; ela também fica fora do PDF, do contador
-            dos slides e do Sumário; outro clique a mostra de novo) e recuam ou avançam pelas abas. O painel tem até 30 abas.
+            A tela tem uma ou mais abas (as páginas do painel), no carrossel à esquerda do slide, como no PowerPoint: cada aba com o número, a miniatura
+            e o nome, que é o do slide na apresentação (de início, “Página 1”); clique numa para abri-la (a aberta tem a borda preta). Dois cliques no
+            nome (ou o lápis) o editam, e arrastar a miniatura para outra posição troca a aba de lugar (a ordem dos slides acompanha). Os botões das abas
+            ficam no fim do menu da edição, na parte cinza-escuro, só com ícones (para quem só lê, o menu mostra só essa parte): depois do lápis, os de
+            incluir uma aba nova (depois da aberta), duplicar a aba aberta (a cópia
+            inteira, com os blocos, a Imagem de Fundo e as transições, entra logo depois dela; o nome escolhido ganha “(Cópia)”), excluir a aba aberta
+            (com blocos, pede confirmação; a única não se exclui) e ocultar a aba aberta (ativo, a miniatura fica apagada, com o olho cortado, e a
+            apresentação a pula e passa à próxima; ela também fica fora do PDF, do contador dos slides e do Sumário; outro clique a mostra de novo) e,
+            para todos, os de recuar e avançar pelas abas. O painel tem até 30 abas.
           </>
         )}{" "}
         A página tem o tamanho da tela padrão, 1920 × 1080 (o contorno tracejado): os blocos não passam dele. Na apresentação e no PDF, o slide se
         reduz ou se amplia por inteiro para caber na tela de quem abre, com a mesma aparência e os blocos nos mesmos lugares em qualquer resolução.
       </li>
       <li>
-        {g ? "Na sua aba, “Adicionar”" : "“Adicionar”"} traz quinze opções, em quatro grupos, que entram na página aberta: Objetos (Cards Padrão, Cards PROVA, Tabela Padrão e Tabela PROVA), Texto (Anotação, Texto
+        O Zoom (a lupa, no fim do menu da edição, na parte cinza-escuro, também para quem só lê) escolhe o tamanho do slide na tela: Ajustar à Tela (o slide inteiro à vista, sem rolar a tela, no centro) ou
+        Ajustar à Largura (o slide na largura toda; a parte de baixo aparece rolando a tela); a escolhida fica em amarelo na lista. O SIG guarda a
+        escolha neste navegador; ela não muda a apresentação nem o PDF. Com a tela rolada, depois do Zoom, o Voltar ao Topo (a seta para cima)
+        leva a tela de volta ao alto.
+      </li>
+      <li>
+        {g ? "Na sua aba, o Adicionar" : "O Adicionar"} (o ícone +, no menu da edição, antes do Dados do Card) traz quinze opções, em quatro grupos, que entram na página aberta: Objetos (Cards Padrão, Cards PROVA, Tabela Padrão e Tabela PROVA), Texto (Anotação, Texto
         Livre e Sumário), Imagem e Vídeo (Imagem com Legenda, Imagem Livre e Vídeo) e Gráficos (Barras, Área c/ Linhas, Radar, Pizza/Rosca e Atingimento). Cards Padrão abre o modal Adicionar Cards Padrão, com a lista dos cards do Painel de Bordo e
         dos Indicadores (o card de destaque, com o valor do mês e o acumulado, cada um com o orçado num quadro cinza e a faixa de melhor ou pior, como no Painel), com ou sem o gráfico (a caixa Com Gráfico): marque os que quiser; eles entram no fim da página, os do
         Painel e os dos Indicadores com os rótulos e em barras (o Configurar Gráfico do card muda). À direita do nome, o botão Metodologia (o ícone “i”) abre o modal Metodologia do card: a Metodologia (nos cards dos
@@ -1449,7 +1490,7 @@ export function ItensDoComoUsar() {
       </li>
       <li>
         Anotação inclui um bloco de texto ao lado do último bloco, no formato dos cards do Painel: o título em cima (de início, o nome da nota; clique
-        nele para mudar) e o texto no card com o destaque da cor. No menu da edição (logo abaixo das abas, com o bloco escolhido), a formatação do
+        nele para mudar) e o texto no card com o destaque da cor. No menu da edição (logo acima do slide, com o bloco escolhido), a formatação do
         texto da anotação e da legenda da imagem: negrito, itálico, sublinhado, aumentar e diminuir a fonte, a cor (Padrão — a cor do tema —, cinza, ouro,
         verde, azul, amarelo, laranja, vermelho e branco) e os marcadores (quadrado, seta, check e erro, o “x”); o tamanho da fonte é o botão com o número (clique nele para escolher, de 10 a 144; o padrão, com asterisco, é o do bloco: 20 nas anotações, nos Textos Livres e nas legendas novos; os blocos mais antigos têm 14). Nas anotações e no Texto Livre, também a fonte (o botão Aa: Padrão, Arial, Calibri, Segoe UI, Verdana, Georgia e as abertas Roboto, Open Sans, Montserrat, Lato e Poppins; a fonte do texto onde está o cursor fica destacada na lista, em negrito e com o fundo cinza) e o espaçamento entre as linhas (de 0,50 a 2,00, para o texto todo do bloco; 1,00 é o simples, e Padrão volta ao de antes). Ela vale para o trecho selecionado (diminuir ou voltar ao padrão vale também para parte de um trecho aumentado); sem seleção,
         para todo o texto. Com o cursor no título da anotação, o botão do tamanho muda o do título (de 12 a 32; o padrão, 18), e o da fonte, a dele. No menu da edição, escolha a nota: Positivo (verde; azul com a Acessibilidade Daltonismo, no menu do usuário),
@@ -1565,7 +1606,7 @@ export function ItensDoComoUsar() {
         Terminar (volta ao início e toca de novo). Valem no vídeo do computador e no do YouTube; no Facebook, só a Reprodução Automática.
       </li>
       <li>
-        A Imagem de Fundo fica nos botões ao lado das páginas: o ícone de imagem envia uma (reduzida a até 2560 px) e abre o modal Imagem de Fundo,
+        A Imagem de Fundo fica nos botões das páginas, no fim do menu da edição: o ícone de imagem envia uma (reduzida a até 2560 px) e abre o modal Imagem de Fundo,
         com a miniatura da tela inteira: arraste a imagem
         para posicioná-la e use o Tamanho (ou a roda do mouse sobre ela) para aumentá-la; “Restaurar Ajustes” a centraliza a 100% (o tamanho que
         cobre a tela) e sem os ajustes. Ela
@@ -1574,7 +1615,7 @@ export function ItensDoComoUsar() {
         Em Todo o {p.grupo}” põe a mesma imagem, na mesma posição e com os mesmos ajustes, em todas as páginas {g ? "do grupo aberto" : "do painel"}.
       </li>
       <li>
-        O ícone Transições, nos botões ao lado das páginas (depois dos da Imagem de Fundo), abre o modal Transições do slide aberto, em que as
+        O ícone Transições, nos botões das páginas, no fim do menu da edição (depois dos da Imagem de Fundo), abre o modal Transições do slide aberto, em que as
         mudanças valem na hora: em Animação, a lista Tipo escolhe como o slide entra na apresentação: Esmaecer (o novo aparece
         sobre o anterior), Rolar Vertical ou Rolar Horizontal (o novo empurra o anterior: ao avançar, de baixo ou da direita; ao recuar, de cima ou
         da esquerda), ou Nenhuma (a troca na hora). Em Cronômetro, “Avançar Após”, digite os segundos: na apresentação, o slide passa
@@ -1609,11 +1650,11 @@ export function ItensDoComoUsar() {
         edição, o Ctrl+V de fora cola no próprio texto.
       </li>
       <li>
-        O menu da edição, logo abaixo das abas (centralizado e preso no alto ao rolar a página), tem as opções de todos os tipos de bloco, sempre
+        O menu da edição, logo acima do slide (centralizado e preso no alto ao rolar a página), tem as opções de todos os tipos de bloco, sempre
         nos mesmos lugares; as que não valem para o bloco escolhido ficam quase apagadas (o nome do bloco aparece na dica da borda dele). Da esquerda para a
         direita: Desfazer e Refazer (Ctrl+Z e Ctrl+Y, ou Ctrl+Shift+Z: as alterações desta sessão, {g ? "em todas as abas" : "em todas as páginas"}, até 100 passos; a digitação seguida
         conta como um passo, e o Desfazer abre {g ? "a aba e a página" : "a página"} da alteração; dentro de um texto em edição, o Ctrl+Z desfaz a digitação, como no
-        navegador), Copiar e Colar (o bloco; veja acima), os dados dos cards do Painel e dos Indicadores, padrão e PROVA (em ciclo: o Atual e o
+        navegador), Copiar e Colar (o bloco; veja acima), o Adicionar (o ícone +; veja acima), os dados dos cards do Painel e dos Indicadores, padrão e PROVA (em ciclo: o Atual e o
         Acumulado → apenas o Atual, com o calendário no ícone → apenas o Acumulado, com o Σ; com um só, ele fica antes do gráfico, o nome em cima
         dele, e o card muda de largura na proporção), o gráfico dos cards do Painel e dos Indicadores (em
         ciclo: os meses e o acumulado → só o acumulado, com o “A” no ícone → sem gráfico; o card muda de largura na proporção), o Zoom do card e do gráfico (100%,
@@ -1632,7 +1673,8 @@ export function ItensDoComoUsar() {
         Faixa e Faixas Padrão; o modal mostra a prévia), Editar Dados (a tabela no ícone, ao lado da engrenagem: os dados do gráfico, como no
         Adicionar Gráfico, com a prévia), Alterar Gráfico (as formas, depois dele: os tipos em ícones grandes, e o gráfico passa ao escolhido com os
         mesmos dados e o mesmo título; os dois só num gráfico escolhido), os ajustes da
-        imagem, o Cortar e Posicionar, as notas das anotações, a formatação do texto (nas anotações, no Texto Livre — com o Alinhamento e as Bordas —, nas legendas e, a do Sumário, por nível) e excluir.
+        imagem, o Cortar e Posicionar, as notas das anotações, a formatação do texto (nas anotações, no Texto Livre — com o Alinhamento e as Bordas —, nas legendas e, a do Sumário, por nível), excluir e, no fim, na parte
+        cinza-escuro, os botões das páginas e o Zoom (veja acima).
       </li>
       <li>
         {g ? (
@@ -1673,8 +1715,8 @@ export function ItensDoComoUsar() {
         ou não; o botão mostra o andamento (Gerando PDF… 3/12), e os vídeos saem como um quadro com o ícone (o player não vira imagem).
       </li>
       <li>
-        As alterações se salvam sozinhas, como no Canva: 2 segundos depois da última (numa edição sem pausa, a cada 10 segundos). Na linha do título, antes
-        do Adicionar, a situação: Salvando…, Salvo às 14:32 ou Não Salvo, em vermelho. Sem conexão ou durante uma publicação do SIG, o Não Salvo tenta de novo
+        As alterações se salvam sozinhas, como no Canva: 2 segundos depois da última (numa edição sem pausa, a cada 10 segundos). Na barra do topo, logo
+        à esquerda dos usuários online, a situação: Salvando…, Salvo às 14:32 ou Não Salvo, em vermelho. Sem conexão ou durante uma publicação do SIG, o Não Salvo tenta de novo
         sozinho (clique nele para tentar na hora). Saindo da tela por um link, o que falta se salva em segundo plano; fechar ou recarregar a aba do
         navegador antes de salvar pergunta.{" "}
         {g ? (
@@ -1698,83 +1740,44 @@ export function ItensDoComoUsar() {
 }
 
 /**
- * A barra do relatório (16/10/2026), no topo da tela, no formato da barra de etapas do Fechamento Mensal: o mês em
- * amarelo-ouro (o menu dele leva aos outros relatórios), as abas (o nome curto; o título na dica), com o ícone de check
- * nos finalizados (a dica diz quem finalizou e quando), e, à direita, a situação do relatório.
+ * As partes do relatório na barra do topo (17/12/2026; antes, numa barra própria, no formato da barra de etapas do Fechamento
+ * Mensal): o mês na primeira etiqueta (18/12/2026, sem a lista: outro relatório, por Relatórios Executivos, no início do caminho); o processo e a aba aberta no caminho, com a lista das abas
+ * (o nome curto; o título na dica), com o check nos finalizados (a dica diz quem finalizou e quando); e a situação do relatório nas
+ * etiquetas.
  */
 function BarraDoRelatorio({ relatorio, chave, onMudar }: { relatorio: Relatorio; chave: string; onMudar: (chave: string) => void }) {
-  const router = useRouter();
-  const lista = useQuery({ queryKey: ["relatorios-executivos"], queryFn: () => relatoriosExecutivosService.listar() });
   return (
-    <nav aria-label="Abas do relatório" data-tour="barra-de-atividades" className="flex min-w-0 flex-col gap-1 rounded-sm border border-gray-200 bg-white px-2 py-1.5 xl:flex-row xl:items-center">
-      <div className="flex shrink-0 items-center gap-1.5 px-1">
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <button type="button" className="bg-bpm-primary hover:bg-bpm-primary-hover inline-flex items-center gap-1 rounded-sm px-2.5 py-1 text-sm font-bold text-black">
-                RE · {relatorio.rotuloMes}
-                <ChevronDown className="size-3.5 text-black/70" />
-              </button>
-            }
-          />
-          <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-xs text-gray-500">Ir para outro relatório</DropdownMenuLabel>
-              {(lista.data?.relatorios ?? []).map((r) => (
-                <DropdownMenuItem
-                  key={r.id}
-                  onClick={() => r.id !== relatorio.id && podeSair() && router.push(`/analises-gerenciais/relatorios-executivos/${r.id}`)}
-                  className={r.id === relatorio.id ? "font-bold" : ""}
-                >
-                  {r.rotuloMes}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      {/* Quebra em duas linhas quando falta largura, sem rolar a página. */}
-      <ol className="flex min-w-0 flex-wrap items-center gap-y-1 xl:ml-2">
-        {/* Configurações (22/10/2026), antes da Capa: preliminar à apresentação (sem slides). */}
-        <li className="flex shrink-0 items-center">
-          <button
-            type="button"
-            aria-current={chave === CONFIGURACOES ? "page" : undefined}
-            title="Configurações do relatório (o cenário de comparação)"
-            onClick={() => onMudar(CONFIGURACOES)}
-            className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-sm whitespace-nowrap ${chave === CONFIGURACOES ? "bg-black font-bold text-white" : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"}`}
-          >
-            <Settings className="size-4" />
-            Configurações
-          </button>
-        </li>
-        {relatorio.abas.map((a) => {
-          const ativa = a.chave === chave;
-          return (
-            <li key={a.chave} className="flex shrink-0 items-center">
-              <button
-                type="button"
-                aria-current={ativa ? "page" : undefined}
-                title={a.titulo}
-                onClick={() => onMudar(a.chave)}
-                className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-sm whitespace-nowrap ${ativa ? "bg-black font-bold text-white" : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"}`}
-              >
-                {a.nome}
-                {a.situacao === "FINALIZADO" ? (
-                  // O check das etapas feitas do Fechamento Mensal (23/10/2026; antes, o check no círculo).
-                  <span title={`Finalizado${a.finalizadoPor ? ` por ${a.finalizadoPor}` : ""}${a.finalizadoEm ? ` em ${dataHora(a.finalizadoEm)}` : ""}`}>
-                    <Check className={`size-4 ${ativa ? "text-green-400" : "text-green-700"}`} aria-label="Finalizado" />
-                  </span>
-                ) : null}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+    <>
+      {/* O mês do relatório, na primeira etiqueta (18/12/2026, pedido do Adão: branca com borda cinza, como as outras, sem a lista; outro relatório, pelos Relatórios Executivos, no início do caminho). */}
+      <SeletorNaBarra>
+        <span className={ETIQUETA_DO_SELETOR}>RE · {relatorio.rotuloMes}</span>
+      </SeletorNaBarra>
+      <TelasNaBarra
+        rotulo="Abas do relatório"
+        processo={processoDoMenu("/analises-gerenciais/relatorios-executivos")}
+        atual={chave}
+        telas={[
+          // Configurações (22/10/2026), antes da Capa: preliminar à apresentação (sem slides).
+          { chave: CONFIGURACOES, rotulo: "Configurações", dica: "Configurações do relatório (o cenário de comparação)", onClick: () => onMudar(CONFIGURACOES) },
+          ...relatorio.abas.map((a) => ({
+            chave: a.chave,
+            rotulo: a.nome,
+            dica: a.titulo,
+            onClick: () => onMudar(a.chave),
+            // O check das etapas feitas do Fechamento Mensal (23/10/2026; antes, o check no círculo).
+            sinal:
+              a.situacao === "FINALIZADO" ? (
+                <span title={`Finalizado${a.finalizadoPor ? ` por ${a.finalizadoPor}` : ""}${a.finalizadoEm ? ` em ${dataHora(a.finalizadoEm)}` : ""}`}>
+                  <Check className="size-4 text-green-500" aria-label="Finalizado" />
+                </span>
+              ) : undefined,
+          })),
+        ]}
+      />
       {/* A situação do relatório à direita da barra (27/10/2026; antes, ao lado do mês). */}
       <EtiquetasDaBarra>
         <EtiquetaSituacao situacao={relatorio.situacao} />
       </EtiquetasDaBarra>
-    </nav>
+    </>
   );
 }

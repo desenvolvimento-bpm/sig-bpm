@@ -118,7 +118,7 @@ export function PremissasContent() {
             <li>
               Escolha a unidade nas abas: cada linha de produto ou de obra tem a sua tabela. Na Matriz e na Filial, cada linha vem dividida nas
               vendas Global e Mercantil, uma tabela para cada (ESTRUTURA (GLOBAL), ESTRUTURA (MERCANTIL)…); em Serviços, só a Global (MONTAGEM,
-              VEDAÇÃO…). O nome da linha (e da venda) fica no destaque acima da tabela, com os botões dela; no fim, a tabela do Total da unidade
+              VEDAÇÃO…). O nome da linha (e da venda) fica no rótulo da primeira coluna da tabela; uma barra da marcação só, acima da primeira tabela, vale para todas; no fim, a tabela do Total da unidade
               (TOTAL DA MATRIZ…). Aparecem só as abas que o seu perfil lê (Controle de Usuários / Perfis).
             </li>
             <li>
@@ -133,9 +133,9 @@ export function PremissasContent() {
               Indicadores Manuais, em que o campo em branco deixa o mês sem valor, ele começa com o valor atual escrito.
             </li>
             <li>
-              Ao rolar a tela, os rótulos de cada tabela ficam presos logo abaixo do título da tela e, um pouco abaixo deles, o destaque da tabela continua
-              à vista, flutuando sobre ela, com as mesmas funções (menos nas abas Indicadores Manuais e Rateios). Nas abas com mais de uma tabela, o
-              destaque que flutua é o da tabela cujos rótulos estão presos.
+              Ao rolar a tela, os rótulos de cada tabela ficam presos logo abaixo da barra do topo e, um pouco abaixo deles, a barra da marcação continua
+              à vista, flutuando sobre a tabela, com as mesmas funções (menos nas abas Indicadores Manuais e Rateios). Nas abas com mais de uma tabela,
+              ela flutua sobre a tabela cujos rótulos estão presos.
             </li>
             <li>
               Depois dos doze meses, as colunas Total e Média (nas abas Matriz, Filial e Serviços, só o Total; nas abas Indicadores Manuais e Rateios,
@@ -153,7 +153,7 @@ export function PremissasContent() {
               manuais, só os deles); o Coordenador, só os grupos de centros com algum centro dele, no Quadro de Lotação, nos Centros de Custo e nos
               Rateios. A aba Investimentos é de todos os que a leem, com qualquer recorte (o Coordenador também): a lista inteira e as alterações
               dela no histórico; quem a edita inclui investimentos de qualquer unidade e departamento e, com recorte, altera e exclui só os que
-              incluiu. A Depreciação segue o recorte. O aviso acima das abas diz o recorte; o Exportar
+              incluiu. A Depreciação segue o recorte. O aviso no alto da tela, acima das premissas, diz o recorte; o Exportar
               Premissas e o Importar Valores ficam no recorte (menos a aba Investimentos, que leva e importa a lista inteira).
             </li>
             <li>
@@ -172,7 +172,7 @@ export function PremissasContent() {
               mais recente da Gestão de Colaboradores (referência realizada) ou os do último mês do Quadro de Lotação do outro cenário (em branco, a
               linha não está na referência). Os salários não têm referência.
               {podeEditar
-                ? " “Nova Entrada” abre o modal com os cadastros e os colaboradores e os salários da linha a partir do mês escolhido; na tabela, clique num valor (os Colaboradores, o Salário Bruto ou a Insalubridade / Periculosidade de um mês) para editá-lo no mesmo modal das outras abas (o Valor Atual, o reajuste e o Valor Recalculado, com a chave “Replicar aos meses posteriores”); cada gravação recalcula os centros de custo, deixa a DRE pendente de recálculo (Resultados / Recalcular) e fica no histórico. Como nas outras abas, as caixas das linhas e as dos meses (no rótulo de cada mês, ou “Marcar Todos os Meses”) marcam valores, e “Limpar Seleção” desmarca tudo; “Replicar Referências”, logo antes de “Nova Entrada”, leva os Colaboradores da referência de cada linha marcada (a coluna da Referência) aos meses marcados, depois da confirmação; os salários e as linhas sem a referência ficam como estão. “Benefícios”, logo depois de “Nova Entrada” (clicável com ao menos uma linha e um mês marcados), abre o modal Benefícios das Linhas Marcadas, com os Benefícios Padrão do cenário (Configurações / Benefícios Padrão), cada um com a caixa (já marcada no que está em todos os valores marcados): “Aplicar” faz dos marcados os benefícios das linhas e dos meses marcados, no lugar dos que havia (sem nenhum marcado, esses meses ficam sem benefícios), e recalcula os centros de custo (a DRE fica pendente de recálculo). Clicar na Unidade, no Departamento, no Centro de Custo, no Tipo ou no Cargo de uma linha abre o modal Editar Linha do Quadro de Lotação, com os cadastros dela (o Departamento é o do centro de custo escolhido e muda com ele); o menu Ações de cada linha também a edita, ou a exclui."
+                ? " A Nova Entrada (o +, no fim da barra da marcação) abre o modal com os cadastros e os colaboradores e os salários da linha a partir do mês escolhido; na tabela, clique num valor (os Colaboradores, o Salário Bruto ou a Insalubridade / Periculosidade de um mês) para editá-lo no mesmo modal das outras abas (o Valor Atual, o reajuste e o Valor Recalculado, com a chave “Replicar aos meses posteriores”); cada gravação recalcula os centros de custo, deixa a DRE pendente de recálculo (Resultados / Recalcular) e fica no histórico. Como nas outras abas, as caixas das linhas e as dos meses (no rótulo de cada mês, ou o Marcar Todos os Meses) marcam valores, e o Limpar Seleção desmarca tudo; na barra da marcação, o Replicar Referências (as duas folhas) leva os Colaboradores da referência de cada linha marcada (a coluna da Referência) aos meses marcados, depois da confirmação; os salários e as linhas sem a referência ficam como estão. O Benefícios (o presente, logo depois dele; clicável com ao menos uma linha e um mês marcados) abre o modal Benefícios das Linhas Marcadas, com os Benefícios Padrão do cenário (Configurações / Benefícios Padrão), cada um com a caixa (já marcada no que está em todos os valores marcados): “Aplicar” faz dos marcados os benefícios das linhas e dos meses marcados, no lugar dos que havia (sem nenhum marcado, esses meses ficam sem benefícios), e recalcula os centros de custo (a DRE fica pendente de recálculo). Clicar na Unidade, no Departamento, no Centro de Custo, no Tipo ou no Cargo de uma linha abre o modal Editar Linha do Quadro de Lotação, com os cadastros dela (o Departamento é o do centro de custo escolhido e muda com ele); o menu Ações de cada linha também a edita, ou a exclui."
                 : null}{" "}
               O grupo de centros com linhas conta por elas, pelo Tipo, na aba Centros de Custo, os Colaboradores Aprendizes (o Jovem Aprendiz), os
               Colaboradores Estagiários (os estagiários e os bolsistas), os Colaboradores CLT e os PJ, os Salários de cada um dos quatro (a soma do Salário Total das linhas, sem multiplicar pelos colaboradores) e as Remunerações, que não se digitam ali:
@@ -180,9 +180,9 @@ export function PremissasContent() {
               dos Aprendizes + Salários dos Estagiários + Salários CLT e as Remunerações PJ = Salários PJ; a outra mão de obra fica sem remunerações
               daqui. Nos encargos, o Aprendiz tem o Fundo de Garantia: Aprendiz (2%), e o Estagiário não tem encargos (o salário dele sai da base). Os
               colaboradores e os salários vêm sempre daqui, em todos os grupos (o grupo sem linhas fica com eles zerados): esta aba, alimentada pela Gestão de Colaboradores (o
-              “Importar Quadro de Lotação Vigente” da Referência, nas Configurações, traz o Quadro de Lotação mais recente), é a única fonte da contagem.
+              o Importar Quadro de Lotação em Sim, no modal da Referência (Configurações / Cenário), traz o Quadro de Lotação mais recente), é a única fonte da contagem.
               As Remunerações CLT e PJ também vêm daqui (o grupo sem linhas fica com elas zeradas) e não se digitam nem se importam. A única
-              exceção é o “Replicar Médias” (Configurações / Referência): ele leva as Médias de Referência das Remunerações e dos Encargos e
+              exceção é o “Replicar Médias” (Configurações / Cenário, na barra da tabela da Referência): ele leva as Médias de Referência das Remunerações e dos Encargos e
               Benefícios (MOD e MOI) direto aos Centros de Custo, e cada grupo assim ganha a verificação Mão de Obra das Médias (os valores
               replicados ficam até o próximo “Replicar Médias”, também com outra referência mantendo os meses); quando uma
               linha dele aqui é incluída, editada ou excluída, o grupo volta a calcular por esta aba. Os Benefícios Adicionais, as Horas Extras,
@@ -191,7 +191,7 @@ export function PremissasContent() {
               Centros de Custo.
             </li>
             <li>
-              Na aba Centros de Custo, escolha o grupo de centros da Controladoria pela lupa antes do nome do grupo, no destaque da tabela: ela abre a
+              Na aba Centros de Custo, escolha o grupo de centros da Controladoria pela lupa antes do nome do grupo, no rótulo da primeira coluna da tabela: ela abre a
               busca (pelo nome do grupo ou pelo código e pelo nome dos centros) e a lista dos grupos, com o total do exercício (os centros de estoque e
               de investimento não entram); escolher um grupo fecha a lista. Digite na tabela Premissas do grupo (o Quadro de Lotação — os Colaboradores Aprendizes,
               Estagiários, CLT e PJ, o Total de Colaboradores, a soma, e os Salários dos Aprendizes, dos Estagiários, CLT e PJ — vem da aba Quadro de
@@ -210,9 +210,9 @@ export function PremissasContent() {
               Décimo Terceiro)] + (FGTS Aprendiz − FGTS CLT) × Salários dos Aprendizes × (1 + Férias + Décimo Terceiro) (os Salários dos
               Aprendizes e dos Estagiários, só na mão de obra da atribuição do grupo) — o FGTS de cada um sobre os seus salários; as Remunerações PJ
               e os estagiários não têm encargos. Os Benefícios Adicionais e os Benefícios Padrão ficam fora da conta: somados a ela (a da mão de obra da atribuição do
-              grupo), dão o total de encargos e benefícios, que é o que vai para a DRE — também na Média de Referência —, e o Total das Premissas os soma. No destaque acima da lista e da tabela, o grupo, os centros dele, a Regra de Rateio e para onde vai o valor e, à direita, os valores marcados, “Marcar Todos os Meses”, “Reajustar Marcados” e “Replicar Referências”; o grupo com centros de
+              grupo), dão o total de encargos e benefícios, que é o que vai para a DRE — também na Média de Referência —, e o Total das Premissas os soma. No rótulo da primeira coluna da tabela, o nome do grupo; acima da tabela, a barra da marcação; o grupo com centros de
               Regras de Rateio com destinos diferentes na DRE tem um asterisco na lista e o aviso (o valor vai pelo destino mais comum; a regra de cada
-              centro vem da aba Centros de Custo das Configurações, a cópia do cadastro com que o cenário calcula). Para baixar os centros em Excel, use “Exportar Premissas”, ao lado do título (um centro de custo por aba
+              centro vem da aba Centros de Custo das Configurações, a cópia do cadastro com que o cenário calcula). Para baixar os centros em Excel, use “Exportar Premissas”, na lista de ações (um centro de custo por aba
               ou um arquivo por centro).
             </li>
             <li>
@@ -228,9 +228,10 @@ export function PremissasContent() {
               Na aba Investimentos, em cima, a Depreciação Base de cada unidade mês a mês (digitada: o maquinário de produção na Matriz e na Filial, o de
               serviços em Serviços e o patrimônio em Despesas, cada unidade com o título no amarelo mais forte das linhas de resultado das DREs), com
               a depreciação dos investimentos e a total; embaixo, a lista dos investimentos.
-              Cada uma tem o título e a descrição num card de destaque, com as funções dela à direita (na Depreciação, os valores marcados, “Marcar Todos
-              os Meses”, “Reajustar Marcados” e “Replicar Referências”; nos Investimentos, os botões da lista e “Exportar”, que leva a lista em Excel ou PDF,
-              com os filtros e a ordem dela e todos os campos de cada investimento). A lista mostra o Nome de Referência (o nome longo quebra a
+              A Depreciação tem o nome e a descrição no rótulo da primeira coluna da tabela e a barra da marcação acima dela; os Investimentos, o nome da lista no
+              rótulo da coluna do Nome de Referência (a descrição, na dica dele) e, acima da lista, a barra dela: a contagem e os botões só com os
+              ícones (o nome de cada um aparece ao parar o mouse em cima), com o “Exportar” por último, que leva a lista em Excel ou PDF, com os
+              filtros e a ordem dela e todos os campos de cada investimento. A lista mostra o Nome de Referência (o nome longo quebra a
               linha, na largura toda da coluna), o Centro de Custo, a Conta, o Início, o Valor Total, o Valor Pós Uso, a Vida Útil, a
               Depreciação Mensal e o Incluído por; a Unidade, o Departamento, a Descrição e a Condição de Pagamento ficam no modal do investimento, no
               Exportar e na planilha das premissas. O botão no rótulo de cada coluna ordena a lista e filtra os valores dela, como no Excel.
@@ -244,8 +245,7 @@ export function PremissasContent() {
               Na aba Extra-Operacional, como nos Lançamentos Manuais do fechamento, os valores mensais do imposto de renda e da contribuição social e das
               receitas e despesas financeiras, no Extra-Operacional, no RN e na Leben (no RN e na Leben, também as Assessorias e Consultorias das Despesas
               Administrativas),
-              cada uma com o título num card de destaque e, à direita dele, os valores marcados, “Marcar Todos os Meses”, “Reajustar Marcados” e
-              “Replicar Referências”.
+              cada uma com o nome no rótulo da primeira coluna da tabela; uma barra da marcação só, acima da primeira tabela, vale para todas.
             </li>
             <li>
               Na aba Indicadores Manuais, os indicadores do Comercial e do Administrativo, que não saem da DRE, e a Liberação de Projetos: Matriz e a
@@ -289,8 +289,9 @@ export function PremissasContent() {
               rateio do grupo não leva o valor a nenhuma unidade: a chave sem base no mês, a conta sem destino) e Mão de Obra das Médias (o grupo
               com as Remunerações e os Encargos do Replicar Médias, sem o Quadro de Lotação: some quando o Quadro de Lotação do grupo muda). Os textos não
               trazem os valores das remunerações: nas do Quadro de Lotação, só o cargo; em Valores Fora da DRE, nas contas de mão de obra, só os meses. Cada uma pede a correção dos valores
-              (ela some da lista) ou o De Acordo: marque a caixa das verificações (ou use “Marcar Todas” / “Desmarcar Todas”, que valem para a tabela
-              com os filtros) e clique em “De Acordo”; “Retirar Acordo” desfaz. Só o responsável por cada uma (ou o Administrador) a marca; nas
+              (ela some da lista) ou o De Acordo: marque a caixa das verificações (ou use “Marcar Todas” / “Desmarcar Todas”, a lista com os vistos,
+              na barra da tabela, que valem para a tabela com os filtros) e clique em “De Acordo” (os dois vistos); “Retirar Acordo” (a seta de
+              desfazer) desfaz. A barra começa pelas pendentes; o nome Verificações fica no rótulo da tabela. Só o responsável por cada uma (ou o Administrador) a marca; nas
               outras, a caixa fica em cinza. O De Acordo vale enquanto os valores não mudam: mudou, a verificação volta a Pendente, com o aviso. Com
               alguma verificação pendente no cenário, a versão não se congela (Congelar Versão, em Configurações / Cenário).
             </li>
@@ -305,7 +306,7 @@ export function PremissasContent() {
               ou não, as Premissas continuam editáveis.
             </li>
             <li>
-              A base das premissas pode vir da referência (Configurações / Referência): o resultado realizado (as Médias de Referência, os centros de
+              A base das premissas pode vir da referência (Configurações / Cenário, na tabela da Referência): o resultado realizado (as Médias de Referência, os centros de
               custo, a depreciação, o extra-operacional e os indicadores) ou outro cenário analítico com a versão congelada.
             </li>
             <li>
@@ -316,7 +317,7 @@ export function PremissasContent() {
               Úteis, os do calendário, em cinza).
             </li>
             <li>
-              “Replicar Médias” e “Apagar Valores” ficam em Configurações / Referência, depois do “Realocar”: o primeiro leva a Média de
+              “Replicar Médias” e “Apagar Valores” ficam em Configurações / Cenário, na barra da tabela da Referência: o primeiro leva a Média de
               Referência de cada linha aos doze meses, em todas as abas (as linhas sem média ficam como estão); o segundo deixa os doze meses de
               todas as abas em branco (as Médias de Referência ficam). Cada um abre o seu modal, que confirma antes de gravar; os dois pedem
               editar todas as abas.
@@ -444,8 +445,18 @@ export function PremissasContent() {
               do mês e os Acompanhamentos no Mês —; as seções sem eles ficam recolhidas) ou os Unitários (tudo aberto: também as demandas e as
               expedições diárias, os kg por unidade, as receitas, os impostos, os custos e as despesas por unidade e os percentuais); o navegador
               guarda o nível escolhido. A seta de cada seção, também a do Resultado das Premissas, abre a seção inteira (com os unitários) e, aberta,
-              a recolhe. A caixa de uma seção marca as premissas dela, também as recolhidas; os botões do destaque (os valores marcados, “Marcar
-              Todos os Meses”, “Reajustar Marcados” e “Replicar Referências”) valem só para a tabela dele.
+              a recolhe. A caixa de uma seção marca as premissas dela, também as recolhidas.
+            </li>
+            <li>
+              A barra da marcação fica acima da tabela que se edita e, nas abas com várias tabelas (Matriz, Filial, Serviços e Extra-Operacional),
+              uma só, acima da primeira, vale para todas: os meses marcados valem em todas as tabelas (a caixa de um mês, em qualquer uma, marca o mês
+              em todas), cada tabela tem as linhas marcadas dela, e o Reajustar Marcados e o Replicar Referências gravam os valores marcados de todas
+              de uma vez. Ao rolar a tela, a barra flutua sobre a tabela que está à vista, logo abaixo dos rótulos. Ela mostra os
+              valores marcados (as linhas × os meses, de todas as tabelas) e, depois de um separador, só com os ícones (o nome aparece ao parar o mouse em cima): Marcar
+              Todos os Meses (o calendário; ligado, desmarca os meses) e Limpar Seleção (a borracha); depois de outro separador, Reajustar Marcados (o
+              %) e, nas tabelas com a Média de Referência, Replicar Referências (as duas folhas); no Quadro de Lotação, Replicar Referências e
+              Benefícios (o presente) e, depois de mais um separador, Nova Entrada (o +). Com a tela rolada, o último botão da barra, depois de mais um
+              separador, é o Voltar ao Topo (a seta para cima).
             </li>
             <li>
               Na aba Centros de Custo, o botão ao lado do nome de cada conta abre as Contas do Cubo Contábil: as contas do RM que caem nela (as que têm essa Linha
@@ -460,11 +471,11 @@ export function PremissasContent() {
                 </li>
                 <li>
                   Para reajustar vários valores: marque as premissas (a caixa de uma seção ou de uma linha de produto marca as premissas dela) e os meses (a
-                  caixa no rótulo de cada mês, ou “Marcar Todos os Meses”), e clique em “Reajustar Marcados”.
+                  caixa no rótulo de cada mês, ou o Marcar Todos os Meses, na barra da marcação), e clique no Reajustar Marcados (o %, na barra da marcação).
                 </li>
                 <li>
-                  Para levar a Média de Referência aos meses: marque as premissas e os meses e clique em “Replicar Referências”, ao lado de “Reajustar
-                  Marcados”. Depois da confirmação, cada premissa marcada recebe a Média de Ref. dela nos meses marcados; as sem a média ficam como estão.
+                  Para levar a Média de Referência aos meses: marque as premissas e os meses e clique no Replicar Referências (as duas folhas, ao lado do
+                  Reajustar Marcados, na barra da marcação). Depois da confirmação, cada premissa marcada recebe a Média de Ref. dela nos meses marcados; as sem a média ficam como estão.
                   Também nas abas Centros de Custo, Investimentos (a Depreciação), Extra-Operacional e Quadro de Lotação (os Colaboradores, pela coluna da
                   Referência); a aba Rateios não tem a Média de Referência.
                 </li>
@@ -498,12 +509,12 @@ export function PremissasContent() {
             <p>
               Em Serviços, as linhas de Montagem e Vedação levam à receita de montagem e aos custos da CSM; as demais, à receita complementar (a Fundação, também à
               receita de frete) e à CSC. A
-              Média de Referência é a média realizada da referência do cenário (Configurações / Referência / Resultado Realizado): o total do período ÷ o
+              Média de Referência é a média realizada da referência do cenário (Configurações / Cenário, na tabela da Referência: o Realizado): o total do período ÷ o
               volume da linha — o m³ produzido, o m³ montado na Montagem e o kg na Metálica; as linhas de Serviços sem volume nas
               listas têm os valores por dia útil e a demanda diária sem Média de Referência (—), para os botões de replicar não a levarem: digite a
               demanda e os valores dos meses na mesma unidade. No frete (a Receita Bruta de Frete e o Frete e Descarga), a Média de Referência é o total
               do período ÷ o m³ expedido na Matriz e na Filial (a mesma base do total do mês) e ÷ a demanda executada da linha em Serviços; sem expedição
-              ou sem demanda executada (como na Fundação), ela fica zerada (—), com um aviso ao carregar a referência (Configurações / Referência). A demanda diária é o volume do período ÷ os dias úteis dele, e a Expedição Diária, o m³
+              ou sem demanda executada (como na Fundação), ela fica zerada (—), com um aviso ao carregar a referência (Configurações / Cenário, na tabela da Referência). A demanda diária é o volume do período ÷ os dias úteis dele, e a Expedição Diária, o m³
               expedido (a lista de expedições) ÷ os mesmos dias úteis; os doze meses começam iguais às médias. Nas linhas por percentual, o realizado
               não tem o percentual das obras: o mês médio do período vale 100%. O Volume no Mês tem a Média de Referência de 100% (nas Estacas,
               dividida entre a Global e a Mercantil pelo m³ produzido de cada venda; sem ele, pela receita), e os valores por ponto percentual são o
@@ -538,7 +549,7 @@ export function PremissasContent() {
               ou Indireta pela atribuição mais comum dos centros dele; Matriz ou Filial pelo rateio (o Unidade e os de rateio, pela filial em que os
               centros mais lançaram); Montagem nos grupos dos custos de montagem; as despesas e os grupos sem atribuição entram só no Quadro de Lotação
               Total. MO Direta Total e MO Indireta Total são Matriz + Filial, e MO Geral, Direta + Indireta; com eles se calculam as eficiências. Os
-              colaboradores de cada grupo saem só da aba Quadro de Lotação do cenário (o “Importar Quadro de Lotação Vigente” da Referência, nas
+              colaboradores de cada grupo saem só da aba Quadro de Lotação do cenário (o Importar Quadro de Lotação em Sim, no modal da Referência, nas
               Configurações, a preenche com o QL Realizado mais recente da Gestão de Colaboradores). Na referência realizada, os Colaboradores de cada
               grupo são os do QL Realizado do fim de cada mês com competência no Quadro de Lotação da Gestão de Colaboradores, pelos centros do grupo
               e pelo Tipo (Aprendizes, Estagiários, CLT e PJ). Os indicadores de quadro de lotação do realizado (os do Administrativo) não entram.

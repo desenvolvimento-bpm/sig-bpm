@@ -1,6 +1,8 @@
 "use client"
 
 import * as React from "react"
+import { BarraDeIcones } from "@/components/ui/barra-de-icones"
+import { ListaDeAcoes } from "@/components/ui/lista-de-acoes"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 
 import { MENSAGEM_MODAL, useAlteracoesPendentes } from "@/lib/alteracoesPendentes"
@@ -15,6 +17,10 @@ import { XIcon } from "lucide-react"
  * (o Firefox prende o sticky dentro dele), e o foco inicial vai ao primeiro campo, não ao botão de fechar.
  */
 const CabecalhoDoModal = React.createContext<{ fechar: boolean; registrar: () => () => void } | null>(null)
+/** Se o componente está dentro de um modal (17/12/2026: as abas de um modal ficam nele, e não vão para a barra do topo). */
+function useDentroDoModal() {
+  return React.useContext(CabecalhoDoModal) !== null
+}
 
 function BotaoFechar() {
   return (
@@ -160,7 +166,12 @@ function DialogContent({
         )}
         {...props}
       >
-        <CabecalhoDoModal.Provider value={contexto}>{children}</CabecalhoDoModal.Provider>
+        {/* O modal aberto a partir da lista das ações ou de uma barra suspensa (18/12/2026) volta ao normal: os botões dele não são itens da lista nem só ícones. */}
+        <ListaDeAcoes.Provider value={false}>
+          <BarraDeIcones.Provider value={false}>
+            <CabecalhoDoModal.Provider value={contexto}>{children}</CabecalhoDoModal.Provider>
+          </BarraDeIcones.Provider>
+        </ListaDeAcoes.Provider>
         {showCloseButton && cabecalhos === 0 && <BotaoFechar />}
       </DialogPrimitive.Popup>
     </DialogPortal>
@@ -249,6 +260,7 @@ function DialogDescription({
 }
 
 export {
+  useDentroDoModal,
   Dialog,
   DialogClose,
   DialogContent,

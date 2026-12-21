@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { History } from "lucide-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { ExportarTabela } from "@/components/shared/ExportarTabela";
+import { OpcaoDasAcoes } from "@/components/ui/lista-de-acoes";
 import { DataTable } from "@/components/shared/DataTable";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
@@ -88,18 +90,15 @@ export function PrecosContratoContent() {
       onPaginaChange={tabela.setPagina}
       carregando={isPending}
       acoes={
-        <label className="flex items-center gap-2 text-sm whitespace-nowrap text-gray-700">
-          <input
-            type="checkbox"
-            checked={historico}
-            onChange={(e) => {
-              setHistorico(e.target.checked);
-              tabela.setPagina(1);
-            }}
-            className="size-4 accent-black"
-          />
-          Mostrar Histórico{data ? ` (${data.substituidos} ${plural(data.substituidos, "substituído", "substituídos")})` : ""}
-        </label>
+        <OpcaoDasAcoes
+          icone={History}
+          rotulo={`Mostrar Histórico${data ? ` (${data.substituidos} ${plural(data.substituidos, "substituído", "substituídos")})` : ""}`}
+          marcada={historico}
+          onMudar={(m) => {
+            setHistorico(m);
+            tabela.setPagina(1);
+          }}
+        />
       }
     >
       <DataTable<PrecoContrato>

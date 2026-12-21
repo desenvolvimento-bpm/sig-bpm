@@ -19,7 +19,7 @@ export function ConfiguracoesContent() {
   const t = useTipoDoCenario();
   useRegistrarAcessoTela(`${t.base}/${id}/configuracoes`);
   const cenario = useQuery({ queryKey: ["cenarios", id], queryFn: () => cenariosService.obter(id) });
-  // ?aba=comparativo (ou referencia) abre direto na aba: os avisos do comparativo levam para cá.
+  // ?aba=comparativo abre direto na aba: os avisos do comparativo levam para cá (?aba=referencia, na aba Cenário, com a tabela da referência).
   const pedida = useSearchParams().get("aba");
   const abaInicial: AbaDasConfiguracoes = pedida === "comparativo" || pedida === "referencia" || pedida === "indices" || pedida === "reajustes" ? pedida : "cenario";
   const analitico = t.tipo === "ANALITICO";
@@ -30,13 +30,14 @@ export function ConfiguracoesContent() {
         comoUsar={
           <ul>
             <li>
-              Na aba Cenário, Cadastros Gerais mostra o exercício dos Cadastros Gerais do cenário, o escolhido na criação (na cópia e na revisão, o do cenário de
-              origem): a Estrutura da DRE e, nos analíticos, as cópias das abas Unidades, Departamentos, Centros de Custo, Regras de Rateio e Redistribuições de
-              Gastos (e o Trazer Novos delas) vêm dele. “Trocar”, ao lado, passa o cenário a outro exercício: o modal mostra antes o que muda (as contas da DRE
-              sem par no exercício novo, cujos valores saem, e as cópias que ficam só no cenário, sem a origem nele); as edições do cenário ficam, e a DRE fica
-              pendente de recálculo. Só no cenário que não está marcado nem com a versão congelada, por quem altera as Configurações dele.
+              Na aba Cenário, Cadastros Gerais é a lista dos exercícios dos Cadastros Gerais, com o do cenário escolhido (o da criação; na cópia e na revisão, o
+              do cenário de origem): a Estrutura da DRE e, nos analíticos, as cópias das abas Unidades, Departamentos, Centros de Custo, Regras de Rateio e
+              Redistribuições de Gastos (e o Trazer Novos delas) vêm dele. Escolher outro exercício na lista abre o modal com o que muda (as contas da DRE sem par
+              no exercício novo, cujos valores saem, e as cópias que ficam só no cenário, sem a origem nele): “Trocar” passa o cenário ao exercício escolhido, e
+              Cancelar deixa o de antes; as edições do cenário ficam, e a DRE fica pendente de recálculo. A lista só muda no cenário que não está marcado nem com
+              a versão congelada, por quem altera as Configurações dele.
             </li>
-            <li>Na aba Cenário, mude o nome, a descrição, a visualização (Particular ou Pública) e a Edição das Configurações (Particular: só quem criou o cenário e os Administradores alteram esta tela; Pública: todos com permissão de editar as Configurações) e clique em “Gravar Configurações”; a visualização e a Edição das Configurações só mudam por quem criou o cenário ou pelo Administrador. Depois da primeira revisão, o nome fica travado: é o mesmo em todas as versões do cenário. Com o cenário marcado ou com a versão congelada, o nome e a descrição não mudam (a visualização, sim).</li>
+            <li>Na aba Cenário, mude o nome, a descrição, a visualização (Particular ou Pública) e a Edição das Configurações (Particular: só quem criou o cenário e os Administradores alteram esta tela; Pública: todos com permissão de editar as Configurações) e clique em “Gravar Configurações” (o disquete, o primeiro botão da barra do cenário, acima do quadro); a visualização e a Edição das Configurações só mudam por quem criou o cenário ou pelo Administrador. Depois da primeira revisão, o nome fica travado: é o mesmo em todas as versões do cenário. Com o cenário marcado ou com a versão congelada, o nome e a descrição não mudam (a visualização, sim).</li>
             <li>
               Com a visualização Particular (gravada), o Compartilhar, logo abaixo dela, lista os usuários convidados a ver o cenário: quem criou
               o cenário (ou o Administrador) clica em “Convidar”, marca os usuários (os ativos com acesso aos cenários; os Administradores já veem
@@ -45,54 +46,66 @@ export function ConfiguracoesContent() {
               visualização Pública, todos com acesso aos cenários já o veem.
             </li>
             <li>
-              Também na aba Cenário: “Marcar Cenário” marca o cenário como Orçamento, Anterior, Vendido ou Forecast (cada
-              marcação fica ativa em um cenário só: marcar este tira a do anterior), e “Excluir Cenário” o exclui (um cenário marcado não se exclui).
+              A barra do cenário, acima do quadro, começa pela versão (VER01 aberta para edição, ou congelada) e traz os botões só com os ícones (o
+              nome aparece ao parar o mouse em cima): “Gravar Configurações” (o disquete), “Marcar Cenário” (o marcador), que marca o cenário como
+              Orçamento, Anterior, Vendido ou Forecast (cada marcação fica ativa em um cenário só: marcar este tira a do anterior), e “Excluir
+              Cenário” (a lixeira), que o exclui (um cenário marcado não se exclui).
             </li>
             <li>
-              As versões, ainda na aba Cenário, logo depois de “Gravar Configurações” (para quem edita a tela Resultados): “Congelar Versão” trava o
+              As versões, no fim da barra do cenário (para quem edita a tela Resultados): “Congelar Versão” (o cadeado) trava o
               cenário na versão atual (VER00, VER01…), como o fechamento de uma competência — a DRE, os Indicadores Manuais e a referência não se
               editam mais
               {analitico
                 ? "; no cenário analítico, só com a DRE recalculada (Resultados / Recalcular) e com as Verificações das Premissas (a última aba delas) todas corrigidas ou com o De Acordo"
                 : ""}
-              ; “Reabrir Versão” a destrava, como a reabertura de uma competência. “Criar Revisão” (só numa versão congelada) cria uma cópia na
+              ; “Reabrir Versão” (o cadeado aberto) a destrava, como a reabertura de uma competência. “Criar Revisão” (as duas folhas, só numa versão congelada) cria uma cópia na
               próxima versão, aberta para edição: um cenário novo na lista, com a DRE, os indicadores, o comparativo e as justificativas, que abre
               nesta tela. A marcação fica na versão de origem: remarque a revisão à mão em “Marcar Cenário”.
             </li>
             {analitico ? (
               <>
                 <li>
-                  Na aba Referência (opcional): carregue o resultado realizado das competências fechadas de um exercício (Média do Período ou Mês a
-                  Mês) ou outro cenário analítico com a versão congelada (a lista traz só os congelados). O realizado traz só as Médias de Referência — das premissas, dos centros de custo, da depreciação base, do
-                  extra-operacional e dos indicadores manuais —, com os meses do cenário em branco (no Mês a Mês, também
-                  cada mês fechado no seu mês, menos nas premissas das unidades); use “Replicar Médias”, aqui na Referência, depois do “Realocar”, para levar as médias aos
-                  meses — nos Centros de Custo, também as das Remunerações e dos Encargos e Benefícios, direto, sem o Quadro de Lotação (cada grupo
-                  assim ganha a verificação Mão de Obra das Médias e volta ao quadro quando ele muda), e, em Serviços, a Demanda Diária 1 nos
-                  meses em branco das linhas com os valores por dia útil; somados até o último mês da referência, os totais batem com o realizado
-                  (“Apagar Valores”, ao lado, deixa os doze meses de todas as abas das premissas em branco; os dois pedem editar todas as
-                  abas das premissas e confirmam antes de gravar). Outro analítico traz as premissas, os centros, os investimentos e os indicadores dele; os valores de cada grupo de centros dele vão
-                  para o grupo do cenário com os mesmos centros (pelo centro de origem ou pelo Código RM, mesmo com outro nome), e os grupos dele que
-                  caem no mesmo grupo do cenário somam (os percentuais dos encargos ficam os do grupo de mesmo nome); um grupo dele com os centros em
-                  mais de um grupo do cenário (ou em nenhum) fica de fora, citado no Histórico. Cada Média de Referência do realizado (as contas
-                  dos centros de custo, as realocações, a depreciação base, o extra-operacional e os indicadores) é a soma do período ÷ os meses dele,
-                  também quando a linha não tem valor em todos: uma conta com valor num só mês de uma referência de 9 meses fica com esse valor ÷ 9 (nas
-                  premissas das unidades, o total do período ÷ o volume ou os dias úteis dele). Os avisos do que não coube aparecem embaixo. Marque
-                  “Manter os Valores dos Meses” para trocar só as Médias de Referência: os doze meses do cenário (digitados ou importados), os
-                  investimentos, as linhas do Quadro de Lotação e a mão de obra das médias do cenário (com os Encargos e Benefícios replicados; a do
-                  outro analítico não vem) ficam, e o resultado recalculado não muda; o Justificar? do Exportar Premissas passa a comparar os meses com
-                  as médias novas, e o “Replicar Médias” as leva aos meses; desmarcada, a referência substitui também os meses (os valores digitados se perdem). Os colaboradores do cenário vêm só da aba Quadro de Lotação das
-                  Premissas, alimentada pela Gestão de Colaboradores: no realizado, marque “Importar Quadro de Lotação Vigente” para trocar as linhas
-                  dela pelas do Quadro de Lotação mais recente da Gestão de Colaboradores (os colaboradores do fim da competência mais recente, em todos
-                  os meses), qualquer que seja o período (De / Até); os salários das linhas que o cenário já tinha ficam.
+                  Abaixo do quadro da aba Cenário, a tabela da Referência (opcional): uma referência só. “Incluir Referência” (o +, na barra da tabela) abre
+                  o modal: a Referência — o grupo Realizado (Realizado 2026, Realizado 2025…, as competências fechadas de cada exercício) ou um cenário
+                  analítico com a versão congelada (a lista traz só os congelados) —, o Tipo de Importação (Média do Período, com o Período da Média De e
+                  Até, ou Mês a Mês), Importar Quadro de Lotação (Sim ou Não) e Manter Valores dos Meses (Sim ou Não); o modal mostra o que a carga muda,
+                  e “Carregar” grava. A tabela mostra a Referência, o Tipo de Importação (com os meses), o Quadro de Lotação e o Manter Valores dos Meses,
+                  as Movimentações Fora do Padrão (quantas contas; só na carga do realizado) e quando ela foi carregada; o botão Ação da linha (os três
+                  pontos) tem Editar (o mesmo modal, para carregar outra referência ou com outras opções), Recarregar (a mesma referência, com as mesmas
+                  opções) e Realocar.
+                </li>
+                <li>
+                  O realizado traz só as Médias de Referência — das premissas, dos centros de custo, da depreciação base, do extra-operacional e dos
+                  indicadores manuais —, com os meses do cenário em branco (no Mês a Mês, também cada mês fechado no seu mês, menos nas premissas das
+                  unidades); use “Replicar Médias” (as duas folhas com o visto, na barra da tabela da Referência) para levar as médias aos meses — nos
+                  Centros de Custo, também as das Remunerações e dos Encargos e Benefícios, direto, sem o Quadro de Lotação (cada grupo assim ganha a
+                  verificação Mão de Obra das Médias e volta ao quadro quando ele muda), e, em Serviços, a Demanda Diária 1 nos meses em branco das
+                  linhas com os valores por dia útil; somados até o último mês da referência, os totais batem com o realizado (“Apagar Valores”, a
+                  borracha, ao lado, deixa os doze meses de todas as abas das premissas em branco; os dois pedem editar todas as abas das premissas e
+                  confirmam antes de gravar). Outro analítico traz as premissas, os centros, os investimentos e os indicadores dele; os valores de cada
+                  grupo de centros dele vão para o grupo do cenário com os mesmos centros (pelo centro de origem ou pelo Código RM, mesmo com outro
+                  nome), e os grupos dele que caem no mesmo grupo do cenário somam (os percentuais dos encargos ficam os do grupo de mesmo nome); um
+                  grupo dele com os centros em mais de um grupo do cenário (ou em nenhum) fica de fora, citado no Histórico. Cada Média de Referência do
+                  realizado (as contas dos centros de custo, as realocações, a depreciação base, o extra-operacional e os indicadores) é a soma do
+                  período ÷ os meses dele, também quando a linha não tem valor em todos: uma conta com valor num só mês de uma referência de 9 meses
+                  fica com esse valor ÷ 9 (nas premissas das unidades, o total do período ÷ o volume ou os dias úteis dele). Os avisos do que não coube
+                  aparecem abaixo da barra da tabela. Com Manter Valores dos Meses em Sim, a referência troca só as Médias de Referência: os doze meses
+                  do cenário (digitados ou importados), os investimentos, as linhas do Quadro de Lotação e a mão de obra das médias do cenário (com os
+                  Encargos e Benefícios replicados; a do outro analítico não vem) ficam, e o resultado recalculado não muda; o Justificar? do Exportar
+                  Premissas passa a comparar os meses com as médias novas, e o “Replicar Médias” as leva aos meses; em Não, a referência substitui
+                  também os meses (os valores digitados se perdem). Os colaboradores do cenário vêm só da aba Quadro de Lotação das Premissas,
+                  alimentada pela Gestão de Colaboradores: no realizado, Importar Quadro de Lotação em Sim troca as linhas dela pelas do Quadro de
+                  Lotação mais recente da Gestão de Colaboradores (os colaboradores do fim da competência mais recente, em todos os meses), qualquer
+                  que seja o período; os salários das linhas que o cenário já tinha ficam.
                 </li>
                 <li>A Correspondência Tarefa × Linha, que leva os custos do realizado às linhas, fica nos Cadastros Gerais / Linhas, no botão “Tarefas”.</li>
                 <li>
                   Se a carga do realizado encontrar movimentações fora dos padrões das premissas (mão de obra e gastos gerais sem centro de custo, em
-                  centros fora do cenário — estoque, investimento, obras — ou numa conta fora do grupo do centro), o quadro “Movimentações Fora dos
-                  Padrões” aparece na aba Referência, e o “Realocar” fica depois do “Carregar Realizado”. Nele, cada conta mostra a alocação na DRE (Departamento, Atribuição e Conta de Resultado),
+                  centros fora do cenário — estoque, investimento, obras — ou numa conta fora do grupo do centro), a coluna Movimentações Fora do
+                  Padrão da tabela da Referência mostra quantas contas, e o Realocar, no botão Ação da linha, abre o modal delas. Nele, cada conta mostra a alocação na DRE (Departamento, Atribuição e Conta de Resultado),
                   o valor do período e o centro de custo que a recebe (só os grupos com a mesma atribuição e conta; num centro de outro departamento,
                   ela entra como do departamento dele). Sem centro, a conta fica fora do cenário, e gravar assim pede confirmação. As realocações ficam
-                  registradas no quadro, entram na Média de Referência dos centros do cenário (no Mês a Mês, também nos meses; a DRE fica pendente de recálculo) e valem nas próximas cargas do realizado, ainda editáveis.
+                  registradas no modal, entram na Média de Referência dos centros do cenário (no Mês a Mês, também nos meses; a DRE fica pendente de recálculo) e valem nas próximas cargas do realizado, ainda editáveis.
                 </li>
                 <li>
                   “Aplicar Padrão”, no pé do modal, preenche os centros pelo padrão (pela filial em que a conta mais lançou): Produção Matriz — MOD,
@@ -101,9 +114,9 @@ export function ConfiguracoesContent() {
                   Administrativo em Financeiro. Ele só preenche: confira e clique em “Gravar”.
                 </li>
                 <li>
-                  As abas Unidades, Departamentos, Centros de Custo, Regras de Rateio e Redistribuições de Gastos, depois da Referência, são as cópias dos cadastros com que
+                  As abas Unidades, Departamentos, Centros de Custo, Regras de Rateio e Redistribuições de Gastos, depois da aba Cenário, são as cópias dos cadastros com que
                   o cenário calcula: a cópia é tirada na criação do cenário (a revisão e a cópia de um cenário levam as do cenário de origem) e não muda
-                  com os Cadastros Gerais — “Trazer Novos”, nessas abas, inclui as unidades, os departamentos, os centros, as regras de rateio e as
+                  com os Cadastros Gerais — “Trazer Novos” (o ícone de importar, na barra da tabela), nessas abas, inclui as unidades, os departamentos, os centros, as regras de rateio e as
                   redistribuições que surgiram no exercício do cenário nos Cadastros Gerais depois da cópia, sem mexer no que foi editado no cenário (a
                   regra de uma chave que já tem regra ativa no cenário vem inativa, e o aviso do resultado a lista). Nas cinco abas, os rótulos das colunas ordenam e filtram a tabela, como nas
                   outras tabelas do SIG (em Centros de Custo, a coluna Ativo filtra a situação), e o Exportar leva o que está filtrado. Em Unidades, clique
@@ -115,7 +128,7 @@ export function ConfiguracoesContent() {
                   do centro (os valores das premissas são de cada grupo), e o Departamento, a Atribuição, a Regra de Rateio (uma das regras ativas da
                   aba Regras de Rateio do cenário: o destino do custo do centro na DRE vem dela) e a Unidade Dedicada decidem como o cenário agrupa e
                   aloca os gastos; os centros de estoque e de investimento ficam fora do cenário. “Excluir”, no modal, só vale para o
-                  centro sem linhas no Quadro de Lotação do cenário (inative os outros). “Renomear Grupo” muda o nome de um grupo em todos os centros
+                  centro sem linhas no Quadro de Lotação do cenário (inative os outros). “Renomear Grupo” (o lápis, na barra da tabela) muda o nome de um grupo em todos os centros
                   dele, e os valores do grupo (as premissas, os encargos, os benefícios, as justificativas e as realocações) vão junto; levar o último
                   centro de um grupo para um grupo novo faz o mesmo. Se a mudança deixar um grupo sem centros, o SIG avisa antes de gravar: os valores
                   dele saem do cenário. Levar o último centro de um grupo para um grupo que já existe junta os dois: a Média de Referência do grupo que
@@ -125,7 +138,7 @@ export function ConfiguracoesContent() {
                   Médias só da mão de obra dele. Cada mudança nos centros deixa a DRE do cenário pendente de
                   recálculo e fica no Histórico (aba Alterações). Quando um centro muda de grupo e o grupo de antes continua com outros centros, a Média
                   de Referência do centro fica no grupo de antes: para ela seguir os grupos novos, carregue de novo a referência do realizado (com
-                  “Manter os Valores dos Meses”, os meses ficam). O realizado dos centros dos Cadastros Gerais chega à cópia de cada um; o resto do SIG
+                  Manter Valores dos Meses em Sim, os meses ficam). O realizado dos centros dos Cadastros Gerais chega à cópia de cada um; o resto do SIG
                   segue os Cadastros Gerais.
                 </li>
                 <li>
@@ -170,7 +183,7 @@ export function ConfiguracoesContent() {
                   as Contas da DRE pela busca ou pela lupa (que marca várias de uma vez), uma ou mais, os fornecedores com movimentos em qualquer delas, os centros de Redistribuir Para
                   pela busca ou pela lupa, cada um com a Conta da DRE dele — uma do departamento e da atribuição do centro (o Direto sem Mão de Obra
                   Indireta e Gastos Gerais Indiretos, o Indireto sem Mão de Obra Direta e Gastos Gerais Diretos), sugerida ao escolhê-lo — e os
-                  percentuais somando 100%, e a vigência em MM/AAAA), com os departamentos e os centros de custo do cenário. Na carga do realizado da referência (aba Referência), as redistribuições do cenário valem no lugar das dos
+                  percentuais somando 100%, e a vigência em MM/AAAA), com os departamentos e os centros de custo do cenário. Na carga do realizado da referência (a tabela da Referência, na aba Cenário), as redistribuições do cenário valem no lugar das dos
                   Cadastros Gerais, nas contas dos centros de custo: o movimento redistribuído pelos Cadastros Gerais volta ao centro dele, e o que casa
                   com uma redistribuição do cenário (uma das contas, um fornecedor marcado, o departamento e um mês da vigência) vai dividido entre os centros
                   dela, cada parte na Conta da DRE do centro. Mudar as redistribuições não recalcula nada: carregue o realizado de novo para a mudança chegar às Médias de Referência. Um centro
@@ -180,17 +193,20 @@ export function ConfiguracoesContent() {
             ) : (
               <>
                 <li>
-                  Na aba Referência (opcional): importe um arquivo ou carregue até duas referências em Cenários e Realizados. A
-                  referência substitui a DRE e os indicadores do cenário, que depois se editam na tela Resultados.
+                  Abaixo do quadro da aba Cenário, a tabela das Referências (opcional): até duas, em meses distintos do cenário. “Incluir Referência” (o
+                  +, na barra da tabela) abre o modal: a Referência — o grupo Realizado (Realizado 2026, Realizado 2025…, as competências fechadas de cada
+                  exercício) ou um cenário congelado, sintético ou analítico (a lista traz só os congelados) —, o Mês (De) e o Mês (Até) do cenário (de
+                  início, os primeiros meses sem referência) e o Tipo de Importação: Mês a Mês (cada mês da referência no mesmo mês do cenário; no
+                  realizado, os meses sem competência fechada ficam vazios) ou Médias Replicadas (a média do Período da Média, De e Até — de início,
+                  todos os meses fechados do realizado, ou os doze do cenário —, em todos os meses escolhidos). “Incluir” carrega a referência só nesses
+                  meses: a DRE e os indicadores deles são substituídos, e os outros meses ficam.
                 </li>
                 <li>
-                  Em Cenários e Realizados, escolha em cada referência a Origem (o Resultado Realizado ou outro cenário, sintético ou analítico, com a
-                  versão congelada: a lista traz só os congelados) e os
-                  Meses do Cenário que ela preenche (De e Até). O realizado vai Mês a Mês (cada competência fechada do exercício que cai nesses meses, no
-                  mês dela) ou pela Média Replicada (a média de um período, em todos esses meses); outro cenário leva a DRE e os indicadores dele, mês a
-                  mês, para os mesmos meses. “Incluir Referência” abre a segunda (por exemplo, o realizado de Janeiro a Agosto e outro cenário de
-                  Setembro a Dezembro): os meses das duas não podem se sobrepor, e os meses fora delas ficam vazios. Clique em “Carregar Referência” e
-                  confirme.
+                  A tabela mostra a Referência, os Meses do Cenário, o Tipo de Importação e quando cada uma foi carregada (e por quem); o botão Ação da
+                  linha (os três pontos) tem Recarregar (a referência de novo, só nos meses dela) e Excluir (ela sai da lista, e os valores dos meses dela
+                  ficam). A barra começa pela contagem (1 de 2 referências); os meses sem referência aparecem no aviso abaixo dela. “Importar Arquivo”
+                  (na barra) importa um arquivo (.xlsx) com a DRE de cada unidade e as metas: ele substitui a DRE do cenário e limpa a lista. Os valores
+                  carregados se editam depois na tela Resultados.
                 </li>
               </>
             )}
@@ -243,7 +259,7 @@ export function ConfiguracoesContent() {
                   unidade (Configurações / Departamentos).
                 </li>
                 <li>
-                  Os reajustes entram na DRE pela caixa “Aplicar ao Recalcular”, no destaque dos Índices de Reajuste, antes do “Novo Índice”:
+                  Os reajustes entram na DRE pela caixa “Aplicar ao Recalcular”, na barra da tabela dos Índices de Reajuste, antes do Novo Índice:
                   marcada, todo “Recalcular” (na tela Resultados) multiplica cada conta com índice, em cada mês, por (1 + Valor) de cada reajuste já
                   iniciado, sobre os valores das premissas; desmarcada, o Recalcular leva as premissas sem os reajustes. Mudar a caixa conta como um
                   Reajuste no Pendente de Recálculo; desmarcada, o aviso acima do quadro lembra que os reajustes ficam fora da DRE. Marcada, a barra
@@ -262,7 +278,7 @@ export function ConfiguracoesContent() {
                 </li>
               </>
             ) : null}
-            <li>Troque de cenário no nome dele, na barra do topo; ao lado, as telas {analitico ? "Premissas, Resultados, Painel de Bordo e Histórico" : "Resultados, Painel de Bordo e Reajustes"}.</li>
+            <li>O nome do cenário fica na primeira etiqueta, à direita da barra do topo; para abrir outro, clique no nome do processo ({analitico ? "Cenários Analíticos" : "Cenários Sintéticos"}), no início do caminho, que volta à lista. No caminho, depois do processo, as telas {analitico ? "Premissas, Resultados, Painel de Bordo e Histórico" : "Resultados, Painel de Bordo e Reajustes"}.</li>
             <li>Aparecem só as abas que o seu perfil lê, e os botões de cada aba só com a permissão de editar nela (Controle de Usuários / Perfis); sem ela, a aba se lê, com um aviso.</li>
             <li>
               A Edição das Configurações vale para toda esta tela (todas as abas e ações: o cenário, Marcar e Excluir, a referência, as realocações,
@@ -270,7 +286,7 @@ export function ConfiguracoesContent() {
               (ou o Administrador) altera as Configurações; num cenário público de outro usuário, as abas se leem, com um aviso que diz de quem é o
               cenário. Pública: todos os usuários com permissão de editar as Configurações as alteram.
             </li>
-            <li>Na Referência, os meses fechados do exercício aparecem resumidos (por exemplo, “Fechada: de Janeiro a Agosto.”).</li>
+            <li>No modal da referência, ao escolher um Realizado, os meses fechados do exercício aparecem resumidos (por exemplo, “Fechada: de Janeiro a Agosto.”).</li>
             {analitico ? null : (
               <li>
               Na aba Comparativo, escolha o cenário com que este se compara (“Escolher Cenário” abre a lista dos cenários com a versão congelada; o
@@ -280,7 +296,8 @@ export function ConfiguracoesContent() {
               recolhida, como em Resultados Empresariais —, e as setas das linhas abrem e fecham cada grupo). A variação digitada num total ou numa atribuição vale para todas as contas abaixo dele; com contas de
               variações diferentes, o campo dele fica em branco (“Várias”). Em branco, a conta não se verifica. Para preencher várias de uma vez, marque as
               linhas (a caixa de um total ou de uma atribuição marca as contas abaixo dele; a do rótulo, todas), digite o percentual em
-              “Preencher Selecionados” e clique em “Aplicar”; “Limpar” deixa as marcadas em branco. Clique em “Gravar Comparativo”. “Nenhum” desliga o comparativo (as variações ficam guardadas). Com o cenário
+              “Preencher Selecionados” e clique em “Aplicar” (o visto, na barra da tabela); “Limpar” (a borracha) deixa as marcadas em branco. Clique
+              em “Gravar Comparativo” (o disquete). “Nenhum” desliga o comparativo (as variações ficam guardadas). Com o cenário
               marcado ou com a versão congelada, o comparativo só se lê.
               </li>
             )}
@@ -289,9 +306,11 @@ export function ConfiguracoesContent() {
               Eficiência), os cards do Painel de Bordo comparam cada indicador com o dele, e a tela {analitico ? "Histórico" : "Reajustes"} ganha a aba Justificativas, com as contas acima da variação.
             </li>
             <li>
-              Nas abas com tabela ({analitico ? "as cópias dos cadastros e os índices" : "o Comparativo"}), o destaque acima de cada tabela — o título, a descrição e, à
-              direita, os botões dela, como Novo, Gravar e “Exportar” — é um cartão à parte que, ao rolar a tela, flutua sobre a tabela, logo abaixo
-              dos rótulos presos, com as mesmas funções (como nas Premissas). “Exportar”, o último botão do destaque, leva o que está na tabela em Excel ou PDF.
+              Nas abas com tabela ({analitico ? "as cópias dos cadastros e os índices" : "o Comparativo"}), o nome da tabela fica no rótulo da primeira coluna (a
+              descrição, na dica dele) e, acima da tabela, a barra dela: a contagem das linhas e, depois de um separador, os botões só com os ícones
+              (o nome de cada um aparece ao parar o mouse em cima), como Novo, Gravar e “Exportar”; ao rolar a tela, a barra flutua sobre a tabela,
+              logo abaixo dos rótulos presos, com as mesmas funções e, com a tela rolada, o Voltar ao Topo no fim (como nas Premissas). “Exportar”,
+              o último botão da barra, leva o que está na tabela em Excel ou PDF.
               Os rótulos das colunas têm os filtros e a ordenação padrão{analitico ? "" : " (na tabela da DRE, com um filtro ou uma ordem, aparecem as linhas que passam, de todos os níveis, e sem eles a tabela volta à árvore)"}.
             </li>
           </ul>

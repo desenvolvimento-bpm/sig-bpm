@@ -1,128 +1,270 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileSpreadsheet, History, Plus, Upload, X } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConfirmacaoDialog } from "@/components/shared/ConfirmacaoDialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 
-import { competenciasService } from "@/app/competencias/services/competenciasService";
 import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 import { plural } from "@/lib/texto";
 
-import { cenariosService, rotuloVersao, type Cenario, type ParteDaReferencia } from "../services/cenariosService";
+import { cenariosService, type Cenario, type ParteDaReferencia, type ParteGravada } from "../services/cenariosService";
 import { AvisoMarcado, estaTravado } from "./AvisoMarcado";
-import { botaoPrimario, classeSelect, Erro, OpcaoEmLinha } from "./CenarioDialog";
+import { botaoPrimario, classeSelect, Erro } from "./CenarioDialog";
+import { Destaque, LinhaVazia, TabelaComDestaque, TD } from "./DestaqueDaAba";
 import { descreverFechadas } from "./descreverFechadas";
 import { ImportarCenarioDialog } from "./ImportarCenarioDialog";
+import { anoDaOrigem, dataHora, DOZE, faixa, MenuDaLinha, MESES, OpcoesDaReferencia, origemDoRealizado, textoDosMeses, textoFaixa, useOrigensDaReferencia } from "./referencias";
 
-const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-const DOZE = Array.from({ length: 12 }, (_, k) => k + 1);
-const dataHora = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : null);
-const faixa = (de: number, ate: number) => (de <= ate ? Array.from({ length: ate - de + 1 }, (_, k) => de + k) : []);
-const textoFaixa = (de: number, ate: number) => (de === ate ? MESES[de - 1] : `de ${MESES[de - 1]} a ${MESES[ate - 1]}`);
-
-/** Uma referência na tela: a origem ("REALIZADO" ou o id de um cenário) e os meses do cenário que ela preenche. */
-type Parte = { origem: string; ano: number | null; modo: "MES_A_MES" | "MEDIA"; de: number | null; ate: number | null; mesDe: number; mesAte: number };
-const REALIZADO = "REALIZADO";
+/** O máximo de referências de um cenário sintético. */
+const MAXIMO = 2;
 
 /**
- * A aba Referência de um cenário sintético: um arquivo (como o ORÇAMENTO BPM) ou, desde 15/10/2026, até duas referências
- * de cenários e realizados, cada uma com os meses do cenário que preenche, sem meses em comum (antes, só o resultado
- * realizado de um exercício, nos doze meses). O realizado vai Mês a Mês (as competências fechadas que caem nos meses da
- * referência) ou pela Média Replicada (a média de um período, em todos os meses da referência); outro cenário
- * (sintético ou analítico) leva a DRE e os indicadores dele, mês a mês, para os mesmos meses.
+ * As referências de um cenário sintético (15/10/2026: um arquivo ou até duas referências de cenários e realizados, cada uma com os meses
+ * do cenário que preenche, sem meses em comum). Desde 18/12/2026 (pedido do Adão: "mude a aba para uma tabela que lista as referências,
+ * em Configurações / Cenário"), uma tabela em Configurações / Cenário, com a barra: Incluir Referência abre o modal (a Referência — um
+ * Realizado por exercício ou um cenário congelado —, o Mês (De), o Mês (Até) e o Tipo de Importação) e carrega a referência só nos meses
+ * dela; no botão Ação de cada linha, Recarregar (de novo, só nos meses dela) e Excluir (sai da lista; os valores ficam). Os meses sem
+ * referência aparecem no aviso abaixo da barra. Importar Arquivo (um .xlsx com a DRE de cada unidade e as metas) substitui a DRE e
+ * limpa a lista.
  */
 export function ReferenciaSintetica({ cenario, podeEditar, aviso }: { cenario: Cenario; podeEditar: boolean; aviso: string }) {
   const queryClient = useQueryClient();
-  const [tipo, setTipo] = useState<"arquivo" | "composta">("composta");
+  const origens = useOrigensDaReferencia(cenario, ["SINTETICO", "ANALITICO"]);
+  const partes: ParteGravada[] = cenario.referenciaDetalhe?.tipo === "COMPOSTA" ? cenario.referenciaDetalhe.partes : [];
+  const travado = estaTravado(cenario);
+  const edita = podeEditar && !travado;
+  const [incluindo, setIncluindo] = useState(false);
   const [importando, setImportando] = useState(false);
-  const [confirmar, setConfirmar] = useState(false);
-  const competencias = useQuery({ queryKey: ["competencias", "todos"], queryFn: () => competenciasService.listar() });
-  const fechadas = (competencias.data?.itens ?? []).filter((c) => c.status === "FECHADA");
-  const anos = [...new Set(fechadas.map((c) => c.ano))].sort((a, b) => b - a);
-  const fechadasDoAno = (ano: number | null) => fechadas.filter((c) => c.ano === ano).map((c) => c.mes).sort((a, b) => a - b);
-  const sinteticos = useQuery({ queryKey: ["cenarios", "SINTETICO"], queryFn: () => cenariosService.listar("SINTETICO") });
-  const analiticos = useQuery({ queryKey: ["cenarios", "ANALITICO"], queryFn: () => cenariosService.listar("ANALITICO"), retry: false });
-  // Os outros cenários com a versão congelada (08/12/2026, pedido do Adão: só os congelados nas listas de escolha; o servidor recusa a
-  // referência de um não congelado).
-  const outros = (lista?: Cenario[]) => (lista ?? []).filter((c) => c.id !== cenario.id && !!c.versaoSalvaEm);
-  const cenarios = [...outros(sinteticos.data), ...outros(analiticos.data)];
-  const nomeDoCenario = (c: Cenario) => `${c.nome} ${rotuloVersao(c.versao)}${c.ano !== cenario.ano ? ` (${c.ano})` : ""}`;
-
-  const [partes, setPartes] = useState<Parte[]>([{ origem: REALIZADO, ano: null, modo: "MES_A_MES", de: null, ate: null, mesDe: 1, mesAte: 12 }]);
-  const mudar = (i: number, m: Partial<Parte>) => setPartes((ps) => ps.map((p, k) => (k === i ? { ...p, ...m } : p)));
-  // O que cada referência carrega, com o ano, o período e o erro dela (sem competência fechada, período inválido…).
-  const resolvidas = partes.map((p) => {
-    const alvo = faixa(p.mesDe, p.mesAte);
-    if (p.origem !== REALIZADO) {
-      const c = cenarios.find((x) => x.id === p.origem);
-      return {
-        p,
-        alvo,
-        erro: !c ? "Escolha o cenário." : !alvo.length ? "O mês inicial vem depois do final." : null,
-        texto: c ? `a DRE e os indicadores de ${/^cen[aá]rio/i.test(c.nome) ? "" : "Cenário "}${nomeDoCenario(c)}, ${textoFaixa(p.mesDe, p.mesAte)}, cada mês no seu mês` : "",
-      };
-    }
-    const ano = p.ano ?? anos[0] ?? null;
-    const doAno = fechadasDoAno(ano);
-    const de = p.de !== null && doAno.includes(p.de) ? p.de : doAno[0];
-    const ate = p.ate !== null && doAno.includes(p.ate) ? p.ate : doAno[doAno.length - 1];
-    if (p.modo === "MEDIA") {
-      const periodo = de && ate ? faixa(de, ate) : [];
-      const abertas = periodo.filter((m) => !doAno.includes(m));
-      return {
-        p: { ...p, ano, de, ate },
-        alvo,
-        doAno,
-        erro: !alvo.length
-          ? "O mês inicial do cenário vem depois do final."
-          : !periodo.length
-            ? "O mês inicial do período vem depois do final."
-            : abertas.length
-              ? `O período tem ${plural(abertas.length, "um mês", "meses")} sem competência fechada: ${abertas.map((m) => MESES[m - 1]).join(", ")}.`
-              : null,
-        texto: periodo.length ? `a média do realizado de ${ano}, ${textoFaixa(de, ate)} (${periodo.length} ${plural(periodo.length, "mês", "meses")}), replicada ${alvo.length === 12 ? "nos doze meses" : textoFaixa(p.mesDe, p.mesAte)}` : "",
-      };
-    }
-    const noAlvo = doAno.filter((m) => alvo.includes(m));
-    return {
-      p: { ...p, ano, de, ate },
-      alvo,
-      doAno,
-      erro: !alvo.length ? "O mês inicial do cenário vem depois do final." : !noAlvo.length ? `Nenhuma competência de ${ano} fechada nesses meses.` : null,
-      texto: noAlvo.length ? `o resultado realizado de ${ano}, mês a mês: ${noAlvo.map((m) => MESES[m - 1]).join(", ")}` : "",
-    };
-  });
-  const comuns = resolvidas.length === 2 ? resolvidas[0].alvo.filter((m) => resolvidas[1].alvo.includes(m)) : [];
-  const vazios = DOZE.filter((m) => !resolvidas.some((r) => r.alvo.includes(m)));
-  const invalida = resolvidas.some((r) => r.erro) || comuns.length > 0 || (resolvidas.some((r) => r.p.origem === REALIZADO) && anos.length === 0);
-
-  const carregar = useMutation({
-    mutationFn: () =>
-      cenariosService.referenciaComposta(
-        cenario.id,
-        resolvidas.map(({ p }): ParteDaReferencia =>
-          p.origem === REALIZADO
-            ? { tipo: "REALIZADO", ano: p.ano!, modo: p.modo, ...(p.modo === "MEDIA" ? { de: p.de!, ate: p.ate! } : {}), mesDe: p.mesDe, mesAte: p.mesAte }
-            : { tipo: "CENARIO", origemId: p.origem, mesDe: p.mesDe, mesAte: p.mesAte },
-        ),
-      ),
-    onSuccess: (c) => {
-      queryClient.invalidateQueries({ queryKey: ["cenarios"] });
-      queryClient.invalidateQueries({ queryKey: ["relatorios"] });
-      toast.success(`Referência carregada: ${c.nomeArquivo}.`);
-      setConfirmar(false);
+  const [recarregando, setRecarregando] = useState<number | null>(null);
+  const [excluindo, setExcluindo] = useState<number | null>(null);
+  const aoMudar = (mensagem: string) => {
+    queryClient.invalidateQueries({ queryKey: ["cenarios"] });
+    queryClient.invalidateQueries({ queryKey: ["relatorios"] });
+    toast.success(mensagem);
+  };
+  const recarregar = useMutation({
+    mutationFn: (i: number) => cenariosService.recarregarReferencia(cenario.id, i),
+    onSuccess: (_, i) => {
+      aoMudar(`Referência recarregada nos meses dela: ${partes[i]?.nome ?? ""}.`);
+      setRecarregando(null);
     },
   });
+  const excluir = useMutation({
+    mutationFn: (i: number) => cenariosService.excluirReferencia(cenario.id, i),
+    onSuccess: (_, i) => {
+      aoMudar(`Referência excluída: ${partes[i]?.nome ?? ""}. Os valores dos meses dela ficaram.`);
+      setExcluindo(null);
+    },
+  });
+  const semReferencia = DOZE.filter((m) => !partes.some((p) => m >= p.mesDe && m <= p.mesAte));
+  const nomeDaOrigem = (p: ParteDaReferencia) => (p.tipo === "REALIZADO" ? `Realizado ${p.ano}` : (origens.nomeDoId(p.origemId) ?? "Cenário"));
+  const importacao = (p: ParteDaReferencia) =>
+    p.modo === "MEDIA" ? `Médias Replicadas (média de ${p.de && p.ate ? textoFaixa(p.de, p.ate) : "todos os meses fechados"})` : "Mês a Mês";
+  const colunas = [
+    { rotulo: "Referência", largura: 440 },
+    { rotulo: "Meses do Cenário", largura: 240 },
+    { rotulo: "Tipo de Importação", largura: 380 },
+    { rotulo: "Carregada em", largura: 280 },
+    { rotulo: "", largura: 64 },
+  ];
+  const destaque = (
+    <Destaque
+      titulo="Referências"
+      descricao="Até duas referências, em meses distintos do cenário: o resultado realizado de um exercício ou outro cenário com a versão congelada, Mês a Mês ou com as Médias Replicadas. Cada uma substitui a DRE e os indicadores dos meses dela; depois, a DRE se edita na tela Resultados."
+      texto={`${partes.length} de ${MAXIMO} ${plural(MAXIMO, "referência", "referências")}`}
+      abaixo={
+        <div className="space-y-2">
+          {partes.length && semReferencia.length ? (
+            <p className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-2 text-sm text-gray-700">
+              {plural(semReferencia.length, "O mês", "Os meses")} {textoDosMeses(semReferencia)} {plural(semReferencia.length, "está", "estão")} sem referência
+              {partes.length < MAXIMO ? ": inclua outra referência para cobri-los." : " e ficam com os valores de antes."}
+            </p>
+          ) : null}
+          {!partes.length && cenario.nomeArquivo ? (
+            <p className="rounded-sm border border-gray-200 bg-gray-50 px-4 py-2 text-xs text-gray-600">
+              Última referência carregada fora da tabela: {cenario.nomeArquivo}
+              {cenario.importadoEm ? `, em ${dataHora(cenario.importadoEm)}` : ""}. Inclua as referências para listá-las.
+            </p>
+          ) : null}
+        </div>
+      }
+    >
+      {edita ? (
+        <>
+          <Button
+            type="button"
+            className={botaoPrimario}
+            disabled={partes.length >= MAXIMO}
+            title={partes.length >= MAXIMO ? "O cenário já tem duas referências: exclua uma antes de incluir outra" : undefined}
+            onClick={() => setIncluindo(true)}
+          >
+            <Plus className="size-4" />
+            Incluir Referência
+          </Button>
+          <Button type="button" variant="outline" title="Um arquivo (.xlsx) com a DRE de cada unidade e as metas: substitui a DRE do cenário e limpa a lista das referências" onClick={() => setImportando(true)}>
+            <Upload className="size-4" />
+            Importar Arquivo
+          </Button>
+        </>
+      ) : null}
+    </Destaque>
+  );
 
+  return (
+    <div className="space-y-3">
+      {!podeEditar ? (
+        <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-2 text-sm text-gray-600">{aviso}</p>
+      ) : travado ? (
+        <AvisoMarcado cenario={cenario} oQue="a referência" />
+      ) : null}
+      <TabelaComDestaque
+        destaque={destaque}
+        colunas={colunas}
+        corpo={
+          partes.length === 0 ? (
+            <LinhaVazia colunas={colunas.length} texto={edita ? "Nenhuma referência: use Incluir Referência (o +, na barra da tabela)." : "Nenhuma referência."} />
+          ) : (
+            partes.map((p, i) => (
+              <tr key={`${p.mesDe}-${p.mesAte}`} className="border-t border-gray-100">
+                <td className={`${TD} font-medium text-gray-900`} title={p.nome}>
+                  {nomeDaOrigem(p)}
+                </td>
+                <td className={TD}>{textoFaixa(p.mesDe, p.mesAte)}</td>
+                <td className={TD}>{importacao(p)}</td>
+                <td className={`${TD} text-gray-600`}>
+                  {dataHora(p.carregadaEm)} · {p.carregadaPor}
+                </td>
+                <td className="px-2 py-1 text-right">
+                  {edita ? (
+                    <MenuDaLinha
+                      rotulo={nomeDaOrigem(p)}
+                      acoes={[
+                        { icone: RefreshCw, nome: "Recarregar", onClick: () => (recarregar.reset(), setRecarregando(i)) },
+                        { icone: Trash2, nome: "Excluir", destrutiva: true, onClick: () => (excluir.reset(), setExcluindo(i)) },
+                      ]}
+                    />
+                  ) : null}
+                </td>
+              </tr>
+            ))
+          )
+        }
+      />
+
+      {incluindo ? <IncluirReferenciaDialog cenario={cenario} partes={partes} origens={origens} onFechar={() => setIncluindo(false)} aoIncluir={aoMudar} /> : null}
+      {importando ? <ImportarCenarioDialog cenario={cenario} onFechar={() => setImportando(false)} /> : null}
+      {recarregando !== null && partes[recarregando] ? (
+        <ConfirmacaoDialog
+          titulo="Recarregar Referência"
+          descricao={`${nomeDaOrigem(partes[recarregando])}, ${importacao(partes[recarregando])}: a DRE e os indicadores de ${textoFaixa(partes[recarregando].mesDe, partes[recarregando].mesAte)} são substituídos pelos da referência de novo (os valores editados nesses meses se perdem). Os outros meses ficam.`}
+          acao="Recarregar"
+          acaoPendente="Recarregando…"
+          destrutiva={false}
+          pendente={recarregar.isPending}
+          onConfirmar={() => recarregar.mutate(recarregando)}
+          onFechar={() => (recarregar.isPending ? undefined : setRecarregando(null))}
+        >
+          <Erro erro={recarregar.isError ? mensagemDeErro(recarregar.error, "Não foi possível recarregar a referência.") : null} />
+        </ConfirmacaoDialog>
+      ) : null}
+      {excluindo !== null && partes[excluindo] ? (
+        <ConfirmacaoDialog
+          titulo="Excluir Referência"
+          descricao={`${nomeDaOrigem(partes[excluindo])} (${textoFaixa(partes[excluindo].mesDe, partes[excluindo].mesAte)}) sai da lista das referências. Os valores desses meses ficam como estão, sem referência.`}
+          pendente={excluir.isPending}
+          onConfirmar={() => excluir.mutate(excluindo)}
+          onFechar={() => (excluir.isPending ? undefined : setExcluindo(null))}
+        >
+          <Erro erro={excluir.isError ? mensagemDeErro(excluir.error, "Não foi possível excluir a referência.") : null} />
+        </ConfirmacaoDialog>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * O modal Incluir Referência (18/12/2026, pedido do Adão): a Referência (o grupo Realizado, um exercício por linha, e os cenários
+ * congelados, por tipo), o Mês (De) e o Mês (Até) do cenário — de início, os primeiros meses sem referência — e o Tipo de Importação:
+ * Mês a Mês (cada mês da referência no mesmo mês do cenário) ou Médias Replicadas (a média de um período, em todos os meses escolhidos;
+ * o período começa com todos os meses fechados do realizado, ou os doze do cenário). Incluir carrega a referência só nesses meses.
+ */
+function IncluirReferenciaDialog({
+  cenario,
+  partes,
+  origens,
+  onFechar,
+  aoIncluir,
+}: {
+  cenario: Cenario;
+  partes: ParteGravada[];
+  origens: ReturnType<typeof useOrigensDaReferencia>;
+  onFechar: () => void;
+  aoIncluir: (mensagem: string) => void;
+}) {
+  const livres = DOZE.filter((m) => !partes.some((p) => m >= p.mesDe && m <= p.mesAte));
+  const primeiro = livres[0] ?? 1;
+  let ultimo = primeiro;
+  while (livres.includes(ultimo + 1)) ultimo++;
+  const [origem, setOrigem] = useState(origens.anos[0] ? origemDoRealizado(origens.anos[0]) : (origens.cenarios[0]?.id ?? ""));
+  const [mesDe, setMesDe] = useState(primeiro);
+  const [mesAte, setMesAte] = useState(ultimo);
+  const [modo, setModo] = useState<"MES_A_MES" | "MEDIA">("MES_A_MES");
+  const [deEscolhido, setDe] = useState<number | null>(null);
+  const [ateEscolhido, setAte] = useState<number | null>(null);
+  const ano = anoDaOrigem(origem);
+  const realizado = ano !== null;
+  const fechadas = realizado ? origens.fechadasDoAno(ano) : [];
+  const mesesDaMedia = realizado ? fechadas : DOZE;
+  const de = deEscolhido !== null && mesesDaMedia.includes(deEscolhido) ? deEscolhido : mesesDaMedia[0];
+  const ate = ateEscolhido !== null && mesesDaMedia.includes(ateEscolhido) ? ateEscolhido : mesesDaMedia[mesesDaMedia.length - 1];
+  const alvo = faixa(mesDe, mesAte);
+  const comuns = alvo.filter((m) => !livres.includes(m));
+  const periodo = de && ate ? faixa(de, ate) : [];
+  const abertas = realizado ? periodo.filter((m) => !fechadas.includes(m)) : [];
+  const noAlvo = realizado ? fechadas.filter((m) => alvo.includes(m)) : alvo;
+  const nomeDaOrigem = realizado ? `o resultado realizado de ${ano}` : (origens.nomeDoId(origem) ?? "o cenário");
+  const daOrigem = realizado ? `do resultado realizado de ${ano}` : `de ${nomeDaOrigem}`;
+  const erro = !origem
+    ? "Escolha a referência."
+    : !alvo.length
+      ? "O Mês (De) vem depois do Mês (Até)."
+      : comuns.length
+        ? `${plural(comuns.length, "O mês", "Os meses")} ${textoDosMeses(comuns)} já ${plural(comuns.length, "tem", "têm")} referência: escolha meses distintos.`
+        : modo === "MEDIA"
+          ? !periodo.length
+            ? "O período da média começa depois de terminar."
+            : abertas.length
+              ? `O período da média tem ${plural(abertas.length, "um mês", "meses")} sem competência fechada: ${textoDosMeses(abertas)}.`
+              : null
+          : realizado && !noAlvo.length
+            ? `Nenhuma competência de ${ano} fechada em ${textoFaixa(mesDe, mesAte)}.`
+            : null;
+  const texto =
+    modo === "MEDIA"
+      ? `A média ${daOrigem} em ${textoFaixa(de, ate)} (${periodo.length} ${plural(periodo.length, "mês", "meses")}), replicada em ${textoFaixa(mesDe, mesAte)} do cenário.`
+      : realizado
+        ? `O realizado de ${ano} mês a mês: ${noAlvo.length ? textoDosMeses(noAlvo) : "nenhum mês fechado"}${noAlvo.length < alvo.length ? ` (os meses sem competência fechada ficam vazios)` : ""}.`
+        : `A DRE e os indicadores de ${nomeDaOrigem}, ${textoFaixa(mesDe, mesAte)}, cada mês no seu mês.`;
+  const parte: ParteDaReferencia = realizado
+    ? { tipo: "REALIZADO", ano: ano!, modo, ...(modo === "MEDIA" ? { de, ate } : {}), mesDe, mesAte }
+    : { tipo: "CENARIO", origemId: origem, modo, ...(modo === "MEDIA" ? { de, ate } : {}), mesDe, mesAte };
+  const incluir = useMutation({
+    mutationFn: () => cenariosService.incluirReferencia(cenario.id, parte),
+    onSuccess: () => {
+      aoIncluir(`Referência incluída e carregada em ${textoFaixa(mesDe, mesAte)}.`);
+      onFechar();
+    },
+  });
   const seletorDeMes = (idCampo: string, rotulo: string, valor: number, meses: number[], onMudar: (m: number) => void) => (
     <div className="space-y-1.5">
       <Label htmlFor={idCampo}>{rotulo}</Label>
-      <select id={idCampo} value={valor} onChange={(e) => onMudar(Number(e.target.value))} className={`${classeSelect} w-36`}>
+      <select id={idCampo} value={valor} onChange={(e) => onMudar(Number(e.target.value))} className={classeSelect}>
         {meses.map((m) => (
           <option key={m} value={m}>
             {MESES[m - 1]}
@@ -131,195 +273,50 @@ export function ReferenciaSintetica({ cenario, podeEditar, aviso }: { cenario: C
       </select>
     </div>
   );
-
   return (
-    <section className="space-y-4 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white p-5">
-      <p className="text-sm text-gray-600">
-        Opcional: uma base para a DRE do cenário, que depois se edita na tela Resultados. A referência substitui a DRE do cenário; os indicadores mudam
-        com os das referências (os realizados dos meses fechados ou os de outro cenário) ou com um arquivo que tenha a aba das metas.
-      </p>
-      <p className="text-sm text-gray-700">
-        Referência atual:{" "}
-        {cenario.nomeArquivo ? (
-          <span className="font-medium text-gray-900">
-            {cenario.nomeArquivo}
-            {cenario.importadoEm ? <span className="font-normal text-gray-500"> · em {dataHora(cenario.importadoEm)}</span> : null}
-          </span>
-        ) : (
-          <span className="text-gray-500">nenhuma (a DRE é a digitada na ferramenta)</span>
-        )}
-      </p>
-      <fieldset className="space-y-2">
-        <legend className="sr-only">Tipo da referência</legend>
-        {(
-          [
-            [
-              "composta",
-              "Cenários e Realizados",
-              "Até duas referências, em meses distintos: o resultado realizado de um exercício (mês a mês ou a média de um período) ou outro cenário com a versão congelada.",
-              History,
-            ],
-            ["arquivo", "Arquivo", "Um arquivo (.xlsx) com a DRE de cada unidade e as metas.", FileSpreadsheet],
-          ] as const
-        ).map(([v, rotulo, detalhe, Icone]) => (
-          <OpcaoEmLinha key={v} nome="referencia" marcada={tipo === v} onMarcar={() => setTipo(v)} rotulo={rotulo} detalhe={detalhe} Icone={Icone} />
-        ))}
-      </fieldset>
-      {!podeEditar ? (
-        <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-2 text-sm text-gray-600">{aviso}</p>
-      ) : estaTravado(cenario) ? (
-        <AvisoMarcado cenario={cenario} oQue="a referência" />
-      ) : tipo === "arquivo" ? (
-        <div className="flex justify-end">
-          <Button type="button" className={botaoPrimario} onClick={() => setImportando(true)}>
-            <Upload className="size-4" />
-            Importar Arquivo
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {resolvidas.map((r, i) => {
-            const p = r.p;
-            const realizado = p.origem === REALIZADO;
-            return (
-              <div key={i} className="space-y-3 rounded-sm border border-gray-200 p-4">
-                <p className="text-sm font-bold text-gray-900">{partes.length > 1 ? `${i + 1}ª Referência` : "Referência"}</p>
-                <div className="flex flex-wrap items-end gap-3">
-                  <div className="min-w-64 flex-1 space-y-1.5">
-                    <Label htmlFor={`ref-origem-${i}`}>Origem</Label>
-                    <select id={`ref-origem-${i}`} value={p.origem} onChange={(e) => mudar(i, { origem: e.target.value })} className={classeSelect}>
-                      <option value={REALIZADO}>Resultado Realizado</option>
-                      {(
-                        [
-                          ["Cenários Sintéticos", outros(sinteticos.data)],
-                          ["Cenários Analíticos", outros(analiticos.data)],
-                        ] as const
-                      ).map(([grupo, lista]) =>
-                        lista.length ? (
-                          <optgroup key={grupo} label={grupo}>
-                            {lista.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {nomeDoCenario(c)}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ) : null,
-                      )}
-                    </select>
-                  </div>
-                  {seletorDeMes(`ref-mes-de-${i}`, "Meses do Cenário: De", p.mesDe, DOZE, (m) => mudar(i, { mesDe: m }))}
-                  {seletorDeMes(`ref-mes-ate-${i}`, "Até", p.mesAte, DOZE, (m) => mudar(i, { mesAte: m }))}
-                </div>
-                {realizado ? (
-                  anos.length === 0 ? (
-                    <p className="rounded-sm border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900">Nenhuma competência fechada ainda.</p>
-                  ) : (
-                    <>
-                      <div className="flex flex-wrap items-end gap-3">
-                        <div className="space-y-1.5">
-                          <Label htmlFor={`ref-ano-${i}`}>Exercício</Label>
-                          <select id={`ref-ano-${i}`} value={p.ano ?? ""} onChange={(e) => mudar(i, { ano: Number(e.target.value), de: null, ate: null })} className={`${classeSelect} w-32`}>
-                            {anos.map((a) => (
-                              <option key={a} value={a}>
-                                {a}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <p className="min-w-0 flex-1 pb-2 text-xs text-gray-600">{descreverFechadas(r.doAno ?? [])}</p>
-                      </div>
-                      <fieldset className="space-y-2">
-                        <legend className="mb-1.5 text-sm leading-none font-medium">Importação</legend>
-                        {(
-                          [
-                            ["MES_A_MES", "Mês a Mês", "Cada competência fechada no mês dela, nos meses desta referência; os meses sem competência fechada ficam vazios."],
-                            ["MEDIA", "Média Replicada", "A média de um período do realizado, replicada em todos os meses desta referência."],
-                          ] as const
-                        ).map(([v, rotulo, detalhe]) => (
-                          <OpcaoEmLinha key={v} nome={`modo-realizado-${i}`} marcada={p.modo === v} onMarcar={() => mudar(i, { modo: v })} rotulo={rotulo} detalhe={detalhe} />
-                        ))}
-                      </fieldset>
-                      {p.modo === "MEDIA" && r.doAno?.length ? (
-                        <div className="flex flex-wrap items-end gap-3">
-                          {seletorDeMes(`ref-de-${i}`, "Período: De", p.de!, r.doAno, (m) => mudar(i, { de: m }))}
-                          {seletorDeMes(`ref-ate-${i}`, "Até", p.ate!, r.doAno, (m) => mudar(i, { ate: m }))}
-                        </div>
-                      ) : null}
-                    </>
-                  )
-                ) : null}
-                <p className={`text-xs ${r.erro ? "text-red-700" : "text-gray-600"}`}>{r.erro ?? `Carrega ${r.texto}.`}</p>
-              </div>
-            );
-          })}
-          {comuns.length ? (
-            <p className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-2 text-sm text-gray-700">
-              As duas referências têm {plural(comuns.length, "um mês", "meses")} em comum ({comuns.map((m) => MESES[m - 1]).join(", ")}): escolha meses distintos.
-            </p>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {partes.length < 2 ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="mr-auto rounded-sm"
-                onClick={() => {
-                  // A segunda começa no mês seguinte ao da primeira (ou no último, se a primeira vai até dezembro).
-                  const de = Math.min(12, partes[0].mesAte + 1);
-                  setPartes((ps) => [...ps, { origem: cenarios[0]?.id ?? REALIZADO, ano: null, modo: "MES_A_MES", de: null, ate: null, mesDe: de, mesAte: 12 }]);
-                }}
-              >
-                <Plus className="size-4" />
-                Incluir Referência
-              </Button>
-            ) : null}
-            {/* O Remover da 2ª Referência, no canto de baixo, ao lado do Carregar Referência (03/11/2026, pedido do Adão). */}
-            {partes.length > 1 ? (
-              <Button type="button" variant="outline" className="rounded-sm" title="Remover a 2ª Referência" onClick={() => setPartes((ps) => ps.slice(0, 1))}>
-                <X className="size-4" />
-                Remover
-              </Button>
-            ) : null}
-            <Button type="button" className={botaoPrimario} disabled={invalida} onClick={() => setConfirmar(true)}>
-              <History className="size-4" />
-              Carregar Referência
-            </Button>
+    <Dialog open onOpenChange={(o) => (!o && !incluir.isPending ? onFechar() : undefined)}>
+      <DialogContent className="rounded-sm sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Incluir Referência</DialogTitle>
+          <DialogDescription>
+            A referência substitui a DRE e os indicadores dos meses escolhidos do cenário (os valores editados neles se perdem); os outros meses ficam.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="space-y-1.5 sm:col-span-3">
+            <Label htmlFor="ref-origem">Referência</Label>
+            <select id="ref-origem" value={origem} onChange={(e) => (setOrigem(e.target.value), setDe(null), setAte(null))} className={classeSelect}>
+              <OpcoesDaReferencia origens={origens} />
+            </select>
+            {realizado ? <p className="text-xs text-gray-600">{descreverFechadas(fechadas)}</p> : null}
           </div>
+          {seletorDeMes("ref-mes-de", "Mês (De)", mesDe, DOZE, setMesDe)}
+          {seletorDeMes("ref-mes-ate", "Mês (Até)", mesAte, DOZE, setMesAte)}
+          <div className="space-y-1.5">
+            <Label htmlFor="ref-modo">Tipo de Importação</Label>
+            <select id="ref-modo" value={modo} onChange={(e) => setModo(e.target.value as "MES_A_MES" | "MEDIA")} className={classeSelect}>
+              <option value="MES_A_MES">Mês a Mês</option>
+              <option value="MEDIA">Médias Replicadas</option>
+            </select>
+          </div>
+          {modo === "MEDIA" && mesesDaMedia.length ? (
+            <>
+              {seletorDeMes("ref-media-de", "Período da Média (De)", de, mesesDaMedia, setDe)}
+              {seletorDeMes("ref-media-ate", "Período da Média (Até)", ate, mesesDaMedia, setAte)}
+            </>
+          ) : null}
         </div>
-      )}
-
-      {importando ? <ImportarCenarioDialog cenario={cenario} onFechar={() => setImportando(false)} /> : null}
-      {confirmar ? (
-        <Dialog open onOpenChange={(o) => (!o ? setConfirmar(false) : undefined)}>
-          <DialogContent className="rounded-sm sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Carregar Referência</DialogTitle>
-              {/* Uma frase por item, com a bolinha, como nos painéis explicativos (12/10/2026). */}
-              <DialogDescription render={<div />}>
-                <ul className="list-disc space-y-1.5 pl-5">
-                  <li>A DRE do cenário (todas as abas e os doze meses) e os indicadores são substituídos.</li>
-                  {resolvidas.map((r, i) => (
-                    <li key={i}>
-                      {textoFaixa(r.p.mesDe, r.p.mesAte).replace(/^d/, "D")}: {r.texto}.
-                    </li>
-                  ))}
-                  {vazios.length ? <li>{plural(vazios.length, "O mês", "Os meses")} fora das referências ({vazios.map((m) => MESES[m - 1]).join(", ")}) {plural(vazios.length, "fica vazio", "ficam vazios")}.</li> : null}
-                  <li>Os valores editados e os lançamentos manuais do cenário se perdem.</li>
-                </ul>
-              </DialogDescription>
-            </DialogHeader>
-            <Erro erro={carregar.isError ? mensagemDeErro(carregar.error, "Não foi possível carregar a referência.") : null} />
-            <DialogFooter>
-              <Button type="button" variant="outline" className="rounded-sm" onClick={() => setConfirmar(false)}>
-                Cancelar
-              </Button>
-              <Button type="button" className={botaoPrimario} disabled={carregar.isPending} onClick={() => carregar.mutate()}>
-                {carregar.isPending ? "Carregando…" : "Carregar"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      ) : null}
-    </section>
+        <p className={`text-sm ${erro ? "text-red-700" : "text-gray-600"}`}>{erro ?? texto}</p>
+        <Erro erro={incluir.isError ? mensagemDeErro(incluir.error, "Não foi possível incluir a referência.") : null} />
+        <DialogFooter>
+          <Button type="button" variant="outline" className="rounded-sm" disabled={incluir.isPending} onClick={onFechar}>
+            Cancelar
+          </Button>
+          <Button type="button" className={botaoPrimario} disabled={!!erro || incluir.isPending} onClick={() => incluir.mutate()}>
+            {incluir.isPending ? "Incluindo…" : "Incluir"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

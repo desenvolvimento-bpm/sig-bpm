@@ -9,7 +9,8 @@ import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
 /**
  * A Introdução ao SIG (21/10/2026; o arquivo "Apresentação SIG"), aberta pelo menu do usuário: um tour em etapas, num
  * modelo único que se sobrepõe à tela atual. As etapas com `alvo` destacam a parte da tela (o seletor, em geral um
- * data-tour nos componentes comuns: o menu lateral, o cabeçalho, a barra de atividades, o título, as ações e as abas);
+ * data-tour nos componentes comuns: o menu lateral e as partes da barra do topo — o seletor, o caminho, o Sobre, as etiquetas, o menu do
+ * usuário e as ações);
  * quando a tela atual não tem a parte (ou ela está escondida, como o menu lateral no celular), a etapa aparece no centro,
  * com o aviso `semAlvo`. Assim o tour vale em qualquer tela, sem depender de nenhuma.
  */
@@ -49,22 +50,22 @@ const ETAPAS: Etapa[] = [
         <p>No pé do menu fica a versão do SIG em uso: o segundo número sobe nas publicações com novidades, e o terceiro, nas só de correções. O que cada versão trouxe está nas Novidades.</p>
       </>
     ),
-    semAlvo: "O menu lateral está escondido nesta largura de tela: use o botão do menu, no canto de cima, para abri-lo.",
+    semAlvo: "O menu lateral está escondido nesta largura de tela: use o botão do menu, no início da barra do topo, para abri-lo.",
   },
   {
     titulo: "Telas (Atividades dos Processos)",
     texto: (
       <>
-        <p>As telas têm a estrutura padronizada, que as próximas etapas destacam:</p>
+        <p>As telas têm a estrutura padronizada, com a barra do topo numa linha só, que as próximas etapas destacam:</p>
         <ol className="list-decimal space-y-0.5 pl-5">
           <li>o botão do menu;</li>
-          <li>o caminho da tela, na parte de cima;</li>
+          <li>o caminho da tela, com o processo e a tela e a aba abertas;</li>
+          <li>o “Sobre Esta Tela” e o “Como Usar Esta Tela”;</li>
+          <li>as etiquetas, a primeira com o que está aberto no processo;</li>
           <li>o menu do usuário;</li>
-          <li>a barra de atividades;</li>
-          <li>o título da tela, com o “Sobre Esta Tela” e o “Como Usar Esta Tela”;</li>
-          <li>os botões de ação da tela;</li>
-          <li>as abas, com os segmentos das atividades e os seus conteúdos.</li>
+          <li>o botão Ações, com a lista dos botões da tela.</li>
         </ol>
+        <p>Abaixo da barra fica a parte prática do SIG: a visualização e o tratamento das informações.</p>
       </>
     ),
   },
@@ -80,74 +81,73 @@ const ETAPAS: Etapa[] = [
   },
   {
     titulo: "(2) Caminho da Tela",
-    alvo: '[data-slot="breadcrumb"]',
-    texto: <p>Mostra onde você está: o processo e a tela. Clique num nível acima para voltar a ele.</p>,
-    semAlvo: "Nesta largura de tela, o caminho fica escondido.",
+    alvo: '[data-tour="caminho-da-tela"]',
+    texto: (
+      <p>
+        Na etiqueta preta, o processo (nos processos com mais de uma tela; clique nele para voltar à tela inicial do processo, como a lista dos
+        meses do Fechamento Mensal ou a dos cenários), a tela aberta e, depois da seta, a aba aberta. Clique no nome da tela para ver a lista das
+        telas do processo (as etapas do mês, as telas de um cenário, as abas de um Relatório Executivo…; um ponto amarelo avisa que outra tela tem
+        um aviso, como as pendências da classificação) e no nome da aba para ver a lista das abas da tela.
+      </p>
+    ),
+    semAlvo: "Nesta tela, o caminho fica escondido.",
   },
   {
-    titulo: "(3) Menu do Usuário",
+    titulo: "(3) Sobre Esta Tela",
+    alvo: '[data-tour="sobre-da-tela"]',
+    texto: (
+      <p>
+        O ícone de informação, logo depois do caminho, abre o “Sobre Esta Tela” (o que a tela faz e de onde vêm os dados) e o “Como Usar Esta Tela”
+        (os passos, com os nomes dos botões e das abas).
+      </p>
+    ),
+    semAlvo: "Esta tela não tem o Sobre Esta Tela.",
+  },
+  {
+    titulo: "(4) Etiquetas",
+    alvo: '[data-tour="etiquetas-da-barra"]',
+    texto: (
+      <p>
+        À direita da barra do topo, as etiquetas. A primeira é o que está aberto no processo: o mês no Fechamento Mensal, o cenário, o
+        relatório, o painel, o comparativo… (para abrir outro, clique no nome do processo, no início do caminho). Depois dela, a situação da
+        competência, a versão e a marcação de um cenário, a situação de um relatório, o exercício dos cadastros…
+      </p>
+    ),
+    semAlvo: "Esta tela não tem etiquetas: elas aparecem à direita da barra do topo, antes do menu do usuário.",
+  },
+  {
+    titulo: "(5) Menu do Usuário",
     alvo: '[data-tour="menu-do-usuario"]',
     texto: (
       <p>
-        Abre no seu nome ou na engrenagem ao lado dele: o seu nome e o seu perfil; quatro listas, em que a opção escolhida, no retângulo, abre a lista
-        das outras: a Tela Inicial (o processo que o SIG abre ao entrar), o Tema (Padrão, Claro ou Escuro), a Acessibilidade (as cores dos destaques:
-        vermelho, amarelo e verde, ou, no Daltonismo, azul no lugar do verde) e o Zoom (Menor, Padrão ou Máximo); as Novidades (as
-        atualizações do SIG nas telas que você acessa, por dia, processo e tela; com alguma ainda não vista, um sino balança
-        ao lado do nome), Trocar Senha, Sair e esta Introdução ao SIG, para revê-la quando quiser. Para o Administrador, ao
-        lado do nome, quantos usuários estão online (os nomes aparecem ao parar o mouse em cima).
+        Abre nas suas iniciais, perto do fim da barra do topo: o seu nome e o seu perfil; quatro listas, em que a opção escolhida, no retângulo, abre a
+        lista das outras: a Tela Inicial (o processo que o SIG abre ao entrar), o Tema (Padrão, Claro ou Escuro), a Acessibilidade (as cores dos
+        destaques: vermelho, amarelo e verde, ou, no Daltonismo, azul no lugar do verde) e o Zoom (Menor, Padrão ou Máximo); as Novidades (as
+        atualizações do SIG nas telas que você acessa, por dia, processo e tela; com alguma ainda não vista, um sino balança antes das iniciais),
+        Trocar Senha, Sair e esta Introdução ao SIG, para revê-la quando quiser. Para o Administrador, antes do sino, quantos usuários estão online
+        (os nomes aparecem ao parar o mouse em cima).
       </p>
     ),
   },
   {
-    titulo: "(4) Barra de Atividades",
-    alvo: '[data-tour="barra-de-atividades"]',
-    texto: (
-      <p>
-        O nome do processo, em amarelo-ouro, e as telas (atividades) dele, com a atual em destaque: por exemplo, as etapas do
-        mês no Fechamento Mensal, as telas de um cenário ou as abas de um Relatório Executivo.
-      </p>
-    ),
-    semAlvo: "Esta tela não tem a barra de atividades: ela aparece nos processos com mais de uma tela.",
-  },
-  {
-    titulo: "(5) Título da Tela",
-    alvo: '[data-tour="titulo-da-tela"]',
-    texto: (
-      <p>
-        O nome da tela e, ao lado, o ícone de informação, que abre o “Sobre Esta Tela” (o que a tela faz e de onde vêm os dados)
-        e o “Como Usar Esta Tela” (os passos, com os nomes dos botões e das abas).
-      </p>
-    ),
-    semAlvo: "Esta tela não tem o título padronizado.",
-  },
-  {
-    titulo: "(6) Botões de Ação",
+    titulo: "(6) Ações",
     alvo: '[data-tour="acoes-da-tela"]',
     texto: (
       <p>
-        As ações da tela, na linha do título: filtros, exportar, gravar, adicionar… Ao rolar a tela para baixo, o título e os
-        botões de ação continuam no topo, assim como os rótulos das tabelas, quando houver.
+        O botão Ações, no fim da barra do topo, abre a lista de ações, logo abaixo dele, com os botões da tela, um embaixo do outro: filtros,
+        gravar, adicionar… e o Exportar, por último; as opções de ligar e desligar são chaves. A lista fecha depois de escolher uma ação, com
+        outro clique em Ações, com o Esc ou com um clique fora dela. Ao rolar a tela para baixo, a barra do topo continua no alto, assim como
+        os rótulos das tabelas, quando houver.
       </p>
     ),
-    semAlvo: "Esta tela não tem botões de ação. Nas que têm, eles ficam na linha do título e continuam no topo ao rolar a tela.",
-  },
-  {
-    titulo: "(7) Abas (Segmentos das Atividades)",
-    alvo: '[data-tour="abas"]',
-    texto: (
-      <p>
-        As abas têm a parte prática do SIG: a visualização e o tratamento das informações. Em telas sem abas, as informações são
-        listadas logo abaixo do título.
-      </p>
-    ),
-    semAlvo: "Esta tela não tem abas: as informações aparecem logo abaixo do título.",
+    semAlvo: "Esta tela não tem botões de ação. Nas que têm, o botão Ações, no fim da barra do topo, abre a lista com eles.",
   },
   {
     titulo: "Bom Trabalho",
     texto: (
       <p>
-        Esta é a estrutura de todas as telas do SIG. Para rever esta introdução, abra o menu do usuário, no canto de cima, e
-        escolha “Introdução ao SIG”.
+        Esta é a estrutura de todas as telas do SIG. Para rever esta introdução, abra o menu do usuário, nas suas iniciais, na barra
+        do topo, e escolha “Introdução ao SIG”.
       </p>
     ),
   },

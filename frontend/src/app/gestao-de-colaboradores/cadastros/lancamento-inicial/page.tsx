@@ -21,7 +21,7 @@ export default function LancamentoInicialPage() {
           comoUsar={
             <ul>
               <li>
-                Use Novo, à direita do título, para incluir um colaborador no Lançamento Inicial já importado (na mesma competência), com a unidade, o tipo, a
+                Use Novo, na lista de ações, para incluir um colaborador no Lançamento Inicial já importado (na mesma competência), com a unidade, o tipo, a
                 Matrícula (opcional: um número inteiro, sem pontos, que não se repete no Lançamento Inicial), o cargo e o centro de custo. A tabela traz as mesmas
                 colunas do modal.
               </li>
