@@ -568,7 +568,7 @@ export function CenarioResultadosContent() {
                 Nos analíticos, os rateios dos centros de custo seguem as regras de rateio do cenário (Configurações / Regras de Rateio) de cada
                 mês (o percentual fixo, ou as bases das premissas entre os destinos das regras por volume). Os avisos em
                 vermelho listam os meses do exercício com rateios sem regra vigente: sem regra, o cenário não se abre nem se fecha (Congelar e
-                Reabrir Versão, Criar Revisão, em Configurações / Cenário).
+                Reabrir Versão, Criar Revisão, em Configurações / Cenário). A chave Logística só conta quando algum centro de custo do cenário está nela.
               </li>
             ) : null}
             {analitico ? (

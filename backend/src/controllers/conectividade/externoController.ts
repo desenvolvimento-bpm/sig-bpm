@@ -5,6 +5,8 @@ import { auditar } from "../../services/auditoriaService.js";
 import { ABAS_DA_FERRAMENTA, ExternoError, ferramentaPlanejamento, type AbaDaFerramenta } from "../../services/conectividade/ferramentaPlanejamento.js";
 import { enderecoDe } from "./conectividadeController.js";
 import { totvsRm, TotvsRmError } from "../../services/conectividade/totvsRm.js";
+import { plannix } from "../../services/conectividade/plannix.js";
+import { PlannixError } from "../../services/plannix/clientePlannix.js";
 
 /**
  * A tela Externo da Central de Conectividade (27/11/2026, pedido do Adão), aba Ferramenta de Planejamento: a situação da
@@ -42,6 +44,21 @@ export const externoController = {
       return response.json({ data: await totvsRm.testarConexao() });
     } catch (e) {
       if (e instanceof TotvsRmError) return response.status(e.status).json({ error: e.message });
+      throw e;
+    }
+  },
+
+  /** GET /conectividade/externo/plannix: o endereço, se a chave está configurada (sim/não) e as rotas das importações (17/12/2026). */
+  situacaoPlannix(_request: Request, response: Response) {
+    return response.json({ data: plannix.situacao() });
+  },
+
+  /** GET /conectividade/externo/plannix/teste: o Testar Chave (o GET /test do Plannix, fora do limite das consultas /bi). */
+  async testarPlannix(_request: Request, response: Response) {
+    try {
+      return response.json({ data: await plannix.testarChave() });
+    } catch (e) {
+      if (e instanceof PlannixError) return response.status(e.status).json({ error: e.message, codigo: e.codigo });
       throw e;
     }
   },

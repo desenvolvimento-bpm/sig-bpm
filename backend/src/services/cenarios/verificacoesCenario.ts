@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { getPrismaClient } from "../../config/prisma.js";
 import type { LinhaEstrutura } from "../dre/apuracaoUnidades.js";
+import { atribuicaoDaLinha } from "../dre/descricaoDeOrigem.js";
 import { estrutura as estruturaDRE } from "../dre/dreService.js";
 import { linhaSensivel } from "../acesso/recorteDepartamento.js";
 import { percentuaisPelasRegras } from "../volumes/vigenciaDosRateios.js";
@@ -136,7 +137,7 @@ const MESES_DO_ANO = Array.from({ length: 12 }, (_, k) => k + 1);
 const VINCULO: Record<LinhaDoQuadroVerificada["vinculo"], string> = { CLT: "CLT", PJ: "PJ", APRENDIZ: "Aprendiz", ESTAGIARIO: "Estagiário" };
 const TIPO_NO_GRUPO: Record<LinhaDoQuadroVerificada["vinculo"], string> = { CLT: "CLT", PJ: "PJ", APRENDIZ: "Aprendizes", ESTAGIARIO: "Estagiários" };
 /** As chaves de rateio (os baldes que se rateiam), como em centrosCenario. */
-const CHAVES_DE_RATEIO: Record<string, string> = { PRODUCAO: "Produção", PROJETO: "Projeto", METALURGIA: "Metalurgia", ARMADURA: "Armadura", ACOMPANHAMENTO: "Acompanhamento" };
+const CHAVES_DE_RATEIO: Record<string, string> = { PRODUCAO: "Produção", PROJETO: "Projeto", METALURGIA: "Metalurgia", ARMADURA: "Armadura", ACOMPANHAMENTO: "Acompanhamento", LOGISTICA: "Logística" };
 
 /**
  * As premissas por unidade de uma linha que dependem do volume (as receitas, os impostos, os custos, o kg e o volume por pista);
@@ -349,13 +350,14 @@ function verificarQuadro(d: DadosDasVerificacoes): Verificacao[] {
   return r;
 }
 
-/** As contas de Gastos Gerais dos grupos (diretos, indiretos e comerciais). */
-const ehGastoGeral = (codigo: string) => ["GGD", "GGI", "GGC"].includes(codigo.split(".")[1] ?? "");
+/** As contas de Gastos Gerais dos grupos (diretos, indiretos e comerciais), pela atribuição do cadastro (10/12/2026). */
+const ehGastoGeral = (l: { codigo: string; atribuicaoSigla?: string | null }) => ["GGD", "GGI", "GGC"].includes(atribuicaoDaLinha(l));
 
 /** As contas da mão de obra que o Replicar Médias leva direto aos Centros de Custo (as Remunerações e os Encargos e Benefícios). */
 const ehDaMaoDeObraDasMedias = (codigo: string) => /\.(MOD|MOI)\.(REMUNERACOES_CLT|REMUNERACOES_PJ|ENCARGOS_E_BENEFICIOS)$/.test(codigo);
 
 function verificarCentros(d: DadosDasVerificacoes): Verificacao[] {
+  const daEstrutura = new Map(d.est.map((l) => [l.codigo, l]));
   const r: Verificacao[] = [];
   const dasMedias = new Set(d.maoDeObraDasMedias ?? []);
   for (const g of d.grupos) {
@@ -381,7 +383,7 @@ function verificarCentros(d: DadosDasVerificacoes): Verificacao[] {
     if (linhas.length) {
       const colab = MESES_DO_ANO.map((m) => linhas.reduce((s, l) => s + (l.meses.find((x) => x.mes === m)?.colaboradores ?? 0), 0));
       const remuneracoes = MESES_DO_ANO.map((m) => linhas.reduce((s, l) => { const x = l.meses.find((y) => y.mes === m); return s + (x ? x.colaboradores * x.salario : 0); }, 0));
-      const gastos = MESES_DO_ANO.map((m) => d.centros.filter((x) => x.grupo === g.grupo && x.mes === m && ehGastoGeral(x.codigo)).reduce((s, x) => s + Math.abs(x.valor), 0));
+      const gastos = MESES_DO_ANO.map((m) => d.centros.filter((x) => x.grupo === g.grupo && x.mes === m && ehGastoGeral(daEstrutura.get(x.codigo) ?? { codigo: x.codigo })).reduce((s, x) => s + Math.abs(x.valor), 0));
       const comColab = MESES_DO_ANO.filter((m) => colab[m - 1] > 0);
       const semRemuneracoes = comColab.filter((m) => Math.abs(remuneracoes[m - 1]) < 0.01);
       const semGastos = comColab.filter((m) => gastos[m - 1] < 0.01);
@@ -406,7 +408,7 @@ function verificarCentros(d: DadosDasVerificacoes): Verificacao[] {
           descricao: `Com colaboradores no Quadro de Lotação e sem valores nos Gastos Gerais (diretos, indiretos ou comerciais) em ${nMeses(semGastos.length)} (${textoDosMeses(semGastos)}).`,
           assinatura: assinar([semGastos, colab, gastos.map((v) => Math.round(v * 100))]),
           // Quem alterou por último os Gastos Gerais do grupo (as contas dele no grupo da DRE).
-          origem: { tipo: "CENTROS", grupo: g.grupo, contas: d.est.filter((l) => l.tipo === "ITEM" && l.codigo.startsWith(`${g.grupoDRE}.`) && ehGastoGeral(l.codigo)).map((l) => l.codigo) },
+          origem: { tipo: "CENTROS", grupo: g.grupo, contas: d.est.filter((l) => l.tipo === "ITEM" && l.grupoSigla === g.grupoDRE && ehGastoGeral(l)).map((l) => l.codigo) },
         });
     }
     // Os salários de um tipo de colaborador que não variam quando a quantidade varia, no grupo (a soma das linhas do Quadro).

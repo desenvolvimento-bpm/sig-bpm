@@ -101,6 +101,13 @@ export const ROTULO_ENTIDADE: Record<string, string> = {
   unidade_negocio: "Unidade de negócio",
   regra_rateio: "Regra de rateio",
   alocacao_linha: "Alocação nas linhas",
+  // As abas Produtos (17/12/2026) e Tarefas (18/12/2026) de Cadastros Gerais › Controladoria.
+  produto_plannix: "Produto do Plannix",
+  correspondencia_tarefa: "Tarefas (Tarefa × Linha)",
+  // O Acompanhamento da Operação (18/12/2026): o Inserir Dados das pistas e o Exportar.
+  acompanhamento_pistas: "Pistas Concretadas (Acompanhamento da Operação)",
+  acompanhamento_operacao: "Acompanhamento da Operação",
+  acompanhamento_gastos: "Acompanhamento dos Gastos",
   tipo_movimento: "Tipo de movimento",
   tabela_estaca: "Tabela de estacas",
   relatorio_executivo: "Relatório Executivo",

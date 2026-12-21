@@ -23,13 +23,14 @@ import type { ItemDaReceita, Volume } from "../resultadosLinha/basesDasLinhas.js
  * valem nas linhas (os Rateios sem Tarefa) e esperam a DRE para os centros e as contas.
  */
 
-export const CHAVES = ["PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO"] as const;
-export const NOME_DA_CHAVE: Record<string, string> = { PROJETO: "Projeto", PRODUCAO: "Produção", METALURGIA: "Metalurgia", ARMADURA: "Armadura", ACOMPANHAMENTO: "Acompanhamento" };
+// A Logística (20/12/2026, base teste 3600, pedido do Adão): rateia entre a Matriz e a Filial pela expedição do mês (m³).
+export const CHAVES = ["PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO", "LOGISTICA"] as const;
+export const NOME_DA_CHAVE: Record<string, string> = { PROJETO: "Projeto", PRODUCAO: "Produção", METALURGIA: "Metalurgia", ARMADURA: "Armadura", ACOMPANHAMENTO: "Acompanhamento", LOGISTICA: "Logística" };
 export const NOME_DO_TIPO: Record<string, string> = { PARAMETRICO: "Paramétrico", RESULTADOS: "Resultados", FIXO: "Fixo", UNIDADE: "Unidade" };
 export const NOME_DA_ORIGEM: Record<string, string> = { PRODUCAO: "Produção", SERVICOS: "Serviços", DESPESAS: "Despesas" };
 export const NOME_DO_RESULTADO: Record<string, string> = { RECEITA_BRUTA: "Receita Bruta", RECEITA_LIQUIDA: "Receita Líquida" };
 
-/** As chaves de cada lista dos Totais (a Expedição e a Montagem não são base de nenhuma). */
+/** As chaves de cada lista dos Totais (a Expedição é a base da Logística; a Montagem não é base de nenhuma). */
 const CHAVES_DA_LISTA: Record<string, string[]> = {
   PROJETO: ["PROJETO"],
   PRODUCAO: ["PRODUCAO"],
@@ -37,6 +38,7 @@ const CHAVES_DA_LISTA: Record<string, string[]> = {
   PRODUCAO_METALURGIA: ["METALURGIA"],
   PRODUCAO_ARMADURA: ["ARMADURA"],
   ACOMPANHAMENTO: ["ACOMPANHAMENTO"],
+  EXPEDICAO: ["LOGISTICA"],
 };
 /** O destino de cada linha dos Totais (11/10/2026): o da unidade ou do serviço que ela mede (as pistas são da Filial). */
 export const DESTINO_DO_TOTAL: Record<string, string> = {

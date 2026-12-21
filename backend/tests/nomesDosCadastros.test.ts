@@ -57,6 +57,19 @@ describe("os nomes dos cadastros que mudam (25/11/2026)", () => {
     assert.deepEqual(cadastrosMudados(gravada, { ...atual, "unidades:comONome": "nome-trocado" }), []);
   });
 
+  it("as Tarefas com a assinatura delas (18/12/2026); a das Linhas gravada antes, com as tarefas, vale enquanto nenhuma das duas muda", () => {
+    const atual = { linhas: "so-linhas", "linhas:comONome": "com-nome", "linhas:comAsTarefas": "linhas-e-tarefas", tarefas: "t" };
+    // Gravada de 25/11 a 17/12/2026: as Linhas com as tarefas, sem a chave das Tarefas.
+    assert.deepEqual(cadastrosMudados(JSON.stringify({ linhas: "linhas-e-tarefas" }), atual), []);
+    // Uma tarefa (ou uma linha) mudou depois dessa apuração: aparece como as Linhas.
+    assert.deepEqual(cadastrosMudados(JSON.stringify({ linhas: "linhas-e-tarefas" }), { ...atual, "linhas:comAsTarefas": "outra" }), ["Linhas"]);
+    // Gravada depois: cada uma com a dela, sem as de antes.
+    const gravada = assinaturaParaGravar(atual);
+    assert.deepEqual(JSON.parse(gravada), { linhas: "so-linhas", tarefas: "t" });
+    assert.deepEqual(cadastrosMudados(gravada, { ...atual, tarefas: "t2" }), ["Tarefas"]);
+    assert.deepEqual(cadastrosMudados(gravada, { ...atual, linhas: "l2" }), ["Linhas"]);
+  });
+
   it("as fórmulas pelo ID dos indicadores: gravadas com o ID, lidas com o nome atual (passo 2)", () => {
     const V = "11111111-1111-4111-8111-111111111111";
     const P = "22222222-2222-4222-8222-222222222222";

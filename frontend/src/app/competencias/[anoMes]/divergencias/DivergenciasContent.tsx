@@ -42,13 +42,17 @@ const COR_STATUS: Record<StatusDivergencia, string> = {
   RESOLVIDA_POR_REAPURACAO: "border-green-200 bg-green-50 text-green-700",
 };
 
+/** O valor da divergência: em reais; no Produto sem Classificação (18/12/2026), o volume das peças recusadas, em m³. */
+const valorDa = (i: Divergencia, v: string | number) =>
+  i.tipo === "PRODUTO_SEM_CLASSIFICACAO" ? `${Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} m³` : moeda(v);
+
 // As células desta tabela têm px-3; o cabeçalho acompanha.
 const COLUNAS: Coluna<Divergencia>[] = [
   { chave: "tipo", rotulo: "Tipo", valor: (i) => ROTULO_TIPO[i.tipo], classe: "px-3!" },
   { chave: "descricao", rotulo: "O que diverge", valor: (i) => i.descricao, classe: "px-3!" },
-  { chave: "gravado", rotulo: "Gravado", tipo: "numero", alinhamento: "direita", valor: (i) => Number(i.valorGravado), texto: (i) => moeda(i.valorGravado), classe: "px-3!" },
-  { chave: "recebido", rotulo: "Recebido", tipo: "numero", alinhamento: "direita", valor: (i) => Number(i.valorRecebido), texto: (i) => moeda(i.valorRecebido), classe: "px-3!" },
-  { chave: "diferenca", rotulo: "Diferença", tipo: "numero", alinhamento: "direita", valor: (i) => Number(i.diferenca), texto: (i) => moeda(i.diferenca), classe: "px-3!" },
+  { chave: "gravado", rotulo: "Gravado", tipo: "numero", alinhamento: "direita", valor: (i) => Number(i.valorGravado), texto: (i) => valorDa(i, i.valorGravado), classe: "px-3!" },
+  { chave: "recebido", rotulo: "Recebido", tipo: "numero", alinhamento: "direita", valor: (i) => Number(i.valorRecebido), texto: (i) => valorDa(i, i.valorRecebido), classe: "px-3!" },
+  { chave: "diferenca", rotulo: "Diferença", tipo: "numero", alinhamento: "direita", valor: (i) => Number(i.diferenca), texto: (i) => valorDa(i, i.diferenca), classe: "px-3!" },
   { chave: "situacao", rotulo: "Situação", valor: (i) => ROTULO_STATUS[i.status], classe: "px-3!" },
 ];
 const MARCAR: Coluna<Divergencia> = { chave: "marcar", rotulo: "", semFiltro: true, classe: "px-3!" };
@@ -146,14 +150,28 @@ export function DivergenciasContent() {
             <li>Marque as divergências e clique em “Justificar”, com o motivo (ao menos 15 caracteres).</li>
             <li>Para corrigir em vez de justificar, use “Resolver por Reabertura”, na lista de ações, na competência fechada: o mês é reaberto para reimportar e reapurar.</li>
             <li>
-              Na Tarefa sem linha, ligue a tarefa a uma linha da unidade em Cadastros Gerais › Linhas › Correspondência Tarefa × Linha, ou ajuste a Regra
+              Na Tarefa sem linha, ligue a tarefa a uma linha da unidade em Cadastros Gerais › Controladoria › Tarefas, ou ajuste a Regra
               de Rateio do centro ou da conta (Cadastros Gerais › Contábil) ou a própria regra (Cadastros Gerais › Controladoria › Regras de Rateio), e
               reapure: a divergência fica resolvida pela reapuração. Se o volume da unidade serve, justifique.
             </li>
             <li>
               Na Sem Tarefa, corrija a tarefa dos documentos no RM (e reimporte as requisições e as notas fiscais) ou ligue a tarefa a uma linha da unidade
-              em Cadastros Gerais › Linhas › Correspondência Tarefa × Linha, e reapure. Se a divisão pelo Rateio sem Tarefa serve, justifique.
+              em Cadastros Gerais › Controladoria › Tarefas, e reapure. Se a divisão pelo Rateio sem Tarefa serve, justifique.
             </li>
+            <li>
+              No Centro sem Classificação, inclua o centro em Cadastros Gerais › Contábil › Centros de Custo (o “Consultar RM” da aba traz os dados do
+              RM): a competência não apurada se reclassifica ao gravar, e a apurada, ao reapurar; a divergência fica resolvida.
+            </li>
+            <li>
+              Na Tarefa sem Classificação, inclua a tarefa em Cadastros Gerais › Controladoria › Tarefas, com as linhas (o “Consultar RM” da aba lista as
+              tarefas novas do mês), e reapure.
+            </li>
+            <li>
+              No Produto sem Classificação, inclua o produto em Cadastros Gerais › Controladoria › Produtos, com as linhas (o “Consultar Plannix” da aba
+              lista os produtos novos do mês), e busque no Plannix de novo (Importações, origem Plannix): as peças recusadas entram, e a divergência fica
+              resolvida.
+            </li>
+            <li>Se o item deve mesmo ficar fora do cadastro, justifique.</li>
           </ul>
         }
         sobre={
@@ -172,11 +190,20 @@ export function DivergenciasContent() {
           </p>
           <p>
             A Sem Tarefa também vem da etapa Linhas da apuração: a parte dos documentos de centros de obra com tarefas sem linha na coluna do custo (Cadastros Gerais ›
-            Linhas › Tarefas) foi às linhas pelo Rateio sem Tarefa da Origem (Cadastros Gerais › Controladoria › Rateios sem Tarefa). A tarefa vazia e o
+            Controladoria › Tarefas) foi às linhas pelo Rateio sem Tarefa da Origem (Cadastros Gerais › Controladoria › Rateios sem Tarefa). A tarefa vazia e o
             lançamento sem documento também vão pelo Rateio sem Tarefa, mas não geram divergência (o que cada linha recebeu aparece em Resultados
             Empresariais › Resultados › Linhas). Há uma por unidade e conta: a descrição traz os centros de obra da conta, do maior valor ao menor, com as
             tarefas, o valor e as linhas de cada um (os dez maiores e, depois, os demais num total); o Recebido e a Diferença são a parte das tarefas, o
             Gravado é zero e, embaixo, o valor dos documentos delas. A cada apuração, a da mesma unidade e conta é atualizada, e a que não aparece mais fica resolvida pela reapuração.
+          </p>
+          <p>
+            Os itens do mês sem classificação no SIG, fora dos Cadastros Gerais do exercício: o Centro sem Classificação é o centro de custo dos
+            lançamentos do Cubo Contábil que não está em Centros de Custo (os centros de obra não são do cadastro), um por centro, com a soma dos
+            lançamentos; a Tarefa sem Classificação é a tarefa das requisições e das notas fiscais dos centros de obra que não está na aba Tarefas, uma
+            por tarefa, com o valor dos documentos; o Produto sem Classificação é o produto das peças que a busca do Plannix recusou por não estar na
+            aba Produtos, um por produto, com o volume das peças recusadas (em m³). O Recebido e a Diferença são esse valor, e o Gravado é zero. Elas se
+            refazem a cada classificação, a cada importação das requisições, das notas fiscais e das listas, e a cada apuração: a que não aparece mais
+            fica resolvida, e a de valor novo é atualizada.
           </p>
           </>
         }
@@ -279,9 +306,9 @@ export function DivergenciasContent() {
                         </div>
                       ) : null}
                     </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">{moeda(i.valorGravado)}</td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">{moeda(i.valorRecebido)}</td>
-                    <td className="px-3 py-2 text-right font-medium whitespace-nowrap">{moeda(i.diferenca)}</td>
+                    <td className="px-3 py-2 text-right whitespace-nowrap">{valorDa(i, i.valorGravado)}</td>
+                    <td className="px-3 py-2 text-right whitespace-nowrap">{valorDa(i, i.valorRecebido)}</td>
+                    <td className="px-3 py-2 text-right font-medium whitespace-nowrap">{valorDa(i, i.diferenca)}</td>
                     <td className="px-3 py-2">
                       <span className={`inline-block rounded-sm border px-2 py-0.5 text-xs font-medium ${COR_STATUS[i.status]}`}>{ROTULO_STATUS[i.status]}</span>
                       {i.tratadaEm ? (

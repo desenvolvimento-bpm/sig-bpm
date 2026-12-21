@@ -31,6 +31,7 @@ import {
   type ValoresDaMetodologia,
 } from "../services/edicaoService";
 import { EditorFormula, formatarValorDoItem } from "./EditorFormula";
+import { EditorMetodologia } from "./EditorMetodologia";
 import { CHAVE_DOS_NOMES_DAS_UNIDADES } from "@/hooks/useNomesDasUnidades";
 
 /** Os cadastros dos indicadores, um por tipo (Cadastros Gerais / Analítico): a Metodologia testável e o nome trocado com confirmação. */
@@ -254,6 +255,9 @@ function CampoForm({
       </Label>
       {c.tipo === "formula" ? (
         <EditorFormula id={id} valor={String(valor ?? "")} onMuda={onMuda} opcoes={c.opcoes ?? []} travado={travado} valores={valoresDaMetodologia} />
+      ) : c.tipo === "metodologia" ? (
+        // A Metodologia da Estrutura da DRE (21/12/2026, base teste 3600): as linhas somadas ou subtraídas, pelo nome.
+        <EditorMetodologia id={id} valor={String(valor ?? "")} onMuda={onMuda} opcoes={c.opcoes ?? []} travado={travado} />
       ) : c.tipo === "opcao" && c.busca && !travado ? (
         // A lista com busca (13/11/2026): digitar filtra pelos termos, sem acento e em qualquer ordem.
         <BuscaNaLista
@@ -271,11 +275,24 @@ function CampoForm({
         <div className={c.ajudaAoLado ? "grid items-center gap-x-4 gap-y-1.5 sm:grid-cols-2" : undefined}>
           <select id={id} value={String(valor ?? "")} onChange={(e) => onMuda(e.target.value)} className={classeSelect}>
             <option value="">{semFiltro ? `Escolha antes: ${semFiltro}` : c.obrigatorio ? "Escolha…" : "—"}</option>
-            {opcoes?.map((o) => (
-              <option key={o.valor} value={o.valor}>
-                {o.rotulo}
-              </option>
-            ))}
+            {opcoes?.some((o) => o.secao)
+              ? // As opções agrupadas pela seção (18/12/2026: as linhas dos Produtos, pela unidade), na ordem em que vêm.
+                [...new Set(opcoes.map((o) => o.secao ?? ""))].map((secao) => (
+                  <optgroup key={secao} label={secao || "Outras"}>
+                    {opcoes
+                      .filter((o) => (o.secao ?? "") === secao)
+                      .map((o) => (
+                        <option key={o.valor} value={o.valor}>
+                          {o.rotulo}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))
+              : opcoes?.map((o) => (
+                  <option key={o.valor} value={o.valor}>
+                    {o.rotulo}
+                  </option>
+                ))}
           </select>
           {c.ajudaAoLado && c.ajuda ? <p className="text-xs text-gray-500">{c.ajuda}</p> : null}
         </div>
@@ -530,7 +547,7 @@ function Formulario({
             <div
               key={b.chave}
               className={
-                b.campo.larguraInteira || b.campo.tipo === "multipla" || b.campo.tipo === "formula" || b.campo.nome === "expressao" || b.campo.nome === "definicao"
+                b.campo.larguraInteira || b.campo.tipo === "multipla" || b.campo.tipo === "formula" || b.campo.tipo === "metodologia" || b.campo.nome === "expressao" || b.campo.nome === "definicao"
                   ? "sm:col-span-2"
                   : b.campo.tipo === "booleano"
                     ? "self-end"

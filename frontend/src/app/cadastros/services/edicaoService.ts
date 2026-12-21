@@ -5,7 +5,8 @@ import { api } from "@/lib/api";
  * equivalentes de grupos diferentes — ao trocar o filtro, a lista fica com a equivalente (24/10/2026).
  */
 /** `soSeEscolhida` (07/12/2026): fora da lista, a não ser no registro que já a tem (o cargo inativo no Superior Imediato). */
-export type Opcao = { valor: string; rotulo: string; grupos?: string[]; chave?: string; soSeEscolhida?: boolean };
+/** `secao` (18/12/2026): o grupo da opção na lista do formulário (as linhas dos Produtos, pela unidade). */
+export type Opcao = { valor: string; rotulo: string; grupos?: string[]; chave?: string; soSeEscolhida?: boolean; secao?: string };
 /** Uma correção que o formulário aplica com um clique (24/10/2026: as combinações de linha e rateio de uma conta). */
 export type Sugestao = { rotulo: string; detalhe?: string; valores: Record<string, unknown> };
 export type Campo = {
@@ -13,8 +14,11 @@ export type Campo = {
   rotulo: string;
   /** O rótulo curto no cabeçalho da tabela, quando o do formulário é longo demais. */
   rotuloColuna?: string;
-  /** "formula": a fórmula de um indicador, montada com os itens das opções (Estrutura dos Indicadores). */
-  tipo: "texto" | "inteiro" | "decimal" | "booleano" | "data" | "opcao" | "multipla" | "formula";
+  /**
+   * "formula": a fórmula de um indicador, montada com os itens das opções (Estrutura dos Indicadores). "metodologia" (base teste 3600):
+   * a Metodologia de uma linha da Estrutura da DRE, as linhas das opções somadas ou subtraídas (EditorMetodologia).
+   */
+  tipo: "texto" | "inteiro" | "decimal" | "booleano" | "data" | "opcao" | "multipla" | "formula" | "metodologia";
   obrigatorio?: boolean;
   somenteNaCriacao?: boolean;
   derivado?: boolean;
@@ -104,6 +108,31 @@ export type TesteDaFormula = {
  */
 export type Efeito = { reclassificadas: string[]; apuradasPorReapurar: string[]; aviso?: string | null };
 
+/** O arrastar que reagrupa a Estrutura da DRE (20/12/2026, base teste 3600): a linha arrastada, a linha de destino e onde soltou. */
+export type PedidoReagrupar = { linhaId: string; alvoId: string; posicao: "ANTES" | "DEPOIS" | "DENTRO" };
+type RefLinha = { id: string; codigo: string; descricao: string };
+type CamposDaLinha = { grupo: string; grupoSigla: string; atribuicao: string | null; atribuicaoSigla: string | null };
+/** O plano do arrastar (o que muda), para o modal. */
+export type PlanoReagrupar = {
+  tipo: "REORDENAR" | "REAGRUPAR";
+  linha: RefLinha & { papel: string };
+  bloco: string[];
+  de: RefLinha[];
+  para: RefLinha | null;
+  novoGrupo: { codigo: string; descricao: string; grupoSigla: string; atribuicaoSigla: string } | null;
+  campos: Array<RefLinha & { de: CamposDaLinha; para: CamposDaLinha }>;
+  expressoes: Array<RefLinha & { de: string | null; para: string | null }>;
+  unidades: Array<RefLinha & { ganha: number[] }>;
+  vazio: (RefLinha & { papel: string; expressoesSemEle: Array<RefLinha & { de: string | null; para: string | null }> }) | null;
+  mudancaDeAtribuicao: { de: { nome: string; sigla: string }; para: { nome: string; sigla: string } } | null;
+  nomesDasUnidades: Record<number, string>;
+  classificacoes: { contas: number; centros: string[]; departamentos: string[] };
+  vazioPodeExcluir: boolean;
+  vazioMotivo: string | null;
+  /** Os indicadores que citam a soma que fica vazia (na fórmula ou no peso). */
+  vazioNosIndicadores: string[];
+};
+
 const base = (entidade: string) => `/proxy/cadastros/edicao/${entidade}`;
 
 export const edicaoService = {
@@ -120,6 +149,10 @@ export const edicaoService = {
     (await api.post<{ data: TesteDaFormula }>(`${base(entidade)}/testar`, valores, { params: id ? { id } : {} })).data.data,
   /** O Reordenar (07/12/2026): a ordem nova de todos os registros de um grupo (os indicadores de um departamento), do primeiro ao último. */
   reordenar: async (entidade: string, ids: string[]) => (await api.post<{ data: { ok: true } }>(`${base(entidade)}/reordenar`, { ids })).data.data,
+  // O arrastar que reagrupa a Estrutura da DRE (20/12/2026, base teste 3600): o plano para o modal e a gravação.
+  planoReagrupar: async (pedido: PedidoReagrupar) => (await api.post<{ data: PlanoReagrupar }>(`${base("estrutura-dre")}/reagrupar/plano`, pedido)).data.data,
+  reagrupar: async (pedido: PedidoReagrupar, opcoes: { atualizarClassificacoes: boolean; vazio: "INATIVAR" | "EXCLUIR" | null }) =>
+    (await api.post<{ data: { aviso: string; reclassificadas: string[]; apuradasPorReapurar: string[] } }>(`${base("estrutura-dre")}/reagrupar`, { ...pedido, ...opcoes })).data.data,
   /** O Consultar RM (15/12/2026: os Centros de Custo e as Contas de Resultado): as diferenças entre o SIG e o TOTVS RM. */
   consultarRm: async (entidade: string): Promise<ConsultaDoRm> => (await api.get<{ data: ConsultaDoRm }>(`${base(entidade)}/consulta-rm`)).data.data,
 };

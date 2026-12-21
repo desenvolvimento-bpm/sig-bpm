@@ -100,6 +100,7 @@ export function ItensDoMovimentoDialog({
   carregar,
   onFechar,
   contestar,
+  origemDosItens,
 }: {
   movimento: MovimentoDosItens;
   queryKey: readonly unknown[];
@@ -110,6 +111,11 @@ export function ItensDoMovimentoDialog({
    * Contestar com os itens marcados (`concluir` limpa a seleção depois de contestar).
    */
   contestar?: { bloqueio: string | null; render: (s: ItensSelecionados, fechar: () => void, concluir: () => void) => ReactNode };
+  /**
+   * De onde vêm os itens, nos textos (21/12/2026: o Acompanhamento dos Gastos busca os do mês no RM): a frase da descrição e o aviso sem
+   * itens. Sem ele, as listas importadas.
+   */
+  origemDosItens?: { descricao: string; semItens: string };
 }) {
   const consulta = useQuery({ queryKey, queryFn: carregar });
   // A competência do Fechamento Mensal aberta (23/11/2026, pedido do Adão): com o Contestar Selecionados, o destaque do somente leitura.
@@ -238,8 +244,8 @@ export function ItensDoMovimentoDialog({
         <DialogHeader>
           <DialogTitle>Itens do Movimento {movimento.idMovimento}</DialogTitle>
           <DialogDescription>
-            {juntar(movimento.emissao ? dataCurta(movimento.emissao) : null, movimento.cliForn, movimento.historico)} · {moeda(movimento.valor)}. Os itens da requisição ou
-            da nota fiscal com este ID (o IDENTIFICADOR das abas Requisições (Lista) e Notas Fiscais (Lista) importadas).
+            {juntar(movimento.emissao ? dataCurta(movimento.emissao) : null, movimento.cliForn, movimento.historico)} · {moeda(movimento.valor)}.{" "}
+            {origemDosItens?.descricao ?? "Os itens da requisição ou da nota fiscal com este ID (o IDENTIFICADOR das abas Requisições (Lista) e Notas Fiscais (Lista) importadas)."}
             {contestar && !avisoSemItens ? " Marque os itens do movimento e clique em Contestar Selecionados para contestar só eles." : ""}
           </DialogDescription>
         </DialogHeader>
@@ -263,8 +269,12 @@ export function ItensDoMovimentoDialog({
           <div className="h-40 animate-pulse rounded-sm bg-gray-100" />
         ) : todos.length === 0 ? (
           <p className="rounded-sm border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900">
-            Nenhum item com o ID {movimento.idMovimento} nas requisições e nas notas fiscais importadas. Importe as abas Requisições (Lista) e Notas Fiscais (Lista) do mês
-            do movimento em Importações.
+            {origemDosItens?.semItens ?? (
+              <>
+                Nenhum item com o ID {movimento.idMovimento} nas requisições e nas notas fiscais importadas. Importe as abas Requisições (Lista) e Notas Fiscais (Lista) do mês
+                do movimento em Importações.
+              </>
+            )}
           </p>
         ) : (
           <div className="min-h-0 flex-1 space-y-4 overflow-auto [--topo-tabela:0px]">

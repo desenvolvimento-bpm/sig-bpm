@@ -17,8 +17,8 @@ const numero = (v: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDi
 const pct = (v: number) => `${(v * 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}%`;
 
 /** A ordem das seções: as diretas, os rateios (na ordem das chaves) e o ajuste à DRE gravada. */
-const ORDEM = ["DIRETA", "PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO", "AJUSTE"];
-const NOME_DO_RATEIO: Record<string, string> = { PROJETO: "Projeto", PRODUCAO: "Produção", METALURGIA: "Metalurgia", ARMADURA: "Armadura", ACOMPANHAMENTO: "Acompanhamento" };
+const ORDEM = ["DIRETA", "PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO", "LOGISTICA", "AJUSTE"];
+const NOME_DO_RATEIO: Record<string, string> = { PROJETO: "Projeto", PRODUCAO: "Produção", METALURGIA: "Metalurgia", ARMADURA: "Armadura", ACOMPANHAMENTO: "Acompanhamento", LOGISTICA: "Logística" };
 /** Os passos em destaque (a borda esquerda vermelha): o que não foi a nenhuma linha e o que fica fora da DRE. */
 const EM_DESTAQUE = new Set(["SEM_LINHA", "FORA"]);
 /** Os grupos de centros fora do recorte do perfil, que o servidor manda somados. */

@@ -61,6 +61,8 @@ export type Classificacao = {
  * também os únicos que contam como parâmetro do centro — ALMOXARIFADO,
  * INVESTIMENTO e REQUISIÇÃO, que a planilha marca com sigla "-", não são
  * departamento da DRE e deixam o centro sem parâmetro.
+ * Na base teste 3600 (21/12/2026, pedido do Adão), a lista vem dos Departamentos com Conferência Sim (departamentosConferidos.ts);
+ * esta fica para quem não a passa (os testes) e para o exercício sem nenhum departamento cadastrado.
  */
 export const DEPARTAMENTOS_VERIFICADOS = new Set([
   "CUSTOS DE PRODUÇÃO (CP)",
@@ -108,11 +110,13 @@ const CHAVES_RATEIO = new Set<BaldeAlocacao>([
   "METALURGIA",
   "ARMADURA",
   "ACOMPANHAMENTO",
+  "LOGISTICA",
 ]);
 
 /** Rótulo do balde como a planilha escreve — é o prefixo da etiqueta. */
 const ROTULO_BALDE: Partial<Record<BaldeAlocacao, string>> = {
   PRODUCAO: "PRODUÇÃO",
+  LOGISTICA: "LOGÍSTICA",
 };
 
 /**
@@ -138,6 +142,8 @@ export function verificarLancamento(
   centro: { departamento: string | null; atribuicao: AtribuicaoCusto | null; balde?: BaldeAlocacao | null },
   conta: { departamento: string | null; atribuicao: string | null; tipoVerificacao?: TipoVerificacao; balde?: BaldeAlocacao | null },
   filial?: number | null,
+  /** Os grupos que a Classificação confere (21/12/2026, base teste 3600: os dos departamentos com Conferência Sim); sem eles, a lista fixa. */
+  verificados: ReadonlySet<string> = DEPARTAMENTOS_VERIFICADOS,
 ): ValidacaoLancamento {
   const tipo = conta.tipoVerificacao ?? "TOTAL";
   if (tipo === "POR_UNIDADE") {
@@ -151,7 +157,7 @@ export function verificarLancamento(
   const confereAtribuicao = tipo !== "SO_DEPARTAMENTO";
   if (confereDepartamento && centro.departamento && !conta.departamento) return "ERRO_PARAMETRIZACAO";
   if (confereAtribuicao && centro.atribuicao && !conta.atribuicao) return "ERRO_PARAMETRIZACAO";
-  if (!conta.departamento || !DEPARTAMENTOS_VERIFICADOS.has(conta.departamento)) return "OK";
+  if (!conta.departamento || !verificados.has(conta.departamento)) return "OK";
   if (confereDepartamento && centro.departamento && centro.departamento !== conta.departamento) {
     return "ERRO_DEPARTAMENTO";
   }
@@ -165,6 +171,8 @@ export function classificarLancamento(
   centro: CentroParaClassificar | null,
   contaAdotada: ContaParaClassificar,
   filial?: number | null,
+  /** Os grupos que a Classificação confere (21/12/2026, base teste 3600: os dos departamentos com Conferência Sim); sem eles, a lista fixa. */
+  verificados: ReadonlySet<string> = DEPARTAMENTOS_VERIFICADOS,
 ): Classificacao {
   const obra = codigoCentroCusto !== null && ehCentroDeObra(codigoCentroCusto);
   const centroNaoCadastrado = codigoCentroCusto !== null && !obra && !centro;
@@ -179,7 +187,7 @@ export function classificarLancamento(
       : verificarLancamento(
           {
             departamento:
-              centroValido?.departamento && DEPARTAMENTOS_VERIFICADOS.has(centroValido.departamento)
+              centroValido?.departamento && verificados.has(centroValido.departamento)
                 ? centroValido.departamento
                 : null,
             atribuicao: centroValido?.atribuicao ?? null,
@@ -192,6 +200,7 @@ export function classificarLancamento(
             balde: contaAdotada.balde,
           },
           filial,
+          verificados,
         );
 
   if (

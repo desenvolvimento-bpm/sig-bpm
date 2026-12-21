@@ -5,7 +5,7 @@ import type { LancamentoManualInput } from "../../schemas/lancamentosManuais/lan
 import { auditar } from "../auditoriaService.js";
 import { departamentoDaLinha, gestaoDoCentro } from "../acesso/recorteDepartamento.js";
 import { abasQueSomam, CHAVES_DE_RATEIO } from "../dre/apuracaoUnidades.js";
-import { semOGrupo } from "../dre/descricaoDeOrigem.js";
+import { semOGrupoDaLinha } from "../dre/descricaoDeOrigem.js";
 
 /** Erro de regra — vira 400/404/409 no controller, não 500. */
 export class RegraLancamentoManualError extends Error {
@@ -95,14 +95,15 @@ async function exigirAbaDeResultado(d: { balde: BaldeAlocacao | null; linhaDREId
   const prisma = getPrismaClient();
   const linha = await prisma.linhaDRE.findUnique({
     where: { id: d.linhaDREId },
-    select: { codigo: true, tipo: true, grupoSigla: true, atribuicao: true, descricao: true, unidades: { select: { unidadeNegocio: { select: { codigo: true } } } } },
+    select: { codigo: true, tipo: true, grupoSigla: true, atribuicao: true, atribuicaoSigla: true, descricao: true, unidades: { select: { unidadeNegocio: { select: { codigo: true } } } } },
   });
   if (!linha) return;
   const par =
     linha.grupoSigla === "CSM" &&
-    // O par nos Complementares pelo código sem o grupo (25/11/2026: a atribuição e a descrição de origem).
-    (await prisma.linhaDRE.count({ where: { ativo: true, tipo: "ITEM", grupoSigla: "CSC", codigo: { endsWith: `.${semOGrupo(linha.codigo)}` } } })) > 0;
-  const rateio = ["PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO"].includes(d.balde ?? "");
+    // O par nos Complementares pelo código sem o grupo (25/11/2026: a atribuição e a descrição de origem; 10/12/2026: a atribuição do
+    // cadastro, semOGrupoDaLinha).
+    (await prisma.linhaDRE.findMany({ where: { ativo: true, tipo: "ITEM", grupoSigla: "CSC" }, select: { codigo: true, atribuicaoSigla: true } })).some((x) => semOGrupoDaLinha(x) === semOGrupoDaLinha(linha));
+  const rateio = ["PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO", "LOGISTICA"].includes(d.balde ?? "");
   const abas = abasQueSomam({ ...linha, unidades: linha.unidades.map((u) => u.unidadeNegocio.codigo) }, { filial, balde: d.balde, rateio, manual: true, parNaComplementar: par });
   if (!abas.length) {
     throw new RegraLancamentoManualError(
@@ -169,7 +170,8 @@ const apresentar = ({ valor, contestacao, competenciaId, competenciaMovimentoId,
         numero: contestacao.numero,
         item: contestacao.historico || contestacao.cliForn || null,
         solicitante: contestacao.solicitante.nome,
-        competencia: rotulo(contestacao.competencia.ano, contestacao.competencia.mes),
+        // A contestação dos lançamentos tem a competência (a do Acompanhamento dos Gastos, 21/12/2026, a ganha na importação do mês).
+        competencia: contestacao.competencia ? rotulo(contestacao.competencia.ano, contestacao.competencia.mes) : null,
       }
     : null,
 });

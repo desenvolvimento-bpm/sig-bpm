@@ -8,6 +8,7 @@ import { linhaSensivel, podeVerCentro, podeVerLinhaNoCentro, podeVerMovimentos, 
 import type { Composicao, OrigemValor, ParcelaRateio } from "../dre/apuracaoUnidades.js";
 import { grupoDoCentro } from "../dre/dreService.js";
 import { deveriaTerCentro, grupoSemCentro, type GrupoSemCentro } from "../dre/semCentroService.js";
+import { atribuicaoDaLinha } from "../dre/descricaoDeOrigem.js";
 import { nomeDaUnidade, nomeDoBalde } from "../cadastros/nomesDasUnidades.js";
 
 /**
@@ -34,6 +35,7 @@ const ROTULO_DO_RATEIO: Record<string, string> = {
   METALURGIA: "Metalurgia",
   ARMADURA: "Armadura",
   ACOMPANHAMENTO: "Acompanhamento de Obra",
+  LOGISTICA: "Logística",
   MONTAGEM: "Montagem",
   COMPLEMENTAR: "Complementar",
 };
@@ -82,8 +84,9 @@ const dataCurta = (d: Date | null) => (d ? d.toISOString().slice(0, 10).split("-
 const naoRateio = (m: Movimento) => m.alocacao !== "RATEIO";
 /** A linha pelo caminho do código, único na DRE ("CPP › GGI › Água, Energia, Gás, Telefone e Internet"): as descrições se repetem entre os grupos. */
 // A sigla do grupo como a tela a chama (03/12/2026, pedido do Adão: "CP › GGI › …"; o código continua CPP).
-export const rotuloDaLinha = (l: { codigo: string; descricao: string }) =>
-  [...l.codigo.split(".").slice(0, -1).map((p, i) => (i === 0 ? siglaNaTela(p) : p)), l.descricao].join(" › ");
+// A atribuição pela da Estrutura da DRE (10/12/2026: ela muda pelo cadastro; o código fica com a de nascimento).
+export const rotuloDaLinha = (l: { codigo: string; descricao: string; atribuicaoSigla?: string | null }) =>
+  [...l.codigo.split(".").slice(0, -1).map((p, i) => (i === 0 ? siglaNaTela(p) : i === 1 ? atribuicaoDaLinha(l) : p)), l.descricao].join(" › ");
 
 /** Os movimentos de um filtro direto da composição (os de `blocoContabil` do detalhamento). */
 function doFiltro(ms: Movimento[], f: NonNullable<OrigemValor["contabil"]>) {

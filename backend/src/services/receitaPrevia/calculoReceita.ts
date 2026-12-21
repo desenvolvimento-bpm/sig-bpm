@@ -202,6 +202,7 @@ export function calcularReceita(d: DadosCalculo): { itens: ItemReceita[]; avisos
   const avisos: string[] = [];
   const semTabela = new Set<string>();
   const semMontagem = new Set<string>();
+  const semPrecoEmServicos = new Set<string>();
 
   // Receita (Produção) ------------------------------------------------------
   for (const r of d.producoes) {
@@ -219,6 +220,18 @@ export function calcularReceita(d: DadosCalculo): { itens: ItemReceita[]; avisos
       item.precoLiquido = preco ?? zero();
       // Na aba Receitas (Prévia), a variação do estoque é -Σ P da produção.
       item.variacaoEstoque = (preco ?? zero()).times(r.quantidade).neg();
+      itens.push(item);
+      continue;
+    }
+    // A peça de uma linha de Serviços (18/12/2026, decisão do Adão: a origem Plannix com todas as linhas vigentes no cadastro Produtos):
+    // a receita fica em Serviços, pelo preço do contrato da linha, sem o preço padrão; sem preço, zero, com aviso.
+    if (u === UNIDADE.OBRAS) {
+      const b = precos.unitario(r.obra, linha, "Receita Bruta do Pré-Fabricado");
+      const l = precos.unitario(r.obra, linha, "Receita Líquida do Pré-Fabricado");
+      Object.assign(item, { criterio: precos.temDRE(r.obra) ? "CONTRATO" : "SEM_CONTRATO", precoBruto: b.valor, precoBrutoId: b.id, precoLiquido: l.valor, precoLiquidoId: l.id });
+      item.receitaBruta = b.valor.times(r.quantidade);
+      item.receitaLiquida = l.valor.times(r.quantidade);
+      if (b.valor.isZero() && l.valor.isZero()) semPrecoEmServicos.add(`${r.obra ?? "(sem obra)"} ${linha} (produção)`);
       itens.push(item);
       continue;
     }
@@ -290,6 +303,8 @@ export function calcularReceita(d: DadosCalculo): { itens: ItemReceita[]; avisos
       frete.receitaBruta = b.valor.times(r.quantidade);
       frete.receitaLiquida = l.valor.times(r.quantidade);
     }
+    // O frete de uma linha de Serviços (18/12/2026): em Serviços, pelo preço do contrato da linha; sem ele, zero, com aviso.
+    if (u === UNIDADE.OBRAS && frete.receitaBruta.isZero() && frete.receitaLiquida.isZero()) semPrecoEmServicos.add(`${r.obra ?? "(sem obra)"} ${linha} (expedição)`);
     itens.push(frete);
   }
 
@@ -361,6 +376,9 @@ export function calcularReceita(d: DadosCalculo): { itens: ItemReceita[]; avisos
   }
 
   if (semTabela.size) avisos.push(`Estaca sem preço na tabela de estacas (valor zero): ${[...semTabela].sort().join(", ")}.`);
+  if (semPrecoEmServicos.size) {
+    avisos.push(`Peças de linhas de Serviços sem preço do contrato da linha (receita zero em Serviços): ${[...semPrecoEmServicos].sort().join(", ")}.`);
+  }
   if (semMontagem.size) {
     avisos.push(`Medição de obra sem ROB na linha MONTAGEM da DRE (receita líquida zero): ${[...semMontagem].sort().join(", ")}.`);
   }

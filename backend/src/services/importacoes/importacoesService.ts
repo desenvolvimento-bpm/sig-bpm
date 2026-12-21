@@ -25,8 +25,9 @@ import { ArquivoInvalidoError } from "../../lib/xlsx.js";
 import { analisarArquivo, analisarRetrato } from "./analiseArquivo.js";
 import { ehRetratoDoRm, lerRetrato } from "./rm/retratoDoRm.js";
 import { recusaDosCreditos } from "../listas/estornosImpostos/creditosPelaPlanilha.js";
+import { sincronizarSemFalhar } from "../divergencias/divergenciasDeCadastro.js";
 
-/** A prévia do conteúdo: a planilha (aba por aba) ou o retrato de uma busca no TOTVS RM (14/12/2026). */
+/** A prévia do conteúdo: a planilha (aba por aba) ou o retrato de uma busca no TOTVS RM (14/12/2026) ou no Plannix (17/12/2026). */
 const analisar = (conteudo: Buffer, competencia: Parameters<typeof analisarArquivo>[1], alcanca: (tipo: TipoImportacao) => boolean, tipo?: TipoImportacao) =>
   ehRetratoDoRm(conteudo) ? analisarRetrato(lerRetrato(conteudo), competencia, alcanca, undefined, tipo) : analisarArquivo(conteudo, competencia, alcanca, undefined, tipo);
 
@@ -256,6 +257,9 @@ export const importacoesService = {
                       ? processarCreditos(importacao.id)
                       : processarBalancete(importacao.id));
       } finally {
+        // As divergências dos itens sem classificação (18/12/2026): a tarefa das requisições e das notas fiscais e o produto do Plannix
+        // (o centro do Cubo Contábil, na classificação que a importação dele roda).
+        if (ehTipoDocumentos(importacao.tipo) || ["PROJETO", "PRODUCAO", "EXPEDICAO", "MONTAGEM"].includes(importacao.tipo)) await sincronizarSemFalhar(competencia.id);
         // Auditoria (Passo 23): o arquivo, o que ele substituiu e o resultado do processamento.
         const fim = await getPrismaClient().importacao.findUnique({
           where: { id: importacao.id },

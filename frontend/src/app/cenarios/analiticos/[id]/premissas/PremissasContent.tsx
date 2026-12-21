@@ -534,7 +534,7 @@ export function PremissasContent() {
               linhas e as vendas pelos itens da receita prévia (na de Montagem, a Vedação fica com as medições dela, e a Montagem, com o resto da conta), e os
               impostos são os dos itens, ajustados aos da DRE da unidade. Os custos (Mão de Obra
               Terceirizada, Matérias Primas, Gastos Gerais Variáveis e Estoque) e as despesas variáveis de venda de cada conta e mês são os da DRE da unidade, divididos entre as
-              linhas na proporção das requisições e das notas fiscais com a tarefa de cada linha (a Correspondência Tarefa × Linha, nos Cadastros Gerais / Linhas);
+              linhas na proporção das requisições e das notas fiscais com a tarefa de cada linha (a Correspondência Tarefa × Linha, em Cadastros Gerais › Controladoria › Tarefas);
               o que não tem tarefa vai pelo m³ das linhas (pela receita, nas despesas variáveis de venda). Em Serviços, como nos Resultados por Linha (a Alocação nas
               Linhas): cada linha fica com a tarefa dela, só na parte que o valor da conta explica, e o resto vai pelos dias de acompanhamento das linhas que têm a
               conta (pela receita, nas despesas variáveis de venda); a linha sem acompanhamentos, como a Vedação, fica só com a tarefa. A Variação do Estoque vai só para as

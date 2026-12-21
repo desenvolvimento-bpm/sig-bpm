@@ -62,7 +62,7 @@ const Decimal = Prisma.Decimal;
 const n = (s: string | null | undefined) => (s ?? "").trim().toUpperCase();
 const prefixo = (codigo: string) => codigo.split(".")[0];
 /** As chaves de rateio (os lançamentos manuais delas entram como rateio, como na apuração). */
-const CHAVES_DE_RATEIO = new Set(["PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO"]);
+const CHAVES_DE_RATEIO = new Set(["PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO", "LOGISTICA"]);
 /** Os itens da DRE dos Resultados por Linha: os volumes, as receitas, os custos e as despesas variáveis de venda. */
 const ITENS = new Set(["P", "S", "ROB", "ROL", "CPP", "CSM", "CSC", "DVV"]);
 const SECOES = new Set(["PS", "P", "S"]);
@@ -101,13 +101,52 @@ export async function estruturaDaDRE(): Promise<LinhaDRE[]> {
   return ls.map(({ unidades, ...l }) => ({ ...l, unidades: unidades.map((u) => u.unidadeNegocio.codigo) }));
 }
 
-/** As linhas da DRE da tabela: os itens do escopo, as seções dos volumes e os totais feitos só deles (até a MC). */
+/**
+ * As linhas que o CPV e o DVV somam, até as contas, em qualquer grupo (21/12/2026, base teste 3600: as do CF, arrastadas de outro
+ * grupo na Estrutura da DRE, como as da Logística, que ficam com o código DL…). Guardadas por estrutura.
+ */
+const regioes = new WeakMap<LinhaDRE[], Set<string>>();
+function regiaoDosCustos(est: LinhaDRE[]) {
+  const ja = regioes.get(est);
+  if (ja) return ja;
+  const porCodigo = new Map(est.map((l) => [l.codigo, l]));
+  const r = new Set<string>();
+  const fila = est.filter((l) => l.tipo !== "ITEM" && (l.grupoSigla === "CPV" || l.grupoSigla === "DVV") && l.codigo.split(".").length === 2).map((l) => l.codigo);
+  while (fila.length) {
+    const l = porCodigo.get(fila.shift()!);
+    if (!l?.expressao) continue;
+    for (const c of codigosDaExpressao(l.expressao)) {
+      if (r.has(c)) continue;
+      r.add(c);
+      fila.push(c);
+    }
+  }
+  regioes.set(est, r);
+  return r;
+}
+/** A conta é de custo: dos grupos de custo (CP, CSM, CSC e DVV, pela sigla do código) ou somada pelo CPV ou pelo DVV (regiaoDosCustos). */
+const ehCusto = (codigo: string, est: LinhaDRE[]) => CUSTOS.has(prefixo(codigo)) || regiaoDosCustos(est).has(codigo);
+
+/**
+ * As linhas da DRE da tabela: os itens do escopo, as seções dos volumes e os totais feitos só deles (até a MC). Com o CPV ou o DVV no
+ * escopo, também as contas e os subtotais que eles somam, em qualquer grupo (o CF).
+ */
 export function escopo(est: LinhaDRE[], prefixos: Set<string>) {
-  const s = new Set(est.filter((l) => (l.tipo === "ITEM" && prefixos.has(prefixo(l.codigo)) && ITENS.has(prefixo(l.codigo))) || (l.tipo === "SECAO" && SECOES.has(prefixo(l.codigo)) && prefixos.has(prefixo(l.codigo)))).map((l) => l.codigo));
+  const daRegiao = prefixos.has("CPV") || prefixos.has("DVV") ? regiaoDosCustos(est) : new Set<string>();
+  const s = new Set(
+    est
+      .filter(
+        (l) =>
+          (l.tipo === "ITEM" && prefixos.has(prefixo(l.codigo)) && ITENS.has(prefixo(l.codigo))) ||
+          (l.tipo === "ITEM" && daRegiao.has(l.codigo)) ||
+          (l.tipo === "SECAO" && SECOES.has(prefixo(l.codigo)) && prefixos.has(prefixo(l.codigo))),
+      )
+      .map((l) => l.codigo),
+  );
   for (let mudou = true; mudou; ) {
     mudou = false;
     for (const l of est) {
-      if (s.has(l.codigo) || l.tipo === "ITEM" || l.tipo === "SECAO" || !l.expressao || !prefixos.has(prefixo(l.codigo))) continue;
+      if (s.has(l.codigo) || l.tipo === "ITEM" || l.tipo === "SECAO" || !l.expressao || (!prefixos.has(prefixo(l.codigo)) && !daRegiao.has(l.codigo))) continue;
       if (codigosDaExpressao(l.expressao).every((c) => s.has(c))) {
         s.add(l.codigo);
         mudou = true;
@@ -460,7 +499,7 @@ async function calcularMes(
       if (Math.abs(sem) >= 1) r.avisos.push(`${nomeDaUnidade(u)}: ${linhaDRE.get(codigo)?.descricao ?? codigo} de ${sem.toFixed(2)} sem linha na Receita Prévia e sem receita na unidade: ficou Sem Linha.`);
       continue;
     }
-    if (!CUSTOS.has(grupo)) continue;
+    if (!ehCusto(codigo, est)) continue;
 
     // Os custos: os lançamentos que formaram o valor da unidade (os diretos e os rateios, pela composição gravada).
     const comp = row.composicao as Composicao | null;
@@ -619,7 +658,7 @@ async function calcularMes(
     const linha = linhaPorId.get(chave);
     for (const [codigo, v] of itens) {
       const grupo = prefixo(codigo);
-      if (!CUSTOS.has(grupo)) continue;
+      if (!ehCusto(codigo, est)) continue;
       const rateado = v - (r.naObra.get(chave)?.get(codigo) ?? 0);
       if (Math.abs(rateado) < 1e-9) continue;
       const bases = linha ? basesDoRateio(grupo, linha.unidade, linha.codigo) : [];
@@ -721,7 +760,7 @@ function itensDaLinha(g: Gravado, chave: string, est: LinhaDRE[], s: Set<string>
   const itens = new Map<string, number>();
   for (const [codigo, v] of g.valores.get(chave) ?? []) {
     if (!s.has(codigo)) continue;
-    itens.set(codigo, arredonda(rateado && CUSTOS.has(prefixo(codigo)) ? v - (obra.get(codigo) ?? 0) : v));
+    itens.set(codigo, arredonda(rateado && ehCusto(codigo, est) ? v - (obra.get(codigo) ?? 0) : v));
   }
   return comTotais(itens, est, s);
 }
@@ -962,7 +1001,7 @@ export const resultadosLinhaService = {
         for (const [codigo, { valor, direto }] of itens) {
           const linhaDREId = idDoCodigo.get(codigo);
           if (!linhaDREId || Math.abs(valor) < 1e-9) continue;
-          if (obra === SEM_OBRA && CUSTOS.has(prefixo(codigo))) {
+          if (obra === SEM_OBRA && ehCusto(codigo, est)) {
             semObra.direto += direto;
             semObra.rateio += valor - direto;
           }
@@ -1046,7 +1085,7 @@ export const resultadosLinhaService = {
     // As divergências das tarefas sem linha e sem regra (01/12/2026): as da competência, refeitas com as linhas.
     const divergencias = soObras ? null : await sincronizarDivergenciasDasTarefas(c.id, r.tarefasSemLinha, linhas, r.custosSemTarefa);
     const nosCustos = (tipo: string) =>
-      [...r.valores].filter(([k]) => k.startsWith(`${tipo}|`)).reduce((s, [, m]) => s + [...m].filter(([cod]) => CUSTOS.has(prefixo(cod)) || prefixo(cod) === "ROB").reduce((t, [, v]) => t + v, 0), 0);
+      [...r.valores].filter(([k]) => k.startsWith(`${tipo}|`)).reduce((s, [, m]) => s + [...m].filter(([cod]) => ehCusto(cod, est) || prefixo(cod) === "ROB").reduce((t, [, v]) => t + v, 0), 0);
     return {
       registros: rows.length,
       linhas: new Set(rows.map((x) => x.linhaId).filter(Boolean)).size,
@@ -1254,7 +1293,7 @@ export const resultadosLinhaService = {
         nome: nomeDaUnidade(u),
         mcDaDRE: arredonda(resumo.mcDaDRE[u] ?? 0),
         mcDasLinhas: soma([...linhas.filter((l) => l.unidade === u).map((l) => l.id), semLinha(u)].map((k) => totais.get(k)?.get(MC) ?? 0)),
-        semLinha: soma([...(gravado.valores.get(semLinha(u)) ?? [])].filter(([cod]) => CUSTOS.has(prefixo(cod)) || prefixo(cod) === "ROB").map(([, v]) => v)),
+        semLinha: soma([...(gravado.valores.get(semLinha(u)) ?? [])].filter(([cod]) => ehCusto(cod, est) || prefixo(cod) === "ROB").map(([, v]) => v)),
       })),
       niveis: (Object.keys(ROTULO_DO_NIVEL) as Nivel[])
         .map((nivel) => ({ nivel, rotulo: ROTULO_DO_NIVEL[nivel], porUnidade: [1, 2, 3].map((u) => arredonda(resumo.niveis[u]?.[nivel] ?? 0)) }))

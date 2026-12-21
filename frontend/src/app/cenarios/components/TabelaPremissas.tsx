@@ -182,7 +182,9 @@ const PRODUCAO_E_SERVICOS = "PRODUÇÃO E SERVIÇOS";
 const SUBGRUPOS_DOS_CUSTOS: Record<string, string> = { MOT: "Mão de Obra Terceirizada", MP: "Matérias Primas", GGV: "Gastos Gerais Variáveis", E: "Estoque" };
 const subgrupoDoCusto = (l: LinhaDaPremissa) => {
   if (!l.secao.startsWith("CUSTOS DE") || !l.chave.startsWith("CUSTO:")) return null;
-  const atribuicao = (l.chave.split(":")[2] ?? "").split(".")[1] ?? "";
+  // Base teste 3600: pela atribuição do cadastro, que o servidor põe no início do rótulo ("GGV: …", "Estoque: …").
+  const doRotulo = l.rotulo.split(":")[0] ?? "";
+  const atribuicao = doRotulo === "Estoque" ? "E" : doRotulo;
   return SUBGRUPOS_DOS_CUSTOS[atribuicao] ?? "Outros Custos";
 };
 

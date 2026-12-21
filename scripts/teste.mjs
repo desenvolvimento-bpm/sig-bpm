@@ -11,8 +11,8 @@
 // A base teste Reformulação dos Indicadores (07/12/2026): outro teste, com a cópia da produção de 07/12/2026 13:04 no esquema
 // indicadores e o código da reformulação dos indicadores (a pasta sig-bpm-indicadores, ao lado da sig-bpm). Telas na porta
 // 3500, backend na 3501, o backend/.env.indicadores e a sua compilação (backend/dist-indicadores e frontend/.next-indicadores).
-// A base teste Manutenção e Locação em GGI (09/12/2026): outro teste, com a cópia da produção de 09/12/2026 17:55 no esquema
-// ggi, em que a Manutenção do Maquinário e os Equipamentos Locados do CP passam dos Gastos Gerais Variáveis aos Indiretos.
+// A base teste Automação de Mudanças da DRE (a 3600; até 21/12/2026, Manutenção e Locação em GGI): outro teste, com a cópia da
+// produção no esquema ggi e as automações das mudanças da Estrutura da DRE.
 // Telas na porta 3600, backend na 3601, o backend/.env.ggi e a sua compilação (backend/dist-ggi e frontend/.next-ggi). Desde
 // 10/12/2026, o código dela é o da pasta sig-bpm-ggi, ao lado da sig-bpm: o da sig-bpm com a automação das mudanças de
 // atribuição, que fica fora das publicações (pedido do Adão); o construir só roda nela.
@@ -23,7 +23,7 @@
 //   npm run pre-contestacoes:construir e npm run pre-contestacoes   o mesmo, para a base teste Pré-Contestações
 //   npm run servicos-agrupados:construir e npm run servicos-agrupados   o mesmo, para a base teste Custos de Serviços Agrupados
 //   npm run indicadores:construir e npm run indicadores   o mesmo, para a base teste Reformulação dos Indicadores
-//   npm run ggi:construir e npm run ggi   o mesmo, para a base teste Manutenção e Locação em GGI
+//   npm run ggi:construir e npm run ggi   o mesmo, para a base teste Automação de Mudanças da DRE
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";

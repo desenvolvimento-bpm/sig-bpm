@@ -15,6 +15,8 @@ export const ABAS_DO_EXERCICIO = [
   "reclassificacoes-contestacao",
   "departamentos",
   "linhas",
+  "produtos",
+  "tarefas",
   "estrutura-dre",
   "regras-rateio",
   "rateios-sem-tarefa",

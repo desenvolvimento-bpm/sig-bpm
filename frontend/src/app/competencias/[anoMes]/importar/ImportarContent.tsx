@@ -125,7 +125,7 @@ export function ImportarContent() {
   // Importar ou Reimportar um tipo (da linha da tabela): o diálogo do Importar Dados, só com a aba dele. Fechado, guarda o tipo,
   // para o diálogo reabrir com o andamento (como o do Importar Dados); outro tipo começa do zero.
   const [doTipo, setDoTipo] = useState<{ tipo: string; titulo: string; aberto: boolean } | null>(null);
-  // "Importar Dados": o arquivo inteiro, aba por aba, ou (origem TOTVS RM) todos os tipos que vêm do RM.
+  // "Importar Dados": o arquivo inteiro, aba por aba, ou (origem TOTVS RM ou Plannix) todos os tipos que vêm de um deles.
   const [lote, setLote] = useState(false);
 
   const { data, isPending, isError, error } = useQuery({
@@ -204,13 +204,27 @@ export function ImportarContent() {
               O Importar Dados e o Importar ou Reimportar da linha do Cubo Contábil, das Requisições, das Notas Fiscais, das Devoluções e das Saídas têm
               duas origens dos dados: o Arquivo Excel e o TOTVS RM. Com o TOTVS RM, “Buscar” traz os dados do mês direto do RM, pelas mesmas sentenças de
               onde as abas das planilhas saem (com os mesmos tipos de movimento e, no Cubo Contábil, as contas de resultado), e mostra a mesma prévia, um
-              tipo por linha. No Importar Dados, a busca traz os tipos de todo mês de uma vez, com o Saldo do Estoque (os demais tipos só vêm da
-              planilha); na linha, só o tipo dela. As listas levam de segundos a uns 2 minutos; o Cubo Contábil, uns 6 minutos (uma consulta por dia do mês),
+              tipo por linha. No Importar Dados, a busca traz os tipos de todo mês de uma vez, com o Saldo do Estoque (os Projetos, a Produção, a
+              Expedição e a Montagem vêm também do Plannix, e os demais tipos só da planilha); na linha, só o tipo dela. As listas levam de segundos a uns 2 minutos; o Cubo Contábil, uns 6 minutos (uma consulta por dia do mês),
               e o diálogo mostra o andamento. A
               prévia diz quantas linhas vieram do RM, quantas entram e o que ficou fora. Confirmada, os dados vão direto para o SIG, pelas mesmas regras
               da planilha, e a importação aparece no Histórico como “TOTVS RM -”, o tipo (ou Dados do Mês), o mês e a data e a hora da busca. Os valores
               do RM podem mudar depois do fechamento (o custo recalculado, uma conta reclassificada): a importação guarda o que o RM tinha na hora da
               busca.
+            </li>
+            <li>
+              Os Projetos, a Produção, a Expedição e a Montagem têm também a origem Plannix, no Importar Dados (os quatro de uma vez) e no Importar ou
+              Reimportar da linha, em competência aberta. “Buscar” traz as peças do mês direto do Plannix, uma linha por peça (com o Código Controle),
+              pelas regras da planilha LISTAS REALIZADO (OPERAÇÃO): na Produção, as concretagens liberadas (a armação e as recusadas ficam fora); na
+              Expedição, as peças expedidas nas cargas do mês (as devolvidas ficam fora); na Montagem, as peças das obras de venda global (sigla com G);
+              nos Projetos, todas as peças projetadas no mês (o rateio de projeto conta só as de venda global). A linha de cada peça (e a unidade, a da
+              linha) é a do produto dela no cadastro Produtos (Cadastros Gerais › Controladoria): o produto sem linha numa lista fica fora dela (a
+              SAPATA, moldada na obra, fora da Produção), e o produto fora do cadastro tem as peças recusadas, com o nome dele na prévia, para ser
+              incluído. A busca leva alguns segundos; se o Plannix
+              estiver atendendo outras consultas da BPM, ele pede uma espera de cerca de 2 minutos, e o diálogo mostra a espera. A prévia diz quantas
+              linhas vieram do Plannix, quantas entram e o que ficou fora; confirmada, a importação aparece no Histórico como “Plannix -”, o tipo (ou
+              Dados do Mês), o mês e a data e a hora da busca. O Plannix muda depois (uma peça recusada ou devolvida, uma peça lançada com data
+              passada): a importação guarda o que ele tinha na hora da busca.
             </li>
             <li>
               Saldo do Estoque: só do TOTVS RM (Importar da linha ou Importar Dados). É a posição das peças acabadas no último dia do mês (a ficha
@@ -252,6 +266,12 @@ export function ImportarContent() {
               as contas de resultado do mês, um lançamento por movimento, centro de custo e conta, como no cubo contábil). A planilha continua valendo:
               as duas origens passam pelas mesmas regras e conferências. O Saldo do Estoque vem só do RM (a ficha físico-financeira das peças acabadas,
               BPM.CONTR.015.1, no último dia do mês); o saldo inicial do estoque, da aba Estoque (2025) ou do RM (a mesma posição, na véspera do primeiro mês).
+            </p>
+            <p>
+              Os Projetos, a Produção, a Expedição e a Montagem também vêm direto do Plannix, o sistema da produção (origem Plannix, no Importar Dados
+              ou no Importar da linha): uma consulta por tipo à API do Plannix, pelo período do mês, e as peças vão direto para o SIG, uma linha por peça,
+              pelas mesmas regras das abas da planilha LISTAS REALIZADO (OPERAÇÃO), com a linha de cada produto do cadastro Produtos (Cadastros Gerais ›
+              Controladoria). A planilha continua valendo.
             </p>
             <p>
               &quot;Em vigor&quot; mostra o arquivo que vale para cada tipo neste mês. O histórico guarda toda importação, inclusive as recusadas e
@@ -339,7 +359,7 @@ export function ImportarContent() {
                       )}
                     </td>
                     <td className="px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                      {/* Todos os tipos têm o Importar da linha: o mesmo diálogo, só com o tipo dele (com a origem TOTVS RM, nos que vêm do RM). */}
+                      {/* Todos os tipos têm o Importar da linha: o mesmo diálogo, só com o tipo dele (com a origem TOTVS RM ou Plannix, nos que vêm deles). */}
                       {podeEnviar(tipo) && (TIPOS_DO_MES.includes(tipo) || TIPOS_DO_RM.includes(tipo) || TIPOS_EVENTUAIS.includes(tipo) || (tipo === TIPO_CREDITOS && creditosPelaPlanilha)) ? (
                         <Button
                           type="button"

@@ -63,7 +63,9 @@ export function estrutura(linhas: Linha[]) {
   for (const l of linhas) {
     if (l.tipo === "ITEM") continue;
     const p = partes(l.codigo);
-    nivel.set(l.codigo, p.length > 2 && totais.has(p[0]) ? 1 : 0);
+    // Também sem o total do grupo de nascimento (20/12/2026, base teste 3600: um grupo arrastado para outro subtotal, com o de antes
+    // inativo): o de três partes que não termina com a sigla do grupo é atribuição, como em nivelPeloCodigo.
+    nivel.set(l.codigo, p.length > 2 && (totais.has(p[0]) || !p[p.length - 1].endsWith(`_${p[0]}`)) ? 1 : 0);
   }
   const atribuicoes = new Set(linhas.filter((l) => l.tipo !== "ITEM" && nivel.get(l.codigo) === 1).map((l) => partes(l.codigo).slice(0, 2).join(".")));
   for (const l of linhas) {

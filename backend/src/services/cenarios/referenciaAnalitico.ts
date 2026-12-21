@@ -5,7 +5,8 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { LINHA_COM_O_RESTO_DA_MONTAGEM } from "../../lib/linhas.js";
 import { estrutura } from "../dre/dreService.js";
 import { diasUteis } from "./calendario.js";
-import { contasDoGrupo, ehContaDeCentro, gruposDoCadastro, type GrupoDoCenario } from "./centrosCenario.js";
+import { ATRIBUICOES_DOS_CENTROS, contasDoGrupo, ehContaDeCentro, gruposDoCadastro, type GrupoDoCenario } from "./centrosCenario.js";
+import { atribuicaoDaLinha, semOGrupoDaLinha } from "../dre/descricaoDeOrigem.js";
 import { CONTAS_DEPRECIACAO, contasExtra, UNIDADES_EXTRA, VENDA_BASE, VENDA_EXTRA } from "./investimentosCenario.js";
 import { centroPadrao, grupoDoCentroRM, type MovimentacaoForaDoPadrao } from "./realocacoesCenario.js";
 import { redistribuirMovimentos, type RegraDoCenario } from "./redistribuicoesDoCenario.js";
@@ -239,7 +240,7 @@ export async function referenciaDoRealizado(
     // Com as redistribuições do cenário (20/11/2026), também os redistribuídos pelos Cadastros Gerais (o movimento inteiro). Sem elas,
     // os redistribuídos e os reclassificados por item (12/12/2026) vêm pelas partes (abaixo).
     prisma.lancamentoContabil.findMany({
-      where: { ...naComp, ...(redistribuicoes ? {} : SEM_PARTES), OR: [".MOD.", ".MOI.", ".GGD.", ".GGI.", ".GGC."].map((a) => ({ linhaDRE: { codigo: { contains: a } } })) },
+      where: { ...naComp, ...(redistribuicoes ? {} : SEM_PARTES), linhaDRE: { atribuicaoSigla: { in: [...ATRIBUICOES_DOS_CENTROS] } } },
       orderBy: [{ competencia: { mes: "asc" } }, { linhaArquivo: "asc" }],
       select: {
         competenciaId: true,
@@ -633,16 +634,17 @@ export async function referenciaDoRealizado(
   };
   // As outras contas dos centros (a receita, as matérias primas, a depreciação…) vêm das premissas, dos investimentos e
   // do extra-operacional.
-  for (const r of centros) if (r.linhaDRE.tipo === "ITEM" && ehContaDeCentro(r.linhaDRE.codigo)) noGrupo(grupoDoCentro(r.centroCustoId), r.linhaDRE.codigo, r.competenciaId, Number(r.valor));
+  // As contas dos centros pela atribuição do cadastro (10/12/2026: ela muda pela Estrutura da DRE; o código fica com a de nascimento).
+  const daEstrutura = new Map(est.map((l) => [l.codigo, l]));
+  for (const r of centros) if (r.linhaDRE.tipo === "ITEM" && ehContaDeCentro(daEstrutura.get(r.linhaDRE.codigo) ?? r.linhaDRE.codigo)) noGrupo(grupoDoCentro(r.centroCustoId), r.linhaDRE.codigo, r.competenciaId, Number(r.valor));
   // As movimentações fora dos padrões (14/10/2026; antes, dois avisos com os totais): os lançamentos das contas de
   // centros sem centro de custo, em centros fora do cenário ou em contas fora do grupo do centro, por conta contábil e
   // conta da DRE. Cada uma pode ir a um grupo que tenha a mesma atribuição e conta no grupo da DRE dele.
-  const daEstrutura = new Map(est.map((l) => [l.codigo, l]));
   const foraDoPadrao = new Map<string, Omit<MovimentacaoForaDoPadrao, "valores"> & { meses: number[] }>();
   const porFilial = new Map<string, Map<number, number>>();
   // Os redistribuídos (13/11/2026) pelas partes, nos centros dos destinos.
   const partesGravadas = await getPrismaClient().lancamentoRedistribuido.findMany({
-    where: { ...naComp, OR: [".MOD.", ".MOI.", ".GGD.", ".GGI.", ".GGC."].map((a) => ({ linhaDRE: { codigo: { contains: a } } })) },
+    where: { ...naComp, linhaDRE: { atribuicaoSigla: { in: [...ATRIBUICOES_DOS_CENTROS] } } },
     select: {
       competenciaId: true,
       filial: true,
@@ -681,7 +683,7 @@ export async function referenciaDoRealizado(
     // As Redistribuições de Gastos do cenário (20/11/2026, etapa 2): as partes gravadas pela classificação saem dos centros dos
     // destinos e o movimento redistribuído volta ao centro dele; depois, as regras do cenário dividem os movimentos entre os
     // centros da cópia. O ajuste vai sobre os valores apurados dos centros (acima), conta a conta e mês a mês.
-    const contaDeCentro = (l: { linhaDRE: { codigo: string; tipo: string } | null }) => !!l.linhaDRE && l.linhaDRE.tipo === "ITEM" && ehContaDeCentro(l.linhaDRE.codigo);
+    const contaDeCentro = (l: { linhaDRE: { codigo: string; tipo: string } | null }) => !!l.linhaDRE && l.linhaDRE.tipo === "ITEM" && ehContaDeCentro(daEstrutura.get(l.linhaDRE.codigo) ?? l.linhaDRE.codigo);
     // Só as das redistribuições (12/12/2026): as partes dos reclassificados por item ficam nos centros deles, e o movimento vai às
     // regras do cenário pelas partes (abaixo).
     for (const p of dasPartes) if (p.redistribuicaoId && contaDeCentro(p)) noGrupo(p.grupo, p.linhaDRE.codigo, p.competenciaId, -Number(p.valorMovimento));
@@ -719,7 +721,7 @@ export async function referenciaDoRealizado(
   }
   for (const l of lancamentosDeCentros) {
     const codigo = l.linhaDRE?.codigo;
-    if (!codigo || l.linhaDRE?.tipo !== "ITEM" || !ehContaDeCentro(codigo)) continue;
+    if (!codigo || l.linhaDRE?.tipo !== "ITEM" || !ehContaDeCentro(daEstrutura.get(codigo) ?? codigo)) continue;
     const grupo = l.grupo;
     if (grupo && porGrupo.get(grupo)?.has(codigo)) continue;
     const chaveM = `${l.contaResultado.reduzido}|${codigo}`;
@@ -734,9 +736,12 @@ export async function referenciaDoRealizado(
         origens: [],
         total: 0,
         meses: Array<number>(12).fill(0),
+        // A conta de mesma atribuição e nome no grupo da DRE de cada grupo (10/12/2026: a atribuição do cadastro, semOGrupoDaLinha).
         destinos: grupos.flatMap((g) => {
-          const destino = `${g.grupoDRE}.${atrib}.${conta}`;
-          return porGrupo.get(g.grupo)?.has(destino) ? [{ grupo: g.grupo, conta: destino, departamento: daEstrutura.get(destino)?.grupo ?? g.grupoDRE }] : [];
+          const alvo = e ? semOGrupoDaLinha(e) : `${atrib}.${conta}`;
+          // O grupo da conta pela Estrutura da DRE (21/12/2026, base teste 3600); sem ela, pelo código.
+          const destino = [...(porGrupo.get(g.grupo) ?? [])].find((c) => (daEstrutura.get(c)?.grupoSigla ?? c.split(".")[0]) === g.grupoDRE && semOGrupoDaLinha(daEstrutura.get(c) ?? { codigo: c }) === alvo);
+          return destino ? [{ grupo: g.grupo, conta: destino, departamento: daEstrutura.get(destino)?.grupo ?? g.grupoDRE }] : [];
         }),
       };
       foraDoPadrao.set(chaveM, m);
@@ -758,7 +763,7 @@ export async function referenciaDoRealizado(
   // O padrão de cada conta (14/10/2026): o centro do RM pela filial predominante, se o grupo dele puder recebê-la.
   for (const m of movimentacoes) {
     m.filial = [...(porFilial.get(m.chave) ?? new Map<number, number>())].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0]?.[0] ?? 1;
-    const nomeRM = centroPadrao(m.linha.codigo, m.filial);
+    const nomeRM = centroPadrao(m.linha.codigo, m.filial, atribuicaoDaLinha(daEstrutura.get(m.linha.codigo) ?? { codigo: m.linha.codigo }));
     const grupo = nomeRM ? grupoDoCentroRM(grupos, nomeRM) : null;
     m.padrao = grupo && m.destinos.some((d) => d.grupo === grupo) ? grupo : null;
   }
@@ -808,7 +813,7 @@ export async function referenciaDoRealizado(
     const [u, codigo] = k.split("|");
     const l = contasItem.get(codigo);
     const v = doPeriodo(k);
-    if (!l || Math.abs(v) < 1000 || cobertas.has(k) || ehContaDeCentro(codigo) || /^(P|S|IRB)\./.test(codigo)) continue;
+    if (!l || Math.abs(v) < 1000 || cobertas.has(k) || ehContaDeCentro(l) || /^(P|S|IRB)\./.test(codigo)) continue;
     fora.push(`${l.descricao} (${NOME_DA_UNIDADE_TODAS[Number(u)] ?? u}): ${reais(v)}`);
   }
   if (fora.length) avisos.push(`Contas do realizado que o cenário não tem (ficam fora da DRE dele): ${fora.join("; ")}.`);

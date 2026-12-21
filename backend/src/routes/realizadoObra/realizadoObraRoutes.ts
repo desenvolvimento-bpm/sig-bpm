@@ -17,6 +17,8 @@ realizadoObraRoutes.get("/vendas", autenticacao, resultados, asyncHandler(c.vend
 realizadoObraRoutes.put("/venda", autenticacao, resultados, asyncHandler(c.escolher));
 realizadoObraRoutes.get("/resultados", autenticacao, resultados, asyncHandler(c.resultados));
 realizadoObraRoutes.get("/memoria", autenticacao, resultados, asyncHandler(c.memoria));
+// A aba Fichas Técnicas dos Resultados (18/12/2026, pedido do Adão): pedida à parte, só quando a aba abre (consulta o Plannix).
+realizadoObraRoutes.get("/fichas-tecnicas", autenticacao, resultados, asyncHandler(c.fichasTecnicas));
 // O Painel de Bordo (07/12/2026, pedido do Adão: a Reformulação dos Indicadores), depois de Resultados: os indicadores da venda escolhida.
 // A venda é a da lista Venda dos Resultados (/vendas e /venda, com a leitura do Painel de Bordo também).
 const painel = verificarPermissao("realizado_obra_painel:ler");

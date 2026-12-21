@@ -23,28 +23,58 @@ export const descricaoDeOrigem = (codigo: string) => codigo.slice(codigo.lastInd
 /** A linha é a conta que nasceu com esta descrição? (`ehAConta(l, "Impostos Operacionais")`.) */
 export const ehAConta = (l: { codigo: string }, descricao: string) => descricaoDeOrigem(l.codigo) === slugDaDRE(descricao);
 
-/** O código sem o grupo — a atribuição e a descrição de origem: liga as linhas equivalentes de outros departamentos (CPP, CSM, CSC). */
+/** O código sem o grupo — a atribuição de nascimento e a descrição de origem. */
 export const semOGrupo = (codigo: string) => codigo.slice(codigo.indexOf(".") + 1);
 
+/** Uma linha com o código e, se houver, a sigla da atribuição do cadastro. */
+type LinhaComAtribuicao = { codigo: string; atribuicaoSigla?: string | null };
+
 /**
- * A linha equivalente de outro grupo da DRE (CPP, CSM, CSC): a da mesma atribuição e descrição de origem (o código sem o grupo);
+ * A sigla da atribuição de uma linha (10/12/2026, pedido do Adão: as regras seguem a Atribuição da Estrutura da DRE, que muda a
+ * qualquer momento; o código fica com a de nascimento): a do cadastro, nas linhas com atribuição no código (GRUPO.ATRIBUIÇÃO.CONTA);
+ * nas outras (P.…, S.…), a segunda parte do código. Enquanto a Atribuição não muda, as duas são iguais (conferido em 10/12/2026).
+ */
+export function atribuicaoDaLinha(l: LinhaComAtribuicao) {
+  const partes = l.codigo.split(".");
+  return partes.length >= 3 && l.atribuicaoSigla ? l.atribuicaoSigla : (partes[1] ?? "");
+}
+
+/**
+ * O subtotal da atribuição de uma conta: o do grupo dela com a mesma atribuição (CPP.GGI.X → CPP.GGI.GASTOS_GERAIS_INDIRETOS), pela
+ * atribuição do cadastro (10/12/2026; antes, pelo prefixo do código). Entre as linhas dadas (as de total e subtotal).
+ */
+export function subtotalDaAtribuicao<T extends LinhaComAtribuicao & { tipo: string }>(linhas: readonly T[], l: LinhaComAtribuicao): T | undefined {
+  const grupo = l.codigo.split(".")[0];
+  const a = atribuicaoDaLinha(l);
+  return linhas.find((t) => t.tipo !== "ITEM" && t.tipo !== "SECAO" && t.codigo.split(".").length === 3 && t.codigo.split(".")[0] === grupo && atribuicaoDaLinha(t) === a);
+}
+
+/** A linha sem o grupo, com a atribuição do cadastro e a descrição de origem: liga as equivalentes de outros departamentos (CPP, CSM, CSC). */
+export function semOGrupoDaLinha(l: LinhaComAtribuicao) {
+  const partes = l.codigo.split(".");
+  return partes.length >= 3 ? [atribuicaoDaLinha(l), ...partes.slice(2)].join(".") : semOGrupo(l.codigo);
+}
+
+/**
+ * A linha equivalente de outro grupo da DRE (CPP, CSM, CSC): a da mesma atribuição e descrição de origem (desde 10/12/2026, a
+ * atribuição do cadastro: semOGrupoDaLinha);
  * sem ela (09/12/2026, pedido do Adão: a Manutenção do Maquinário e os Equipamentos Locados do CP nos Gastos Gerais Indiretos, e os
  * de Serviços nos Variáveis), a única do grupo com a mesma descrição de origem que não tenha, ela mesma, a equivalente exata no
  * grupo da linha — assim, a parte do rateio do CP que vai a Serviços continua na conta de Serviços com o mesmo nome de origem.
  * Devolve a função `(linha, grupo) → equivalente`, com os itens da estrutura dada.
  */
-export function equivalentesDaDRE<L extends { tipo: string; grupoSigla: string; codigo: string }>(linhas: readonly L[]) {
+export function equivalentesDaDRE<L extends { tipo: string; grupoSigla: string; codigo: string; atribuicaoSigla?: string | null }>(linhas: readonly L[]) {
   const itens = linhas.filter((l) => l.tipo === "ITEM");
-  const exata = new Map(itens.map((l) => [`${l.grupoSigla}|${semOGrupo(l.codigo)}`, l]));
+  const exata = new Map(itens.map((l) => [`${l.grupoSigla}|${semOGrupoDaLinha(l)}`, l]));
   const porDescricao = new Map<string, L[]>();
   for (const l of itens) {
     const k = `${l.grupoSigla}|${descricaoDeOrigem(l.codigo)}`;
     porDescricao.set(k, [...(porDescricao.get(k) ?? []), l]);
   }
-  return (l: { grupoSigla: string; codigo: string }, grupo: string): L | undefined => {
-    const e = exata.get(`${grupo}|${semOGrupo(l.codigo)}`);
+  return (l: { grupoSigla: string; codigo: string; atribuicaoSigla?: string | null }, grupo: string): L | undefined => {
+    const e = exata.get(`${grupo}|${semOGrupoDaLinha(l)}`);
     if (e) return e;
-    const xs = (porDescricao.get(`${grupo}|${descricaoDeOrigem(l.codigo)}`) ?? []).filter((x) => !exata.has(`${l.grupoSigla}|${semOGrupo(x.codigo)}`));
+    const xs = (porDescricao.get(`${grupo}|${descricaoDeOrigem(l.codigo)}`) ?? []).filter((x) => !exata.has(`${l.grupoSigla}|${semOGrupoDaLinha(x)}`));
     return xs.length === 1 ? xs[0] : undefined;
   };
 }

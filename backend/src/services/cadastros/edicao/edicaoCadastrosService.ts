@@ -44,6 +44,8 @@ const DA_CONTROLADORIA = new Set([
   "centros-custo",
   "contas-resultado",
   "linhas",
+  // As Tarefas (18/12/2026: a Correspondência Tarefa × Linha, na assinatura da apuração).
+  "tarefas",
   "estrutura-dre",
   "regras-rateio",
   "rateios-sem-tarefa",

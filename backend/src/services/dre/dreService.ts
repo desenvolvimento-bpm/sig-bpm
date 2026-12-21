@@ -8,6 +8,7 @@ import { atribuicoesDoCentro, linhasDoCentro, prefixoDaAtribuicao } from "./reco
 import { apurarCentros, consolidar } from "./consolidacao.js";
 import { plural } from "../../utils/plural.js";
 import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
+import { competenciaDoAcompanhamento, lancamentosDe, partesDe } from "../../lib/acompanhamentoDosGastos.js";
 import type { VisaoResultados } from "../relatorios/basesResultados.js";
 import { basesDoConsolidadoDoMes, comParticipacoes } from "./participacoesDoMes.js";
 
@@ -24,6 +25,9 @@ export class RegraDREError extends Error {
 const rotulo = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${ano}`;
 
 async function competenciaPorAnoMes(ano: number, mes: number) {
+  // O mês do Acompanhamento dos Gastos (21/12/2026): a chave do mês, aberta e sem apuração (lib/acompanhamentoDosGastos).
+  const doAcompanhamento = competenciaDoAcompanhamento(ano, mes);
+  if (doAcompanhamento) return doAcompanhamento;
   const c = await getPrismaClient().competencia.findUnique({ where: { ano_mes: { ano, mes } }, select: { id: true, status: true } });
   if (!c) throw new RegraDREError(404, `A competência ${rotulo(ano, mes)} não existe.`);
   return c;
@@ -115,13 +119,14 @@ async function valoresDosCentros(competenciaId: string, linhas: LinhaEstrutura[]
   });
   if (apurados.length) return apurados.map((a) => ({ ...a, centroCusto: a.centroCusto! }));
   // Os redistribuídos (13/11/2026) pelas partes, nos centros dos destinos; os reclassificados por item (12/12/2026), pelas partes nas contas.
+  // Os do balancete ou, no Acompanhamento dos Gastos (21/12/2026), os movimentos do mês (lancamentosDe e partesDe).
   const [diretos, partes] = await Promise.all([
-    prisma.lancamentoContabil.findMany({
+    lancamentosDe(competenciaId).findMany({
       where: { competenciaId, ...SEM_PARTES, centroCustoId: { not: null }, linhaDREId: { not: null } },
       select: { centroCustoId: true, linhaDREId: true, valorMovimento: true },
     }),
     // As partes sem centro (12/12/2026: as de um movimento de centro de obra reclassificado por item) ficam fora, como os movimentos sem centro.
-    prisma.lancamentoRedistribuido.findMany({ where: { competenciaId, centroCustoId: { not: null } }, select: { centroCustoId: true, linhaDREId: true, valorMovimento: true } }),
+    partesDe(competenciaId).findMany({ where: { competenciaId, centroCustoId: { not: null } }, select: { centroCustoId: true, linhaDREId: true, valorMovimento: true } }),
   ]);
   const lancamentos = [...diretos, ...partes];
   if (!lancamentos.length) return [];

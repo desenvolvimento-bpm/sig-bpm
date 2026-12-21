@@ -40,6 +40,7 @@ const ROTULO_RATEIO: Record<string, string> = {
   METALURGIA: "Metalurgia",
   ARMADURA: "Armadura",
   ACOMPANHAMENTO: "Acompanhamento",
+  LOGISTICA: "Logística",
   MONTAGEM: "Montagem",
   COMPLEMENTAR: "Complementar",
 };
@@ -206,7 +207,7 @@ async function blocosDaUnidade(competenciaId: string, unidade: number, c: Compos
 
   // Os lançamentos manuais (21/10/2026) entram nas abas como lançamentos do balancete: os do mesmo filtro aparecem num
   // bloco à parte, com a parcela no sinal da DRE (o valor digitado, × o fator da regra levado ao sinal do balancete).
-  const CHAVES = ["PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO"];
+  const CHAVES = ["PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO", "LOGISTICA"];
   const selecaoManual = {
     id: true,
     filial: true,

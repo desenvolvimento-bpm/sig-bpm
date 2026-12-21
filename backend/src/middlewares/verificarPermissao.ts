@@ -174,6 +174,9 @@ export const AREA_DO_CADASTRO: Record<string, string> = {
   reclassificacoes: "cadastro_contabil.reclassificacoes_conta",
   "reclassificacoes-fornecedor": "cadastro_contabil.reclassificacoes_fornecedor",
   linhas: "cadastro_controladoria.linhas",
+  // Os Produtos do Plannix (17/12/2026) e as Tarefas (18/12/2026): as abas deles, depois das Linhas.
+  produtos: "cadastro_controladoria.produtos",
+  tarefas: "cadastro_controladoria.tarefas",
   "estrutura-dre": "cadastro_controladoria.estrutura_dre",
   "regras-rateio": "cadastro_controladoria.regras_rateio",
   // Os Rateios sem Tarefa (02/12/2026): a aba deles, depois das Regras de Rateio.

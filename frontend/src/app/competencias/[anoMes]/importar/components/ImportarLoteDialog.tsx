@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDownToLine, Calculator, CheckCircle2, Circle, Database, FileSpreadsheet, Loader2, MinusCircle, Upload, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, Calculator, CheckCircle2, Circle, Database, Factory, FileSpreadsheet, Loader2, MinusCircle, Upload, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -166,25 +166,38 @@ function Mes({ anoMes, m, onAbrirRelatorio }: { anoMes: string; m: MesDaAba; onA
   );
 }
 
-/** O que veio do TOTVS RM em cada tipo: as linhas da sentença, as que foram para o arquivo e o que ficou fora (ou o erro). */
-function DoRm({ resumos }: { resumos: ResumoDoRm[] }) {
+/**
+ * O que veio do TOTVS RM (ou, desde 17/12/2026, do Plannix) em cada tipo: as linhas da sentença (no Plannix, da rota), as que
+ * foram para o arquivo e o que ficou fora (ou o erro).
+ */
+function DoRm({ resumos, origem }: { resumos: ResumoDoRm[]; origem: "RM" | "PLANNIX" }) {
+  const nome = origem === "PLANNIX" ? "Plannix" : "RM";
+  const fonte = origem === "PLANNIX" ? "rota" : "sentença";
   return (
     <div className="space-y-1 text-xs text-gray-600">
       {resumos.map((r) => (
         <div key={r.tipo}>
           {r.erro ? (
             <p className="text-red-700">
-              <span className="font-medium">{r.rotulo}</span> (sentença {r.sentenca}): não veio do RM, e o tipo ficou fora da importação. {r.erro}
+              <span className="font-medium">{r.rotulo}</span> ({fonte} {r.sentenca}): não veio do {nome}, e o tipo ficou fora da importação. {r.erro}
             </p>
           ) : (
             <p>
-              <span className="font-medium text-gray-900">{r.rotulo}</span>, sentença {r.sentenca} ({inteiro(r.segundos)} s): {inteiro(r.linhas)}{" "}
-              {plural(r.linhas, "linha", "linhas")} do RM, {inteiro(r.entram)} na importação.
+              <span className="font-medium text-gray-900">{r.rotulo}</span>, {fonte} {r.sentenca} ({inteiro(r.segundos)} s): {inteiro(r.linhas)}{" "}
+              {plural(r.linhas, "linha", "linhas")} do {nome}, {inteiro(r.entram)} na importação.
               {r.fora.length
-                ? ` Fora da importação, como na planilha: ${r.fora.map((f) => `${f.motivo} (${inteiro(f.linhas)} ${plural(f.linhas, "linha", "linhas")})`).join("; ")}.`
+                ? ` Fora da importação${origem === "PLANNIX" ? "" : ", como na planilha"}: ${r.fora.map((f) => `${f.motivo} (${inteiro(f.linhas)} ${plural(f.linhas, "linha", "linhas")})`).join("; ")}.`
                 : null}
             </p>
           )}
+          {/* No Plannix (17/12/2026): os produtos fora do cadastro Produtos, cujas peças a importação recusa. */}
+          {r.semCadastro?.length ? (
+            <p className="text-red-700">
+              {plural(r.semCadastro.length, "Produto fora", "Produtos fora")} do cadastro Produtos (Cadastros Gerais › Controladoria):{" "}
+              {r.semCadastro.map((p) => `${p.produto} (${inteiro(p.linhas)} ${plural(p.linhas, "peça", "peças")})`).join("; ")}. As peças são recusadas: inclua
+              {r.semCadastro.length > 1 ? " os produtos" : " o produto"} com as linhas e busque de novo.
+            </p>
+          ) : null}
         </div>
       ))}
     </div>
@@ -242,10 +255,15 @@ function Aba({ anoMes, a, onAbrirRelatorio }: { anoMes: string; a: AbaLote; onAb
  *
  * Com `tipo` (o Importar ou Reimportar da linha do tipo, 06/11/2026), o mesmo
  * diálogo só com a aba dele: na lista dos arquivos, na prévia e na importação.
- * Origem dos Dados (14/12/2026): o Arquivo Excel ou o TOTVS RM. Com o TOTVS RM, a
- * busca leva os dados do RM direto aos registros e devolve a mesma prévia: no Importar
- * Dados, de todos os tipos que vêm do RM; na linha, só do tipo dela (se ele vem do RM).
+ * Origem dos Dados (14/12/2026): o Arquivo Excel ou o TOTVS RM e, desde 17/12/2026, o
+ * Plannix. Com o TOTVS RM ou o Plannix, a busca leva os dados direto aos registros e
+ * devolve a mesma prévia: no Importar Dados, de todos os tipos que vêm dele; na linha, só
+ * do tipo dela (se ele vem dele).
  */
+/** A origem dos dados (17/12/2026: também o Plannix) e a busca fora do SIG em uso. */
+type Origem = "ARQUIVO" | "RM" | "PLANNIX";
+type Externa = "RM" | "PLANNIX";
+
 /** Os arquivos que a importação lê, com as abas de cada um e o tipo de cada aba (o reconhecimento é pelo nome da aba). */
 const ARQUIVOS_DE_IMPORTACAO: Array<{ arquivo: string; abas: Record<string, string> }> = [
   {
@@ -304,10 +322,11 @@ export function ImportarLoteDialog({
   const [previa, setPrevia] = useState<PreviaLote | null>(null);
   const [importado, setImportado] = useState<PreviaLote | null>(null);
   const [apurando, setApurando] = useState(false);
-  // A Origem dos Dados (Fase 2, 14/12/2026): o arquivo Excel ou o TOTVS RM. No Importar Dados, o RM traz todos os tipos que
-  // vêm dele (em competência fechada, só o balancete, para comparar); na linha, só o tipo dela, se ele vem do RM. A busca roda
-  // no servidor; pronta, traz a prévia do arquivo montado com as sentenças, e daí tudo segue como no Excel.
-  const [origem, setOrigem] = useState<"ARQUIVO" | "RM">("ARQUIVO");
+  // A Origem dos Dados (Fase 2, 14/12/2026): o arquivo Excel, o TOTVS RM ou, desde 17/12/2026, o Plannix (os Projetos, a
+  // Produção, a Expedição e a Montagem). No Importar Dados, o RM traz todos os tipos que vêm dele (em competência fechada, só o
+  // balancete, para comparar) e o Plannix, os quatro dele (só em competência aberta); na linha, só o tipo dela, se ele vem de um
+  // deles. A busca roda no servidor; pronta, traz a prévia do arquivo montado, e daí tudo segue como no Excel.
+  const [origem, setOrigem] = useState<Origem>("ARQUIVO");
   const [buscaId, setBuscaId] = useState<string | null>(null);
   const rm = useQuery({
     queryKey: ["importacoes-rm", anoMes],
@@ -315,17 +334,32 @@ export function ImportarLoteDialog({
     enabled: aberto,
     staleTime: 5 * 60_000,
   });
+  const plannix = useQuery({
+    queryKey: ["importacoes-plannix", anoMes],
+    queryFn: () => importacoesService.plannixDisponivel(anoMes),
+    enabled: aberto,
+    staleTime: 5 * 60_000,
+  });
   // No Importar Dados, os tipos de todo mês (o saldo inicial do estoque, eventual, só pela linha dele).
   const tiposRm = rm.data?.configurado ? rm.data.tipos.filter((t) => (tipo ? t.tipo === tipo : !t.eventual && (!fechada || t.tipo === "BALANCETE"))) : [];
   const fonteRm = tipo ? tiposRm[0] : undefined;
   const temRm = tiposRm.length > 0;
+  // O Plannix (17/12/2026): os Projetos, a Produção, a Expedição e a Montagem, só em competência aberta.
+  const tiposPlannix = plannix.data?.configurado && !fechada ? plannix.data.tipos.filter((t) => !tipo || t.tipo === tipo) : [];
+  const fontePlannix = tipo ? tiposPlannix[0] : undefined;
+  const temPlannix = tiposPlannix.length > 0;
   // O tipo sem planilha (o Saldo do Estoque, 15/12/2026): só a origem TOTVS RM, sem a escolha.
   const semPlanilha = !!tipo && !ARQUIVOS_DE_IMPORTACAO.some((a) => Object.values(a.abas).includes(tipo));
   const doRm = temRm && (origem === "RM" || semPlanilha);
+  const doPlannix = temPlannix && origem === "PLANNIX" && !semPlanilha;
+  // A busca em uso: no TOTVS RM ou no Plannix (null: o arquivo Excel).
+  const externa: Externa | null = doPlannix ? "PLANNIX" : doRm ? "RM" : null;
+  const noExterno = externa === "PLANNIX" ? "no Plannix" : "no TOTVS RM";
   // O estoque vem da posição das peças acabadas: no fim do mês ou, no saldo inicial, na véspera do primeiro mês.
   const doEstoque = tipo === "ESTOQUE" || tipo === "ESTOQUE_INICIAL";
   // "o Balancete, as Requisições e as Notas Fiscais": os tipos da busca, para os textos.
   const listaRm = tiposRm.map((t) => t.rotulo).join(", ").replace(/, ([^,]*)$/, " e $1");
+  const listaPlannix = tiposPlannix.map((t) => t.rotulo).join(", ").replace(/, ([^,]*)$/, " e $1");
   const duracaoRm = tiposRm.some((t) => t.porDia)
     ? tiposRm.length > 1
       ? "uns 10 minutos (o Cubo Contábil é uma consulta por dia do mês)"
@@ -336,27 +370,27 @@ export function ImportarLoteDialog({
   const buscar = useMutation({
     mutationFn: () => {
       setImportado(null);
-      return importacoesService.buscarNoRm(anoMes, tipo);
+      return externa === "PLANNIX" ? importacoesService.buscarNoPlannix(anoMes, tipo) : importacoesService.buscarNoRm(anoMes, tipo);
     },
     onSuccess: (b) => setBuscaId(b.id),
   });
   const busca = useQuery({
-    queryKey: ["busca-rm", anoMes, buscaId],
-    queryFn: () => importacoesService.situacaoDaBuscaNoRm(anoMes, buscaId!),
-    enabled: !!buscaId,
+    queryKey: ["busca-externa", externa, anoMes, buscaId],
+    queryFn: () => (externa === "PLANNIX" ? importacoesService.situacaoDaBuscaNoPlannix(anoMes, buscaId!) : importacoesService.situacaoDaBuscaNoRm(anoMes, buscaId!)),
+    enabled: !!buscaId && !!externa,
     refetchInterval: (q) => (q.state.data && q.state.data.situacao !== "BUSCANDO" ? false : 2000),
   });
-  const buscaPronta = doRm && busca.data?.situacao === "PRONTA" ? busca.data : null;
+  const buscaPronta = externa && busca.data?.situacao === "PRONTA" ? busca.data : null;
   const buscando = buscar.isPending || (!!buscaId && (!busca.data || busca.data.situacao === "BUSCANDO") && !busca.isError);
   const erroDaBusca = buscar.isError
-    ? mensagemDoErro(buscar.error, "Não foi possível buscar no TOTVS RM.")
+    ? mensagemDoErro(buscar.error, `Não foi possível buscar ${noExterno}.`)
     : busca.isError
-      ? mensagemDoErro(busca.error, "Não foi possível acompanhar a busca no TOTVS RM.")
+      ? mensagemDoErro(busca.error, `Não foi possível acompanhar a busca ${noExterno}.`)
       : busca.data?.situacao === "ERRO"
-        ? (busca.data.mensagem ?? "Não foi possível buscar no TOTVS RM.")
+        ? (busca.data.mensagem ?? `Não foi possível buscar ${noExterno}.`)
         : null;
-  // A prévia em uso: a do arquivo escolhido ou a da busca no RM.
-  const previaEmUso = doRm ? (buscaPronta?.previa ?? null) : previa;
+  // A prévia em uso: a do arquivo escolhido ou a da busca no RM ou no Plannix.
+  const previaEmUso = externa ? (buscaPronta?.previa ?? null) : previa;
   const analisar = useMutation({
     mutationFn: (arquivo: File) => {
       setEnvio(0);
@@ -385,7 +419,7 @@ export function ImportarLoteDialog({
     setEscolhido(null);
     if (campo.current) campo.current.value = "";
   };
-  const escolherOrigem = (o: "ARQUIVO" | "RM") => {
+  const escolherOrigem = (o: Origem) => {
     recomecar();
     setOrigem(o);
   };
@@ -408,6 +442,25 @@ export function ImportarLoteDialog({
   // O Apurar (06/11/2026): no Quadro de Lotação e nos Indicadores do Administrativo, os valores do mês saem do Quadro de
   // Lotação da Gestão de Colaboradores, sem a planilha.
   const apuravel = tipo === "QUADRO_LOTACAO" || tipo === "INDICADORES_ADMIN";
+  // As origens oferecidas: o arquivo e as que têm o tipo (ou, no Importar Dados, algum tipo) neste servidor.
+  const opcoes: Array<{ o: Origem; rotulo: string; detalhe: string; Icone: typeof Database }> = [
+    {
+      o: "ARQUIVO",
+      rotulo: "Arquivo Excel",
+      detalhe: tipo ? `A planilha (.xlsx) com a aba ${abaDoTipo}.` : "As planilhas do fechamento (.xlsx), com as abas que a ferramenta importa.",
+      Icone: FileSpreadsheet,
+    },
+    ...(temRm
+      ? [{ o: "RM" as const, rotulo: "TOTVS RM", detalhe: fonteRm ? `Os dados de ${rotuloDoMes(anoMes)}, pela sentença ${fonteRm.sentenca}.` : `${listaRm} de ${rotuloDoMes(anoMes)}, direto do RM.`, Icone: Database }]
+      : []),
+    ...(temPlannix
+      ? [{ o: "PLANNIX" as const, rotulo: "Plannix", detalhe: fontePlannix ? `As peças de ${rotuloDoMes(anoMes)}, pela rota ${fontePlannix.sentenca}.` : `${listaPlannix} de ${rotuloDoMes(anoMes)}, direto do Plannix.`, Icone: Factory }]
+      : []),
+  ];
+  // No Importar Dados: "o TOTVS RM, que traz … do mês, ou o Plannix, que traz … do mês".
+  const outrasOrigens = [temRm ? `o TOTVS RM, que traz ${listaRm} do mês` : null, temPlannix ? `o Plannix, que traz ${listaPlannix} do mês` : null].filter(
+    (x): x is string => !!x,
+  );
   const botaoApurar = apuravel ? (
     <Button type="button" variant="outline" className="rounded-sm" onClick={() => setApurando(true)} disabled={importar.isPending}>
       <Calculator className="size-4" />
@@ -434,17 +487,18 @@ export function ImportarLoteDialog({
                 O {fonteRm.rotulo} vem do TOTVS RM: a posição das peças acabadas no último dia de {rotuloDoMes(anoMes)}, pela sentença {fonteRm.sentenca},
                 por obra e linha, com o valor de custo do RM. A ferramenta compara com o que está importado; nada é importado antes de você confirmar.
               </>
-            ) : tipo && fonteRm ? (
+            ) : tipo && (fonteRm || fontePlannix) ? (
               <>
-                Escolha a origem dos dados: a planilha (.xlsx) com a aba {abaDoTipo} ou o TOTVS RM, que traz os dados do mês pela sentença{" "}
-                {fonteRm.sentenca}, direto para o SIG. A ferramenta confere os dados e compara com o que está importado; nada é importado antes de você
-                confirmar.
+                Escolha a origem dos dados: a planilha (.xlsx) com a aba {abaDoTipo} ou{" "}
+                {fonteRm ? `o TOTVS RM, que traz os dados do mês pela sentença ${fonteRm.sentenca}` : `o Plannix, que traz as peças do mês pela rota ${fontePlannix!.sentenca}`},
+                direto para o SIG. A ferramenta confere os dados e compara com o que está importado; nada é importado antes de você confirmar.
               </>
-            ) : !tipo && temRm ? (
+            ) : !tipo && outrasOrigens.length ? (
               <>
                 Escolha a origem dos dados: uma planilha (.xlsx), que a ferramenta lê inteira e reconhece as abas pelo nome (Balancete (Lista), Projetos
-                (Resumo), DRE…), ou o TOTVS RM, que traz {listaRm} do mês. A ferramenta confere a estrutura e compara, mês a mês, com o que está
-                importado — o mês desta competência e os meses anteriores ainda abertos. Nada é importado antes de você confirmar.
+                (Resumo), DRE…){outrasOrigens.length > 1 ? `, ${outrasOrigens[0]}` : ""}, ou {outrasOrigens[outrasOrigens.length - 1]}. A ferramenta confere a
+                estrutura e compara, mês a mês, com o que está importado — o mês desta competência e os meses anteriores ainda abertos. Nada é importado
+                antes de você confirmar.
               </>
             ) : tipo ? (
               <>
@@ -464,28 +518,11 @@ export function ImportarLoteDialog({
 
         {!exibida ? (
           <div className="min-h-0 space-y-3 overflow-y-auto">
-            {temRm && !semPlanilha ? (
+            {opcoes.length > 1 && !semPlanilha ? (
               <fieldset className="space-y-1.5">
                 <legend className="text-sm leading-none font-medium">Origem dos Dados</legend>
-                <div className="grid gap-2 pt-1.5 sm:grid-cols-2">
-                  {(
-                    [
-                      {
-                        o: "ARQUIVO",
-                        rotulo: "Arquivo Excel",
-                        detalhe: tipo ? `A planilha (.xlsx) com a aba ${abaDoTipo}.` : "As planilhas do fechamento (.xlsx), com as abas que a ferramenta importa.",
-                        Icone: FileSpreadsheet,
-                      },
-                      {
-                        o: "RM",
-                        rotulo: "TOTVS RM",
-                        detalhe: fonteRm
-                          ? `Os dados de ${rotuloDoMes(anoMes)}, pela sentença ${fonteRm.sentenca}.`
-                          : `${listaRm} de ${rotuloDoMes(anoMes)}, direto do RM.`,
-                        Icone: Database,
-                      },
-                    ] as const
-                  ).map(({ o, rotulo, detalhe, Icone }) => (
+                <div className={`grid gap-2 pt-1.5 ${opcoes.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+                  {opcoes.map(({ o, rotulo, detalhe, Icone }) => (
                     <label
                       key={o}
                       className={`flex items-start gap-2 rounded-sm border px-3 py-2 text-sm ${buscando || analisar.isPending ? "cursor-default" : "cursor-pointer hover:bg-gray-50"} ${origem === o ? "border-gray-900 bg-gray-50" : "border-gray-200"}`}
@@ -510,23 +547,25 @@ export function ImportarLoteDialog({
                 </div>
               </fieldset>
             ) : null}
-            {doRm ? (
+            {externa ? (
               <div className="space-y-3">
                 <p className="text-sm text-gray-700">
-                  {doEstoque
+                  {externa === "PLANNIX"
+                    ? `A ferramenta busca no Plannix ${fontePlannix ? `a lista ${fontePlannix.rotulo}` : listaPlannix} de ${rotuloDoMes(anoMes)}, peça a peça, com as regras da planilha LISTAS REALIZADO (OPERAÇÃO) e a linha de cada produto do cadastro Produtos (uma consulta por tipo, uma de cada vez), e mostra a prévia${fontePlannix ? "" : " de cada tipo"}. Confirmada, as peças vão direto para o SIG. A busca leva alguns segundos; se o Plannix estiver atendendo outras consultas da BPM, ele pede uma espera de cerca de 2 minutos, e a ferramenta espera e tenta de novo.`
+                    : doEstoque
                     ? `A ferramenta busca no TOTVS RM a posição das peças acabadas ${tipo === "ESTOQUE_INICIAL" ? "na véspera do primeiro mês" : `no último dia de ${rotuloDoMes(anoMes)}`} (por obra e linha, com o volume e o valor de custo do RM; as estacas no depósito M9999) e mostra a prévia. Confirmada, o saldo vai direto para o SIG.`
                     : fonteRm?.porDia
                     ? `A ferramenta busca no TOTVS RM o cubo contábil de ${rotuloDoMes(anoMes)}, uma consulta por dia do mês (as contas de resultado do mês, um lançamento por movimento, centro de custo e conta), e mostra a prévia. Confirmada, os lançamentos vão direto para o SIG.`
                     : fonteRm
                       ? `A ferramenta busca no TOTVS RM os movimentos de ${rotuloDoMes(anoMes)} (com os mesmos tipos de movimento da planilha) e mostra a prévia. Confirmada, os dados vão direto para o SIG.`
-                      : `A ferramenta busca no TOTVS RM ${listaRm} de ${rotuloDoMes(anoMes)} e mostra a prévia de cada tipo; confirmada, os dados vão direto para o SIG.${fechada ? " Na competência fechada, só o Cubo Contábil, para comparar com o gravado." : " Os demais tipos (Projetos, Produção, Expedição, Montagem, Medições, Quadro de Lotação, indicadores…) só vêm da planilha."}`}{" "}
-                  A busca leva {duracaoRm}.
+                      : `A ferramenta busca no TOTVS RM ${listaRm} de ${rotuloDoMes(anoMes)} e mostra a prévia de cada tipo; confirmada, os dados vão direto para o SIG.${fechada ? " Na competência fechada, só o Cubo Contábil, para comparar com o gravado." : " Os demais tipos vêm da planilha (Projetos, Produção, Expedição e Montagem, também do Plannix)."}`}
+                  {externa === "RM" ? ` A busca leva ${duracaoRm}.` : null}
                 </p>
                 <div className="flex items-center justify-end gap-3">
                   {buscando ? (
                     <p className="flex items-center gap-2 text-sm text-gray-700">
                       <Loader2 className="size-4 animate-spin" />
-                      Buscando no TOTVS RM… {busca.data?.andamento ? `${busca.data.andamento} · ` : ""}
+                      Buscando {noExterno}… {busca.data?.andamento ? `${busca.data.andamento} · ` : ""}
                       {inteiro(busca.data?.segundos ?? 0)} s
                     </p>
                   ) : null}
@@ -536,7 +575,7 @@ export function ImportarLoteDialog({
                     disabled={buscando}
                     className="bg-bpm-primary hover:bg-bpm-primary-hover rounded-sm font-bold text-black shadow-sm"
                   >
-                    {buscando ? <Loader2 className="size-4 animate-spin" /> : <Database className="size-4" />}
+                    {buscando ? <Loader2 className="size-4 animate-spin" /> : externa === "PLANNIX" ? <Factory className="size-4" /> : <Database className="size-4" />}
                     Buscar
                   </Button>
                 </div>
@@ -599,7 +638,7 @@ export function ImportarLoteDialog({
                     ? "nada a importar: o arquivo é igual ao que está importado."
                     : `${aImportar.length} ${plural(aImportar.length, "mês", "meses")} a importar${anteriores.length ? `, dos quais ${anteriores.length} ${plural(anteriores.length, "de mês anterior ainda aberto", "de meses anteriores ainda abertos")}` : ""}.`}
             </p>
-            {buscaPronta?.rm?.length ? <DoRm resumos={buscaPronta.rm} /> : null}
+            {buscaPronta?.rm?.length && externa ? <DoRm resumos={buscaPronta.rm} origem={externa} /> : null}
             {anteriores.length ? (
               <p className="flex items-center gap-2 text-xs text-gray-600">
                 <SinalDadosNovos titulo="Bola verde" />
@@ -613,7 +652,7 @@ export function ImportarLoteDialog({
               <table className="tabela-sig w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 text-left text-xs font-bold text-gray-900">
-                    <th className="w-56 px-3 py-2">{doRm ? "Tipo" : "Aba"}</th>
+                    <th className="w-56 px-3 py-2">{externa ? "Tipo" : "Aba"}</th>
                     <th className="px-3 py-2">Meses e Situação</th>
                   </tr>
                 </thead>
@@ -632,7 +671,7 @@ export function ImportarLoteDialog({
               {importado ? (
                 <>
                   <Button type="button" variant="outline" className="rounded-sm" onClick={recomecar}>
-                    {doRm ? "Voltar" : "Importar Outro Arquivo"}
+                    {externa ? "Voltar" : "Importar Outro Arquivo"}
                   </Button>
                   <Button type="button" className="rounded-sm" onClick={() => (onFechar(), recomecar())}>
                     Fechar
@@ -641,7 +680,7 @@ export function ImportarLoteDialog({
               ) : (
                 <>
                   <Button type="button" variant="outline" className="rounded-sm" onClick={recomecar} disabled={importar.isPending}>
-                    {doRm ? "Voltar" : "Escolher Outro Arquivo"}
+                    {externa ? "Voltar" : "Escolher Outro Arquivo"}
                   </Button>
                   {botaoApurar}
                   <Button

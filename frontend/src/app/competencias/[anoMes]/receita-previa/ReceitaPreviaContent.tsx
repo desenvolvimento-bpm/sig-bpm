@@ -120,6 +120,11 @@ export function ReceitaPreviaContent() {
             </li>
             <li>Clique numa linha com lupa para abrir a memória de cálculo, com uma aba por origem (Produção, Expedição, Saídas, Devoluções, Serviços e Lanç. Manuais). Filtre e ordene pelos rótulos das colunas; o total acompanha o filtro. “Exportar”, no canto de baixo do modal, à direita, baixa a memória de cálculo em Excel: uma aba por origem, com todos os itens dela e o total.</li>
             <li>A linha Variação do Estoque abre só as estacas que a movimentam.</li>
+            <li>
+              As peças de uma linha de Serviços na Produção ou na Expedição (as que a origem Plannix traz quando o produto está numa linha de Serviços em
+              Cadastros Gerais › Controladoria › Produtos) ficam em Serviços, valoradas pelo preço do contrato da linha, sem o preço padrão; sem ele, a
+              receita é zero, e o aviso da apuração lista a obra e a linha.
+            </li>
             <li>Em Lançamentos Manuais de Receita, “Novo Lançamento” inclui ajustes, que entram na próxima apuração; o lápis os edita e a lixeira os exclui, depois da confirmação num modal; “Exportar”, o último botão do destaque, leva a tabela em Excel ou PDF.</li>
             <li>Cada tabela (os quadros de cada unidade e os Lançamentos Manuais) tem o nome no rótulo da primeira coluna (a descrição, na dica dele); a dos Lançamentos Manuais tem, acima dela, a barra da tabela — a contagem e os botões só com os ícones (o nome de cada um aparece ao parar o mouse em cima) —, que flutua sobre a tabela ao rolar a tela, com os rótulos das colunas presos logo abaixo e, com a tela rolada, o Voltar ao Topo no fim; os rótulos dos Lançamentos Manuais filtram e ordenam a tabela.</li>
             <li>Depois da apuração, a aba fica congelada: o que mudar só entra ao reapurar a competência, na tela Resultados.</li>

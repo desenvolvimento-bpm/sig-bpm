@@ -328,6 +328,7 @@ export const ROTULO_CHAVE: Record<string, string> = {
   METALURGIA: "Metalurgia",
   ARMADURA: "Armadura",
   ACOMPANHAMENTO: "Acompanhamento",
+  LOGISTICA: "Logística",
 };
 
 export function mensagemDeErro(error: unknown, padrao: string) {

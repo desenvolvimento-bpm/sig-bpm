@@ -23,7 +23,7 @@ export default function RegrasRateioPage() {
               <li>
                 Paramétrico: cada linha da tabela tem a Unidade, a Chave e o Destino (um dos totais destacados nas Listas Operacionais, só os da Chave na
                 Unidade). Cada unidade fica com o volume dos destinos dela no mês sobre o de todos os destinos da tabela; dentro da unidade, cada linha fica
-                com o volume dela nesses destinos (os projetos liberados, a produção do pré-fabricado, os dias de acompanhamento…). “Adicionar Destino”
+                com o volume dela nesses destinos (os projetos liberados, a produção do pré-fabricado, a expedição, os dias de acompanhamento…). “Adicionar Destino”
                 inclui uma linha na tabela; o X tira.
               </li>
               <li>
@@ -47,8 +47,15 @@ export default function RegrasRateioPage() {
               </li>
               <li>
                 Os centros de custo e as contas só escolhem as regras que a DRE divide entre as unidades: as de uma unidade só, as do tipo Unidade e as
-                das chaves de sempre (Projeto, Produção, Metalurgia, Armadura e Acompanhamento). As de várias unidades sem chave e as de Resultados
-                valem nas linhas; o modal avisa quando a regra é uma delas.
+                das chaves de sempre (Projeto, Produção, Metalurgia, Armadura, Acompanhamento e Logística). As de várias unidades sem chave e as de
+                Resultados valem nas linhas; o modal avisa quando a regra é uma delas.
+              </li>
+              <li>
+                A Logística reparte entre a Matriz e a Filial pela expedição do pré-fabricado no mês (m³): os destinos Expedição: Matriz e Expedição:
+                Filial das Listas Operacionais. Ao escolher uma regra num centro de custo, as linhas da DRE em que os lançamentos dele caem passam a
+                aparecer nas unidades da regra (Cadastros Gerais › Controladoria › Estrutura da DRE, coluna Unidades), e os subtotais e os totais
+                acima delas também; numa conta de resultado, a Linha do DRE dela. Isso vale para as contas dos custos e das despesas operacionais
+                (não para as receitas, os impostos, o financeiro e os volumes).
               </li>
               <li>
                 As regras não têm vigência: valem no exercício aberto (o da barra do topo), em todos os meses dele. Cada exercício tem as suas regras

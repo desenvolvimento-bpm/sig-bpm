@@ -29,10 +29,12 @@ const POR_PAGINA_INICIAL = 50;
 const TODOS = 5000;
 
 const COLUNAS: Coluna<ContaResultado>[] = [
+  // Sem a Conta (21/12/2026, base teste 3600, pedido do Adão): o Reduzido e a Descrição a identificam; o Departamento, antes do
+  // Destino na DRE, acha as contas de um departamento pelo filtro (as da Logística, no CF).
   { chave: "reduzido", rotulo: "Reduzido", valor: (c) => c.reduzido },
-  { chave: "conta", rotulo: "Conta", valor: (c) => c.conta },
   { chave: "descricao", rotulo: "Descrição", valor: (c) => c.descricao },
   { chave: "tipo", rotulo: "Tipo", valor: (c) => (c.tipoConta === "ANALITICA" ? "Analítica" : "Sintética") },
+  { chave: "departamento", rotulo: "Departamento", valor: (c) => c.departamento },
   {
     chave: "destino",
     rotulo: "Destino na DRE",
@@ -72,6 +74,10 @@ export function ContasResultadoContent() {
       comoUsar={
         <ul>
           <li>Use os filtros nos rótulos das colunas.</li>
+          <li>
+            A conta aparece pelo Reduzido e pela Descrição. A coluna Departamento, antes do Destino na DRE, mostra o departamento da conta: o
+            filtro dela acha as contas de um departamento (as sem departamento aparecem com o traço).
+          </li>
           <li>Use “Novo” para incluir; o lápis edita, e a exclusão fica dentro da edição.</li>
           <li>
             Na edição, o Departamento escolhe o grupo da DRE, e a Linha do DRE mostra só as linhas dele. Ao trocar o Departamento, fica a linha de mesma
@@ -94,11 +100,16 @@ export function ContasResultadoContent() {
             ainda não apuradas são reclassificadas; as apuradas, ao reapurar.
           </li>
           <li>
-            A Regra de Rateio da conta (na edição) vale para os movimentos sem centro de custo do cadastro (de obras, de centros fora do cadastro e sem
+            A Regra de Rateio da conta (na edição, com as regras em ordem alfabética) vale para os movimentos sem centro de custo do cadastro (de obras, de centros fora do cadastro e sem
             centro): o destino na DRE e, nos Resultados por Linha, como chegam às linhas depois da tarefa e, nas obras, do Rateio sem Tarefa. A gravação é
             recusada quando nenhuma aba de resultado lê a combinação da Linha do DRE com o destino da regra: esses lançamentos ficariam fora do resultado,
             com a pendência Sem Aba de Resultado. O aviso lista as combinações que alguma aba lê, com as abas de cada uma; “Usar” põe a escolhida no
             formulário, para conferir e gravar.
+          </li>
+          <li>
+            Numa conta de custo ou de despesa operacional, a Linha do DRE ganha as unidades da Regra de Rateio ao gravar (com os subtotais e os
+            totais acima dela, na Estrutura da DRE): a Logística, por exemplo, leva a linha à Matriz e à Filial. A conferência das abas já conta com
+            essas unidades.
           </li>
           <li>Ao gravar, as competências ainda não apuradas são reclassificadas; as apuradas só mudam se forem reapuradas.</li>
           <li>
@@ -142,9 +153,9 @@ export function ContasResultadoContent() {
         emptyHint="Ajuste os filtros para ver outros registros."
         columns={[
           "Reduzido",
-          "Conta",
           "Descrição",
           "Tipo",
+          "Departamento",
           "Destino na DRE",
           "Tipo de Verificação",
           "Regra de Rateio",
@@ -163,14 +174,14 @@ export function ContasResultadoContent() {
               <td className="px-4 py-3 text-sm font-medium text-gray-900">
                 {item.reduzido}
               </td>
-              <td className="px-4 py-3 text-sm text-gray-600">
-                {item.conta}
-              </td>
               <td className="px-4 py-3 text-sm text-gray-900">
                 {item.descricao}
               </td>
               <td className="px-4 py-3 text-xs text-gray-600">
                 {item.tipoConta === "ANALITICA" ? "Analítica" : "Sintética"}
+              </td>
+              <td className="px-4 py-3 text-sm text-gray-600">
+                {item.departamento ?? <span className="text-gray-400">—</span>}
               </td>
               <td className="px-4 py-3 text-sm">
                 {item.linhaDRE ? (

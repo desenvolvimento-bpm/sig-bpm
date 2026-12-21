@@ -40,6 +40,7 @@ export const ROTULO_CHAVE: Record<string, string> = {
   METALURGIA: "Metalurgia",
   ARMADURA: "Armadura",
   ACOMPANHAMENTO: "Acompanhamento de Obra",
+  LOGISTICA: "Expedição",
 };
 
 export const MEDIDA_BASE: Record<string, string> = { M3: "m³", KG: "kg", PISTA: "pistas", DIA: "dias" };

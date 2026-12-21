@@ -4,10 +4,11 @@ const CHAVES_RATEIO = new Set([
   "METALURGIA",
   "ARMADURA",
   "ACOMPANHAMENTO",
+  "LOGISTICA",
 ]);
 
 /**
- * O balde diz para onde o valor vai. As cinco chaves de rateio são
+ * O balde diz para onde o valor vai. As chaves de rateio são
  * distribuídas por percentual; as demais vão inteiras para um destino.
  * A distinção visual existe porque é ela que explica a apuração.
  */

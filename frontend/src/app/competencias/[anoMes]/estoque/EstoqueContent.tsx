@@ -99,6 +99,8 @@ export function EstoqueContent() {
               Use “Apurar Estoque” para apurar o saldo. Com o Saldo do Estoque do TOTVS RM importado no mês (Fechamento Mensal › Importações), o saldo é a
               posição das peças acabadas do RM no último dia do mês, com o volume e o valor de custo do RM, e o movimento é a diferença para o saldo
               anterior; sem ele, o saldo do mês anterior mais a produção, menos a expedição, valorado pelo preço do contrato. O mês seguinte parte dele.
+              As peças de uma linha de Serviços (as que a origem Plannix traz quando o produto está numa linha de Serviços em Cadastros Gerais ›
+              Controladoria › Produtos) não entram no estoque: ele é o das fábricas, a Matriz e a Filial.
             </li>
             <li>Depois da apuração, a aba fica congelada: o que mudar só entra ao reapurar a competência, na tela Resultados.</li>
           </ul>

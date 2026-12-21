@@ -2,7 +2,7 @@ import { TODOS_OS_EXERCICIOS } from "../../lib/exercicio.js";
 import { getPrismaClient } from "../../config/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import type { LinhaEstrutura } from "../dre/apuracaoUnidades.js";
-import { equivalentesDaDRE } from "../dre/descricaoDeOrigem.js";
+import { atribuicaoDaLinha, equivalentesDaDRE } from "../dre/descricaoDeOrigem.js";
 
 /**
  * Os centros de custo dos cenários analíticos (13/10/2026, etapa 3): os valores mensais de cada grupo de centros da
@@ -30,10 +30,14 @@ import { equivalentesDaDRE } from "../dre/descricaoDeOrigem.js";
  * das premissas (R$ por unidade produzida), e a depreciação, dos investimentos.
  */
 
-/** As atribuições das contas dos centros no cenário (o segundo pedaço do código da conta). */
-const ATRIBUICOES = new Set(["MOD", "MOI", "GGD", "GGI", "GGC"]);
-/** A conta é de centros no cenário (mão de obra ou gastos gerais diretos, indiretos ou comerciais). */
-export const ehContaDeCentro = (codigo: string) => ATRIBUICOES.has(codigo.split(".")[1] ?? "");
+/** As atribuições das contas dos centros no cenário (a sigla da Atribuição da linha; até 10/12/2026, o segundo pedaço do código). */
+export const ATRIBUICOES_DOS_CENTROS = new Set(["MOD", "MOI", "GGD", "GGI", "GGC"]);
+const ATRIBUICOES = ATRIBUICOES_DOS_CENTROS;
+/**
+ * A conta é de centros no cenário (mão de obra ou gastos gerais diretos, indiretos ou comerciais), pela Atribuição da linha (10/12/2026:
+ * a do cadastro, que muda pela Estrutura da DRE; só com o código, a de nascimento).
+ */
+export const ehContaDeCentro = (l: string | { codigo: string; atribuicaoSigla?: string | null }) => ATRIBUICOES.has(atribuicaoDaLinha(typeof l === "string" ? { codigo: l } : l));
 /** O grupo da DRE de cada departamento; os demais (requisição, sem departamento) são de produção. */
 const GRUPO_DO_DEPARTAMENTO: Record<string, string> = {
   "CUSTOS DE SERVIÇOS: MONTAGEM (CSM)": "CSM",
@@ -85,6 +89,9 @@ export type GrupoDoCenario = {
   departamento: string | null;
 };
 
+/** A sigla de um grupo da DRE guardada no centro (sem o traço dos departamentos fora da DRE). */
+const siglaValida = (s: string | null | undefined) => (s && /^[A-Z][A-Z0-9]*$/.test(s.trim()) ? s.trim() : null);
+
 const maisComum = <T>(xs: T[]) => {
   const n = new Map<T, number>();
   for (const x of xs) n.set(x, (n.get(x) ?? 0) + 1);
@@ -99,6 +106,8 @@ type CentroDoGrupo = {
   nomeRM: string;
   nomeControladoria: string | null;
   departamento: string | null;
+  /** A sigla do grupo da DRE do departamento do centro (a da Estrutura da DRE: CPP, CF…; 21/12/2026, base teste 3600). */
+  departamentoSigla?: string | null;
   atribuicao: "DIRETA" | "INDIRETA" | null;
   balde: string | null;
   /** O nome da Regra de Rateio do centro (03/12/2026). */
@@ -172,7 +181,9 @@ function montarGrupos(centros: CentroDoGrupo[], filiais: Array<{ centroCustoId: 
     for (const f of filiais) if (origens.has(f.centroCustoId)) lancamentos.set(f.filial, (lancamentos.get(f.filial) ?? 0) + f.n);
     const unidade = (lancamentos.get(2) ?? 0) > (lancamentos.get(1) ?? 0) ? 2 : 1;
     const balde = maisComum(cs.map((c) => c.balde)) ?? null;
-    const grupoDRE = maisComum(cs.map((c) => GRUPO_DO_DEPARTAMENTO[(c.departamento ?? "").trim().toUpperCase()] ?? "CPP")) ?? "CPP";
+    // O grupo da DRE: o da tabela de sempre e, fora dela, a sigla do departamento do centro (21/12/2026, base teste 3600: a da
+    // Estrutura da DRE, como o CF); sem nenhum, o CP.
+    const grupoDRE = maisComum(cs.map((c) => GRUPO_DO_DEPARTAMENTO[(c.departamento ?? "").trim().toUpperCase()] ?? siglaValida(c.departamentoSigla) ?? "CPP")) ?? "CPP";
     return {
       grupo,
       centros: cs.map((c) => ({ id: c.id, origemId: c.origemId, codigo: c.codigoRM, nome: c.nomeRM ?? c.nomeControladoria ?? c.codigoRM ?? "Centro", balde: c.balde })),
@@ -191,6 +202,9 @@ function montarGrupos(centros: CentroDoGrupo[], filiais: Array<{ centroCustoId: 
 
 function destinoDoGrupo(grupoDRE: string, balde: string | null, unidade: 1 | 2) {
   if (DESPESAS.has(grupoDRE)) return "Despesas";
+  // Um grupo fora dos de sempre (o CF; 21/12/2026, base teste 3600): o balde direto diz a unidade, como no cálculo (alocarCentros).
+  const direto: Record<string, string> = { DESPESAS: "Despesas", EXTRA: "Extra-Operacional", RN: "RN", LEBEN: "Leben", OBRAS: "Serviços", COMPLEMENTAR: "Serviços (Complementares)" };
+  if (grupoDRE !== "CPP" && grupoDRE !== "CSM" && balde && direto[balde]) return direto[balde];
   if (grupoDRE === "CSM") return balde === "ACOMPANHAMENTO" ? "Rateio de Acompanhamento (Montagem e Complementar)" : balde === "COMPLEMENTAR" ? "Serviços (Complementares)" : "Serviços";
   switch (balde) {
     case "MATRIZ":
@@ -205,6 +219,8 @@ function destinoDoGrupo(grupoDRE: string, balde: string | null, unidade: 1 | 2) 
       return "Rateio de Metalurgia (Matriz, Filial, Montagem e Complementar)";
     case "ARMADURA":
       return "Rateio de Armadura (Matriz, Filial, Montagem e Complementar)";
+    case "LOGISTICA":
+      return "Rateio de Logística (Matriz e Filial)";
     case "OBRAS":
       return "Serviços";
     default:
@@ -212,9 +228,12 @@ function destinoDoGrupo(grupoDRE: string, balde: string | null, unidade: 1 | 2) 
   }
 }
 
-/** As contas de um grupo no cenário: as da atribuição dos centros, no grupo da DRE dele. */
+/**
+ * As contas de um grupo no cenário: as da atribuição dos centros, no grupo da DRE dele (21/12/2026, base teste 3600: pelo Grupo da linha
+ * na Estrutura da DRE, e não pelo código, que fica com o grupo de nascimento: as da Logística arrastadas ao CF são do CF).
+ */
 export function contasDoGrupo(est: LinhaEstrutura[], g: Pick<GrupoDoCenario, "grupoDRE">) {
-  return est.filter((l) => l.tipo === "ITEM" && l.codigo.startsWith(`${g.grupoDRE}.`) && ATRIBUICOES.has(l.codigo.split(".")[1]));
+  return est.filter((l) => l.tipo === "ITEM" && l.grupoSigla === g.grupoDRE && ATRIBUICOES.has(atribuicaoDaLinha(l)));
 }
 
 /** Os percentuais de um mês: a parte de cada destino em cada chave ("PRODUCAO|MATRIZ" → 0,6). */
@@ -237,6 +256,9 @@ export const RATEIOS: Array<{ chave: string; destino: string; rotulo: string; ba
   { chave: "ARMADURA", destino: "COMPLEMENTAR", rotulo: "Armadura: Complementar", base: "kg" },
   { chave: "ACOMPANHAMENTO", destino: "MONTAGEM", rotulo: "Acompanhamento: Montagem", base: "acomp." },
   { chave: "ACOMPANHAMENTO", destino: "COMPLEMENTAR", rotulo: "Acompanhamento: Complementar", base: "acomp." },
+  // A Logística (21/12/2026, base teste 3600): pela expedição das linhas de cada fábrica (a Expedição no Mês das premissas).
+  { chave: "LOGISTICA", destino: "MATRIZ", rotulo: "Logística: Matriz", base: "m³" },
+  { chave: "LOGISTICA", destino: "FILIAL", rotulo: "Logística: Filial", base: "m³" },
 ];
 
 /** Os percentuais de cada mês pelas bases das premissas ("CHAVE|DESTINO" → os doze meses): o destino sobre a chave. */
@@ -254,21 +276,24 @@ export function percentuaisDasBases(bases: Map<string, number[]>): Percentuais[]
 }
 
 /** As chaves de rateio (os baldes que se rateiam). */
-const CHAVES = new Set(["PRODUCAO", "PROJETO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO"]);
+const CHAVES = new Set(["PRODUCAO", "PROJETO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO", "LOGISTICA"]);
 
 /**
  * Os valores dos grupos que ficam fora de todas as unidades (13/10/2026): por chave e mês, a soma dos valores dos grupos
  * de rateio num mês em que a chave não tem base nas premissas (todo custo e despesa deve ir para algum lugar). O
  * acompanhamento conta só nas contas da CSM, que são as que ele rateia.
  */
-export function rateiosSemBase(grupos: GrupoDoCenario[], valores: Array<{ grupo: string; codigo: string; mes: number; valor: number }>, percentuais: Percentuais[]) {
+export function rateiosSemBase(grupos: GrupoDoCenario[], valores: Array<{ grupo: string; codigo: string; mes: number; valor: number }>, percentuais: Percentuais[], est?: LinhaEstrutura[]) {
   const porGrupo = new Map(grupos.map((g) => [g.grupo, g]));
+  const grupoDa = new Map((est ?? []).map((l) => [l.codigo, l.grupoSigla]));
   const r = new Map<string, { chave: string; mes: number; valor: number }>();
   for (const x of valores) {
     const g = porGrupo.get(x.grupo);
     if (!g?.balde || !CHAVES.has(g.balde) || !x.valor) continue;
-    const sigla = x.codigo.split(".")[0];
-    if (DESPESAS.has(sigla) || (g.balde === "ACOMPANHAMENTO" ? sigla !== "CSM" : sigla !== "CPP")) continue;
+    // O grupo da conta pela Estrutura da DRE (21/12/2026, base teste 3600); sem ela, pelo código.
+    const sigla = grupoDa.get(x.codigo) ?? x.codigo.split(".")[0];
+    const conhecido = DESPESAS.has(sigla) || sigla === "CSM" || sigla === "CPP";
+    if (DESPESAS.has(sigla) || (conhecido && (g.balde === "ACOMPANHAMENTO" ? sigla !== "CSM" : sigla !== "CPP"))) continue;
     const soma = [...(percentuais[x.mes - 1] ?? new Map())].filter(([k]) => k.startsWith(`${g.balde}|`)).reduce((a, [, p]) => a + p, 0);
     if (soma > 0) continue;
     const k = `${g.balde}|${x.mes}`;
@@ -301,8 +326,19 @@ export function alocarCentros(est: LinhaEstrutura[], grupos: GrupoDoCenario[], v
     const l = porCodigo.get(x.codigo);
     if (!g || !l) continue;
     const pct = (chave: string, destino: string) => percentuais[x.mes - 1]?.get(`${chave}|${destino}`) ?? 0;
-    const sigla = l.codigo.split(".")[0];
-    if (DESPESAS.has(sigla)) {
+    // O grupo pela Estrutura da DRE (21/12/2026, base teste 3600: o Grupo da linha, e não o código, que fica com o de nascimento).
+    const sigla = l.grupoSigla;
+    if (!DESPESAS.has(sigla) && sigla !== "CSM" && sigla !== "CPP") {
+      // Um grupo fora dos de sempre (o CF): a regra do Fechamento Mensal — as unidades em que a linha aparece e a regra do grupo
+      // (a chave se divide pelos percentuais dela; o balde direto vai à unidade dele, se a linha aparece nela).
+      const tem = (u: number) => l.unidades.includes(u);
+      if (g.balde && CHAVES.has(g.balde)) {
+        for (const [destino, u] of [["MATRIZ", 1], ["FILIAL", 2], ["MONTAGEM", 3], ["COMPLEMENTAR", 3]] as const) if (tem(u)) somar(u, l.codigo, x.mes, x.valor * pct(g.balde, destino));
+      } else {
+        const u = ({ MATRIZ: 1, FILIAL: 2, UNIDADE: g.unidade, OBRAS: 3, COMPLEMENTAR: 3, DESPESAS: 4, RN: 5, EXTRA: 6, LEBEN: 7 } as Record<string, number>)[g.balde ?? ""];
+        if (u && tem(u)) somar(u, l.codigo, x.mes, x.valor);
+      }
+    } else if (DESPESAS.has(sigla)) {
       somar(4, l.codigo, x.mes, x.valor);
     } else if (sigla === "CSM") {
       if (g.balde === "ACOMPANHAMENTO") {

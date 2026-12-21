@@ -10,13 +10,14 @@ import { contestacoesService, mensagemDeErro, type DestinoDoRateio, type RegrasD
 import { nomeDaUnidade } from "@/lib/nomesDasUnidades";
 import { useNomesDasUnidades } from "@/hooks/useNomesDasUnidades";
 
-/** O nome de cada balde, nas consultas do modal Contestar: as cinco chaves de rateio e os baldes diretos. */
+/** O nome de cada balde, nas consultas do modal Contestar: as chaves de rateio e os baldes diretos. */
 export const ROTULO_BALDE: Record<string, string> = {
   PROJETO: "Projeto",
   PRODUCAO: "Produção",
   METALURGIA: "Metalurgia",
   ARMADURA: "Armadura",
   ACOMPANHAMENTO: "Acompanhamento",
+  LOGISTICA: "Logística",
   UNIDADE: "Unidade",
   // A Matriz e a Filial com o nome do cadastro na hora de mostrar (25/11/2026: muda a qualquer momento).
   get MATRIZ() {

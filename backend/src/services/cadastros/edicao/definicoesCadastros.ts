@@ -2,7 +2,9 @@ import { getPrismaClient } from "../../../config/prisma.js";
 import { Prisma, type BaldeAlocacao, type TipoVerificacao } from "../../../generated/prisma/client.js";
 import { abasDaConta, combinacoesDaConta } from "../../dre/apuracaoUnidades.js";
 import { unidadeDoBalde } from "../../classificacao/regrasClassificacao.js";
+import { aplicarMudanca, atribuicoesDoGrupo, incluirNoSubtotal, planoDaMudanca, porNaOrdem, RegraMudancaError, type PlanoDaMudanca } from "../../dre/atribuicoesDaEstrutura.js";
 import { avaliarExpressao, codigosDaExpressao } from "../../dre/expressao.js";
+import { GRUPOS_FIXOS, unidadesDaRegra, unidadesDaRegraNaLinhaDaConta, unidadesDaRegraNasLinhas } from "../../dre/reagrupamentoDaEstrutura.js";
 import { chaveDaLinha } from "../../../lib/linhas.js";
 import { siglaNaTela } from "../../../lib/siglaNaTela.js";
 import { LINHAS_TOTAIS } from "../../volumes/totaisOperacao.js";
@@ -47,6 +49,7 @@ import { renomearNasLotacoes } from "../../listas/lotacaoDosCentros.js";
 import { ehDaAbaDasListas } from "../../listas/indicadoresDasListas.js";
 import { esquecerOsGruposGuardados } from "../../relatorios/centrosNaDRE.js";
 import { DEFINICOES_COLABORADORES } from "./definicoesColaboradores.js";
+import { DEFINICOES_TAREFAS_E_PRODUTOS } from "./definicoesTarefasEProdutos.js";
 import { RegraCadastroError, type Sugestao } from "./erroCadastro.js";
 import { exercicioAtual, idNoExercicio } from "../../../lib/exercicio.js";
 
@@ -75,14 +78,20 @@ export type Opcao = {
   chave?: string;
   /** Fora da lista, a não ser no registro que já a tem (07/12/2026: o cargo inativo no Superior Imediato dos Cargos). */
   soSeEscolhida?: boolean;
+  /** O grupo da opção na lista do formulário (18/12/2026: as linhas dos Produtos, pela unidade). */
+  secao?: string;
 };
 export type Campo = {
   nome: string;
   rotulo: string;
   /** O rótulo curto no cabeçalho da tabela, quando o do formulário é longo demais. */
   rotuloColuna?: string;
-  /** "formula": a fórmula de um indicador, montada na tela com os itens das opções (Estrutura dos Indicadores). */
-  tipo: "texto" | "inteiro" | "decimal" | "booleano" | "data" | "opcao" | "multipla" | "formula";
+  /**
+   * "formula": a fórmula de um indicador, montada na tela com os itens das opções (Estrutura dos Indicadores). "metodologia" (base teste
+   * 3600): a Metodologia de uma linha da Estrutura da DRE, montada na tela com as linhas das opções, somadas ou subtraídas; grava o texto
+   * com os códigos ("A + B - C").
+   */
+  tipo: "texto" | "inteiro" | "decimal" | "booleano" | "data" | "opcao" | "multipla" | "formula" | "metodologia";
   obrigatorio?: boolean;
   /** Só na criação: a chave natural não muda depois (código RM, reduzido, código da linha). */
   somenteNaCriacao?: boolean;
@@ -270,6 +279,7 @@ export const BALDES: Array<[string, string]> = [
   ["METALURGIA", "METALURGIA — rateio pela metalurgia"],
   ["ARMADURA", "ARMADURA — rateio pela armadura"],
   ["ACOMPANHAMENTO", "ACOMPANHAMENTO — rateio pelos acompanhamentos"],
+  ["LOGISTICA", "LOGISTICA — rateio pela expedição"],
   ["MATRIZ", "MATRIZ"],
   ["FILIAL", "FILIAL"],
   ["OBRAS", "OBRAS"],
@@ -299,7 +309,7 @@ export async function departamentos(db: Db) {
 }
 
 async function linhaPorId(db: Db, id: string) {
-  const l = await db.linhaDRE.findUnique({ where: { id }, select: { id: true, tipo: true, grupo: true, atribuicao: true, ativo: true } });
+  const l = await db.linhaDRE.findUnique({ where: { id }, select: { id: true, tipo: true, grupo: true, grupoSigla: true, atribuicao: true, ativo: true } });
   if (!l) throw new RegraCadastroError(400, "Linha do DRE inexistente.");
   return l;
 }
@@ -315,18 +325,20 @@ async function linhasDasContas(db: Db) {
  * conta (obras, centros fora do cadastro e sem centro) ficariam fora do resultado, com a pendência Sem Aba de Resultado
  * da Classificação. O aviso traz as combinações que alguma aba lê, para o formulário aplicar.
  */
-async function exigirAbaQueLeia(db: Db, linhaId: string, balde: string | null) {
+async function exigirAbaQueLeia(db: Db, linhaId: string, balde: string | null, unidadesDaRegraNaLinha: number[] = []) {
   const [ls, us] = await Promise.all([
     db.linhaDRE.findMany({
       orderBy: { ordem: "asc" },
-      select: { id: true, codigo: true, tipo: true, grupo: true, grupoSigla: true, atribuicao: true, descricao: true, ativo: true, unidades: { select: { unidadeNegocio: { select: { codigo: true } } } } },
+      select: { id: true, codigo: true, tipo: true, grupo: true, grupoSigla: true, atribuicao: true, atribuicaoSigla: true, descricao: true, ativo: true, unidades: { select: { unidadeNegocio: { select: { codigo: true } } } } },
     }),
     db.unidadeNegocio.findMany({ select: { codigo: true, nome: true } }),
   ]);
   const linhas = ls.map((l) => ({ ...l, unidades: l.unidades.map((u) => u.unidadeNegocio.codigo) }));
   // O par da Montagem nos Complementares, como na Classificação: entre as linhas ativas.
   const ativas = linhas.filter((l) => l.ativo);
-  const escolhida = linhas.find((l) => l.id === linhaId);
+  // Com as unidades que a linha ganha da regra ao gravar a conta (21/12/2026, base teste 3600: unidadesDaRegraNaLinhaDaConta).
+  const daLinha = linhas.find((l) => l.id === linhaId);
+  const escolhida = daLinha && unidadesDaRegraNaLinha.length ? { ...daLinha, unidades: [...new Set([...daLinha.unidades, ...unidadesDaRegraNaLinha])] } : daLinha;
   if (!escolhida || abasDaConta(escolhida, balde, ativas).some((a) => a.length)) return;
   const nome = new Map(us.map((u) => [u.codigo, u.nome]));
   const nomes = (abas: number[]) => emLista(abas.map((u) => nome.get(u) ?? String(u)));
@@ -366,9 +378,14 @@ async function regraDoCadastro(db: Db, v: unknown): Promise<{ rateioId: string |
   if (sem) throw new RegraCadastroError(400, `${r.nome}: ${sem}`);
   return { rateioId: r.id, balde: r.balde };
 }
-/** As regras que um centro ou uma conta escolhem: as ativas da aba Regras de Rateio com destino na DRE. */
+/**
+ * As regras que um centro ou uma conta escolhem: as ativas da aba Regras de Rateio com destino na DRE, em ordem alfabética
+ * (21/12/2026, base teste 3600, pedido do Adão).
+ */
 const opcoesDasRegras = async (db: Db) =>
-  (await db.rateio.findMany({ where: { escopo: "GERAL", ativo: true, balde: { not: null } }, orderBy: [{ ordem: "asc" }, { nome: "asc" }] })).map((r) => ({ valor: r.id, rotulo: r.nome }));
+  (await db.rateio.findMany({ where: { escopo: "GERAL", ativo: true, balde: { not: null } }, select: { id: true, nome: true } }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+    .map((r) => ({ valor: r.id, rotulo: r.nome }));
 
 const centros: DefinicaoCadastro = {
   entidade: "centros-custo",
@@ -439,6 +456,9 @@ const centros: DefinicaoCadastro = {
     };
   },
   async gravar(db, d, id, quem) {
+    // As Unidades da regra de rateio nas linhas da DRE (20/12/2026, base teste 3600: a chave Logística): depois de gravar o centro, as
+    // linhas em que os lançamentos dele caem ganham as unidades da regra, e as somas acima delas também.
+    const gravado = await (async (): Promise<string | { id: string; aviso: string }> => {
     const dados = d as Prisma.CentroCustoUncheckedCreateInput;
     // A aba Departamentos guarda os grupos dos meses apurados: qualquer gravação de centro os recalcula.
     esquecerOsGruposGuardados();
@@ -480,6 +500,11 @@ const centros: DefinicaoCadastro = {
         : "",
     ];
     return { id, aviso: partes.join("") };
+    })();
+    const cid = typeof gravado === "string" ? gravado : gravado.id;
+    const unidades = await unidadesDaRegraNasLinhas(db, cid, quem);
+    if (!unidades) return gravado;
+    return typeof gravado === "string" ? { id: cid, aviso: unidades } : { id: cid, aviso: `${gravado.aviso} ${unidades}` };
   },
   async movimentos(db, id) {
     const [l, m, r] = await Promise.all([
@@ -621,7 +646,9 @@ const contas: DefinicaoCadastro = {
     if ((linha || departamento) && tipoConta === "SINTETICA") throw new RegraCadastroError(400, "Conta sintética não classifica: deixe o Departamento vazio e a Linha do DRE vazia ou em Sem Resultado.");
     if (linha && departamento && departamento !== linha.grupo) throw new RegraCadastroError(400, `A Linha do DRE escolhida é do departamento ${linha.grupo}, e não de ${departamento}.`);
     const { rateioId, balde } = await regraDoCadastro(db, v.rateioId);
-    if (linha?.tipo === "ITEM" && tipoConta === "ANALITICA") await exigirAbaQueLeia(db, linha.id, balde);
+    // A linha de custo ou de despesa operacional ganha as unidades da regra ao gravar (21/12/2026, base teste 3600): a conferência conta com elas.
+    const ganha = linha?.tipo === "ITEM" && !GRUPOS_FIXOS.has(linha.grupoSigla) ? await unidadesDaRegra(db, rateioId) : [];
+    if (linha?.tipo === "ITEM" && tipoConta === "ANALITICA") await exigirAbaQueLeia(db, linha.id, balde, ganha);
     // O Tipo de Verificação (09/12/2026): sem ele, Departamento e Atribuição.
     const tipoVerificacao = (texto(v.tipoVerificacao) ?? "TOTAL") as TipoVerificacao;
     if (!TIPOS_DE_VERIFICACAO.some(([t]) => t === tipoVerificacao)) throw new RegraCadastroError(400, "Tipo de Verificação deve ser Departamento e Atribuição, Só Departamento, Só Atribuição ou Por Unidade.");
@@ -645,13 +672,16 @@ const contas: DefinicaoCadastro = {
       ativo: v.ativo === undefined ? true : booleano(v.ativo),
     };
   },
-  async gravar(db, d, id) {
+  async gravar(db, d, id, quem) {
     const dados = d as Prisma.ContaResultadoUncheckedCreateInput;
+    let cid: string;
     if (id) {
       const { reduzido: _, ...resto } = dados;
-      return (await db.contaResultado.update({ where: { id }, data: resto })).id;
-    }
-    return (await db.contaResultado.create({ data: { ...dados, ordem: (await db.contaResultado.count()) + 1 } })).id;
+      cid = (await db.contaResultado.update({ where: { id }, data: resto })).id;
+    } else cid = (await db.contaResultado.create({ data: { ...dados, ordem: (await db.contaResultado.count()) + 1 } })).id;
+    // As Unidades da regra na linha da conta (21/12/2026, base teste 3600, como no centro de custo).
+    const aviso = await unidadesDaRegraNaLinhaDaConta(db, cid, quem);
+    return aviso ? { id: cid, aviso } : cid;
   },
   async impedimentoExclusao(db, id) {
     const [l, a, m, r] = await Promise.all([
@@ -849,9 +879,14 @@ const reclassificacoesFornecedor: DefinicaoCadastro = {
 const estrutura: DefinicaoCadastro = {
   entidade: "estrutura-dre",
   titulo: "Linha da DRE",
+  // Os textos do Código e da Descrição no cabeçalho do modal (21/12/2026, base teste 3600, pedido do Adão), e não embaixo dos campos.
+  explicacao:
+    "O Código é a referência estável nas Metodologias, nas regras e nos relatórios e não muda (ex.: CPP.MOD.REMUNERACOES_CLT: a sigla do grupo, a da atribuição e a descrição com que a linha nasceu). A Descrição é o nome nas telas e nos relatórios e muda a qualquer momento: as regras da apuração acham a linha pelo Código. A alteração fica no log de auditoria, com o antes e o depois.",
   auditoria: "linha_dre",
   criar: true,
   excluir: true,
+  // A troca da Atribuição de uma conta muda a atribuição copiada nas contas contábeis (10/12/2026): as competências não apuradas se reclassificam.
+  reclassifica: true,
   campos: [
     {
       nome: "codigo",
@@ -859,23 +894,56 @@ const estrutura: DefinicaoCadastro = {
       tipo: "texto",
       obrigatorio: true,
       somenteNaCriacao: true,
-      ajuda: "Referência estável nas expressões, nas regras e nos relatórios; não muda (ex.: CPP.MOD.REMUNERACOES_CLT: a sigla do grupo, a da atribuição e a descrição com que a linha nasceu).",
     },
     { nome: "ordem", rotulo: "Ordem", tipo: "inteiro", obrigatorio: true },
     { nome: "tipo", rotulo: "Tipo", tipo: "opcao", obrigatorio: true, travaComMovimento: true, opcoes: opcoesFixas([["SECAO", "Seção"], ["ITEM", "Item"], ["SUBTOTAL", "Subtotal"], ["TOTAL", "Total"]]) },
     { nome: "grupo", rotulo: "Grupo", tipo: "texto", obrigatorio: true, travaComMovimento: true },
     { nome: "grupoSigla", rotulo: "Sigla do grupo", tipo: "texto", obrigatorio: true, travaComMovimento: true },
-    { nome: "atribuicao", rotulo: "Atribuição", tipo: "texto", travaComMovimento: true },
-    { nome: "atribuicaoSigla", rotulo: "Sigla da atribuição", tipo: "texto", travaComMovimento: true },
+    // A Atribuição muda também com movimentos (10/12/2026, pedido do Adão): nas contas (itens), a troca move a conta entre os subtotais
+    // e registra a mudança para os passos guiados (atribuicoesDaEstrutura.ts); a sigla vem da atribuição escolhida.
+    {
+      nome: "atribuicao",
+      rotulo: "Atribuição",
+      tipo: "opcao",
+      filtradoPor: "grupo",
+      ajuda:
+        "As do grupo. Numa conta (item), trocar a Atribuição — também com movimentos — move a conta entre os subtotais (sai do de antes e entra no novo, antes de Outros Custos/Despesas), leva a conta para o bloco novo (se a Ordem não for trocada junto) e atualiza a atribuição das contas contábeis dela; as competências apuradas e os cenários com valores nela vão para as Pendências.",
+      opcoes: async (db) => {
+        const ls = await db.linhaDRE.findMany({ where: { atribuicao: { not: null } }, select: { grupo: true, atribuicao: true, atribuicaoSigla: true, codigo: true }, orderBy: { ordem: "asc" } });
+        const porNome = new Map<string, { sigla: string | null; grupos: Set<string> }>();
+        for (const l of ls) {
+          const x = porNome.get(l.atribuicao!) ?? { sigla: null, grupos: new Set<string>() };
+          if (!x.sigla && l.codigo.split(".").length >= 3) x.sigla = l.atribuicaoSigla;
+          x.grupos.add(l.grupo);
+          porNome.set(l.atribuicao!, x);
+        }
+        return [...porNome].map(([nome, x]) => ({ valor: nome, rotulo: x.sigla ? `${nome} (${x.sigla})` : nome, grupos: [...x.grupos] }));
+      },
+    },
+    { nome: "atribuicaoSigla", rotulo: "Sigla da atribuição", tipo: "texto", derivado: true },
     {
       nome: "descricao",
       rotulo: "Descrição",
       tipo: "texto",
       obrigatorio: true,
       // Livre desde 25/11/2026 (pedido do Adão): as regras acham a linha pela descrição de origem, no fim do Código.
-      ajuda: "O nome nas telas e nos relatórios; muda a qualquer momento. As regras da apuração acham a linha pelo Código.",
     },
-    { nome: "expressao", rotulo: "Expressão", tipo: "texto", ajuda: "Subtotal e total: códigos de outras linhas com + e −, parênteses e SUM(a, b)." },
+    // A Metodologia (21/12/2026, base teste 3600, pedido do Adão: no lugar da Expressão, como a dos Indicadores e as linhas dos Rateios):
+    // as linhas da DRE do exercício (menos as seções), na ordem da estrutura, com a sigla do grupo, a da atribuição e o tipo.
+    {
+      nome: "expressao",
+      rotulo: "Metodologia",
+      rotuloColuna: "Metodologia",
+      tipo: "metodologia",
+      ajuda:
+        "Subtotal e total: as linhas que a linha soma ou subtrai. O subtotal novo pode nascer sem Metodologia (valor zero) e receber as linhas arrastando-as para dentro dele na tabela; o total precisa dela. Item e seção não têm: o valor vem das contas.",
+      opcoes: async (db) =>
+        (await db.linhaDRE.findMany({ where: { ativo: true, tipo: { not: "SECAO" } }, orderBy: { ordem: "asc" }, select: { codigo: true, descricao: true, grupoSigla: true, atribuicaoSigla: true, tipo: true } })).map((l) => ({
+          valor: l.codigo,
+          rotulo: l.descricao,
+          grupos: [l.grupoSigla, l.atribuicaoSigla ?? "", l.tipo],
+        })),
+    },
     {
       nome: "unidades",
       rotulo: "Unidades em que aparece",
@@ -902,35 +970,72 @@ const estrutura: DefinicaoCadastro = {
     if (!["SECAO", "ITEM", "SUBTOTAL", "TOTAL"].includes(tipo)) throw new RegraCadastroError(400, "Tipo inválido.");
     const expressao = texto(v.expressao);
     const ativo = v.ativo === undefined ? true : booleano(v.ativo);
-    if ((tipo === "SUBTOTAL" || tipo === "TOTAL") && !expressao) throw new RegraCadastroError(400, "Subtotal e total precisam de expressão.");
-    if ((tipo === "ITEM" || tipo === "SECAO") && expressao) throw new RegraCadastroError(400, "Item e seção não têm expressão: o valor vem das contas.");
+    // O Subtotal sem Composição (21/12/2026, base teste 3600, pedido do Adão: "faça o Novo aceitar Subtotal sem Composição"): nasce
+    // vazio, com valor zero, e recebe as linhas pelo arrastar; na edição, fica vazio enquanto ainda não somou nada (o que já soma não
+    // se esvazia pela edição). O Total precisa da Composição.
+    if (tipo === "TOTAL" && !expressao) throw new RegraCadastroError(400, "O total precisa da Metodologia.");
+    if (tipo === "SUBTOTAL" && !expressao && id && (await db.linhaDRE.findUnique({ where: { id }, select: { expressao: true } }))?.expressao) {
+      throw new RegraCadastroError(400, "Este subtotal já soma outras linhas: a Metodologia não fica vazia. Para tirar linhas dele, arraste-as para outra soma.");
+    }
+    if ((tipo === "ITEM" || tipo === "SECAO") && expressao) throw new RegraCadastroError(400, "Item e seção não têm Metodologia: o valor vem das contas.");
     if (expressao) await validarExpressao(db, codigo, expressao);
     if (id && !ativo) await validarInativacao(db, id, codigo);
     const unidades = Array.isArray(v.unidades) ? v.unidades.map(String) : [];
+    const grupo = exigir(v.grupo, "O grupo");
+    const ordem = inteiro(v.ordem, "A ordem", true);
+    // A Atribuição (10/12/2026): uma das do grupo, com a sigla dela; a de antes fica só se o grupo não a conhece (a carga da planilha).
+    const atribuicao = texto(v.atribuicao);
+    const antes = id ? await db.linhaDRE.findUnique({ where: { id }, select: { tipo: true, atribuicao: true, atribuicaoSigla: true, ordem: true } }) : null;
+    const siglas = await atribuicoesDoGrupo(db, grupo);
+    if (atribuicao && !siglas.has(atribuicao) && atribuicao !== antes?.atribuicao) {
+      throw new RegraCadastroError(400, `O grupo ${grupo} não tem a atribuição ${atribuicao}: escolha uma das dele (${[...siglas.keys()].join(", ") || "nenhuma"}).`);
+    }
+    const atribuicaoSigla = atribuicao ? (siglas.get(atribuicao) || (atribuicao === antes?.atribuicao ? antes.atribuicaoSigla : null)) : null;
+    // A troca numa conta (item) com a linha gravada: o plano (os subtotais, a posição e o registro); nas outras linhas, só sem movimentos.
+    let mudanca: { plano: PlanoDaMudanca; mover: boolean } | undefined;
+    if (id && antes && atribuicao !== antes.atribuicao) {
+      if (tipo === "ITEM" && antes.tipo === "ITEM" && atribuicao) {
+        try {
+          mudanca = { plano: await planoDaMudanca(db, id, atribuicao), mover: ordem === antes.ordem };
+        } catch (e) {
+          if (e instanceof RegraMudancaError) throw new RegraCadastroError(e.status === 403 ? 400 : e.status, e.message);
+          throw e;
+        }
+      } else if (await this.movimentos!(db, id)) {
+        throw new RegraCadastroError(409, "Com movimentos, só a Atribuição das contas (itens) muda; a dos subtotais, das seções e dos totais fica.");
+      }
+    }
     return {
       codigo,
-      ordem: inteiro(v.ordem, "A ordem", true),
+      ordem,
       tipo,
-      grupo: exigir(v.grupo, "O grupo"),
+      grupo,
       grupoSigla: exigir(v.grupoSigla, "A sigla do grupo"),
-      atribuicao: texto(v.atribuicao),
-      atribuicaoSigla: texto(v.atribuicaoSigla),
+      atribuicao,
+      atribuicaoSigla,
       descricao: exigir(v.descricao, "A descrição"),
       expressao,
       definicao: texto(v.definicao),
       ativo,
       unidades,
+      ...(mudanca ? { mudanca } : {}),
     };
   },
-  async gravar(db, d, id) {
-    const { unidades, ...dados } = d as { unidades: string[] } & Prisma.LinhaDREUncheckedCreateInput;
+  async gravar(db, d, id, quem) {
+    const { unidades, mudanca, ...dados } = d as { unidades: string[]; mudanca?: { plano: PlanoDaMudanca; mover: boolean } } & Prisma.LinhaDREUncheckedCreateInput;
     const ids = (await db.unidadeNegocio.findMany({ where: { codigo: { in: unidades.map(Number) } }, select: { id: true } })).map((u) => u.id);
     return db.$transaction(async (tx) => {
       const linha = id ? await tx.linhaDRE.update({ where: { id }, data: dados }) : await tx.linhaDRE.create({ data: dados });
       await tx.linhaDREUnidade.deleteMany({ where: { linhaDREId: linha.id } });
       if (ids.length) await tx.linhaDREUnidade.createMany({ data: ids.map((unidadeNegocioId) => ({ linhaDREId: linha.id, unidadeNegocioId })) });
-      return linha.id;
-    });
+      // A troca da Atribuição de uma conta (10/12/2026): os subtotais, a posição, as contas contábeis e o registro.
+      if (mudanca) return { id: linha.id, aviso: await aplicarMudanca(tx, mudanca.plano, mudanca.mover, quem) };
+      // A Ordem pedida numa posição ocupada (10/12/2026): as linhas de baixo descem.
+      await porNaOrdem(tx, linha.id, linha.ordem);
+      // A conta nova entra na soma do subtotal da atribuição dela (10/12/2026), se ele for uma soma simples.
+      const subtotal = !id ? await incluirNoSubtotal(tx, linha.id) : null;
+      return subtotal ? { id: linha.id, aviso: `A conta entrou na soma do subtotal ${subtotal}.` } : linha.id;
+    }, { timeout: 120_000 });
   },
   async movimentos(db, id) {
     const [contasN, resultados, manuais, lancamentos] = await Promise.all([
@@ -953,11 +1058,27 @@ const estrutura: DefinicaoCadastro = {
     ]);
     const referencias = await quemReferencia(db, l.codigo);
     if (contasN + resultados + manuais + lancamentos + referencias.length > 0) {
-      return `A linha é usada (${contasN} ${plural(contasN, "conta", "contas")}, ${lancamentos + manuais} ${plural(lancamentos + manuais, "lançamento", "lançamentos")}, ${resultados} ${plural(resultados, "valor apurado", "valores apurados")}${referencias.length ? `, nas expressões de ${referencias.join(", ")}` : ""}): inative-a em vez de excluir.`;
+      return `A linha é usada (${contasN} ${plural(contasN, "conta", "contas")}, ${lancamentos + manuais} ${plural(lancamentos + manuais, "lançamento", "lançamentos")}, ${resultados} ${plural(resultados, "valor apurado", "valores apurados")}${referencias.length ? `, nas Metodologias de ${referencias.join(", ")}` : ""}): inative-a em vez de excluir.`;
     }
     return null;
   },
   remover: async (db, id) => void (await db.linhaDRE.delete({ where: { id } })),
+  // Arrastar as linhas da tabela (18/12/2026, base teste 3600, pedido do Adão: como os Indicadores): a ordem nova de todas as linhas do
+  // exercício, da primeira à última, com a Ordem 1, 2, 3… A Ordem é só a posição na DRE: as somas seguem as expressões.
+  async reordenar(db, ids) {
+    const ls = await db.linhaDRE.findMany({ select: { id: true, codigo: true, ordem: true } });
+    const porId = new Map(ls.map((l) => [l.id, l]));
+    if (new Set(ids).size !== ids.length || ids.some((id) => !porId.has(id))) throw new RegraCadastroError(400, "Ordem inválida: linha repetida ou fora da Estrutura da DRE.");
+    if (ids.length !== ls.length) throw new RegraCadastroError(409, "A lista mudou desde que a tela foi aberta: recarregue e arraste de novo.");
+    const movidas: string[] = [];
+    for (const [k, id] of ids.entries()) {
+      const l = porId.get(id)!;
+      if (l.ordem === k + 1) continue;
+      await db.linhaDRE.update({ where: { id }, data: { ordem: k + 1 } });
+      movidas.push(`${l.codigo}: ${l.ordem} → ${k + 1}`);
+    }
+    return { linhas: movidas };
+  },
 };
 
 /** As linhas ativas cuja expressão cita o código. */
@@ -966,20 +1087,22 @@ async function quemReferencia(db: Db, codigo: string) {
   return ls.filter((l) => codigosDaExpressao(l.expressao!).includes(codigo)).map((l) => l.codigo);
 }
 
-/** A expressão precisa ser válida, citar só linhas ativas existentes e não fechar ciclo. */
+/** A Metodologia (a expressão) precisa ser válida, citar só linhas ativas existentes e não fechar ciclo. */
 async function validarExpressao(db: Db, codigo: string, expressao: string) {
   let citados: string[];
   try {
     avaliarExpressao(expressao, () => new Decimal(0)); // a sintaxe
     citados = codigosDaExpressao(expressao);
   } catch (e) {
-    throw new RegraCadastroError(400, /^Express/.test((e as Error).message) ? (e as Error).message : `Expressão inválida: ${(e as Error).message}`);
+    // A mensagem com o nome da tela (21/12/2026, base teste 3600: a Metodologia, no lugar da Expressão).
+    const m = (e as Error).message;
+    throw new RegraCadastroError(400, /^Expressão inválida/.test(m) ? m.replace(/^Expressão inválida/, "Metodologia inválida") : `Metodologia inválida: ${m}`);
   }
-  if (citados.length === 0) throw new RegraCadastroError(400, "A expressão não cita nenhuma linha.");
+  if (citados.length === 0) throw new RegraCadastroError(400, "A Metodologia não cita nenhuma linha.");
   const linhas = await db.linhaDRE.findMany({ select: { codigo: true, expressao: true, ativo: true } });
   const porCodigo = new Map(linhas.map((l) => [l.codigo, l]));
   const faltam = citados.filter((c) => !porCodigo.get(c)?.ativo);
-  if (faltam.length) throw new RegraCadastroError(400, `A expressão cita ${plural(faltam.length, "linha inexistente ou inativa", "linhas inexistentes ou inativas")}: ${faltam.join(", ")}.`);
+  if (faltam.length) throw new RegraCadastroError(400, `A Metodologia cita ${plural(faltam.length, "linha inexistente ou inativa", "linhas inexistentes ou inativas")}: ${faltam.join(", ")}.`);
   // Ciclo: a partir das linhas citadas, alguma chega de volta a esta?
   const grafo = new Map(linhas.map((l) => [l.codigo, l.expressao ? codigosDaExpressao(l.expressao) : []]));
   grafo.set(codigo, citados);
@@ -998,14 +1121,14 @@ async function validarExpressao(db: Db, codigo: string, expressao: string) {
     caminho.length = 0;
     caminho.push(codigo);
     visitados.clear();
-    if (temCiclo(c)) throw new RegraCadastroError(400, `A expressão é circular: ${[...caminho, codigo].join(" → ")}.`);
+    if (temCiclo(c)) throw new RegraCadastroError(400, `A Metodologia é circular: ${[...caminho, codigo].join(" → ")}.`);
   }
 }
 
 /** Inativar exige que nenhuma linha ativa a cite e que nenhuma competência fechada a tenha apurada (RF003). */
 async function validarInativacao(db: Db, id: string, codigo: string) {
   const referencias = await quemReferencia(db, codigo);
-  if (referencias.length) throw new RegraCadastroError(409, `A linha é citada nas expressões de ${referencias.join(", ")}: ajuste-as antes de inativá-la.`);
+  if (referencias.length) throw new RegraCadastroError(409, `A linha é citada nas Metodologias de ${referencias.join(", ")}: ajuste-as antes de inativá-la.`);
   const fechadas = await db.resultadoApurado.findMany({ where: { linhaDREId: id, competencia: { status: "FECHADA" } }, select: { competencia: { select: { ano: true, mes: true } } }, distinct: ["competenciaId"] });
   if (fechadas.length) {
     throw new RegraCadastroError(
@@ -2041,6 +2164,9 @@ const departamentosDoCadastro: DefinicaoCadastro = {
   auditoria: "departamento",
   criar: true,
   excluir: true,
+  // A Conferência e os Departamentos da DRE mudam a Classificação (21/12/2026, base teste 3600): as competências não apuradas se
+  // reclassificam.
+  reclassifica: true,
   campos: [
     { nome: "ordem", rotulo: "Ordem", tipo: "inteiro", estreita: true },
     {
@@ -2061,6 +2187,14 @@ const departamentosDoCadastro: DefinicaoCadastro = {
       siglaDaDRE: true,
       opcoes: async (db) => [...(await gruposDaDRE(db)).values()].map((g) => ({ valor: g.sigla, rotulo: g.nome })),
       ajuda: "Os grupos da DRE do departamento, entre os que têm linhas na unidade dele; cada grupo fica num departamento só da unidade.",
+    },
+    // A Conferência (21/12/2026, base teste 3600, pedido do Adão): a Classificação confere os grupos dos departamentos com Sim.
+    {
+      nome: "conferencia",
+      rotulo: "Conferência",
+      tipo: "booleano",
+      ajuda:
+        "Sim: a Classificação confere, nos grupos da DRE do departamento, o departamento do centro de custo do lançamento e o da conta contábil (as pendências de departamento e de atribuição). Um grupo em mais de um departamento é conferido quando algum deles está com Sim.",
     },
     { nome: "ativo", rotulo: "Ativo", tipo: "booleano" },
   ],
@@ -2095,7 +2229,7 @@ const departamentosDoCadastro: DefinicaoCadastro = {
     // Na ordem da DRE.
     const ordemDaDRE = [...grupos.keys()];
     gruposDRE.sort((a, b) => ordemDaDRE.indexOf(a) - ordemDaDRE.indexOf(b));
-    return { ordem: inteiro(v.ordem, "A ordem") ?? undefined, unidadeNegocioId, nome, gruposDRE, ativo };
+    return { ordem: inteiro(v.ordem, "A ordem") ?? undefined, unidadeNegocioId, nome, gruposDRE, conferencia: v.conferencia === undefined ? false : booleano(v.conferencia), ativo };
   },
   async gravar(db, d, id) {
     const dados = d as Prisma.DepartamentoUncheckedCreateInput;
@@ -2148,6 +2282,8 @@ export const DEFINICOES: Record<string, DefinicaoCadastro> = Object.fromEntries(
     d,
   ]),
 );
+// As Tarefas e os Produtos (18/12/2026), nas abas deles da tela Controladoria.
+for (const d of DEFINICOES_TAREFAS_E_PRODUTOS) DEFINICOES[d.entidade] = d;
 
 /** Para a tela e para o log: Decimal e Date viram texto. */
 export function apresentar(v: Valores | null) {

@@ -96,7 +96,7 @@ type Props = {
   comoUsar?: ReactNode;
   /** A caixa "Apenas Ativas" (as telas dos Cadastros Gerais). */
   apenasAtivas?: boolean;
-  /** Botões da tela antes do Novo (14/10/2026: a Correspondência Tarefa × Linha, na tela Linhas). */
+  /** Botões da tela antes do Novo (14/10/2026; 18/12/2026: o Consultar RM das Tarefas e o Consultar Plannix dos Produtos). */
   acoesExtras?: ReactNode;
   /** Um aviso acima da tabela (14/10/2026: a verificação das regras, na tela Regras de Rateio). */
   aviso?: ReactNode;
@@ -107,14 +107,16 @@ type Props = {
   aoEditar?: (r: Registro) => (() => void) | null;
   /** O botão de criar no lugar do Novo do cadastro (14/10/2026: o Novo Rateio, Paramétrico ou Fixo). */
   novo?: ReactNode;
+  /** O nome do Novo, que abre o mesmo modal (18/12/2026: Incluir Tarefa e Incluir Produto). */
+  rotuloDoNovo?: string;
 };
 
 /** Consulta e edição de um cadastro simples, com as colunas que a definição dele declara (Passo 25). */
-export function ListaCadastroContent({ entidade, rota, titulo, descricao, comoUsar, apenasAtivas, acoesExtras, aviso, aoEditar, novo }: Props) {
+export function ListaCadastroContent({ entidade, rota, titulo, descricao, comoUsar, apenasAtivas, acoesExtras, aviso, aoEditar, novo, rotuloDoNovo }: Props) {
   useRegistrarAcessoTela(rota);
   const def = useQuery({ queryKey: ["edicao", entidade, "definicao"], queryFn: () => edicaoService.definicao(entidade) });
   const lista = useQuery({ queryKey: ["edicao", entidade, "lista"], queryFn: () => edicaoService.listar(entidade) });
-  const edicao = useEdicaoCadastro(entidade, { criar: def.data?.criar ?? false });
+  const edicao = useEdicaoCadastro(entidade, { criar: def.data?.criar ?? false, rotulo: rotuloDoNovo });
 
   // Na tabela, só os campos de mostrar (sem as listas múltiplas, as fórmulas em texto bruto e os só do formulário).
   // A múltipla escolha só com naTabela marcado (12/11/2026: os Departamentos da DRE, pelas siglas).

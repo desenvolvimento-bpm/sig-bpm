@@ -8,6 +8,7 @@ import { retratoEntradas } from "../../apuracao/apuracaoService.js";
 import { auditar } from "../../auditoriaService.js";
 import { contestacoesService } from "../../contestacoes/contestacoesService.js";
 import { centrosReclassificados, classificarLancamento, type ContaParaClassificar } from "../../classificacao/regrasClassificacao.js";
+import { departamentosConferidos } from "../../classificacao/departamentosConferidos.js";
 import { caminhoDoArquivo, diretorioUploads } from "../arquivosImportados.js";
 import { ABA_BALANCETE, conferirTotal, interpretarBalancete } from "./leiauteBalancete.js";
 
@@ -56,6 +57,8 @@ export async function substituirBalanceteDetalhado(opcoes: {
   gravar: boolean;
 }): Promise<ResultadoDoMes[]> {
   const prisma = getPrismaClient();
+  // Os grupos que se conferem (21/12/2026, base teste 3600): os dos Departamentos com Conferência Sim.
+  const conferidos = await departamentosConferidos(prisma);
   const aba = lerAba(opcoes.conteudo, (abas) => (abas.includes(ABA_BALANCETE) ? ABA_BALANCETE : null));
   const hash = createHash("sha256").update(opcoes.conteudo).digest("hex");
   if (opcoes.gravar) {
@@ -180,7 +183,7 @@ export async function substituirBalanceteDetalhado(opcoes: {
         const destino = l.codigoCentroCusto ? destinoDe.get(`${l.codigoCentroCusto}|${conta.id}`) : undefined;
         const reclassificado = l.codigoCentroCusto ? centroReclassificadoDe.get(`${l.codigoCentroCusto}|${conta.id}`) : undefined;
         const centro = reclassificado ?? (l.codigoCentroCusto ? (centroPorCodigo.get(l.codigoCentroCusto) ?? null) : null);
-        c = { ...classificarLancamento(reclassificado ? reclassificado.codigoRM : l.codigoCentroCusto, centro, contaPorId.get(destino ?? conta.id)!, l.filial), classificadoEm: agora };
+        c = { ...classificarLancamento(reclassificado ? reclassificado.codigoRM : l.codigoCentroCusto, centro, contaPorId.get(destino ?? conta.id)!, l.filial, conferidos), classificadoEm: agora };
         classificacaoPelaRegra.set(`${k}|${l.filial}`, c);
       }
       return {

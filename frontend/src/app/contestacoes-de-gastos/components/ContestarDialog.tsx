@@ -80,12 +80,18 @@ export function ContestarDialog({
   itens,
   onFechar,
   onCriada,
+  doAcompanhamento = false,
 }: {
   movimento: MovimentoContestado;
   anoMes: string;
   itens?: ItensSelecionados;
   onFechar: () => void;
   onCriada: () => void;
+  /**
+   * Um movimento do Acompanhamento dos Gastos (21/12/2026): `movimento.id` é o do acompanhamento; o movimento ou os itens marcados dele
+   * (sem as anteriores e as posteriores), e a contestação espera a importação do mês no Fechamento Mensal para a Controladoria validar.
+   */
+  doAcompanhamento?: boolean;
 }) {
   const opcoes = useQuery({ queryKey: ["contestacoes", "opcoes"], queryFn: contestacoesService.opcoes, staleTime: 5 * 60_000 });
   const [centro, setCentro] = useState<OpcaoDaBusca | null>(null);
@@ -95,8 +101,11 @@ export function ContestarDialog({
   const [posteriores, setPosteriores] = useState(false);
   const [consulta, setConsulta] = useState<"centros" | "contas" | "rateios" | null>(null);
   const previa = useQuery({
-    queryKey: ["contestacoes", "previa", movimento.id, centro?.id ?? null, conta?.id ?? null],
-    queryFn: () => contestacoesService.previa({ lancamentoId: movimento.id, centroNovoId: centro?.id ?? null, contaNovaId: conta?.id ?? null }),
+    queryKey: ["contestacoes", "previa", doAcompanhamento ? "acompanhamento" : "balancete", movimento.id, centro?.id ?? null, conta?.id ?? null],
+    queryFn: () =>
+      doAcompanhamento
+        ? contestacoesService.previaDoAcompanhamento({ movimentoId: movimento.id, centroNovoId: centro?.id ?? null, contaNovaId: conta?.id ?? null })
+        : contestacoesService.previa({ lancamentoId: movimento.id, centroNovoId: centro?.id ?? null, contaNovaId: conta?.id ?? null }),
     placeholderData: keepPreviousData,
   });
   const p = previa.data;
@@ -124,7 +133,15 @@ export function ContestarDialog({
   const totalDeCompetencias = 1 + (anteriores ? (ant?.competencias.length ?? 0) : 0) + (posteriores ? (pos?.competencias.length ?? 0) : 0);
   const enviar = useMutation({
     mutationFn: () =>
-      contestacoesService.criar({
+      doAcompanhamento
+        ? contestacoesService.criarDoAcompanhamento({
+            movimentoId: movimento.id,
+            centroNovoId: centro?.id ?? null,
+            contaNovaId: conta?.id ?? null,
+            motivo: motivo.trim() || null,
+            ...(itens ? { itens: itens.itens } : {}),
+          })
+        : contestacoesService.criar({
         lancamentoId: movimento.id,
         centroNovoId: centro?.id ?? null,
         contaNovaId: conta?.id ?? null,
@@ -165,6 +182,9 @@ export function ContestarDialog({
             Sugira o novo centro de custo e/ou a nova conta de resultado {itens ? "dos itens marcados (só o valor deles muda; o resto do movimento fica)" : "do movimento"}. A contestação vai para o responsável do novo centro de custo, que a
             acata ou recusa (se em branco, fica o atual). Se acatada, a Controladoria valida e corrige o movimento. Se recusada, a contestação é cancelada, e
             o movimento contábil permanece como está.
+            {doAcompanhamento
+              ? ` No Acompanhamento dos Gastos, a acatada já muda o centro e a conta ${itens ? "dos itens" : "do movimento"} lá; a Controladoria a valida depois que o mês for importado no Fechamento Mensal.`
+              : null}
           </DialogDescription>
         </DialogHeader>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-sm border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
@@ -220,7 +240,7 @@ export function ContestarDialog({
               </p>
             ) : null}
           </div>
-          <div className={itens ? "hidden" : "space-y-1.5"}>
+          <div className={itens || doAcompanhamento ? "hidden" : "space-y-1.5"}>
             {caixa(anteriores, setAnteriores, "Contestar Anteriores", ant, "ct-anteriores")}
             {caixa(posteriores, setPosteriores, "Contestar Posteriores", pos, "ct-posteriores")}
             {p && (p.emAndamento || p.foraDoAcesso) ? (

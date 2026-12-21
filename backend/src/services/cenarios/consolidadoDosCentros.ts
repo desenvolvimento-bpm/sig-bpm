@@ -1,5 +1,6 @@
 import { coluna, ESTILO, type AbaEscrita, type Celula } from "../../lib/xlsxEscrita.js";
 import type { LinhaEstrutura } from "../dre/apuracaoUnidades.js";
+import { subtotalDaAtribuicao } from "../dre/descricaoDeOrigem.js";
 
 /**
  * A aba Consolidado das exportações dos centros de custo um por aba (15/10/2026): a primeira aba do arquivo, com a DRE
@@ -64,7 +65,8 @@ export function abaConsolidado(o: {
     if (l.tipo !== "ITEM" || !o.origens.has(l.codigo)) continue;
     const partes = l.codigo.split(".");
     const rotuloGrupo = totais.find((t) => t.grupoSigla === l.grupoSigla && t.codigo.split(".").length === 2)?.descricao ?? l.grupo;
-    const rotuloAtribuicao = totais.find((t) => t.codigo.startsWith(`${partes.slice(0, 2).join(".")}.`))?.descricao ?? l.atribuicao ?? "";
+    // A atribuição pela do cadastro (10/12/2026).
+    const rotuloAtribuicao = subtotalDaAtribuicao(totais, l)?.descricao ?? l.atribuicao ?? "";
     let g = grupos.at(-1);
     if (!g || g.rotulo !== rotuloGrupo) grupos.push((g = { rotulo: rotuloGrupo, atribuicoes: [] }));
     let a = g.atribuicoes.at(-1);

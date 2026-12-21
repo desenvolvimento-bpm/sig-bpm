@@ -103,17 +103,6 @@ export type Realocacoes = {
   atualizadoEm: string | null;
   atualizadoPor: string | null;
 };
-/** As colunas da Correspondência Tarefa × Linha (02/12/2026): a unidade e o departamento do custo. */
-export type ColunaDaTarefa = "PRODUCAO_MATRIZ" | "PRODUCAO_FILIAL" | "DVV_MATRIZ" | "DVV_FILIAL" | "DVV_SERVICOS" | "SERVICOS";
-/** Uma tarefa com a linha (o código) de cada coluna (02/12/2026; antes, a filial do documento e uma linha). */
-export type CorrespondenciaDeTarefa = { tarefa: string; colunas: Partial<Record<ColunaDaTarefa, string | null>> };
-export type Correspondencias = {
-  itens: CorrespondenciaDeTarefa[];
-  colunas: Array<{ coluna: ColunaDaTarefa; rotulo: string; unidade: number }>;
-  linhas: Array<{ codigo: string; nome: string; unidade: number; nomeUnidade: string }>;
-  /** As linhas desativadas que ainda têm tarefas (14/10/2026). */
-  inativas: Array<{ codigo: string; nome: string; unidade: number | null; nomeUnidade: string }>;
-};
 export type CentrosDoCenario = { ano: number; meses: Array<{ mes: number; rotulo: string }>; editavel: boolean; grupos: GrupoDeCentros[] };
 export type ContasDoCentro = {
   grupo: Omit<GrupoDeCentros, "total">;
@@ -887,9 +876,6 @@ export const cenariosService = {
   /** A referência de um analítico por outro analítico (14/10/2026). */
   referenciaCenario: async (id: string, origemId: string, manterMeses = false) =>
     (await api.post<{ data: Cenario }>(`/proxy/cenarios/${id}/referencia/cenario`, { origemId, manterMeses })).data.data,
-  /** A correspondência tarefa × linha (14/10/2026), nos Cadastros Gerais / Linhas. */
-  correspondencias: async () => (await api.get<{ data: Correspondencias }>("/proxy/cadastros/linhas/correspondencias")).data.data,
-  gravarCorrespondencias: async (itens: CorrespondenciaDeTarefa[]) => (await api.put<{ data: Correspondencias }>("/proxy/cadastros/linhas/correspondencias", { itens })).data.data,
   resultados: async (id: string, visao: number) => (await api.get<{ data: Resultados }>(`/proxy/cenarios/${id}/resultados`, { params: { visao } })).data.data,
   /**
    * A aba Departamentos dos Resultados dos analíticos (23/11/2026): o Consolidado com os departamentos abertos pelos grupos de centros;

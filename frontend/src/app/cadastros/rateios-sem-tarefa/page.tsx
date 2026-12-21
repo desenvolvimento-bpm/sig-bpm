@@ -19,7 +19,7 @@ export default function RateiosSemTarefaPage() {
               <li>Use os filtros nos rótulos das colunas. Marque “Apenas Ativas”, ao lado dos botões, para ver só os rateios ativos.</li>
               <li>
                 Valem para os movimentos dos centros de custo de obra sem tarefa com linha na coluna do custo (a tarefa vazia, o lançamento sem documento e a
-                tarefa sem linha na coluna, em Cadastros Gerais › Linhas › Tarefas), nos Resultados por Linha (etapa Linhas da apuração): depois da tarefa e
+                tarefa sem linha na coluna, em Cadastros Gerais › Controladoria › Tarefas), nos Resultados por Linha (etapa Linhas da apuração): depois da tarefa e
                 da regra do centro de custo, antes da regra da conta, só entre as linhas da unidade do custo. Quanto cada linha recebeu por eles aparece em
                 destaque em Resultados Empresariais › Resultados › Linhas, e o extrato de cada valor mostra esses movimentos.
               </li>

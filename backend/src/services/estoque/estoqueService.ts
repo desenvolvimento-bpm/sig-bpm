@@ -60,7 +60,9 @@ export const estoqueService = {
       if (saldosAnteriores.length === 0) throw new RegraEstoqueError(409, `O saldo de ${rotulo(a.ano, a.mes)} não existe. Apure o mês anterior.`);
     }
 
-    const daLista = { competenciaId: c.id };
+    // Sem as peças das linhas de Serviços (18/12/2026: a origem Plannix com todas as linhas vigentes no cadastro Produtos): o estoque é
+    // o das fábricas, a Matriz e a Filial.
+    const daLista = { competenciaId: c.id, NOT: { linha: { is: { tipo: "OBRA" as const } } } };
     const sel = { quantidade: true, nomePeca: true, obra: { select: { codigo: true } }, linha: { select: { codigo: true } } } as const;
     const [producoes, expedicoes, precos, estacas] = await Promise.all([
       prisma.producao.findMany({ where: daLista, select: { ...sel, secao: true, grupo: true } }),

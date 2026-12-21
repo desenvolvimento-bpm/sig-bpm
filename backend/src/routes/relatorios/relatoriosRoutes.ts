@@ -51,4 +51,5 @@ const ABAS_DOS_INDICADORES = TIPOS_DE_INDICADOR.flatMap((t) => [`relatorio_paine
 relatoriosRoutes.get("/indicadores/exportar", autenticacao, verificarAlgumaPermissao(...ABAS_DOS_INDICADORES), asyncHandler(c.exportarIndicadores));
 relatoriosRoutes.get("/indicadores", autenticacao, verificarAlgumaPermissao(...ABAS_DOS_INDICADORES), asyncHandler(c.indicadores));
 // O Compara Com (21/10/2026): os cenários marcados do exercício.
-relatoriosRoutes.get("/comparaveis", autenticacao, verificarAlgumaPermissao("relatorio_resultados:ler", "relatorio_painel:ler"), asyncHandler(c.comparaveis));
+// As opções da Comparação também nas telas do Acompanhamento da Operação (18/12/2026, pedido do Adão: "como nos Resultados Empresariais").
+relatoriosRoutes.get("/comparaveis", autenticacao, verificarAlgumaPermissao("relatorio_resultados:ler", "relatorio_painel:ler", "acompanhamento_projetos:ler", "acompanhamento_producao:ler", "acompanhamento_servicos:ler", "acompanhamento_comercial:ler", "acompanhamento_gastos:ler"), asyncHandler(c.comparaveis));

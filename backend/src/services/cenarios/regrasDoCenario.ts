@@ -24,7 +24,7 @@ import {
   type ItensValidados,
   type RegraCarregada,
 } from "../rateios/regrasDeRateio.js";
-import { avisosDosRateios, mesesDoAno, type RegraDoMes } from "../volumes/vigenciaDosRateios.js";
+import { avisosDosRateios, chavesExigidas, mesesDoAno, type RegraDoMes } from "../volumes/vigenciaDosRateios.js";
 import { vigenciaDaSituacao } from "../volumes/vigenciasRateio.js";
 
 /**
@@ -120,16 +120,18 @@ async function nomesDasUnidadesDoCenario(db: Pick<Tx, "cenarioUnidade">, cenario
  * mesmas da aba dos Cadastros Gerais) e os avisos dos meses do exercício (os sem regra e os conjuntos fixos que não somam 100%).
  */
 export async function abaDasRegras(db: Pick<Tx, "cenarioRateio" | "cenarioCentroCusto" | "cenarioUnidade" | "cenarioRegraRateio">, cenarioId: string, ano: number) {
-  const [regras, centros, nomeDaUnidade, doCalculo, campos] = await Promise.all([
+  const [regras, centros, nomeDaUnidade, doCalculo, campos, baldes] = await Promise.all([
     carregarRegrasDoCenario(db, cenarioId),
     db.cenarioCentroCusto.groupBy({ by: ["cenarioRateioId"], where: { cenarioId, cenarioRateioId: { not: null } }, _count: { _all: true } }),
     nomesDasUnidadesDoCenario(db, cenarioId),
     regrasDoCenario(db, cenarioId),
     camposDoModalDasRegras(getPrismaClient()),
+    // As chaves que o cenário exige (base teste 3600): a Logística só com algum centro de custo dele nela.
+    db.cenarioCentroCusto.findMany({ where: { cenarioId, ativo: true }, select: { balde: true }, distinct: ["balde"] }),
   ]);
   const nCentros = new Map(centros.map((c) => [c.cenarioRateioId, c._count._all]));
   return {
-    avisos: avisosDosRateios(doCalculo, mesesDoAno(ano), "Configurações / Regras de Rateio"),
+    avisos: avisosDosRateios(doCalculo, mesesDoAno(ano), "Configurações / Regras de Rateio", chavesExigidas(baldes.map((c) => c.balde))),
     campos,
     regras: regras.map((r) => ({
       id: r.id,

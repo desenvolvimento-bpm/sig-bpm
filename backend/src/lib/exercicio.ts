@@ -32,6 +32,8 @@ export const MODELOS_DO_EXERCICIO = new Set([
   "ReclassificacaoContestacao",
   "IndicadorEstrutura",
   "CorrespondenciaTarefa",
+  // Os Produtos do Plannix (17/12/2026): a linha de cada produto em cada Lista Operacional da origem Plannix.
+  "ProdutoPlannix",
 ]);
 
 const contexto = new AsyncLocalStorage<{ ano: number }>();
