@@ -16,7 +16,16 @@ import { EditarRegistroDialog } from "./EditarRegistroDialog";
  */
 export function useEdicaoCadastro(
   entidade: string,
-  { criar = true, modal }: { criar?: boolean; modal?: (id: string | null, onFechar: () => void) => ReactNode } = {},
+  {
+    criar = true,
+    modal,
+    rotulo = "Novo",
+  }: {
+    criar?: boolean;
+    modal?: (id: string | null, onFechar: () => void) => ReactNode;
+    /** O nome do botão de criar (18/12/2026: Incluir Tarefa e Incluir Produto); sem ele, Novo. */
+    rotulo?: string;
+  } = {},
 ) {
   const { hasPermission } = usePermissions();
   const pode = hasPermission(permissaoDoCadastro(entidade, "editar"));
@@ -27,7 +36,7 @@ export function useEdicaoCadastro(
     pode && criar ? (
       <Button type="button" onClick={() => setAberto(null)} className="bg-bpm-primary hover:bg-bpm-primary-hover rounded-sm font-bold text-black shadow-sm">
         <Plus className="size-4" />
-        Novo
+        {rotulo}
       </Button>
     ) : null;
 

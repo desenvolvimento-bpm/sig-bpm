@@ -148,7 +148,6 @@ import {
 import { CONTA_DO_PATRIMONIO, depreciacaoDosGrupos, referenciaDaDepreciacaoDosGrupos } from "./depreciacaoDosGrupos.js";
 import { mediaDoPeriodo, mediaNoPeriodo, referenciaDoRealizado } from "./referenciaAnalitico.js";
 import { diasUteis } from "./calendario.js";
-import { COLUNAS_DA_TAREFA, type ColunaDaTarefa } from "../resultadosLinha/alocacaoNasLinhas.js";
 import type { OrigemDoResultadoVendido } from "../conectividade/ferramentaPlanejamento.js";
 import { diferencasDasDecisoes, lerRealocacoes, type Realocacoes } from "./realocacoesCenario.js";
 import { erroDosReajustes, daChave, type ReajusteDoIndice } from "./reajustesCenario.js";
@@ -200,7 +199,7 @@ import { gruposDasMedias, marcadoresDasMedias, marcarGrupos, tirarMarcadores, VE
 import { chaveDaLinhaDoQuadro, quadroRealizadoMaisRecente, quadrosRealizadosPorLinha } from "../colaboradores/quadroService.js";
 import { resolvedorDeColaboradores } from "../colaboradores/importacaoCadastros.js";
 import { ROTULO_DO_TIPO, TIPOS_DO_COLABORADOR, type TipoDoColaborador } from "../colaboradores/tiposDoColaborador.js";
-import { assinaturaDasRegras, avisosDosRateios, bloqueioPorRateios, mesesDoAno, percentuaisPelasRegras, regrasDeRateio, type RegraDoMes } from "../volumes/vigenciaDosRateios.js";
+import { assinaturaDasRegras, avisosDosRateios, bloqueioPorRateios, chavesExigidas, mesesDoAno, percentuaisPelasRegras, regrasDeRateio, type RegraDoMes } from "../volumes/vigenciaDosRateios.js";
 import {
   abaDasRegras,
   excluirRegra,
@@ -221,6 +220,7 @@ import { nomeDoDestino, ORDEM_DOS_PASSOS, partesDaDREDoCenario, partesDoGrupo, R
 /** Uma linha do cadastro na aba Linhas dos Resultados (07/12/2026), como na de Resultados Empresariais. */
 const descricaoDaLinhaDoNegocio = (l: LinhaDoNegocio) => ({ id: l.id, codigo: l.codigo, nome: l.nome, unidade: l.unidade, nomeUnidade: nomeDaUnidadeDoCadastro(l.unidade), ativo: l.ativo });
 import { comNomesDosIndicadores, indicadoresParaReferencias, nomeDaReferencia, referenciaDoNome } from "../relatorios/referenciasDosIndicadores.js";
+import { subtotalDaAtribuicao } from "../dre/descricaoDeOrigem.js";
 import { anosDosExercicios, comExercicio, exercicioAtual } from "../../lib/exercicio.js";
 import { identidadesDe, linhasDREPeloCodigo } from "../../lib/identidades.js";
 import { centrosPelaIdentidade, unidadesPelaIdentidade } from "../colaboradores/cadastrosPelaIdentidade.js";
@@ -363,9 +363,15 @@ export const rotuloVersao = (v: number) => `VER${String(v).padStart(2, "0")}`;
  * Os rateios sem regra vigente em algum mês do exercício não deixam abrir nem fechar um cenário analítico (14/10/2026); desde
  * 21/11/2026, as regras da cópia do cenário (Configurações / Regras de Rateio).
  */
-function exigirRateios(regras: RegraDoMes[], ano: number, acao: string, onde?: string) {
-  const bloqueio = bloqueioPorRateios(regras, mesesDoAno(ano), acao, onde);
+function exigirRateios(regras: RegraDoMes[], ano: number, acao: string, onde?: string, chaves?: readonly string[]) {
+  const bloqueio = bloqueioPorRateios(regras, mesesDoAno(ano), acao, onde, chaves);
   if (bloqueio) throw new CenarioError(409, bloqueio);
+}
+
+/** As chaves que o cenário analítico exige (base teste 3600): a Logística só com algum centro de custo dele nela (chavesExigidas). */
+async function chavesDoCenario(cenarioId: string) {
+  const centros = await getPrismaClient().cenarioCentroCusto.findMany({ where: { cenarioId, ativo: true }, select: { balde: true }, distinct: ["balde"] });
+  return chavesExigidas(centros.map((c) => c.balde));
 }
 
 /** O exercício de destino da troca: existe e é outro. */
@@ -820,8 +826,13 @@ function juntarPartes(partes: ParteParaJuntar[], porCodigo: Map<string, { descri
 function somarNoGrupo(linhas: Awaited<ReturnType<typeof estrutura>>, porConta: Map<string, number[]>, n: number) {
   const partes = (codigo: string) => codigo.split(".");
   const totais = linhas.filter((l) => l.tipo !== "ITEM" && l.tipo !== "SECAO");
-  // A atribuição de uma conta (CPP.MOD.X → CPP.MOD.MAO_DE_OBRA_DIRETA) e o total do grupo da DRE (CPP → CPP.CUSTOS_…).
-  const atribuicao = new Map(totais.filter((l) => partes(l.codigo).length === 3).map((l) => [partes(l.codigo).slice(0, 2).join("."), l.codigo]));
+  // A atribuição de uma conta (CPP.MOD.X → CPP.MOD.MAO_DE_OBRA_DIRETA; 10/12/2026: pela atribuição do cadastro) e o total do grupo
+  // da DRE (CPP → CPP.CUSTOS_…).
+  const daConta = new Map(linhas.map((l) => [l.codigo, l]));
+  const atribuicao = new Map(linhas.filter((l) => l.tipo === "ITEM").flatMap((l) => {
+    const t = subtotalDaAtribuicao(totais, l);
+    return t ? [[l.codigo, t.codigo] as const] : [];
+  }));
   const doGrupo = new Map(totais.filter((l) => partes(l.codigo).length === 2).map((l) => [partes(l.codigo)[0], l.codigo]));
   const valores = Array.from({ length: n }, () => new Map<string, number>());
   const somar = (codigo: string | undefined, k: number, v: number) => {
@@ -831,7 +842,7 @@ function somarNoGrupo(linhas: Awaited<ReturnType<typeof estrutura>>, porConta: M
     if (periodos.every((v) => v === 0)) continue;
     periodos.forEach((v, k) => {
       somar(conta, k, v);
-      somar(atribuicao.get(partes(conta).slice(0, 2).join(".")), k, v);
+      somar(atribuicao.get(daConta.get(conta)?.codigo ?? conta), k, v);
       somar(doGrupo.get(partes(conta)[0]), k, v);
     });
   }
@@ -1564,7 +1575,7 @@ async function linhasDaPlanilha(c: { id: string } & ComVariacoes, fonte: FontesD
       ]),
     );
     for (const l of contasDoGrupo(est, g)) {
-      const atribuicao = totais.find((t) => t.codigo.startsWith(`${l.codigo.split(".").slice(0, 2).join(".")}.`))?.descricao ?? l.atribuicao ?? "";
+      const atribuicao = subtotalDaAtribuicao(totais, l)?.descricao ?? l.atribuicao ?? "";
       // Na conta dos Benefícios Adicionais (17/11/2026), o valor gravado menos eles (no cenário e na referência).
       const semBeneficios = (v: number | undefined, beneficios: number | undefined) => (v === undefined || l.codigo !== contaDosBeneficios ? v : v - (beneficios ?? 0));
       // Sem os Benefícios Adicionais e (21/11/2026) os Benefícios Padrão do grupo: as linhas deles ficam à parte.
@@ -1897,7 +1908,7 @@ export const cenariosService = {
     // Nos analíticos (14/10/2026): os rateios sem regra no exercício e se as regras mudaram depois do último cálculo.
     // As regras da cópia do cenário (21/11/2026: Configurações / Regras de Rateio).
     const regras = c.tipo === "ANALITICO" ? await regrasDeRateioDoCenario(getPrismaClient(), c.id) : null;
-    const rateios = regras ? { avisos: avisosDosRateios(regras, mesesDoAno(c.ano), "Configurações / Regras de Rateio"), desatualizados: c.rateiosAssinatura !== assinaturaDasRegras(regras) } : null;
+    const rateios = regras ? { avisos: avisosDosRateios(regras, mesesDoAno(c.ano), "Configurações / Regras de Rateio", await chavesDoCenario(c.id)), desatualizados: c.rateiosAssinatura !== assinaturaDasRegras(regras) } : null;
     // As alterações ainda não recalculadas (21/11/2026): o destaque Pendente de Recálculo e o Recalcular dos Resultados.
     const recalculo = c.tipo === "ANALITICO" ? pendenciasDoRecalculo(c) : null;
     return {
@@ -1934,7 +1945,13 @@ export const cenariosService = {
     // As regras que o cenário novo leva (21/11/2026): as da cópia do cenário de origem ou, sem ela, as de Cadastros Gerais.
     if (tipo === "ANALITICO") {
       const daOrigem = origem ? await regrasDeRateioDoCenario(getPrismaClient(), origem.id) : [];
-      exigirRateios(daOrigem.length ? daOrigem : await regrasDeRateio(), origem?.ano ?? dados.ano, `abrir um cenário analítico de ${origem?.ano ?? dados.ano}`, daOrigem.length ? "Configurações / Regras de Rateio" : undefined);
+      exigirRateios(
+        daOrigem.length ? daOrigem : await regrasDeRateio(),
+        origem?.ano ?? dados.ano,
+        `abrir um cenário analítico de ${origem?.ano ?? dados.ano}`,
+        daOrigem.length ? "Configurações / Regras de Rateio" : undefined,
+        daOrigem.length && origem ? await chavesDoCenario(origem.id) : undefined,
+      );
     }
     if (origem && origem.tipo !== tipo) throw new CenarioError(400, `${TIPOS[tipo]} só copiam de ${TIPOS[tipo]}: ${origem.nome} é de outro tipo.`);
     // O Copiar de só de um cenário congelado (08/12/2026, decisão do Adão), como as listas de escolha (cenariosCongelados.ts).
@@ -2922,77 +2939,6 @@ export const cenariosService = {
     return this.obter(id, usuario);
   },
 
-  /** A correspondência tarefa × linha (14/10/2026), da referência realizada dos analíticos, com as linhas possíveis. */
-  async correspondencias() {
-    const prisma = getPrismaClient();
-    const [itens, linhas] = await Promise.all([
-      prisma.correspondenciaTarefa.findMany({
-        include: { linha: { select: { codigo: true, nome: true, ativo: true, unidadeNegocio: { select: { codigo: true } } } } },
-        orderBy: [{ tarefa: "asc" }, { coluna: "asc" }],
-      }),
-      linhasDoCadastro(),
-    ]);
-    // As linhas desativadas que ainda têm tarefas (14/10/2026): o modal avisa e as mostra na lista, para trocar.
-    const inativas = new Map(
-      itens
-        .filter((i) => !i.linha.ativo)
-        .map((i) => [
-          i.linha.codigo,
-          { codigo: i.linha.codigo, nome: i.linha.nome, unidade: i.linha.unidadeNegocio?.codigo ?? null, nomeUnidade: NOME_DA_UNIDADE[i.linha.unidadeNegocio?.codigo as UnidadePremissa] ?? "" },
-        ]),
-    );
-    // Uma linha do modal por tarefa (02/12/2026, pedido do Adão): a linha de cada coluna (a unidade e o departamento do custo).
-    const porTarefa = new Map<string, Record<string, string | null>>();
-    for (const i of itens) porTarefa.set(i.tarefa, { ...(porTarefa.get(i.tarefa) ?? {}), [i.coluna]: i.linha.codigo });
-    return {
-      itens: [...porTarefa].map(([tarefa, colunas]) => ({ tarefa, colunas })),
-      colunas: COLUNAS_DA_TAREFA.map((c) => ({ coluna: c.coluna, rotulo: c.rotulo, unidade: c.unidade })),
-      linhas: linhas.map((l) => ({ codigo: l.codigo, nome: l.nome, unidade: l.unidade, nomeUnidade: NOME_DA_UNIDADE[l.unidade] })),
-      inativas: [...inativas.values()],
-    };
-  },
-
-  /**
-   * Grava a correspondência inteira (14/10/2026): a lista substitui a anterior. Cada tarefa uma vez, com a linha de cada coluna
-   * (02/12/2026, pedido do Adão: no lugar da filial do documento, a unidade e o departamento do custo), da unidade da coluna.
-   */
-  async gravarCorrespondencias(itens: Array<{ tarefa: string; colunas: Record<string, string | null> }>, usuario: Usuario) {
-    const prisma = getPrismaClient();
-    // As linhas ativas e, para não travar a gravação, as desativadas que já tinham tarefas (o modal avisa delas).
-    const atuais = await prisma.correspondenciaTarefa.findMany({ select: { linhaId: true } });
-    const linhas = await prisma.linha.findMany({
-      where: { tipo: { in: ["PRODUTO", "OBRA"] }, OR: [{ ativo: true }, { id: { in: atuais.map((a) => a.linhaId) } }] },
-      select: { id: true, codigo: true, unidadeNegocio: { select: { codigo: true } } },
-    });
-    const idDa = new Map(linhas.map((l) => [l.codigo, l.id]));
-    const unidadeDa = new Map(linhas.map((l) => [l.codigo, l.unidadeNegocio?.codigo ?? null]));
-    const vistos = new Set<string>();
-    const novos: Array<{ coluna: ColunaDaTarefa; tarefa: string; linhaId: string }> = [];
-    for (const i of itens) {
-      const tarefa = i.tarefa.trim().replace(/\s+/g, " ").toUpperCase();
-      if (!tarefa) throw new CenarioError(400, "Há uma tarefa sem o nome.");
-      if (vistos.has(tarefa)) throw new CenarioError(400, `A tarefa ${tarefa} aparece duas vezes.`);
-      vistos.add(tarefa);
-      for (const c of COLUNAS_DA_TAREFA) {
-        const codigo = i.colunas[c.coluna];
-        if (!codigo) continue;
-        const linhaId = idDa.get(codigo);
-        if (!linhaId) throw new CenarioError(400, `A linha ${codigo} não existe no cadastro Linhas.`);
-        if (unidadeDa.get(codigo) !== c.unidade) throw new CenarioError(400, `Na tarefa ${tarefa}, a linha ${codigo} não é da unidade da coluna ${c.rotulo}.`);
-        novos.push({ coluna: c.coluna, tarefa, linhaId });
-      }
-    }
-    const antes = await prisma.correspondenciaTarefa.count();
-    // As do exercício aberto (14/12/2026, os Exercícios): as dos outros exercícios ficam.
-    const exercicio = await exercicioAtual();
-    await prisma.$transaction(async (tx) => {
-      await tx.correspondenciaTarefa.deleteMany({ where: { exercicio } });
-      for (const n of novos) await tx.correspondenciaTarefa.create({ data: { ...n, exercicio } });
-    });
-    await auditar({ usuarioId: usuario.id, usuarioNome: usuario.nome, acao: "ALTERACAO", entidade: "correspondencia_tarefa", entidadeId: "todas", antes: { itens: antes }, depois: { itens: novos.length } });
-    return this.correspondencias();
-  },
-
   /**
    * O histórico de reajustes do cenário (12/10/2026), do mais recente ao mais antigo. Cada conta vem com o
    * departamento e a atribuição da linha dela na Estrutura da DRE atual (13/10/2026: o modal das contas).
@@ -3030,7 +2976,7 @@ export const cenariosService = {
     const c = await obterOuFalhar(id, usuario);
     if (c.versaoSalvaEm) throw new CenarioError(409, `A ${rotuloVersao(c.versao)} do cenário ${c.nome} já está congelada.`);
     if (c.tipo === "ANALITICO") {
-      exigirRateios(await regrasDeRateioDoCenario(getPrismaClient(), c.id), c.ano, `congelar a ${rotuloVersao(c.versao)} de ${c.nome}`, "Configurações / Regras de Rateio");
+      exigirRateios(await regrasDeRateioDoCenario(getPrismaClient(), c.id), c.ano, `congelar a ${rotuloVersao(c.versao)} de ${c.nome}`, "Configurações / Regras de Rateio", await chavesDoCenario(c.id));
       // A DRE com todas as alterações (21/11/2026): o Recalcular antes de congelar.
       exigirRecalculado(c, `congelar a ${rotuloVersao(c.versao)} de ${c.nome}`);
       // As Verificações das Premissas (20/11/2026): todas corrigidas ou com o De Acordo.
@@ -3064,7 +3010,8 @@ export const cenariosService = {
   async reabrirVersao(id: string, usuario: Usuario) {
     const c = await obterOuFalhar(id, usuario);
     if (!c.versaoSalvaEm) throw new CenarioError(409, `A ${rotuloVersao(c.versao)} do cenário ${c.nome} não está congelada.`);
-    if (c.tipo === "ANALITICO") exigirRateios(await regrasDeRateioDoCenario(getPrismaClient(), c.id), c.ano, `reabrir a ${rotuloVersao(c.versao)} de ${c.nome}`, "Configurações / Regras de Rateio");
+    if (c.tipo === "ANALITICO")
+      exigirRateios(await regrasDeRateioDoCenario(getPrismaClient(), c.id), c.ano, `reabrir a ${rotuloVersao(c.versao)} de ${c.nome}`, "Configurações / Regras de Rateio", await chavesDoCenario(c.id));
     const convertidas = await getPrismaClient().$transaction(
       async (tx) => {
         await tx.cenario.update({ where: { id }, data: { versaoSalvaEm: null, versaoSalvaPor: null } });
@@ -3094,7 +3041,8 @@ export const cenariosService = {
     const prisma = getPrismaClient();
     const origem = await obterOuFalhar(id, usuario);
     if (!origem.versaoSalvaEm) throw new CenarioError(409, `Congele a ${rotuloVersao(origem.versao)} (Congelar Versão) antes de criar uma revisão.`);
-    if (origem.tipo === "ANALITICO") exigirRateios(await regrasDeRateioDoCenario(getPrismaClient(), origem.id), origem.ano, `criar uma revisão de ${origem.nome}`, "Configurações / Regras de Rateio");
+    if (origem.tipo === "ANALITICO")
+      exigirRateios(await regrasDeRateioDoCenario(getPrismaClient(), origem.id), origem.ano, `criar uma revisão de ${origem.nome}`, "Configurações / Regras de Rateio", await chavesDoCenario(origem.id));
     const familia = origem.familiaId ?? origem.id;
     const ultima = await prisma.cenario.aggregate({ where: { OR: [{ id: familia }, { familiaId: familia }] }, _max: { versao: true } });
     const versao = (ultima._max.versao ?? origem.versao) + 1;
@@ -3199,7 +3147,7 @@ export const cenariosService = {
         const daVenda = new Map(gravadas.filter((p) => p.venda === venda).map((p) => [`${p.chave}|${p.mes}`, Number(p.valor)]));
         const { valores, referencia, porLinha } = calcularTabela(est, linhas, unidade, c.ano, (chave, mes) => daVenda.get(`${chave}|${mes}`));
         // O Resultado das Premissas de cada linha (11/12/2026), depois das linhas da tabela.
-        const dasLinhas = resultadosDasLinhas(linhas, unidade, porLinha);
+        const dasLinhas = resultadosDasLinhas(linhas, unidade, porLinha, est);
         return {
           venda,
           titulo: NOME_DA_VENDA[venda],
@@ -3485,10 +3433,12 @@ export const cenariosService = {
         return { tipo: "CENTRO" as const, nome: g.grupo, unidade: null, porUnidade: false, rotuloDaOrigem: "Destino", ...base, linhas, total, valor: total };
       }
       // A linha do grupo num departamento: as partes nas contas dele (o CS agrupado: o CSM e o CSC), na unidade e na conta de destino.
-      const departamento = codigo.split(".")[0];
+      // O grupo pela Estrutura da DRE (21/12/2026, base teste 3600: o Grupo da linha, e não o código); sem ela (o CS agrupado), pelo código.
+      const grupoDe = (c: string) => porCodigo.get(c)?.grupoSigla ?? c.split(".")[0];
+      const departamento = grupoDe(codigo);
       const departamentos = departamento === "CS" ? ["CSM", "CSC"] : [departamento];
       const partes = doMes
-        .filter((p) => p.passo !== "FORA" && departamentos.includes(p.conta.split(".")[0]))
+        .filter((p) => p.passo !== "FORA" && departamentos.includes(grupoDe(p.conta)))
         .map((p) => daParte(p, p.valor, { unidade: nomeDoDestinoDaParte(p) }));
       const { linhas, total } = juntarPartes(partes, porCodigo, ordem);
       return { tipo: "DEPARTAMENTO" as const, nome: g.grupo, unidade: null, porUnidade: true, rotuloDaOrigem: "Origem", ...base, linhas, total, valor: total };
@@ -3738,7 +3688,7 @@ export const cenariosService = {
         codigo: l.codigo,
         descricao: l.descricao,
         // A atribuição (Mão de Obra Direta…), pelo total dela (CPP.MOD…).
-        atribuicao: totais.find((t) => t.codigo.startsWith(`${l.codigo.split(".").slice(0, 2).join(".")}.`))?.descricao ?? l.atribuicao ?? "",
+        atribuicao: subtotalDaAtribuicao(totais, l)?.descricao ?? l.atribuicao ?? "",
         // A Encargos e Benefícios é calculada (19/10/2026): não se digita; as Remunerações também, com o Quadro de Lotação (09/11/2026)
         // ou com a mão de obra das médias (22/11/2026).
         calculada: ehContaDeEncargos(l.codigo) || remuneracoesDoGrupo.has(l.codigo),
@@ -4535,6 +4485,7 @@ export const cenariosService = {
         visiveis,
         valores.map((x) => ({ grupo: x.grupo, codigo: x.linhaDRE.codigo, mes: x.mes, valor: Number(x.valor) })),
         percentuais,
+        est,
       ).map((x) => ({ ...x, nome: nomes.get(x.chave) ?? x.chave, rotuloMes: rotuloMes(c.ano, x.mes) })),
       rateios: [...RATEIOS, ...extras].filter(veRateio).map((r) => ({
         ...r,

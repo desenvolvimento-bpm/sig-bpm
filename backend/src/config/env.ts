@@ -68,6 +68,28 @@ const envSchema = z
       .trim()
       .regex(/^[A-Za-z0-9_-]{1,40}$/)
       .default("teste"),
+    /**
+     * A API do Plannix (17/12/2026, pedido do Adão; guia do Davi Dagostim, do Planejamento, de 16/12/2026): os Projetos, a
+     * Produção, a Expedição e a Montagem do Fechamento Mensal (a origem Plannix do Importar). Só leitura. A chave fica só no .env
+     * do backend: nunca no banco, no frontend, no git ou no log. Sem ela, a origem Plannix fica sem configuração.
+     */
+    PLANNIX_API_URL: z.string().url().default("https://api.plannix.com.br/public/v1"),
+    PLANNIX_API_KEY: z.string().trim().optional(),
+    /**
+     * A consulta das 4h do Acompanhamento da Operação (21/12/2026, pedido do Adão: "Desligue a consulta das 4h na teste"): "desligada"
+     * no .env da teste; as abas consultam o Plannix ao serem abertas, nos dois casos. Sem a chave do Plannix, fica desligada.
+     */
+    ACOMPANHAMENTO_CONSULTA_DAS_4H: z.enum(["ligada", "desligada"]).default("ligada"),
+    /**
+     * A busca diária do Acompanhamento dos Gastos no RM (21/12/2026, pedido do Adão: "buscando diretamente do RM toda manhã"): a hora
+     * de Brasília (0 a 23; o padrão, 5h) ou "desligada". Na teste, 6h: as duas buscas do mês (uns 7 minutos cada) não correm juntas.
+     */
+    ACOMPANHAMENTO_GASTOS_HORA: z
+      .string()
+      .trim()
+      .regex(/^(desligada|\d{1,2})$/)
+      .refine((v) => v === "desligada" || Number(v) <= 23)
+      .default("5"),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV !== "production") return;

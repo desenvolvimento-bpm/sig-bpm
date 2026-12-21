@@ -189,6 +189,8 @@ export function TabelaResultados({
   semUnitario,
   aoAbrirMes,
   rotuloDoValor = "Extrato",
+  semPercentual = false,
+  semEficiencia = false,
 }: {
   dados: Resultados;
   titulo: string;
@@ -272,6 +274,10 @@ export function TabelaResultados({
   aoAbrirMes?: (l: LinhaResultado, mes: MesRelatorio) => void;
   /** O nome do que o valor abre, na dica ("Extrato de MAR/27"; nos cenários, a Composição, 07/12/2026). */
   rotuloDoValor?: string;
+  /** Sem as colunas % (21/12/2026: o Acompanhamento dos Gastos, pedido do Adão: "remova as colunas %, R$/m³ e Eficiência"). */
+  semPercentual?: boolean;
+  /** Sem a coluna Eficiência nas variações (21/12/2026: o Acompanhamento dos Gastos). */
+  semEficiencia?: boolean;
 }) {
   // Os Custos de Serviços agrupados (01/12/2026; em todas as bases desde 03/12/2026, pedido do Adão): no Consolidado (e na obra), em
   // Serviços e nos grupos de centros de custo, o CSM e o CSC somados num só departamento, o CS, e as receitas de montagem e complementar
@@ -356,7 +362,7 @@ export function TabelaResultados({
   };
   // Colunas estreitas (12/10/2026): numa tela de 1920 px, o mês de referência, o orçado dele, os totais, o orçado
   // total e as variações cabem juntos; os rótulos do orçado quebram em duas linhas (ORÇADO / MAR/26).
-  const LARGURAS_DO_ORCADO = comUnitario ? [100, 52, 64] : [100, 52];
+  const LARGURAS_DO_ORCADO = [100, ...(semPercentual ? [] : [52]), ...(comUnitario ? [64] : [])];
   // As colunas da variação, depois do orçado total; a tabela fixa escolhe quais entram (30/10/2026). Com os cenários lado a
   // lado (31/10/2026, a Tabela PROVA), nenhuma, a não ser com `variacoesNaProva` (08/12/2026): a Diferença e o Atingimento depois do
   // total de cada um (sem a Eficiência).
@@ -366,7 +372,10 @@ export function TabelaResultados({
     { chave: "atingimento", rotulo: "ATINGIMENTO", largura: 96, celula: atingimento },
     { chave: "eficiencia", rotulo: "EFICIÊNCIA", largura: 84, celula: eficiencia },
   ].filter(
-    (v) => (comoNaPadrao || (variacoesNaProva && v.chave !== "eficiencia")) && (estatico?.colunas?.[v.chave as "diferenca" | "atingimento" | "eficiencia"] ?? true),
+    (v) =>
+      (comoNaPadrao || (variacoesNaProva && v.chave !== "eficiencia")) &&
+      (estatico?.colunas?.[v.chave as "diferenca" | "atingimento" | "eficiencia"] ?? true) &&
+      !(semEficiencia && v.chave === "eficiencia"),
   );
   const LARGURAS_DA_VARIACAO = variacoes.map((v) => v.largura);
   const th = "px-1.5 py-2 text-right text-xs font-bold whitespace-nowrap text-gray-900";
@@ -399,9 +408,9 @@ export function TabelaResultados({
     420,
     ...(indicesDoCenario ? [LARGURA_DO_INDICE] : []),
     ...dados.meses.flatMap((_, i) =>
-      !mostra(i) ? [] : i === referencia ? [96, 52, ...(unitarioNoMes ? [64] : []), ...(comOrcadoNoMes ? Array.from({ length: grupos }).flatMap(() => LARGURAS_DO_ORCADO) : [])] : [96, 52],
+      !mostra(i) ? [] : i === referencia ? [96, ...(semPercentual ? [] : [52]), ...(unitarioNoMes ? [64] : []), ...(comOrcadoNoMes ? Array.from({ length: grupos }).flatMap(() => LARGURAS_DO_ORCADO) : [])] : [96, ...(semPercentual ? [] : [52])],
     ),
-    ...(soOMes ? [] : [104, 52, ...(comUnitario ? [64] : [])]),
+    ...(soOMes ? [] : [104, ...(semPercentual ? [] : [52]), ...(comUnitario ? [64] : [])]),
     ...(comIndiceDeComparacao ? [LARGURA_DO_INDICE] : []),
     // Cada grupo do orçado com as variações dele (na Padrão, um só; na PROVA, com `variacoesNaProva`, um por cenário).
     ...(comOrcado ? Array.from({ length: grupos }).flatMap(() => [104, ...LARGURAS_DO_ORCADO.slice(1), ...LARGURAS_DA_VARIACAO]) : []),
@@ -428,7 +437,7 @@ export function TabelaResultados({
       >
         {rotulo}
       </th>
-      <th className={`${th} ${classe}`}>%</th>
+      {semPercentual ? null : <th className={`${th} ${classe}`}>%</th>}
       {comUnitario ? <th className={`${th} ${classe}`}>R$/m³</th> : null}
       {variacao
         ? variacoes.map((v, k) => (
@@ -494,7 +503,7 @@ export function TabelaResultados({
                     m.rotulo
                   )}
                 </th>
-                <th className={th}>%</th>
+                {semPercentual ? null : <th className={th}>%</th>}
                 {i === referencia && unitarioNoMes ? <th className={th}>R$/m³</th> : null}
                 {i === referencia && comOrcadoNoMes
                   ? comparados
@@ -507,7 +516,7 @@ export function TabelaResultados({
             {soOMes ? null : (
               <>
                 <th className={`${th} border-l border-gray-300`}>{rotulosDoTotal?.realizado ?? `TOTAL/${ano}`}</th>
-                <th className={th}>%</th>
+                {semPercentual ? null : <th className={th}>%</th>}
                 {comUnitario ? <th className={th}>R$/m³</th> : null}
               </>
             )}
@@ -539,7 +548,7 @@ export function TabelaResultados({
             const celulasDoOrcado = (l: LinhaResultado, r: Celula, o: Celula | undefined, variacao: boolean, fundoDo = doOrcado.fundo(l, nivelDaLinha), separar = false) => (
               <>
                 <td className={`${td} ${fundoDo} ${separar ? "border-l border-gray-200" : ""}`}>{orcadoDa(l, o?.valor ?? undefined)}</td>
-                <td className={`${pctOrcado} ${fundoDo}`}>{o ? fracao(l, o.pct, temPct(l)) : ""}</td>
+                {semPercentual ? null : <td className={`${pctOrcado} ${fundoDo}`}>{o ? fracao(l, o.pct, temPct(l)) : ""}</td>}
                 {comUnitario ? <td className={`${pctOrcado} ${fundoDo}`}>{o ? unitario(l, o.unitario) : ""}</td> : null}
                 {variacao
                   ? variacoes.map((v, k) => (
@@ -604,7 +613,7 @@ export function TabelaResultados({
                       >
                         {valorDa(l, c)}
                       </td>
-                      <td className={`${pct} ${fundo}`}>{fracao(l, c.pct, temPct(l))}</td>
+                      {semPercentual ? null : <td className={`${pct} ${fundo}`}>{fracao(l, c.pct, temPct(l))}</td>}
                       {i === referencia && unitarioNoMes ? <td className={`${pct} ${fundo}`}>{unitario(l, c.unitario)}</td> : null}
                       {i === referencia && comOrcadoNoMes
                         ? comparados
@@ -617,7 +626,7 @@ export function TabelaResultados({
                 {soOMes ? null : (
                   <>
                     <td className={`${td} border-l border-gray-300 ${fundo}`}>{valorDa(l, l.total)}</td>
-                    <td className={`${pct} ${fundo}`}>{fracao(l, l.total.pct, temPct(l))}</td>
+                    {semPercentual ? null : <td className={`${pct} ${fundo}`}>{fracao(l, l.total.pct, temPct(l))}</td>}
                     {comUnitario ? <td className={`${pct} ${fundo}`}>{unitario(l, l.total.unitario)}</td> : null}
                   </>
                 )}
@@ -684,7 +693,7 @@ const SUFIXO_SEM_CENTRO: Record<string, string> = {
   COMERCIAL: "COMERCIAL",
   ADMINISTRATIVO: "ADMINISTRATIVO",
 };
-const nomeSemCentro = (g: { codigo: string; nome: string }) => `S/ CENTRO DE CUSTO (${SUFIXO_SEM_CENTRO[g.codigo] ?? g.nome.toUpperCase()})`;
+export const nomeSemCentro = (g: { codigo: string; nome: string }) => `S/ CENTRO DE CUSTO (${SUFIXO_SEM_CENTRO[g.codigo] ?? g.nome.toUpperCase()})`;
 
 /** Um item da lista dos centros: um agrupamento de centros ou um agrupador sem centro de custo. */
 type ItemDosCentros = { chave: string; nome: string; grupo: string | null; semCentro: string | null };
@@ -993,7 +1002,7 @@ export function PainelDeLinhas({
  * analíticos), na ordem do PROVA, cada um com as cores dele, com a Diferença e o Atingimento depois do total de cada um (08/12/2026,
  * pedido do Adão); na Padrão, o orçado dos dados (nenhuma prop).
  */
-function comparacaoDaTela(d: Resultados, prova: CenarioDoProva[] | null): { comparados?: ComparadoDaTabela[]; variacoesNaProva?: boolean } {
+export function comparacaoDaTela(d: Resultados, prova: CenarioDoProva[] | null): { comparados?: ComparadoDaTabela[]; variacoesNaProva?: boolean } {
   if (!prova) return {};
   return {
     comparados: comCor(d.prova ?? []).map((c) => ({
@@ -1009,7 +1018,7 @@ function comparacaoDaTela(d: Resultados, prova: CenarioDoProva[] | null): { comp
 }
 
 /** O destaque padrão (a borda esquerda amarelo-ouro) dos avisos da comparação. */
-function AvisoDaComparacao({ children }: { children: ReactNode }) {
+export function AvisoDaComparacao({ children }: { children: ReactNode }) {
   return <p className="rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">{children}</p>;
 }
 
@@ -1020,7 +1029,7 @@ const emLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")
  * O aviso dos cenários sintéticos na comparação das abas Centros de Custo e Linhas (08/12/2026): o sintético não tem centros de custo nem
  * linhas e fica fora da tabela (sem colunas vazias), como o comparado sintético das mesmas abas nos cenários.
  */
-function AvisoSemADimensao({ dados, dimensao }: { dados: Resultados; dimensao: "centros" | "linhas" }) {
+export function AvisoSemADimensao({ dados, dimensao }: { dados: Resultados; dimensao: "centros" | "linhas" }) {
   const oQue = dimensao === "centros" ? "centros de custo" : "linhas";
   const doOrcado = dimensao === "centros" ? dados.orcadoSemCentros : dados.orcadoSemLinhas;
   const daProva = (dimensao === "centros" ? dados.provaSemCentros : dados.provaSemLinhas) ?? [];
@@ -1374,7 +1383,7 @@ export function ResultadosContent() {
             </p>
             <p>
               Nos custos, cada lançamento vai às linhas da unidade dele por esta ordem: a tarefa das requisições e das notas fiscais, pela linha da coluna
-              do custo (Cadastros Gerais › Controladoria › Linhas › Tarefas: Produção, DVV ou Serviços, de cada unidade); no resto, as Regras de Rateio
+              do custo (Cadastros Gerais › Controladoria › Tarefas: Produção, DVV ou Serviços, de cada unidade); no resto, as Regras de Rateio
               (Cadastros Gerais › Controladoria) e, por último, o volume da unidade: a soma das linhas de uma unidade continua a DRE dela. A parte de
               cada linha que se divide entre as obras está no Realizado por Obra › Premissas › Rateios por Linha.
             </p>

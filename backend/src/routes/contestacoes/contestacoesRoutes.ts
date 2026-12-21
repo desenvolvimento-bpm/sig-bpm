@@ -16,6 +16,12 @@ contestacoesRoutes.get("/fechamento-aberto", autenticacao, asyncHandler(c.fecham
 contestacoesRoutes.get("/opcoes", autenticacao, verificarPermissao("contestacoes.solicitadas:editar"), asyncHandler(c.opcoes));
 contestacoesRoutes.get("/previa", autenticacao, verificarPermissao("contestacoes.solicitadas:editar"), asyncHandler(c.previa));
 contestacoesRoutes.post("/", autenticacao, verificarPermissao("contestacoes.solicitadas:editar"), asyncHandler(c.criar));
+// O Contestar no Acompanhamento dos Gastos (21/12/2026): um movimento do mês buscado no RM.
+contestacoesRoutes.get("/acompanhamento/previa", autenticacao, verificarPermissao("contestacoes.solicitadas:editar"), asyncHandler(c.previaDoAcompanhamento));
+contestacoesRoutes.post("/acompanhamento", autenticacao, verificarPermissao("contestacoes.solicitadas:editar"), asyncHandler(c.criarDoAcompanhamento));
+// A revisão (21/12/2026): o solicitante confirma ou cancela (Solicitadas).
+contestacoesRoutes.post("/:id/confirmar", autenticacao, verificarPermissao("contestacoes.solicitadas:editar"), asyncHandler(c.confirmar));
+contestacoesRoutes.post("/:id/cancelar", autenticacao, verificarPermissao("contestacoes.solicitadas:editar"), asyncHandler(c.cancelar));
 contestacoesRoutes.get("/solicitadas", autenticacao, verificarPermissao("contestacoes.solicitadas:ler"), asyncHandler(c.listar("solicitadas")));
 contestacoesRoutes.get("/recebidas", autenticacao, verificarPermissao("contestacoes.recebidas:ler"), asyncHandler(c.listar("recebidas")));
 contestacoesRoutes.get("/validacoes", autenticacao, verificarPermissao("contestacoes_validacoes:ler"), asyncHandler(c.listar("validacoes")));

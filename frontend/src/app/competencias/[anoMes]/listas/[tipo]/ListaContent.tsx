@@ -205,7 +205,7 @@ function Lista() {
             <li>Escolha a lista nas abas e use os filtros nos rótulos das colunas.</li>
             <li>A faixa acima da tabela traz o Total da lista e as somas por unidade ou linha, como a aba Totais.</li>
             <li>Em Projetos, Produção (Volume), Metalurgia, Armadura, Expedição e Montagem, os valores (as quantidades, as colunas numéricas e os totais da faixa) têm duas casas decimais.</li>
-            <li>Registros importados se corrigem no arquivo, reimportado em Importações.</li>
+            <li>Registros importados se corrigem no arquivo (ou no Plannix), reimportado em Importações.</li>
             <li>Use “Novo Registro” para incluir um registro digitado; o lápis e a lixeira editam e excluem os digitados (a exclusão, depois da confirmação num modal).</li>
             <li>As listas formam os rateios, a receita prévia e o estoque: depois de alterá-las, reapure a competência na tela Resultados.</li>
           </ul>
@@ -213,8 +213,9 @@ function Lista() {
         sobre={
           <p>
             Os volumes físicos de que saem os rateios, a receita prévia e o estoque, importados do LISTAS REALIZADO (OPERAÇÃO) — as abas
-            (Resumo), agrupadas por obra, a Produção (Armaduras) e a Produção (Metalúrgica) — ou digitados aqui. Registros importados se
-            corrigem no arquivo; os digitados, aqui.
+            (Resumo), agrupadas por obra, a Produção (Armaduras) e a Produção (Metalúrgica) —, buscados no Plannix (os Projetos, a Produção, a
+            Expedição e a Montagem, uma linha por peça) ou digitados aqui. Registros importados se corrigem no arquivo (ou no Plannix); os digitados,
+            aqui.
           </p>
         }
         acoes={

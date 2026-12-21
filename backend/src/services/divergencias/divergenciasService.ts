@@ -1,5 +1,6 @@
 import { getPrismaClient } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
+import type { TipoDivergencia } from "../../generated/prisma/enums.js";
 import type { LinhaPlanilha } from "../../lib/xlsx.js";
 import { ACESSO_TOTAL, type Acesso } from "../acesso/acesso.js";
 import { podeVerMovimentos } from "../acesso/recorteDepartamento.js";
@@ -194,7 +195,7 @@ export async function detectarPrecos(importacaoId: string, substituicoes: Substi
   return resumo;
 }
 
-export type FiltroDivergencias = { ano?: number; mes?: number; tipo?: "BALANCETE" | "PRECO_CONTRATO" | "TAREFA" | "SEM_TAREFA"; status?: string; pagina: number; porPagina: number };
+export type FiltroDivergencias = { ano?: number; mes?: number; tipo?: TipoDivergencia; status?: string; pagina: number; porPagina: number };
 
 /**
  * O recorte do Gestor por departamento vale para as divergências (decisão de

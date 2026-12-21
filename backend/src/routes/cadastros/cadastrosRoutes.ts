@@ -7,6 +7,7 @@ import { cadastrosController } from "../../controllers/cadastros/cadastrosContro
 import { cenariosController } from "../../controllers/cenarios/cenariosController.js";
 import { exerciciosController } from "../../controllers/cadastros/exerciciosController.js";
 import { percentuaisFixosController } from "../../controllers/cadastros/percentuaisFixosController.js";
+import { consultasDeTarefasEProdutosController } from "../../controllers/cadastros/consultasDeTarefasEProdutosController.js";
 import { redistribuicoesController } from "../../controllers/cadastros/redistribuicoesController.js";
 import { reclassificacoesContestacaoController } from "../../controllers/cadastros/reclassificacoesContestacaoController.js";
 import { reclassificacoesItemController } from "../../controllers/cadastros/reclassificacoesItemController.js";
@@ -125,10 +126,11 @@ cadastrosRoutes.get(
   asyncHandler(cadastrosController.listarLinhasDRE),
 );
 
-// A correspondência tarefa × linha (14/10/2026; na tela Linhas): as tarefas das requisições e das notas fiscais e a
-// linha de cada uma, que a referência realizada dos cenários analíticos usa para dividir os custos entre as linhas.
-cadastrosRoutes.get("/linhas/correspondencias", autenticacao, verificarPermissao("cadastro_controladoria.linhas:ler"), asyncHandler(cenariosController.correspondencias));
-cadastrosRoutes.put("/linhas/correspondencias", autenticacao, verificarPermissao("cadastro_controladoria.linhas:editar"), express.json(), asyncHandler(cenariosController.gravarCorrespondencias));
+// As consultas das abas Tarefas e Produtos (18/12/2026; as abas se editam pela edição genérica, /cadastros/edicao/tarefas e
+// /cadastros/edicao/produtos): as tarefas das requisições e das notas fiscais do TOTVS RM num mês, e os produtos das peças do
+// Plannix num mês. Só leem, para quem edita a aba.
+cadastrosRoutes.get("/tarefas/consulta-rm", autenticacao, verificarPermissao("cadastro_controladoria.tarefas:editar"), asyncHandler(consultasDeTarefasEProdutosController.tarefasDoRm));
+cadastrosRoutes.get("/produtos/consulta-plannix", autenticacao, verificarPermissao("cadastro_controladoria.produtos:editar"), asyncHandler(consultasDeTarefasEProdutosController.produtosDoPlannix));
 
 // As Redistribuições de Gastos (13/11/2026; Cadastros Gerais / Controladoria): a lista, as listas do modal, os
 // fornecedores da combinação (departamento e conta da DRE) e a gravação.

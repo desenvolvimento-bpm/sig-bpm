@@ -17,6 +17,7 @@ import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
 
 import { BotaoCopiar, Secao } from "./pecas";
 import { TotvsRm } from "./TotvsRm";
+import { Plannix } from "./Plannix";
 import { botaoPrimario, classeSelect, Erro } from "@/app/cenarios/components/CenarioDialog";
 
 import {
@@ -30,10 +31,11 @@ import {
   type SituacaoDaFerramenta,
 } from "../services/conectividadeService";
 
-/** As abas da tela (27/11/2026): um sistema de fora por aba, cada uma com a sua permissão (desde 14/12/2026, também o TOTVS RM). */
+/** As abas da tela (27/11/2026): um sistema de fora por aba, cada uma com a sua permissão (desde 14/12/2026, também o TOTVS RM; desde 17/12/2026, o Plannix). */
 const ABAS = [
   { chave: "planejamento", rotulo: "Ferramenta de Planejamento", permissao: "conectividade_externo.planejamento:ler" },
   { chave: "totvs_rm", rotulo: "TOTVS RM", permissao: "conectividade_externo.totvs_rm:ler" },
+  { chave: "plannix", rotulo: "Plannix", permissao: "conectividade_externo.plannix:ler" },
 ] as const;
 type ChaveDaAba = (typeof ABAS)[number]["chave"];
 
@@ -80,6 +82,12 @@ export function ExternoContent() {
               O endereço, o usuário e a senha da integração ficam só no .env do servidor, como a chave da Ferramenta: a tela mostra o endereço e o usuário,
               diz se a senha está configurada (nunca a mostra) e lista as sentenças que o SIG usa.
             </p>
+            <p>
+              Plannix: o sistema da produção da BPM. O SIG lê dele, pela API, os Projetos, a Produção, a Expedição e a Montagem do mês da origem Plannix
+              das importações do Fechamento Mensal, peça a peça, pelas regras da planilha LISTAS REALIZADO (OPERAÇÃO) e com a linha de cada produto do
+              cadastro Produtos (Cadastros Gerais › Controladoria). A chave de API da BPM fica só no
+              .env do servidor: a tela mostra o endereço, diz se a chave está configurada (nunca a mostra) e lista as rotas que o SIG usa.
+            </p>
           </>
         }
         comoUsar={
@@ -112,6 +120,13 @@ export function ExternoContent() {
               curl. A aba pede a permissão Externo › TOTVS RM (Central de Conectividade, na tela Perfis).
             </li>
             <li>
+              Aba Plannix: em Informações Gerais, o endereço da API e se a chave está configurada no servidor (Sim ou Não; a chave nunca aparece).
+              “Testar Chave” confere a chave no Plannix (uma chamada que não entra no limite das consultas) e mostra em quanto tempo ele atendeu e até
+              quando a chave vale, ou o motivo da recusa (a chave ausente ou recusada, o Plannix fora do ar). Abaixo, a lista Sistema, Chave de API,
+              Limite, Peças e Uso no SIG, as rotas das importações (com os parâmetros e o que entra de cada uma) e o código da chamada em curl. A aba pede
+              a permissão Externo › Plannix (Central de Conectividade, na tela Perfis).
+            </li>
+            <li>
               Para usar a aba e o botão Do Planejamento do Importar Valores (Cenários Analíticos / Premissas), o perfil precisa da permissão Externo ›
               Ferramenta de Planejamento (Central de Conectividade, na tela Perfis); o Do Planejamento pede também Editar numa das abas Matriz, Filial,
               Serviços ou Indicadores Manuais dos Cenários Analíticos.
@@ -122,6 +137,7 @@ export function ExternoContent() {
       <Abas rotulo="Abas de Externo" ativa={aba} onMudar={(a) => setAba(a as ChaveDaAba)} abas={abas.map(({ chave, rotulo }) => ({ chave, rotulo }))} />
       {aba === "planejamento" && hasPermission(ABAS[0].permissao) ? <FerramentaDePlanejamento /> : null}
       {aba === "totvs_rm" && hasPermission(ABAS[1].permissao) ? <TotvsRm /> : null}
+      {aba === "plannix" && hasPermission(ABAS[2].permissao) ? <Plannix /> : null}
     </div>
   );
 }

@@ -24,7 +24,16 @@ export type TelaDoCatalogo = { codigo: string; nome: string; abas?: AbaDoCatalog
  * (12/11/2026, pedido do Adão): a tela dos cadastros da Gestão de Colaboradores (`colaboradores_cadastros`, antes no processo
  * Gestão de Colaboradores), agora "Gestão de Colaboradores".
  */
-export type ProcessoDoCatalogo = RecursoSistema | "RELATORIOS_EXECUTIVOS" | "PAINEIS_DE_BORDO" | "COMPARATIVOS_RESULTADOS" | "CADASTROS_AUXILIARES";
+export type ProcessoDoCatalogo =
+  | RecursoSistema
+  | "RELATORIOS_EXECUTIVOS"
+  | "PAINEIS_DE_BORDO"
+  | "COMPARATIVOS_RESULTADOS"
+  | "CADASTROS_AUXILIARES"
+  // O Acompanhamento da Operação (18/12/2026): um processo só do catálogo, como os Comparativos de Resultados.
+  | "ACOMPANHAMENTO_OPERACAO"
+  // O Acompanhamento dos Gastos (21/12/2026): também.
+  | "ACOMPANHAMENTO_GASTOS";
 export type GrupoDoCatalogo = { recurso: ProcessoDoCatalogo; nome: string; area: string; telas: TelaDoCatalogo[] };
 
 const UNIDADES: AbaDoCatalogo[] = [
@@ -315,6 +324,83 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
       // mais em uso); as permissões dela saíram dos perfis na migração 20261216180000.
     ],
   },
+  // O Acompanhamento da Operação (18/12/2026, pedido do Adão), acima dos Cadastros da Apuração, como no menu: as telas Produção
+  // (Liberação de Projetos, Produção (Volume) e Produção (Pistas)), Serviços (Expedição e Montagem) e Comercial (Vendas Efetivadas,
+  // Receita Líquida Vendida, Margem de Contribuição Vendida e Demanda Vendida de Matriz, Filial e Montagem), com as abas pela leitura da tela. Editar a Produção
+  // grava as pistas concretadas (o Inserir Dados). Nenhum perfil as herdou: o Administrador as libera nos Perfis.
+  {
+    recurso: "ACOMPANHAMENTO_OPERACAO",
+    nome: "Acompanhamento da Operação",
+    area: "acompanhamento_operacao",
+    telas: [
+      // A tela Projetos (21/12/2026, pedido do Adão), antes de Produção: a Liberação de Projetos de Matriz, Filial e Total; Produção e
+      // Expedição também por unidade.
+      {
+        codigo: "acompanhamento_projetos",
+        nome: "Projetos",
+        abasPelaTela: true,
+        abas: [
+          { codigo: "liberacao_projetos_matriz", nome: "Liberação de Projetos (Matriz)" },
+          { codigo: "liberacao_projetos_filial", nome: "Liberação de Projetos (Filial)" },
+          { codigo: "liberacao_projetos_total", nome: "Liberação de Projetos (Total)" },
+        ],
+      },
+      {
+        codigo: "acompanhamento_producao",
+        nome: "Produção",
+        abasPelaTela: true,
+        abas: [
+          { codigo: "producao_volume_matriz", nome: "Produção: Volume (Matriz)" },
+          { codigo: "producao_volume_filial", nome: "Produção: Volume (Filial)" },
+          { codigo: "producao_volume_total", nome: "Produção: Volume (Total)" },
+          { codigo: "producao_pistas", nome: "Produção: Pistas (Filial)" },
+        ],
+      },
+      {
+        codigo: "acompanhamento_servicos",
+        nome: "Serviços",
+        abasPelaTela: true,
+        abas: [
+          { codigo: "expedicao_matriz", nome: "Expedição (Matriz)" },
+          { codigo: "expedicao_filial", nome: "Expedição (Filial)" },
+          { codigo: "expedicao_total", nome: "Expedição (Total)" },
+          { codigo: "montagem", nome: "Montagem" },
+        ],
+      },
+      {
+        codigo: "acompanhamento_comercial",
+        nome: "Comercial",
+        abasPelaTela: true,
+        abas: [
+          { codigo: "vendas_efetivadas", nome: "Vendas Efetivadas" },
+          { codigo: "receita_liquida_vendida", nome: "Receita Líquida Vendida" },
+          { codigo: "margem_contribuicao_vendida", nome: "Margem de Contribuição Vendida" },
+          { codigo: "demanda_vendida_matriz", nome: "Demanda Vendida (Matriz)" },
+          { codigo: "demanda_vendida_filial", nome: "Demanda Vendida (Filial)" },
+          { codigo: "demanda_vendida_montagem", nome: "Demanda Vendida (Montagem)" },
+        ],
+      },
+    ],
+  },
+  // O Acompanhamento dos Gastos (21/12/2026, pedido do Adão), depois do Acompanhamento da Operação, como no menu: a tela Acompanhamento
+  // dos Gastos, com as abas Departamentos e Centros de Custo (os movimentos sem centro de custo no início da lista dos centros, para quem
+  // os vê), pela leitura da tela. Os perfis que leem a tela Resultados dos Resultados Empresariais a herdaram (migração 20261221140000).
+  {
+    recurso: "ACOMPANHAMENTO_GASTOS",
+    nome: "Acompanhamento dos Gastos",
+    area: "acompanhamento_dos_gastos",
+    telas: [
+      {
+        codigo: "acompanhamento_gastos",
+        nome: "Acompanhamento dos Gastos",
+        abasPelaTela: true,
+        abas: [
+          { codigo: "departamentos", nome: "Departamentos" },
+          { codigo: "centros", nome: "Centros de Custo" },
+        ],
+      },
+    ],
+  },
   {
     recurso: "CADASTROS_APURACAO",
     nome: "Cadastros da Apuração",
@@ -395,13 +481,15 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
       { codigo: "biblioteca_apis", nome: "APIs" },
       { codigo: "conectividade_acessos", nome: "Acessos", abas: [{ codigo: "apis", nome: "APIs" }] },
       // A tela Externo (27/11/2026, pedido do Adão): os sistemas de fora que o SIG lê; a aba Ferramenta de Planejamento e, desde
-      // 14/12/2026, a TOTVS RM (a conexão com o RM e as sentenças das importações do Fechamento Mensal).
+      // 14/12/2026, a TOTVS RM (a conexão com o RM e as sentenças das importações do Fechamento Mensal); desde 17/12/2026, a
+      // Plannix (a chave da API e as rotas dos Projetos, da Produção, da Expedição e da Montagem).
       {
         codigo: "conectividade_externo",
         nome: "Externo",
         abas: [
           { codigo: "planejamento", nome: "Ferramenta de Planejamento" },
           { codigo: "totvs_rm", nome: "TOTVS RM" },
+          { codigo: "plannix", nome: "Plannix" },
         ],
       },
     ],
@@ -442,6 +530,11 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
           // Os Departamentos (11/11/2026, pedido do Adão): a ordem, a unidade e o departamento; antes das Linhas desde 18/11/2026.
           { codigo: "departamentos", nome: "Departamentos" },
           { codigo: "linhas", nome: "Linhas" },
+          // Os Produtos do Plannix (17/12/2026, pedido do Adão), depois das Linhas.
+          { codigo: "produtos", nome: "Produtos" },
+          // As Tarefas (18/12/2026, pedido do Adão: a Correspondência Tarefa × Linha, antes um modal da aba Linhas), depois de Produtos:
+          // os perfis com a aba Linhas a herdaram, com a mesma ação (migração 20261218100000).
+          { codigo: "tarefas", nome: "Tarefas" },
           { codigo: "estrutura_dre", nome: "Estrutura da DRE" },
           { codigo: "regras_rateio", nome: "Regras de Rateio" },
           // Os Rateios sem Tarefa (02/12/2026, pedido do Adão), depois das Regras de Rateio: os perfis com a aba Regras de Rateio a

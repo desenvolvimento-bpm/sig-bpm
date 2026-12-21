@@ -6,6 +6,7 @@ import { ligarGrupos } from "./ligacaoDosGrupos.js";
 import { VENDAS_LOTACAO } from "./lotacaoCenario.js";
 import { VENDA_DA_BASE } from "./maoDeObraDasMedias.js";
 import { lerRealocacoes, type Realocacoes } from "./realocacoesCenario.js";
+import { semOGrupoDaLinha } from "../dre/descricaoDeOrigem.js";
 
 /**
  * A Média de Referência dos grupos de centros acompanha os centros (08/12/2026, pedido do Adão: no Orçamento Empresarial 2027,
@@ -35,13 +36,18 @@ const VENDAS_QUE_SOMAM = new Set<string>([
   VENDA_DA_BASE.indireta,
 ]);
 
-/** A conta `codigo` (de um grupo) no grupo `g`: a mesma, se é do grupo; senão, a de mesma atribuição e nome no grupo da DRE dele; sem ela, a mesma. */
+/**
+ * A conta `codigo` (de um grupo) no grupo `g`: a mesma, se é do grupo; senão, a de mesma atribuição e nome no grupo da DRE dele (10/12/2026:
+ * a atribuição do cadastro, semOGrupoDaLinha); sem ela, a mesma.
+ */
 export function contaNoGrupo(est: LinhaEstrutura[], g: Pick<GrupoDoCenario, "grupoDRE">) {
-  const doGrupo = new Set(contasDoGrupo(est, g).map((l) => l.codigo));
+  const doGrupo = new Map(contasDoGrupo(est, g).map((l) => [semOGrupoDaLinha(l), l.codigo]));
+  const codigos = new Set(doGrupo.values());
+  const porCodigo = new Map(est.map((l) => [l.codigo, l]));
   return (codigo: string) => {
-    if (doGrupo.has(codigo)) return codigo;
-    const outra = [g.grupoDRE, ...codigo.split(".").slice(1)].join(".");
-    return doGrupo.has(outra) ? outra : codigo;
+    if (codigos.has(codigo)) return codigo;
+    const l = porCodigo.get(codigo);
+    return (l && doGrupo.get(semOGrupoDaLinha(l))) ?? codigo;
   };
 }
 

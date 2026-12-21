@@ -1,4 +1,5 @@
 import { getPrismaClient } from "../../config/prisma.js";
+import { ehDoAcompanhamento, lancamentosDe, partesDe } from "../../lib/acompanhamentoDosGastos.js";
 import type { Acesso } from "../acesso/acesso.js";
 import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
 import { podeVerCentro, podeVerLinhaNoCentro } from "../acesso/recorteDepartamento.js";
@@ -33,16 +34,18 @@ export function esquecerOsGruposGuardados() {
  * manuais, as outras atribuições) fica fora dos grupos.
  */
 async function centrosDoMes(competenciaId: string, apuradaEm: Date | null, linhas: LinhaEstrutura[], acesso: Acesso): Promise<ValoresDosGrupos> {
-  const chave = temRecorte(acesso) ? null : `${competenciaId}|${apuradaEm?.getTime() ?? 0}`;
+  // O mês do Acompanhamento dos Gastos (21/12/2026) não se guarda: a busca de cada manhã o regrava.
+  const chave = temRecorte(acesso) || ehDoAcompanhamento(competenciaId) ? null : `${competenciaId}|${apuradaEm?.getTime() ?? 0}`;
   const guardado = chave ? guardados.get(chave) : undefined;
   if (guardado) return guardado;
   const prisma = getPrismaClient();
   const selecao = { filial: true, centroCustoId: true, linhaDREId: true, balde: true, alocacao: true, valorMovimento: true } as const;
   // Os redistribuídos (13/11/2026) pelas partes, nos centros dos destinos, como na apuração.
   const [diretos, partes, volumes, totais] = await Promise.all([
-    prisma.lancamentoContabil.findMany({ where: { competenciaId, ...SEM_PARTES, centroCustoId: { not: null } }, select: selecao }),
+    // Os do balancete ou, no Acompanhamento dos Gastos (21/12/2026), os movimentos do mês.
+    lancamentosDe(competenciaId).findMany({ where: { competenciaId, ...SEM_PARTES, centroCustoId: { not: null } }, select: selecao }),
     // As partes com centro (12/12/2026: a de um movimento de centro de obra reclassificado por item não tem).
-    prisma.lancamentoRedistribuido.findMany({ where: { competenciaId, centroCustoId: { not: null } }, select: selecao }),
+    partesDe(competenciaId).findMany({ where: { competenciaId, centroCustoId: { not: null } }, select: selecao }),
     prisma.volumeOperacional.findMany({ where: { competenciaId }, select: { percentual: true, regraRateio: { select: { chave: true, destino: true } } } }),
     totaisDaCompetencia(competenciaId),
   ]);
@@ -67,6 +70,20 @@ async function centrosDoMes(competenciaId: string, apuradaEm: Date | null, linha
   const percentuais = new Map(volumes.map((v) => [`${v.regraRateio.chave}|${v.regraRateio.destino}`, v.percentual]));
   const quantidades = new Map(totais.map((t) => [t.codigo as string, t.quantidade]));
   const r: ValoresDosGrupos = new Map();
+  // No Acompanhamento dos Gastos (21/12/2026), sem a apuração (os rateios do mês): o valor de cada conta como está, antes do rateio,
+  // como na aba Centros de Custo dele.
+  if (ehDoAcompanhamento(competenciaId)) {
+    for (const [g, doGrupo] of porGrupo) {
+      const m = new Map<string, number>();
+      for (const x of doGrupo) {
+        const l = x.linhaDREId ? porId.get(x.linhaDREId) : undefined;
+        if (!l || l.tipo !== "ITEM" || !permitidas.has(prefixoDaAtribuicao(l.codigo)) || !podeVerLinhaNoCentro(acesso, l)) continue;
+        m.set(l.codigo, (m.get(l.codigo) ?? 0) + Number(x.valorMovimento));
+      }
+      if (m.size) r.set(g, m);
+    }
+    return r;
+  }
   for (const [g, doGrupo] of porGrupo) {
     const { resultados } = apurarUnidades({
       linhas,

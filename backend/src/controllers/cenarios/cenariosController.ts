@@ -1382,18 +1382,6 @@ export const cenariosController = {
     return responder(response, () => cenariosService.referenciaCenario(String(request.params.id), corpo.data.origemId, usuario(request), corpo.data.manterMeses ?? false));
   },
 
-  correspondencias(_request: Request, response: Response) {
-    return responder(response, () => cenariosService.correspondencias());
-  },
-
-  gravarCorrespondencias(request: Request, response: Response) {
-    const corpo = z
-      .object({ itens: z.array(z.object({ tarefa: z.string().max(120), colunas: z.record(z.string(), z.string().min(1).nullable()) })).max(500) })
-      .safeParse(request.body);
-    if (!corpo.success) return response.status(400).json({ message: "Correspondência inválida." });
-    return responder(response, () => cenariosService.gravarCorrespondencias(corpo.data.itens, usuario(request)));
-  },
-
   salvarManual(request: Request, response: Response) {
     const c = id(request, response);
     if (!c) return;

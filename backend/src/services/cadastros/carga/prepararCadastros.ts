@@ -40,7 +40,7 @@ function inteiro(v: string | null | undefined): number | null {
 /** A coluna RATEIO carrega chaves de rateio e baldes diretos; o enum não tem acento. */
 const BALDES: Record<string, BaldeAlocacao> = {
   PROJETO: "PROJETO", PRODUÇÃO: "PRODUCAO", PRODUCAO: "PRODUCAO", METALURGIA: "METALURGIA",
-  ARMADURA: "ARMADURA", ACOMPANHAMENTO: "ACOMPANHAMENTO", UNIDADE: "UNIDADE", MATRIZ: "MATRIZ",
+  ARMADURA: "ARMADURA", ACOMPANHAMENTO: "ACOMPANHAMENTO", LOGÍSTICA: "LOGISTICA", LOGISTICA: "LOGISTICA", UNIDADE: "UNIDADE", MATRIZ: "MATRIZ",
   FILIAL: "FILIAL", OBRAS: "OBRAS", COMPLEMENTAR: "COMPLEMENTAR", DESPESAS: "DESPESAS",
   EXTRA: "EXTRA", RN: "RN", LEBEN: "LEBEN",
 };

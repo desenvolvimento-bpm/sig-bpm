@@ -145,5 +145,22 @@ export const totvsRmService = {
   testar: async () => (await api.get<{ data: TesteDoRm }>("/proxy/conectividade/externo/totvs-rm/teste")).data.data,
 };
 
+/** A aba Plannix (17/12/2026): o endereço da API, se a chave está configurada (nunca a chave) e as rotas das importações. */
+export type SituacaoDoPlannix = {
+  endereco: string;
+  configurado: boolean;
+  /** A espera quando o Plannix recusa por excesso de consultas da BPM ao mesmo tempo (125 s) e as tentativas. */
+  esperaDoLimiteSegundos: number;
+  tentativas: number;
+  importacoes: Array<{ tipo: string; rotulo: string; rota: string; parametros: string[]; regra: string }>;
+};
+export type TesteDoPlannix = { cliente: string | null; validadeDaChave: string | null; horaDoServidor: string | null; ms: number };
+
+export const plannixService = {
+  situacao: async () => (await api.get<{ data: SituacaoDoPlannix }>("/proxy/conectividade/externo/plannix")).data.data,
+  /** O Testar Chave: o GET /test do Plannix (fora do limite das consultas /bi). */
+  testar: async () => (await api.get<{ data: TesteDoPlannix }>("/proxy/conectividade/externo/plannix/teste")).data.data,
+};
+
 /** O código do erro da Ferramenta (SEM_CONFIGURACAO, CHAVE_RECUSADA, LIMITE, SEM_CONEXAO…), da resposta do SIG. */
 export const codigoDoErroExterno = (e: unknown) => (e as { response?: { data?: { codigo?: unknown } } })?.response?.data?.codigo as string | undefined;

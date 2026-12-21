@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { comOExercicio, exercicioDaRota, semOExercicio } from "./exercicioDaRota";
 import {
+  Activity,
   ArrowLeftRight,
   BadgeDollarSign,
   Boxes,
@@ -14,14 +15,18 @@ import {
   GitFork,
   SlidersHorizontal,
   FolderOpen,
+  DraftingCompass,
+  Factory,
   GraduationCap,
   Network,
   Newspaper,
   FileSpreadsheet,
   HandCoins,
+  Handshake,
   HardHat,
   ShieldCheck,
   TrendingUp,
+  Truck,
   Columns3,
   Database,
   Gauge,
@@ -39,6 +44,7 @@ import {
   MessageSquareWarning,
   Percent,
   PanelsTopLeft,
+  Package,
   PackageSearch,
   Presentation,
   ReceiptText,
@@ -198,6 +204,87 @@ export const navGrupos: NavGrupo[] = [
       },
       { title: "Fechamento Mensal", href: "/competencias", icon: CalendarCheck, permission: "fechamento:ler", recurso: "FECHAMENTO_MENSAL" },
       // Os Registros dos Indicadores (em desenvolvimento desde 27/10/2026) saíram do menu em 06/11/2026 (pedido do Adão).
+      // O Acompanhamento da Operação (18/12/2026, pedido do Adão), acima dos Cadastros da Apuração: as telas Projetos (21/12/2026), Produção e
+      // Serviços (os volumes por unidade, Produção: Pistas (Filial) e Montagem) e Comercial (Vendas Efetivadas, Receita Líquida
+      // Vendida, Margem de Contribuição Vendida e Demanda Vendida de Matriz, Filial e Montagem), cada aba num card com o gráfico.
+      {
+        title: "Acompanhamento da Operação",
+        href: "/acompanhamento-da-operacao/projetos/liberacao-de-projetos-matriz",
+        icon: Activity,
+        recurso: "ACOMPANHAMENTO_OPERACAO",
+        telas: [
+          // A tela Projetos (21/12/2026, pedido do Adão), antes de Produção: a Liberação de Projetos de Matriz, Filial e Total.
+          {
+            title: "Projetos",
+            href: "/acompanhamento-da-operacao/projetos/liberacao-de-projetos-matriz",
+            icon: DraftingCompass,
+            permission: "acompanhamento_projetos:ler",
+            abas: [
+              { title: "Liberação de Projetos (Matriz)", href: "/acompanhamento-da-operacao/projetos/liberacao-de-projetos-matriz", icon: DraftingCompass },
+              { title: "Liberação de Projetos (Filial)", href: "/acompanhamento-da-operacao/projetos/liberacao-de-projetos-filial", icon: DraftingCompass },
+              { title: "Liberação de Projetos (Total)", href: "/acompanhamento-da-operacao/projetos/liberacao-de-projetos-total", icon: DraftingCompass },
+            ],
+          },
+          {
+            title: "Produção",
+            href: "/acompanhamento-da-operacao/producao/producao-volume-matriz",
+            icon: Factory,
+            permission: "acompanhamento_producao:ler",
+            abas: [
+              { title: "Produção: Volume (Matriz)", href: "/acompanhamento-da-operacao/producao/producao-volume-matriz", icon: Factory },
+              { title: "Produção: Volume (Filial)", href: "/acompanhamento-da-operacao/producao/producao-volume-filial", icon: Factory },
+              { title: "Produção: Volume (Total)", href: "/acompanhamento-da-operacao/producao/producao-volume-total", icon: Factory },
+              { title: "Produção: Pistas (Filial)", href: "/acompanhamento-da-operacao/producao/producao-pistas", icon: Factory },
+            ],
+          },
+          {
+            title: "Serviços",
+            href: "/acompanhamento-da-operacao/servicos/expedicao-matriz",
+            icon: Truck,
+            permission: "acompanhamento_servicos:ler",
+            abas: [
+              { title: "Expedição (Matriz)", href: "/acompanhamento-da-operacao/servicos/expedicao-matriz", icon: Truck },
+              { title: "Expedição (Filial)", href: "/acompanhamento-da-operacao/servicos/expedicao-filial", icon: Truck },
+              { title: "Expedição (Total)", href: "/acompanhamento-da-operacao/servicos/expedicao-total", icon: Truck },
+              { title: "Montagem", href: "/acompanhamento-da-operacao/servicos/montagem", icon: Truck },
+            ],
+          },
+          {
+            title: "Comercial",
+            href: "/acompanhamento-da-operacao/comercial/vendas-efetivadas",
+            icon: Handshake,
+            permission: "acompanhamento_comercial:ler",
+            abas: [
+              { title: "Vendas Efetivadas", href: "/acompanhamento-da-operacao/comercial/vendas-efetivadas", icon: Handshake },
+              { title: "Receita Líquida Vendida", href: "/acompanhamento-da-operacao/comercial/receita-liquida-vendida", icon: Handshake },
+              { title: "Margem de Contribuição Vendida", href: "/acompanhamento-da-operacao/comercial/margem-de-contribuicao-vendida", icon: Handshake },
+              { title: "Demanda Vendida (Matriz)", href: "/acompanhamento-da-operacao/comercial/demanda-vendida-matriz", icon: Handshake },
+              { title: "Demanda Vendida (Filial)", href: "/acompanhamento-da-operacao/comercial/demanda-vendida-filial", icon: Handshake },
+              { title: "Demanda Vendida (Montagem)", href: "/acompanhamento-da-operacao/comercial/demanda-vendida-montagem", icon: Handshake },
+            ],
+          },
+        ],
+      },
+      // O Acompanhamento dos Gastos (21/12/2026, pedido do Adão), depois do Acompanhamento da Operação: as abas Departamentos e Centros de
+      // Custo dos Resultados Empresariais com os gastos do mês buscados no RM toda manhã.
+      {
+        title: "Acompanhamento dos Gastos",
+        href: "/acompanhamento-dos-gastos/departamentos",
+        icon: Wallet,
+        recurso: "ACOMPANHAMENTO_GASTOS",
+        telas: [
+          {
+            title: "Acompanhamento dos Gastos",
+            href: "/acompanhamento-dos-gastos/departamentos",
+            icon: Wallet,
+            permission: "acompanhamento_gastos:ler",
+            abas: [
+              { title: "Departamentos", href: "/acompanhamento-dos-gastos/departamentos", icon: Wallet, permission: "acompanhamento_gastos.departamentos:ler" },
+              { title: "Centros de Custo", href: "/acompanhamento-dos-gastos/centros-de-custo", icon: Wallet, permission: "acompanhamento_gastos.centros:ler" },
+            ],
+          },
+        ],
+      },
       {
         title: "Cadastros da Apuração",
         href: "/cadastros/precos-contrato",
@@ -349,6 +436,10 @@ export const navGrupos: NavGrupo[] = [
               // Os Departamentos (11/11/2026, pedido do Adão), antes das Linhas desde 18/11/2026 (pedido do Adão).
               { title: "Departamentos", href: "/cadastros/departamentos", icon: Boxes, permission: "cadastro_controladoria.departamentos:ler" },
               { title: "Linhas", href: "/cadastros/linhas", icon: Rows3, permission: "cadastro_controladoria.linhas:ler" },
+              // Os Produtos do Plannix (17/12/2026, pedido do Adão), depois das Linhas.
+              { title: "Produtos", href: "/cadastros/produtos", icon: Package, permission: "cadastro_controladoria.produtos:ler" },
+              // As Tarefas (18/12/2026, pedido do Adão: a Correspondência Tarefa × Linha, antes um modal da aba Linhas), depois de Produtos.
+              { title: "Tarefas", href: "/cadastros/tarefas", icon: ListChecks, permission: "cadastro_controladoria.tarefas:ler" },
               { title: "Estrutura da DRE", href: "/cadastros/estrutura-dre", icon: ListTree, permission: "cadastro_controladoria.estrutura_dre:ler" },
               { title: "Regras de Rateio", href: "/cadastros/regras-rateio", icon: Percent, permission: "cadastro_controladoria.regras_rateio:ler" },
               // Os Rateios sem Tarefa (02/12/2026, pedido do Adão), depois das Regras de Rateio.
@@ -478,6 +569,8 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   [/^\/cadastros\/tabela-estacas(\/|$)/, "cadastro_tabela_estacas:ler"],
   [/^\/cadastros\/unidades(\/|$)/, "cadastro_contabil.unidades:ler"],
   [/^\/cadastros\/linhas(\/|$)/, "cadastro_controladoria.linhas:ler"],
+  [/^\/cadastros\/produtos(\/|$)/, "cadastro_controladoria.produtos:ler"],
+  [/^\/cadastros\/tarefas(\/|$)/, "cadastro_controladoria.tarefas:ler"],
   [/^\/cadastros\/centros-custo(\/|$)/, "cadastro_contabil.centros_custo:ler"],
   [/^\/cadastros\/contas-resultado(\/|$)/, "cadastro_contabil.contas_resultado:ler"],
   // Os Indicadores por tipo (07/12/2026, a Reformulação dos Indicadores); os endereços antigos levam à aba Resultados.
@@ -523,6 +616,14 @@ const PERMISSAO_DA_TELA: Array<[RegExp, string]> = [
   // Os Arquivos Gerais (05/11/2026).
   [/^\/arquivos-gerais\/treinamentos(\/|$)/, "arquivos_treinamentos:ler"],
   [/^\/arquivos-gerais\/informativos(\/|$)/, "arquivos_informativos:ler"],
+  // O Acompanhamento da Operação (18/12/2026): cada tela com a permissão dela (as abas valem com a tela).
+  [/^\/acompanhamento-da-operacao\/projetos(\/|$)/, "acompanhamento_projetos:ler"],
+  [/^\/acompanhamento-da-operacao\/producao(\/|$)/, "acompanhamento_producao:ler"],
+  [/^\/acompanhamento-da-operacao\/servicos(\/|$)/, "acompanhamento_servicos:ler"],
+  [/^\/acompanhamento-da-operacao\/comercial(\/|$)/, "acompanhamento_comercial:ler"],
+  // O Acompanhamento dos Gastos (21/12/2026): cada aba com a permissão dela.
+  [/^\/acompanhamento-dos-gastos\/departamentos(\/|$)/, "acompanhamento_gastos.departamentos:ler"],
+  [/^\/acompanhamento-dos-gastos\/centros-de-custo(\/|$)/, "acompanhamento_gastos.centros:ler"],
   // O Realizado por Obra (03/11/2026): a tela Resultados.
   [/^\/realizado-por-obra\/resultados(\/|$)/, "realizado_obra_resultados:ler"],
   [/^\/realizado-por-obra\/premissas(\/|$)/, "realizado_obra_premissas:ler"],
@@ -602,6 +703,8 @@ export const pageTitles: Record<string, string> = {
   "/cadastros/precos-contrato": "Preços do Contrato",
   "/cadastros/unidades": "Unidades de Negócio",
   "/cadastros/linhas": "Linhas",
+  "/cadastros/produtos": "Produtos",
+  "/cadastros/tarefas": "Tarefas",
   "/cadastros/indicadores-resultados": "Indicadores de Resultados",
   "/cadastros/indicadores-performance": "Indicadores de Performance",
   "/cadastros/indicadores-eficiencia": "Indicadores de Eficiência",

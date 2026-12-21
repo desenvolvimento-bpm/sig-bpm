@@ -1,4 +1,5 @@
 import { getPrismaClient } from "../../config/prisma.js";
+import { competenciaDoAcompanhamento, lancamentosDe, partesDe } from "../../lib/acompanhamentoDosGastos.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { ACESSO_TOTAL, type Acesso } from "../acesso/acesso.js";
 import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
@@ -54,12 +55,15 @@ export function grupoSemCentro(codigoDaLinha: string, filial: number): GrupoSemC
 }
 
 /** O lançamento entra na aba: sem centro do cadastro, numa conta (ITEM) de mão de obra ou de gastos gerais de centros. */
-export const deveriaTerCentro = (l: { tipo: string; codigo: string }) => l.tipo === "ITEM" && ehContaDeCentro(l.codigo);
+export const deveriaTerCentro = (l: { tipo: string; codigo: string; atribuicaoSigla?: string | null }) => l.tipo === "ITEM" && ehContaDeCentro(l);
 
 /** O Coordenador (recorte por centro de custo, sem o por departamento) não vê a aba: ela não tem centros dele. */
 export const veSemCentros = (acesso: Acesso) => !acesso.recorteCentro || acesso.recorteDepartamento;
 
 async function competencia(ano: number, mes: number) {
+  // O mês do Acompanhamento dos Gastos (21/12/2026): a chave do mês, aberta e sem apuração.
+  const doAcompanhamento = competenciaDoAcompanhamento(ano, mes);
+  if (doAcompanhamento) return doAcompanhamento;
   const c = await getPrismaClient().competencia.findUnique({ where: { ano_mes: { ano, mes } }, select: { id: true, status: true } });
   if (!c) throw new RegraDREError(404, `A competência ${rotulo(ano, mes)} não existe.`);
   return c;
@@ -74,13 +78,14 @@ async function movimentos(competenciaId: string, linhas: LinhaEstrutura[], acess
   const porId = new Map(linhas.filter((l) => deveriaTerCentro(l) && podeVerMovimentos(acesso, l)).map((l) => [l.id, l]));
   const linhasDREIds = [...porId.keys()];
   const ls = [
-    ...(await getPrismaClient().lancamentoContabil.findMany({
+    // Os do balancete ou, no Acompanhamento dos Gastos (21/12/2026), os movimentos do mês.
+    ...(await lancamentosDe(competenciaId).findMany({
       // O redistribuído (13/11/2026) não fica sem centro: vai aos centros dos destinos.
       where: { competenciaId, centroCustoId: null, ...SEM_PARTES, linhaDREId: { in: linhasDREIds } },
       select: { filial: true, linhaDREId: true, valorMovimento: true },
     })),
     // O reclassificado por item sem centro (12/12/2026) pelas partes, na conta de destino e na dele.
-    ...(await getPrismaClient().lancamentoRedistribuido.findMany({
+    ...(await partesDe(competenciaId).findMany({
       where: { competenciaId, centroCustoId: null, linhaDREId: { in: linhasDREIds } },
       select: { filial: true, linhaDREId: true, valorMovimento: true },
     })),

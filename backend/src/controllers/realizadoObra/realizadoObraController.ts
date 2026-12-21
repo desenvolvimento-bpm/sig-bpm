@@ -2,7 +2,9 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 
 import { semRecorte } from "../../services/acesso/acesso.js";
+import { fichasTecnicasDaVenda } from "../../services/realizadoObra/fichasTecnicas.js";
 import { RegraRealizadoObraError, realizadoObraService as s } from "../../services/realizadoObra/realizadoObraService.js";
+import { linhasDoNegocio } from "../../services/resultadosLinha/basesDasLinhas.js";
 import { ehTipoDeIndicador, TIPOS_DE_INDICADOR } from "../../services/relatorios/tiposDeIndicador.js";
 
 async function responder(response: Response, fn: () => Promise<unknown>) {
@@ -31,6 +33,18 @@ export const realizadoObraController = {
   /** GET /resultados: a DRE da venda, por aba, contra o vendido; sem recorte (27/11/2026): quem lê a tela a vê inteira. */
   resultados(request: Request, response: Response) {
     return responder(response, () => s.resultados(request.user!.sub, semRecorte(request.user!.acesso)));
+  },
+
+  /**
+   * GET /fichas-tecnicas: a aba Fichas Técnicas dos Resultados (18/12/2026, pedido do Adão; fichasTecnicas.ts), da venda escolhida: em
+   * cada linha de produção da obra e na Montagem, o realizado de cada mês e do período e o vendido. A aba pede à parte, só quando abre
+   * (a consulta ao Plannix leva alguns segundos).
+   */
+  fichasTecnicas(request: Request, response: Response) {
+    return responder(response, async () => {
+      const [r, linhas] = await Promise.all([s.resultados(request.user!.sub, semRecorte(request.user!.acesso)), linhasDoNegocio()]);
+      return fichasTecnicasDaVenda(r, linhas);
+    });
   },
 
   /** GET /painel?tipo=: os indicadores da venda (07/12/2026, o Painel de Bordo; as abas valem com a tela); sem ?tipo, todos. */

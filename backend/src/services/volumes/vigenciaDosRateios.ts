@@ -54,13 +54,26 @@ export const chavesSemRegra = (regras: RegraDoMes[], ano: number, mes: number) =
 const CADASTRO_GERAL = "Cadastros Gerais / Regras de Rateio";
 
 /**
- * Os avisos dos meses: por chave, os meses sem regra (em períodos seguidos), e os conjuntos de percentuais fixos que
- * valem em algum dos meses e não somam 100%.
+ * As chaves que um cenário analítico só exige quando algum centro de custo dele está nela (base teste 3600): a Logística, a chave
+ * mais nova. Os cenários criados antes dela não têm a cópia da regra, e o Trazer Novos, que a traz, só vale no cenário aberto: sem
+ * isso, a versão congelada não se reabria.
  */
-export function avisosDosRateios(regras: RegraDoMes[], meses: Array<{ ano: number; mes: number }>, onde = CADASTRO_GERAL) {
+const CHAVES_SO_EM_USO: readonly string[] = ["LOGISTICA"];
+
+/** As chaves que um cenário analítico exige, pelos baldes dos centros de custo dele: todas, menos as de CHAVES_SO_EM_USO sem centro. */
+export function chavesExigidas(baldesDosCentros: Iterable<string | null>): string[] {
+  const emUso = new Set(baldesDosCentros);
+  return CHAVES_DE_RATEIO.filter((c) => !CHAVES_SO_EM_USO.includes(c) || emUso.has(c));
+}
+
+/**
+ * Os avisos dos meses: por chave, os meses sem regra (em períodos seguidos), e os conjuntos de percentuais fixos que
+ * valem em algum dos meses e não somam 100%. `chaves`: as que se exigem (num cenário analítico, chavesExigidas).
+ */
+export function avisosDosRateios(regras: RegraDoMes[], meses: Array<{ ano: number; mes: number }>, onde = CADASTRO_GERAL, chaves: readonly string[] = CHAVES_DE_RATEIO) {
   const avisos: string[] = [];
-  for (const chave of CHAVES_DE_RATEIO) {
-    const sem = meses.filter((m) => chavesSemRegra(regras, m.ano, m.mes).includes(chave)).map((m) => m.ano * 12 + m.mes - 1).sort((a, b) => a - b);
+  for (const chave of chaves) {
+    const sem = meses.filter((m) => (chavesSemRegra(regras, m.ano, m.mes) as readonly string[]).includes(chave)).map((m) => m.ano * 12 + m.mes - 1).sort((a, b) => a - b);
     if (!sem.length) continue;
     const periodos: Array<[number, number]> = [];
     for (const m of sem) {
@@ -82,9 +95,9 @@ export function avisosDosRateios(regras: RegraDoMes[], meses: Array<{ ano: numbe
   return avisos;
 }
 
-/** Por que abrir ou fechar (`acao`) não pode (nulo se pode): os rateios sem regra vigente em algum dos meses. */
-export function bloqueioPorRateios(regras: RegraDoMes[], meses: Array<{ ano: number; mes: number }>, acao: string, onde = CADASTRO_GERAL) {
-  const sem = avisosDosRateios(regras, meses, onde).filter((a) => a.includes("sem regra vigente"));
+/** Por que abrir ou fechar (`acao`) não pode (nulo se pode): os rateios sem regra vigente em algum dos meses (das `chaves`). */
+export function bloqueioPorRateios(regras: RegraDoMes[], meses: Array<{ ano: number; mes: number }>, acao: string, onde = CADASTRO_GERAL, chaves: readonly string[] = CHAVES_DE_RATEIO) {
+  const sem = avisosDosRateios(regras, meses, onde, chaves).filter((a) => a.includes("sem regra vigente"));
   return sem.length ? `Não é possível ${acao}: ${sem.map((a) => a.replace(/: cadastre a regra.*$/, "")).join("; ")}. Cadastre as regras em ${onde}.` : null;
 }
 

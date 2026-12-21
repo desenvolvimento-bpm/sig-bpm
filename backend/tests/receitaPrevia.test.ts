@@ -76,6 +76,25 @@ describe("receita prévia", () => {
     assert.equal(f.variacaoEstoque.toFixed(2), "0.00");
   });
 
+  it("linha de Serviços na produção e na expedição (18/12/2026): em Serviços, pelo preço do contrato da linha, sem o padrão; sem preço, zero e aviso", () => {
+    const d = vazio();
+    d.precos = [preco("G1", "METÁLICA", "Receita Bruta do Pré-Fabricado", 100), preco("G1", "METÁLICA", "Receita Líquida do Pré-Fabricado", 90)];
+    d.producoes = [
+      { id: "a", obra: "G1", unidade: 3, linha: "METÁLICA", quantidade: D(2) },
+      { id: "b", obra: "G9", unidade: 3, linha: "FUNDAÇÃO", quantidade: D(5) },
+    ];
+    d.expedicoes = [{ id: "c", obra: "G1", unidade: 3, linha: "METÁLICA", quantidade: D(2) }];
+    const r = calcularReceita(d);
+    const pf = totalizar(r.itens).find((t) => t.unidade === 3 && t.natureza === "PRE_FABRICADO")!;
+    assert.equal(pf.receitaBruta.toFixed(2), "200.00");
+    assert.equal(pf.receitaLiquida.toFixed(2), "180.00");
+    assert.equal(totalizar(r.itens).find((t) => t.unidade === 3 && t.natureza === "FRETE")!.receitaBruta.toFixed(2), "0.00");
+    assert.equal(r.itens.find((i) => i.registroId === "b")!.criterio, "SEM_CONTRATO");
+    assert.ok(r.avisos.some((a) => a.includes("G9 FUNDAÇÃO (produção)") && a.includes("G1 METÁLICA (expedição)")));
+    assert.ok(!r.avisos.some((a) => a.includes("G1 METÁLICA (produção)")));
+    assert.ok(!totalizar(r.itens).some((t) => t.unidade !== 3));
+  });
+
   it("frete: só com contrato; sem DRE, zero", () => {
     const d = vazio();
     d.precos = [preco("G1", "ESTRUTURA", "Receita Bruta de Frete", 200), preco("G1", "ESTRUTURA", "Receita Líquida de Frete", 190)];

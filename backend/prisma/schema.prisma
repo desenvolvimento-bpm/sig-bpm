@@ -311,6 +311,8 @@ enum BaldeAlocacao {
   METALURGIA
   ARMADURA
   ACOMPANHAMENTO
+  /// Logística (20/12/2026, base teste 3600): rateio entre a Matriz e a Filial pela expedição do mês (m³).
+  LOGISTICA
   // --- baldes diretos ---
   UNIDADE
   MATRIZ
@@ -381,6 +383,8 @@ model Exercicio {
   reclassificacoesContestacao ReclassificacaoContestacao[]
   indicadores                 IndicadorEstrutura[]
   correspondencias            CorrespondenciaTarefa[]
+  /// Os Produtos do Plannix (17/12/2026): a linha de cada produto em cada Lista Operacional que vem do Plannix.
+  produtosPlannix             ProdutoPlannix[]
   /// Os cenários com os cadastros deste exercício (o Exercício Escolhido de cada um).
   cenarios                    Cenario[]
 
@@ -435,6 +439,11 @@ model Linha {
   /// As linhas nas Regras de Rateio dos cenários analíticos (03/12/2026): os itens do Fixo e os percentuais por linha das chaves.
   itensDosRateiosDosCenarios CenarioRateioItem[]       @relation("LinhaDoItemDoCenario")
   rateiosFixosDosCenarios    CenarioRegraRateioLinha[] @relation("LinhaDaRegraDoCenario")
+  /// Os Produtos do Plannix (17/12/2026) que vão a esta linha em cada Lista Operacional.
+  produtosNoProjeto          ProdutoPlannix[]          @relation("LinhaDoProjetoDoProduto")
+  produtosNaProducao         ProdutoPlannix[]          @relation("LinhaDaProducaoDoProduto")
+  produtosNaExpedicao        ProdutoPlannix[]          @relation("LinhaDaExpedicaoDoProduto")
+  produtosNaMontagem         ProdutoPlannix[]          @relation("LinhaDaMontagemDoProduto")
 
   /// O exercício (14/12/2026, pedido do Adão: os Exercícios dos Cadastros Gerais): o ano de que este cadastro faz parte. Cada
   /// exercício tem a sua cópia de todos os Cadastros Gerais; o Fechamento Mensal usa a do ano da competência.
@@ -446,6 +455,200 @@ model Linha {
   @@unique([exercicio, tipo, codigo])
   @@index([tipo, ordem])
   @@map("linhas")
+}
+
+/// Os Produtos do Plannix (17/12/2026, pedido do Adão: Cadastros Gerais › Controladoria › Produtos, depois das Linhas; "ao invés de
+/// deixar regras chumbadas no código, vamos parametrizar em tela"): para cada produto do Plannix (LAJE ALVEOLAR, PILAR, SAPATA…), a
+/// linha em que as peças dele entram em cada Lista Operacional da origem Plannix das importações do Fechamento Mensal (Projetos,
+/// Produção, Expedição e Montagem). Sem a linha numa lista, o produto fica fora dela (as sapatas moldadas na obra, fora da Produção).
+/// A unidade da peça é a da linha. Um Cadastro Geral: cada exercício tem a sua cópia, com as linhas dele.
+model ProdutoPlannix {
+  id                String   @id @default(uuid())
+  /// O produto como o Plannix o chama (o campo produto das rotas), único no exercício (sem diferença de maiúsculas e acentos).
+  nome              String
+  linhaProjetoId    String?  @map("linha_projeto_id")
+  linhaProducaoId   String?  @map("linha_producao_id")
+  linhaExpedicaoId  String?  @map("linha_expedicao_id")
+  linhaMontagemId   String?  @map("linha_montagem_id")
+  criadoEm          DateTime @default(now()) @map("criado_em")
+  atualizadoEm      DateTime @updatedAt @map("atualizado_em")
+
+  linhaProjeto      Linha?   @relation("LinhaDoProjetoDoProduto", fields: [linhaProjetoId], references: [id], onDelete: SetNull)
+  linhaProducao     Linha?   @relation("LinhaDaProducaoDoProduto", fields: [linhaProducaoId], references: [id], onDelete: SetNull)
+  linhaExpedicao    Linha?   @relation("LinhaDaExpedicaoDoProduto", fields: [linhaExpedicaoId], references: [id], onDelete: SetNull)
+  linhaMontagem     Linha?   @relation("LinhaDaMontagemDoProduto", fields: [linhaMontagemId], references: [id], onDelete: SetNull)
+  /// O exercício (como os demais Cadastros Gerais): as linhas são as do mesmo exercício.
+  exercicio         Int
+  doExercicio       Exercicio @relation(fields: [exercicio], references: [ano], onDelete: Restrict)
+
+  @@unique([exercicio, nome])
+  @@map("produtos_plannix")
+}
+
+/// O Acompanhamento da Operação (18/12/2026, pedido do Adão; Apuração dos Resultados): o valor de cada dia de um indicador diário —
+/// LIBERACAO_PROJETOS, PRODUCAO_VOLUME, EXPEDICAO e MONTAGEM (os volumes, em m³, que a consulta ao Plannix das 4h grava, mês a mês) e
+/// PRODUCAO_PISTAS (as pistas concretadas, digitadas no Inserir Dados). O dia sem linha não tem valor (no Plannix, o mês consultado
+/// grava só os dias com peças).
+model AcompanhamentoDia {
+  indicador       String
+  data            DateTime @db.Date
+  valor           Decimal  @db.Decimal(18, 4)
+  atualizadoEm    DateTime @updatedAt @map("atualizado_em")
+  /// Quem digitou (as pistas); nulo na consulta ao Plannix.
+  atualizadoPorId String?  @map("atualizado_por_id")
+
+  @@id([indicador, data])
+  @@map("acompanhamento_dias")
+}
+
+/// A consulta de um mês de um indicador do Plannix no Acompanhamento da Operação: a última que deu certo (com as peças lidas) e o
+/// erro da última que falhou (apagado na seguinte que der certo).
+model AcompanhamentoConsulta {
+  indicador    String
+  /// O mês, aaaa-mm.
+  anoMes       String    @map("ano_mes") @db.Char(7)
+  consultadoEm DateTime? @map("consultado_em")
+  pecas        Int       @default(0)
+  erro         String?
+  erroEm       DateTime? @map("erro_em")
+
+  @@id([indicador, anoMes])
+  @@map("acompanhamento_consultas")
+}
+
+/// A leitura da aba Painel da planilha do Comercial (CONTROLE DAS VENDAS - COMERCIAL; 18/12/2026, temporária até o novo CRM), por ano
+/// (o Período da aba): os blocos (Venda, Receita Líquida, Margem de Contribuição, Demanda…), cada um com as linhas e os doze meses.
+model AcompanhamentoComercial {
+  ano       Int      @id
+  blocos    Json
+  /// A data da última alteração do arquivo lido.
+  arquivoEm DateTime @map("arquivo_em")
+  lidoEm    DateTime @map("lido_em")
+
+  @@map("acompanhamento_comercial")
+}
+
+/// O Acompanhamento dos Gastos (21/12/2026, pedido do Adão; Apuração dos Resultados, depois do Acompanhamento da Operação): os gastos
+/// do mês buscados no RM toda manhã (o Cubo Contábil, CUBO.0001, dia a dia, como a importação do Balancete), numa base própria, fora
+/// do Fechamento Mensal (decisão do Adão: a competência do mês não fica aberta). A busca de cada mês: a última que deu certo e o erro
+/// da última que falhou.
+model AcompanhamentoGastoBusca {
+  anoMes     String    @id @map("ano_mes") @db.Char(7)
+  buscadoEm  DateTime? @map("buscado_em")
+  /// O último dia do mês que a busca cobriu.
+  ateDia     Int?      @map("ate_dia")
+  movimentos Int       @default(0)
+  /// Os itens das requisições e das notas fiscais do mês (21/12/2026: o botão Itens do Cubo Contábil).
+  itens      Int       @default(0)
+  /// As linhas do RM lidas e as que ficaram fora ([{ motivo, linhas }]).
+  lidas      Int       @default(0)
+  fora       Json?
+  duracaoMs  Int?      @map("duracao_ms")
+  erro       String?
+  erroEm     DateTime? @map("erro_em")
+
+  @@map("acompanhamento_gastos_buscas")
+}
+
+/// Um movimento do mês do Acompanhamento dos Gastos: o do balancete do RM (como o LancamentoContabil da importação) e a classificação
+/// dele pelas mesmas regras (classificarMovimentos). `competenciaId` é a chave do mês ("acompanhamento-dos-gastos:aaaa-mm"), no lugar
+/// do id de uma competência, para os cálculos dos Resultados lerem esta tabela com os mesmos filtros. Sem ligação com os cadastros: a
+/// próxima busca regrava o mês inteiro.
+model AcompanhamentoGastoMovimento {
+  id                           String              @id @default(uuid())
+  competenciaId                String              @map("competencia_id")
+  filial                       Int
+  centroCustoId                String?             @map("centro_custo_id")
+  contaResultadoId             String              @map("conta_resultado_id")
+  valorMovimento               Decimal             @map("valor_movimento")
+  codigoCentroCusto            String?             @map("codigo_centro_custo")
+  nomeCentroCusto              String?             @map("nome_centro_custo")
+  cliForn                      String?             @map("cli_forn")
+  emissao                      DateTime?
+  historico                    String?
+  idMovimento                  String?             @map("id_movimento")
+  contaAdotadaId               String?             @map("conta_adotada_id")
+  classificadoEm               DateTime?           @map("classificado_em")
+  departamento                 String?
+  atribuicao                   String?
+  linhaDREId                   String?             @map("linha_dre_id")
+  balde                        BaldeAlocacao?      @map("balde")
+  alocacao                     TipoAlocacao?
+  etiqueta                     String?
+  validacao                    ValidacaoLancamento @default(OK)
+  contestacaoId                String?             @map("contestacao_id")
+  redistribuicaoId             String?             @map("redistribuicao_id")
+  reclassificacaoItemId        String?             @map("reclassificacao_item_id")
+  reclassificacaoContestacaoId String?             @map("reclassificacao_contestacao_id")
+
+  @@index([competenciaId, linhaDREId], map: "acomp_gastos_mov_comp_linha_idx")
+  @@index([competenciaId, centroCustoId], map: "acomp_gastos_mov_comp_centro_idx")
+  @@map("acompanhamento_gastos_movimentos")
+}
+
+/// As partes de um movimento do Acompanhamento dos Gastos (a redistribuição e a Reclassificação por Item), como as LancamentoRedistribuido:
+/// `lancamentoContabilId` é o id do movimento (AcompanhamentoGastoMovimento).
+model AcompanhamentoGastoParte {
+  id                    String         @id @default(uuid())
+  competenciaId         String         @map("competencia_id")
+  lancamentoContabilId  String         @map("movimento_id")
+  redistribuicaoId      String?        @map("redistribuicao_id")
+  reclassificacaoItemId String?        @map("reclassificacao_item_id")
+  filial                Int
+  linhaDREId            String         @map("linha_dre_id")
+  centroCustoId         String?        @map("centro_custo_id")
+  percentual            Decimal
+  valorMovimento        Decimal        @map("valor_movimento")
+  balde                 BaldeAlocacao? @map("balde")
+  alocacao              TipoAlocacao
+  etiqueta              String
+
+  @@index([competenciaId, linhaDREId], map: "acomp_gastos_partes_comp_linha_idx")
+  @@index([lancamentoContabilId], map: "acomp_gastos_partes_movimento_idx")
+  @@map("acompanhamento_gastos_partes")
+}
+
+/// Um item das requisições ou das notas fiscais do mês do Acompanhamento dos Gastos (21/12/2026, pedido do Adão: ver e contestar os
+/// itens dos movimentos), buscado no RM com os gastos (as sentenças da importação: FONTES_RM.REQUISICOES e NOTAS_FISCAIS), com os campos
+/// do RequisicaoItem e do NotaFiscalItem numa tabela só (`origem`). O mês ainda não tem as listas importadas no Fechamento Mensal; os
+/// documentos dos meses importados vêm das listas deles. A próxima busca regrava o mês inteiro.
+model AcompanhamentoGastoItem {
+  id                   String              @id @default(uuid())
+  anoMes               String              @map("ano_mes") @db.Char(7)
+  origem               OrigemItemMovimento
+  identificador        String?
+  tipoMovimento        String?             @map("tipo_movimento")
+  nomeTipoMovimento    String?             @map("nome_tipo_movimento")
+  /// A baixa da requisição; a emissão e a saída da nota.
+  dataBaixa            DateTime?           @map("data_baixa")
+  dataEmissao          DateTime?           @map("data_emissao")
+  dataSaida            DateTime?           @map("data_saida")
+  numero               String?
+  filial               Int?
+  codigoCentroCusto    String?             @map("codigo_centro_custo")
+  nomeCentroCusto      String?             @map("nome_centro_custo")
+  projeto              String?
+  tarefa               String?
+  nomeTarefa           String?             @map("nome_tarefa")
+  naturezaOrcamentaria String?             @map("natureza_orcamentaria")
+  contaContabil        String              @map("conta_contabil")
+  descricaoConta       String?             @map("descricao_conta")
+  codigoProduto        String?             @map("codigo_produto")
+  descricaoItem        String?             @map("descricao_item")
+  quantidade           Decimal?
+  contaEstoque         String?             @map("conta_estoque")
+  valorUnitario        Decimal?            @map("valor_unitario")
+  subtotal             Decimal?
+  desconto             Decimal?
+  valorTotal           Decimal             @map("valor_total")
+  cfop                 String?
+  codigoFornecedor     String?             @map("codigo_fornecedor")
+  fornecedor           String?
+  linhaArquivo         Int                 @map("linha_arquivo")
+
+  @@index([anoMes], map: "acomp_gastos_itens_mes_idx")
+  @@index([identificador], map: "acomp_gastos_itens_identificador_idx")
+  @@map("acompanhamento_gastos_itens")
 }
 
 model UnidadeNegocio {
@@ -521,6 +724,9 @@ model Departamento {
   nome             String
   /// LISTA: as siglas dos grupos da DRE do departamento (os Departamentos da DRE: CPP, CSM, DL…), na unidade dele.
   gruposDRE        String[]       @default([]) @map("grupos_dre")
+  /// A Conferência (21/12/2026, base teste 3600, pedido do Adão): a Classificação confere o departamento do centro de custo e o da
+  /// conta contábil (as pendências de departamento e de atribuição) nos grupos da DRE dos departamentos com Sim.
+  conferencia      Boolean        @default(false)
   ativo            Boolean        @default(true)
   criadoEm         DateTime       @default(now()) @map("criado_em")
   atualizadoEm     DateTime       @updatedAt @map("atualizado_em")
@@ -740,6 +946,8 @@ model LinhaDRE {
   /// Os destinos das redistribuições (23/11/2026: a conta de cada centro de Redistribuir Para), nos Cadastros Gerais e nos cenários.
   destinosDasRedistribuicoes           RedistribuicaoDestino[]
   destinosDasRedistribuicoesDosCenarios CenarioRedistribuicaoDestino[]
+  /// As mudanças de atribuição da linha (10/12/2026).
+  mudancasDeAtribuicao MudancaAtribuicao[]
   /// As Reclassificações por Item (12/12/2026) com esta conta da DRE de origem e as com ela de destino.
   reclassificacoesItemOrigem  ReclassificacaoItemConta[] @relation("ReclassificacaoItemOrigem")
   reclassificacoesItemDestino ReclassificacaoItem[]      @relation("ReclassificacaoItemDestino")
@@ -938,6 +1146,14 @@ enum TipoDivergencia {
   /// O custo de centros de obra que, na etapa Linhas (01/12/2026), foi às linhas pela atividade da obra no exercício: sem tarefa
   /// com linha na unidade e sem atividade da obra nas linhas no mês. Uma por unidade e conta, com os centros na descrição.
   SEM_TAREFA
+  /// Os itens do mês fora dos Cadastros Gerais (18/12/2026, pedido do Adão: "Divergências para Centros de Custo, Tarefas e Produtos
+  /// sem classificação no SIG"), refeitos a cada classificação, importação e apuração: o centro de custo do Cubo Contábil fora do
+  /// cadastro Centros de Custo (sem os de obra), um por centro;
+  CENTRO_SEM_CLASSIFICACAO
+  /// a tarefa das requisições e das notas fiscais dos centros de obra fora da aba Tarefas, uma por tarefa;
+  TAREFA_SEM_CLASSIFICACAO
+  /// e o produto das peças que a busca do Plannix recusou por estar fora da aba Produtos, um por produto (o valor em m³).
+  PRODUTO_SEM_CLASSIFICACAO
 }
 
 /// ENUM: tratamento dado à divergência.
@@ -2836,9 +3052,49 @@ model Cenario {
   beneficiosPadrao CenarioBeneficioPadrao[]
   /// As importações de sistemas externos (30/11/2026: o Importar Resultados da Ferramenta de Planejamento).
   importacoesExternas CenarioImportacaoExterna[]
+  /// O que o cenário fez com cada mudança de atribuição da Estrutura da DRE (10/12/2026: os passos guiados).
+  mudancasDeAtribuicao MudancaAtribuicaoCenario[]
 
   @@unique([marcacao])
   @@map("cenarios")
+}
+
+/// As mudanças de atribuição das contas da DRE (10/12/2026, pedido do Adão): cada troca da Atribuição de uma conta (item) pela
+/// Estrutura da DRE, que move a conta entre os subtotais, para os passos guiados das competências (reabrir e reapurar as apuradas
+/// antes dela) e dos cenários (atualizar, refazer os subtotais ou manter como estão) — Cadastros Gerais › Estrutura da DRE › Pendências.
+model MudancaAtribuicao {
+  id         String   @id @default(uuid())
+  linhaDREId String   @map("linha_dre_id")
+  /// A atribuição de antes e a de depois: o nome e a sigla.
+  de         String
+  deSigla    String   @map("de_sigla")
+  para       String
+  paraSigla  String   @map("para_sigla")
+  usuarioId  String?  @map("usuario_id")
+  criadoEm   DateTime @default(now()) @map("criado_em")
+
+  linhaDRE LinhaDRE                   @relation(fields: [linhaDREId], references: [id], onDelete: Cascade)
+  cenarios MudancaAtribuicaoCenario[]
+
+  @@index([linhaDREId])
+  @@map("mudancas_atribuicao")
+}
+
+/// O passo guiado de um cenário numa mudança de atribuição (10/12/2026): ATUALIZADO (a referência mantendo os meses, as médias das
+/// contas afetadas replicadas e o Recalcular), SUBTOTAIS (só os subtotais refeitos) ou MANTIDO (fica como está, como histórico).
+model MudancaAtribuicaoCenario {
+  mudancaId String   @map("mudanca_id")
+  cenarioId String   @map("cenario_id")
+  acao      String
+  feitoEm   DateTime @default(now()) @map("feito_em")
+  feitoPor  String?  @map("feito_por")
+
+  mudanca MudancaAtribuicao @relation(fields: [mudancaId], references: [id], onDelete: Cascade)
+  cenario Cenario           @relation(fields: [cenarioId], references: [id], onDelete: Cascade)
+
+  @@id([mudancaId, cenarioId])
+  @@index([cenarioId])
+  @@map("mudancas_atribuicao_cenarios")
 }
 
 /// O valor de uma linha da DRE do cenário, numa visão (0 Consolidado, 1 a 5 as unidades), num mês.
@@ -3969,7 +4225,13 @@ model Contestacao {
   id                   String  @id @default(uuid())
   /// O número da contestação, para as telas.
   numero               Int     @unique @default(autoincrement())
-  competenciaId        String  @map("competencia_id")
+  /// A competência do movimento; nula na contestação feita no Acompanhamento dos Gastos (21/12/2026) até o mês ser importado no
+  /// Fechamento Mensal (o religar a liga ao lançamento e à competência pela identidade).
+  competenciaId        String? @map("competencia_id")
+  /// O mês do Acompanhamento dos Gastos em que foi feita ("2026-12"); nulo na feita num balancete importado.
+  mesDoAcompanhamento  String? @map("mes_do_acompanhamento") @db.Char(7)
+  /// O ID do movimento no RM (21/12/2026, a do Acompanhamento dos Gastos: acha o movimento que mudou de valor).
+  idMovimento          String? @map("id_movimento")
   /// O item contestado; nulo enquanto uma reimportação do balancete não o encontra de novo (religado pela identidade).
   lancamentoContabilId String? @map("lancamento_contabil_id")
   // --- a identidade do item, como veio do balancete (para religar depois de uma reimportação) ---
@@ -4007,10 +4269,18 @@ model Contestacao {
   anteriores           Boolean   @default(false)
   posteriores          Boolean   @default(false)
   atualizadaEm         DateTime  @updatedAt @map("atualizada_em")
+  /// A revisão (21/12/2026, decisão do Adão): o movimento da contestação do Acompanhamento dos Gastos mudou de valor ou saiu do RM; a
+  /// contestação fica pendente, e o solicitante a confirma ou cancela (Contestações de Gastos › Solicitadas). Nula sem revisão.
+  revisao              String?
+  revisaoEm            DateTime? @map("revisao_em")
+  /// O valor do movimento no RM na revisão (o que o Confirmar adota); nulo quando o movimento saiu do RM.
+  valorNoRm            Decimal?  @map("valor_no_rm")
+  /// O Confirmar da revisão de um movimento que saiu do RM: não se avisa de novo até a importação do mês.
+  semMovimentoConfirmadaEm DateTime? @map("sem_movimento_confirmada_em")
 
   /// Os movimentos contestados (30/10/2026): o do balancete aberto (o principal) e os das anteriores e posteriores.
   movimentos         ContestacaoMovimento[]
-  competencia        Competencia         @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
+  competencia        Competencia?        @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
   lancamentoContabil LancamentoContabil? @relation(fields: [lancamentoContabilId], references: [id], onDelete: SetNull)
   contaBalancete     ContaResultado      @relation("ContestacaoContaBalancete", fields: [contaBalanceteId], references: [id])
   centroAntes        CentroCusto?        @relation("ContestacaoCentroAntes", fields: [centroAntesId], references: [id])
@@ -4024,6 +4294,7 @@ model Contestacao {
 
   @@index([situacao])
   @@index([competenciaId])
+  @@index([mesDoAcompanhamento])
   @@index([lancamentoContabilId])
   @@index([solicitanteId])
   @@map("contestacoes")
@@ -4036,7 +4307,11 @@ model Contestacao {
 model ContestacaoMovimento {
   id                   String  @id @default(uuid())
   contestacaoId        String  @map("contestacao_id")
-  competenciaId        String  @map("competencia_id")
+  /// A competência do movimento; nula na contestação do Acompanhamento dos Gastos até o mês ser importado (21/12/2026).
+  competenciaId        String? @map("competencia_id")
+  /// O mês do Acompanhamento dos Gastos ("2026-12") e o ID do movimento no RM (21/12/2026).
+  mesDoAcompanhamento  String? @map("mes_do_acompanhamento") @db.Char(7)
+  idMovimento          String? @map("id_movimento")
   /// O item do balancete; nulo enquanto uma reimportação não o encontra de novo (religado pela identidade).
   lancamentoContabilId String? @map("lancamento_contabil_id")
   /// O movimento em que o usuário clicou em Contestar.
@@ -4064,7 +4339,7 @@ model ContestacaoMovimento {
   valorMovimento       Decimal?  @map("valor_movimento")
 
   contestacao        Contestacao         @relation(fields: [contestacaoId], references: [id], onDelete: Cascade)
-  competencia        Competencia         @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
+  competencia        Competencia?        @relation(fields: [competenciaId], references: [id], onDelete: Cascade)
   lancamentoContabil LancamentoContabil? @relation(fields: [lancamentoContabilId], references: [id], onDelete: SetNull)
   contaBalancete     ContaResultado      @relation("ContestacaoMovimentoContaBalancete", fields: [contaBalanceteId], references: [id])
   centroAntes        CentroCusto?        @relation("ContestacaoMovimentoCentroAntes", fields: [centroAntesId], references: [id])

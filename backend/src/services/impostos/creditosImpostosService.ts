@@ -18,17 +18,14 @@ const rotulo = (ano: number, mes: number) => `${String(mes).padStart(2, "0")}/${
 
 /**
  * Os grupos das contas dos créditos: o código do subtotal, o prefixo dos itens dele e as contas de fora do prefixo que a aba
- * Impostos (Lista) põe no grupo (o Frete e Descarga das Despesas Variáveis de Venda, 04/11/2026; a Manutenção do Maquinário e os
- * Equipamentos Locados do CP, quando estão nos Gastos Gerais Indiretos — 10/12/2026, pedido do Adão: o crédito segue a natureza
- * do gasto, e não a atribuição na DRE). Na importação, essas contas valem também com a atribuição do grupo.
+ * Impostos (Lista) põe no grupo (o Frete e Descarga das Despesas Variáveis de Venda, 04/11/2026). Pelo código, que fica com a
+ * atribuição de nascimento (10/12/2026, pedido do Adão: o crédito segue a natureza do gasto, e não a Atribuição da Estrutura da DRE,
+ * que muda pelo cadastro — a Manutenção do Maquinário e os Equipamentos Locados do CP nos Gastos Gerais Indiretos continuam aqui).
+ * Na importação, as contas valem também com a atribuição do grupo (a aba as traz como Gastos Gerais Variáveis).
  */
 export const GRUPOS_DOS_CREDITOS: ReadonlyArray<{ subtotal: string; prefixo: string; extras: readonly string[] }> = [
   { subtotal: "CPP.MP.MATERIAS_PRIMAS", prefixo: "CPP.MP.", extras: [] },
-  {
-    subtotal: "CPP.GGV.GASTOS_GERAIS_VARIAVEIS",
-    prefixo: "CPP.GGV.",
-    extras: ["DVV.GGV.FRETE_E_DESCARGA", "CPP.GGI.MANUTENCAO_DO_MAQUINARIO", "CPP.GGI.EQUIPAMENTOS_LOCADOS"],
-  },
+  { subtotal: "CPP.GGV.GASTOS_GERAIS_VARIAVEIS", prefixo: "CPP.GGV.", extras: ["DVV.GGV.FRETE_E_DESCARGA"] },
 ];
 
 /** As unidades dos créditos, pelo código da unidade de negócio. */

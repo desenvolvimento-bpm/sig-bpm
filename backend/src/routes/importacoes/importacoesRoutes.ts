@@ -62,6 +62,27 @@ importacoesDaCompetenciaRoutes.get(
   asyncHandler(importacoesController.situacaoDaBuscaNoRm),
 );
 
+// A busca no Plannix (17/12/2026): os tipos que se buscam (Projetos, Produção, Expedição e Montagem), o início e a situação.
+importacoesDaCompetenciaRoutes.get(
+  "/plannix",
+  autenticacao,
+  verificarPermissao("importacao:editar"),
+  asyncHandler(importacoesController.plannixDisponivel),
+);
+importacoesDaCompetenciaRoutes.post(
+  "/plannix",
+  autenticacao,
+  verificarPermissao("importacao:editar"),
+  express.json(),
+  asyncHandler(importacoesController.buscarNoPlannix),
+);
+importacoesDaCompetenciaRoutes.get(
+  "/plannix/:id",
+  autenticacao,
+  verificarPermissao("importacao:editar"),
+  asyncHandler(importacoesController.situacaoDaBuscaNoPlannix),
+);
+
 /** Uma importação pelo id: montado em /importacoes. */
 export const importacoesRoutes = Router();
 

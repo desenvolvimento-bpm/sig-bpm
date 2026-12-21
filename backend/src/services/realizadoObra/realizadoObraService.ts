@@ -8,6 +8,7 @@ import { numeroDaObra } from "../resultadosLinha/alocacaoNasLinhas.js";
 import { linhasDoNegocio, receitaDoMes, volumesDoMes, type ItemDaReceita, type LinhaDoNegocio, type Volume } from "../resultadosLinha/basesDasLinhas.js";
 import { basesDoRateio, pesosDasObras, type BaseDaObra } from "../resultadosLinha/divisaoEntreObras.js";
 import { comTotais, DO_RESULTADO, escopo, estruturaDaDRE, NATUREZA_DA_RECEITA, obrasDoRateio, type ApuracaoLinhas, type LinhaDRE } from "../resultadosLinha/resultadosLinhaService.js";
+import { atribuicaoDaLinha } from "../dre/descricaoDeOrigem.js";
 import { chaveDaLinha } from "../../lib/linhas.js";
 import type { LinhaVendida } from "../importacoes/dreComercial/leiauteDreComercial.js";
 import { dreDoArquivo, fonteDoVendido, VendidoIndisponivelError, vendidoNaEstrutura, versoesDaObra, type FonteDoVendido } from "./dreVendida.js";
@@ -52,13 +53,14 @@ const divide = (a: number, b: number | undefined) => (b === undefined || b === 0
  * A Mão de Obra e os Gastos Gerais, Diretos e Indiretos (MOD, MOI, GGD e GGI), agrupados, sem as contas, para igualar à DRE
  * de venda (03/11/2026, pedido do Adão): a tabela mostra só o subtotal de cada um.
  */
-const AGRUPADAS = /^[A-Z]+\.(MOD|MOI|GGD|GGI)\./;
-export const semAsContasAgrupadas = (l: { codigo: string; tipo: string }) => !(l.tipo === "ITEM" && AGRUPADAS.test(l.codigo));
+// Pela Atribuição da linha (10/12/2026: a da Estrutura da DRE, que muda pelo cadastro; o código fica com a de nascimento).
+const AGRUPADAS = new Set(["MOD", "MOI", "GGD", "GGI"]);
+export const semAsContasAgrupadas = (l: { codigo: string; tipo: string; atribuicaoSigla?: string | null }) => !(l.tipo === "ITEM" && l.codigo.split(".").length >= 3 && AGRUPADAS.has(atribuicaoDaLinha(l)));
 /**
  * As linhas da tabela: sem as contas agrupadas. A receita líquida por natureza entrou em 18/12/2026 (pedido do Adão: "Inclua as contas
  * de receita bruta e líquida (pré-fabricado, frete, serviços...), conforme os movimentos relevantes"; `receitasPorLinha`).
  */
-export const naTabela = (l: { codigo: string; tipo: string }) => semAsContasAgrupadas(l);
+export const naTabela = (l: { codigo: string; tipo: string; atribuicaoSigla?: string | null }) => semAsContasAgrupadas(l);
 
 /** A composição de um item num mês (as consultas): o direto (os lançamentos dos centros da obra), o rateio e os créditos. */
 type Composicao = { direto: number; rateio: number; creditos: number };
@@ -634,11 +636,12 @@ export const realizadoObraService = {
     }
     const [est, linhas, obras] = await Promise.all([estruturaDaDRE(), linhasDoNegocio(), prisma.obra.findMany({ select: { id: true, codigo: true, generica: true } })]);
     const subtotal = est.find((l) => l.codigo === codigo);
-    const doGrupo = AGRUPADAS.exec(codigo)?.[0];
+    const doGrupo = subtotal && subtotal.codigo.split(".").length >= 3 && AGRUPADAS.has(atribuicaoDaLinha(subtotal));
     if (!subtotal || subtotal.tipo !== "SUBTOTAL" || !doGrupo) {
       throw new RegraRealizadoObraError(400, "A memória de cálculo é da Mão de Obra e dos Gastos Gerais, Diretos e Indiretos.");
     }
-    const contas = est.filter((l) => l.tipo === "ITEM" && l.codigo.startsWith(doGrupo));
+    // As contas do subtotal: as do grupo com a atribuição dele (10/12/2026: a da Estrutura da DRE).
+    const contas = est.filter((l) => l.tipo === "ITEM" && l.grupoSigla === subtotal.grupoSigla && atribuicaoDaLinha(l) === atribuicaoDaLinha(subtotal));
     const codigos = contas.map((l) => l.codigo);
     const daAba = aba === "consolidado" ? {} : { linhaId: aba };
     const [daVenda, dasLinhas] = await Promise.all([
@@ -654,7 +657,7 @@ export const realizadoObraService = {
 
     // As listas (e a Receita Prévia, nas despesas variáveis de venda) do mês e do exercício até ele, só quando a base pede.
     const { obraDaReceita, genericas } = obrasDoRateio(obras);
-    const comReceita = doGrupo.startsWith("DVV.");
+    const comReceita = subtotal.codigo.startsWith("DVV.");
     const dadosDe = async (id: string) => ({ volumes: await volumesDoMes(id, linhas), receita: comReceita ? await receitaDoMes(id, linhas) : [] });
     const cache = new Map<boolean, Promise<{ volumes: Volume[]; receita: ItemDaReceita[] }>>();
     const dados = (doAno: boolean) => {

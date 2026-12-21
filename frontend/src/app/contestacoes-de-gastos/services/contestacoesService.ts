@@ -4,7 +4,7 @@ import type { ItensDoMovimento, SituacaoContestacao } from "@/app/competencias/[
 
 export type { SituacaoContestacao };
 /** O Processamento da contestação (15/12/2026): pronta para o Processar, à espera do Importar, parcial, processada ou validada fora do SIG. */
-export type StatusDoProcessamento = "PRONTA" | "AGUARDA_IMPORTAR" | "PARCIAL" | "PROCESSADA" | "FORA_DO_SIG";
+export type StatusDoProcessamento = "PRONTA" | "AGUARDA_IMPORTAR" | "PARCIAL" | "PROCESSADA" | "FORA_DO_SIG" | "AGUARDA_FECHAMENTO";
 
 /** Um movimento de uma contestação (30/10/2026): o contestado (o principal) ou um das anteriores e posteriores. */
 export type MovimentoDaContestacao = {
@@ -36,6 +36,16 @@ export type Contestacao = {
   /** As competências dos movimentos, em ordem (com as anteriores e as posteriores). */
   competencias: string[];
   competenciaFechada: boolean;
+  /**
+   * A contestação do Acompanhamento dos Gastos (21/12/2026) ainda sem a competência: o mês ("12/2026"), à espera da importação dele no
+   * Fechamento Mensal; nulo na de um balancete importado.
+   */
+  doAcompanhamento: string | null;
+  /**
+   * A revisão (21/12/2026, decisão do Adão): o movimento mudou de valor ou saiu do RM; o solicitante confirma ou cancela (Solicitadas).
+   * `valorNoRm`: o valor de agora no RM (nulo, quando saiu).
+   */
+  revisao: { texto: string; em: string | null; valorNoRm: string | null } | null;
   /** O item ainda está no balancete (uma reimportação pode tê-lo tirado). */
   comItem: boolean;
   /** O Editar das Validações (10/11/2026): o centro e a conta de antes e os novos, os departamentos e por que não se edita (nulo se edita). */
@@ -85,6 +95,8 @@ export type Contestacao = {
     prontos: number;
     /** Os que esperam o Importar dos Lançamentos (a competência fechada, ou fora do balancete reimportado). */
     aguardam: number;
+    /** Os do Acompanhamento dos Gastos à espera da importação do mês no Fechamento Mensal (21/12/2026). */
+    aguardamFechamento: number;
     corrigidos: number;
     competenciasQueAguardam: string[];
     foraDoBalancete: number;
@@ -232,6 +244,22 @@ export const contestacoesService = {
     /** Contestar Selecionados (10/11/2026): só estes itens do movimento. */
     itens?: Array<{ origem: "REQUISICAO" | "NOTA_FISCAL"; id: string }>;
   }): Promise<Contestacao> => (await api.post("/proxy/contestacoes", d)).data.data,
+  /** O Contestar de um movimento do Acompanhamento dos Gastos (21/12/2026): a prévia e o pedido (só o movimento). */
+  previaDoAcompanhamento: async (d: { movimentoId: string; centroNovoId: string | null; contaNovaId: string | null }): Promise<PreviaDaContestacao> =>
+    (await api.get("/proxy/contestacoes/acompanhamento/previa", { params: { movimentoId: d.movimentoId, centroNovoId: d.centroNovoId ?? "", contaNovaId: d.contaNovaId ?? "" } })).data
+      .data,
+  criarDoAcompanhamento: async (d: {
+    movimentoId: string;
+    centroNovoId: string | null;
+    contaNovaId: string | null;
+    motivo: string | null;
+    /** Os itens marcados (21/12/2026, o Contestar Selecionados dos Itens): só o valor deles muda. */
+    itens?: Array<{ origem: "REQUISICAO" | "NOTA_FISCAL"; id: string }>;
+  }): Promise<Contestacao> =>
+    (await api.post("/proxy/contestacoes/acompanhamento", d)).data.data,
+  /** A revisão (21/12/2026): o solicitante confirma ou cancela a contestação do movimento que mudou ou saiu do RM. */
+  confirmar: async (id: string): Promise<Contestacao> => (await api.post(`/proxy/contestacoes/${id}/confirmar`)).data.data,
+  cancelar: async (id: string): Promise<{ numero: number }> => (await api.post(`/proxy/contestacoes/${id}/cancelar`)).data.data,
   listar: async (aba: "solicitadas" | "recebidas" | "validacoes"): Promise<Contestacao[]> => (await api.get(`/proxy/contestacoes/${aba}`)).data.data,
   /** Os itens de um movimento da contestação (10/11/2026), na aba em que ela aparece. */
   itensDoMovimento: async (aba: "solicitadas" | "recebidas" | "validacoes", id: string, movimentoId: string): Promise<ItensDoMovimento> =>

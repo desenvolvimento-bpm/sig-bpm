@@ -87,13 +87,27 @@ async function copiarCadastros(tx: Tx, base: number, novo: number) {
     })),
   });
   n.linhas = linhas.length;
-  // As Correspondências das Tarefas (Linhas › Tarefas), nas linhas copiadas.
+  // As Correspondências das Tarefas (a aba Tarefas), nas linhas copiadas.
   const correspondencias = await tx.correspondenciaTarefa.findMany({ where: de });
   await emLotes(
     correspondencias.map(({ id: _id, criadoEm: _c, atualizadoEm: _a, exercicio: _e, linhaId, ...x }) => ({ ...x, exercicio: novo, linhaId: ml.get(linhaId) })),
     (lote) => tx.correspondenciaTarefa.createMany({ data: lote }),
   );
   n.correspondenciasDasTarefas = correspondencias.length;
+  // Os Produtos do Plannix (17/12/2026), com as linhas copiadas.
+  const produtos = await tx.produtoPlannix.findMany({ where: de });
+  await emLotes(
+    produtos.map(({ id: _id, criadoEm: _c, atualizadoEm: _a, exercicio: _e, linhaProjetoId, linhaProducaoId, linhaExpedicaoId, linhaMontagemId, ...p }) => ({
+      ...p,
+      exercicio: novo,
+      linhaProjetoId: ml.opcional(linhaProjetoId),
+      linhaProducaoId: ml.opcional(linhaProducaoId),
+      linhaExpedicaoId: ml.opcional(linhaExpedicaoId),
+      linhaMontagemId: ml.opcional(linhaMontagemId),
+    })),
+    (lote) => tx.produtoPlannix.createMany({ data: lote }),
+  );
+  n.produtosDoPlannix = produtos.length;
 
   // A Estrutura da DRE, com as unidades de cada linha.
   const linhasDRE = await tx.linhaDRE.findMany({ where: de, include: { unidades: true } });
@@ -281,6 +295,7 @@ async function apagarCadastros(tx: Tx, ano: number) {
   await tx.departamento.deleteMany({ where: de });
   await tx.linhaDRE.deleteMany({ where: de });
   await tx.correspondenciaTarefa.deleteMany({ where: de });
+  await tx.produtoPlannix.deleteMany({ where: de });
   await tx.linha.deleteMany({ where: de });
   await tx.unidadeNegocio.deleteMany({ where: de });
 }

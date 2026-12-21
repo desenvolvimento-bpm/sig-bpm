@@ -2,6 +2,7 @@ import { getPrismaClient } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { LINHAS_DE_MONTAGEM } from "../../lib/linhas.js";
 import type { LinhaEstrutura } from "../dre/apuracaoUnidades.js";
+import { atribuicaoDaLinha } from "../dre/descricaoDeOrigem.js";
 import { estrutura } from "../dre/dreService.js";
 import { diasUteis } from "./calendario.js";
 import { alocarCentros, contasDoGrupo, gruposDoCenario, type GrupoDoCenario } from "./centrosCenario.js";
@@ -315,7 +316,9 @@ export type LinhaPremissa = {
 
 /** As contas de custo e de DVV de uma linha: as da unidade (em Serviços, as da CSM ou da CSC, pela natureza da linha). */
 export function contasDaLinha(est: LinhaEstrutura[], l: LinhaDoCadastro) {
-  const daUnidade = (prefixo: string) => est.filter((x) => x.tipo === "ITEM" && x.unidades.includes(l.unidade) && x.codigo.startsWith(prefixo));
+  // As contas da unidade com a atribuição dada, no grupo da DRE (10/12/2026: a atribuição do cadastro, que muda pela Estrutura da DRE).
+  const daUnidade = (grupo: string, atribuicao: string) =>
+    est.filter((x) => x.tipo === "ITEM" && x.unidades.includes(l.unidade) && x.codigo.split(".")[0] === grupo && x.codigo.split(".").length >= 3 && atribuicaoDaLinha(x) === atribuicao);
   const custo = l.unidade === 3 ? (LINHAS_DE_MONTAGEM.has(l.codigo) ? "CSM" : "CSC") : "CPP";
   return {
     // As devoluções e os inventários (14/10/2026), como receita unitária (negativa) nas linhas da Matriz e da Filial.
@@ -328,9 +331,9 @@ export function contasDaLinha(est: LinhaEstrutura[], l: LinhaDoCadastro) {
         : [C.RBPF, C.RBF, C.RBDI],
     // A mão de obra terceirizada (14/10/2026) é custo unitário da linha: a de produção na Matriz e na Filial, a de
     // serviços em Serviços (não vem dos centros de custo). Desde 15/10/2026, antes das matérias primas.
-    custos: [...daUnidade(`${custo}.MOT.`), ...daUnidade(`${custo}.MP.`), ...daUnidade(`${custo}.GGV.`), ...daUnidade(`${custo}.E.`)],
+    custos: [...daUnidade(custo, "MOT"), ...daUnidade(custo, "MP"), ...daUnidade(custo, "GGV"), ...daUnidade(custo, "E")],
     // Em Serviços, o Frete e Descarga é só dos complementares (24/10/2026): as linhas de montagem não o têm.
-    dvv: daUnidade("DVV.GGV.").filter((x) => !(custo === "CSM" && x.codigo === FRETE_DOS_COMPLEMENTARES)),
+    dvv: daUnidade("DVV", "GGV").filter((x) => !(custo === "CSM" && x.codigo === FRETE_DOS_COMPLEMENTARES)),
   };
 }
 
@@ -401,7 +404,7 @@ export function linhasDaTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
   const secaoCustos = unidade === 3 ? "CUSTOS DE SERVIÇOS" : "CUSTOS DE PRODUÇÃO";
   for (const l of daUnidade) {
     const g = nomeDaLinha(l);
-    for (const c of contasDaLinha(est, l).custos) add(secaoCustos, g, `CUSTO:${l.codigo}:${c.codigo}`, `${rotuloAtribuicao(c.codigo)}: ${c.descricao}`, `R$/${undDoValor(l)}`);
+    for (const c of contasDaLinha(est, l).custos) add(secaoCustos, g, `CUSTO:${l.codigo}:${c.codigo}`, `${rotuloAtribuicao(c)}: ${c.descricao}`, `R$/${undDoValor(l)}`);
   }
   for (const l of daUnidade) {
     const g = nomeDaLinha(l);
@@ -416,7 +419,8 @@ export function linhasDaTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
   return r;
 }
 
-const rotuloAtribuicao = (codigo: string) => (/\.MP\./.test(codigo) ? "MP" : /\.MOT\./.test(codigo) ? "MOT" : /\.GGV\./.test(codigo) ? "GGV" : /\.E\./.test(codigo) ? "Estoque" : "");
+// Pela atribuição do cadastro (10/12/2026).
+const rotuloAtribuicao = (l: { codigo: string; atribuicaoSigla?: string | null }) => ({ MP: "MP", MOT: "MOT", GGV: "GGV", E: "Estoque" })[atribuicaoDaLinha(l)] ?? "";
 
 /** O resultado da tabela em R$, mês a mês (o que ela leva para a DRE), pelos prefixos das contas. */
 const RESULTADOS: Array<[string, string]> = [
@@ -428,8 +432,15 @@ const RESULTADOS: Array<[string, string]> = [
   ["RESULTADO:E", "Estoque"],
   ["RESULTADO:DVV", "Despesas Variáveis de Venda"],
 ];
-const resultadoDaConta = (codigo: string) =>
-  codigo.startsWith("ROB.") ? "RESULTADO:ROB" : codigo.startsWith("ROL.") ? "RESULTADO:ROL" : codigo.startsWith("DVV.") ? "RESULTADO:DVV" : /\.MP\./.test(codigo) ? "RESULTADO:MP" : /\.MOT\./.test(codigo) ? "RESULTADO:MOT" : /\.GGV\./.test(codigo) ? "RESULTADO:GGV" : /\.E\./.test(codigo) ? "RESULTADO:E" : null;
+// O grupo de cada conta no resultado da tabela (10/12/2026: pela atribuição do cadastro).
+const resultadoDaConta = (l: { codigo: string; atribuicaoSigla?: string | null }) => {
+  const codigo = l.codigo;
+  if (codigo.startsWith("ROB.")) return "RESULTADO:ROB";
+  if (codigo.startsWith("ROL.")) return "RESULTADO:ROL";
+  if (codigo.startsWith("DVV.")) return "RESULTADO:DVV";
+  const a = codigo.split(".").length >= 3 ? atribuicaoDaLinha(l) : "";
+  return ({ MP: "RESULTADO:MP", MOT: "RESULTADO:MOT", GGV: "RESULTADO:GGV", E: "RESULTADO:E" } as Record<string, string>)[a] ?? null;
+};
 
 /**
  * O Resultado das Premissas de cada linha de produto ou de obra (11/12/2026, pedido do Adão: a tela agrupa as premissas por linha),
@@ -437,16 +448,18 @@ const resultadoDaConta = (codigo: string) =>
  * linhas somadas dão o dele. Só a tela as mostra (as chaves "RESULTADO:ROB:<linha>"…, na seção RESULTADO DAS PREMISSAS, com a linha
  * no grupo); o Exportar Premissas e as Verificações seguem com linhasDaTabela.
  */
-export function resultadosDasLinhas(linhas: LinhaDoCadastro[], unidade: UnidadePremissa, porLinha: Map<string, Map<string, number[]>>) {
+export function resultadosDasLinhas(linhas: LinhaDoCadastro[], unidade: UnidadePremissa, porLinha: Map<string, Map<string, number[]>>, est: LinhaEstrutura[] = []) {
   const r: LinhaPremissa[] = [];
   const valores = new Map<string, number[]>();
+  // A conta pela atribuição do cadastro, como no resultado da tabela (base teste 3600).
+  const daEstrutura = new Map(est.map((x) => [x.codigo, x]));
   for (const l of linhas.filter((x) => x.unidade === unidade)) {
     for (const [chave, rotulo] of RESULTADOS) {
       r.push({ chave: `${chave}:${l.codigo}`, secao: "RESULTADO DAS PREMISSAS", grupo: nomeDaLinha(l), rotulo, und: "R$", tipo: "CALCULO", casas: 2 });
       valores.set(`${chave}:${l.codigo}`, Array<number>(12).fill(0));
     }
     for (const [codigo, lista] of porLinha.get(l.codigo) ?? []) {
-      const res = resultadoDaConta(codigo);
+      const res = resultadoDaConta(daEstrutura.get(codigo) ?? { codigo });
       if (res) lista.forEach((v, k) => (valores.get(`${res}:${l.codigo}`)![k] += v));
     }
   }
@@ -556,6 +569,8 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
         somarNaLinha(C.PRODUCAO_M3, m, v);
         somarNaLinha(C.EXPEDICAO_M3, m, expedicao[m - 1]);
         base("PRODUCAO", destino, m, v);
+        // A base da Logística (21/12/2026, base teste 3600): a expedição da linha (a Expedição no Mês).
+        base("LOGISTICA", destino, m, expedicao[m - 1]);
         // A base do rateio de Projeto é a Liberação de Projetos dos Indicadores Manuais (projetosCenario.ts).
       } else if (l.unidade === 3 && l.codigo === "MONTAGEM") somarNaLinha(C.MONTAGEM_M3, m, v);
       somarNaLinha(C.METALURGIA_KG, m, metalurgia[m - 1]);
@@ -616,8 +631,9 @@ export function calcularTabela(est: LinhaEstrutura[], linhas: LinhaDoCadastro[],
   }
   // O resultado da tabela em R$.
   for (const [chave] of RESULTADOS) valores.set(chave, Array<number>(12).fill(0));
+  const daEstrutura = new Map(est.map((x) => [x.codigo, x]));
   for (const [codigo, lista] of dre) {
-    const r = resultadoDaConta(codigo);
+    const r = resultadoDaConta(daEstrutura.get(codigo) ?? { codigo });
     if (r) lista.forEach((v, k) => (valores.get(r)![k]! += v));
   }
   return { valores, referencia, dre, bases, porLinha, volumesDaLinha };

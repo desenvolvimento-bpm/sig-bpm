@@ -162,6 +162,8 @@ export type ResumoDoRm = {
   linhas: number;
   entram: number;
   fora: Array<{ motivo: string; linhas: number }>;
+  /** No Plannix (17/12/2026): os produtos fora do cadastro Produtos (as peças deles são recusadas), com as peças de cada um. */
+  semCadastro?: Array<{ produto: string; linhas: number }>;
   segundos: number;
   erro?: string;
 };
@@ -180,6 +182,10 @@ export type BuscaNoRm = {
   previa?: PreviaLote;
   rm?: ResumoDoRm[];
 };
+
+/** A busca no Plannix (17/12/2026): a mesma da busca no RM, com o que veio de cada rota em `resumos`. */
+type BuscaNoPlannix = Omit<BuscaNoRm, "rm"> & { resumos?: ResumoDoRm[] };
+const comoBuscaNoRm = ({ resumos, ...b }: BuscaNoPlannix): BuscaNoRm => ({ ...b, rm: resumos });
 
 export type ImportacaoDetalhe = Importacao & {
   hashArquivo: string;
@@ -241,6 +247,23 @@ export const importacoesService = {
   situacaoDaBuscaNoRm: async (anoMes: string, id: string): Promise<BuscaNoRm> => {
     const { data } = await api.get<{ data: BuscaNoRm }>(`/proxy/competencias/${anoMes}/importacoes/rm/${id}`);
     return data.data;
+  },
+
+  /** Os tipos que se buscam no Plannix (17/12/2026: Projetos, Produção, Expedição e Montagem) e se ele está configurado no servidor. */
+  plannixDisponivel: async (anoMes: string): Promise<RmDisponivel> => {
+    const { data } = await api.get<{ data: RmDisponivel }>(`/proxy/competencias/${anoMes}/importacoes/plannix`);
+    return data.data;
+  },
+
+  /** Começa a busca no Plannix do mês da competência: do tipo ou, sem ele, dos quatro; a situação vem como a da busca no RM. */
+  buscarNoPlannix: async (anoMes: string, tipo?: string): Promise<BuscaNoRm> => {
+    const { data } = await api.post<{ data: BuscaNoPlannix }>(`/proxy/competencias/${anoMes}/importacoes/plannix`, { tipo });
+    return comoBuscaNoRm(data.data);
+  },
+
+  situacaoDaBuscaNoPlannix: async (anoMes: string, id: string): Promise<BuscaNoRm> => {
+    const { data } = await api.get<{ data: BuscaNoPlannix }>(`/proxy/competencias/${anoMes}/importacoes/plannix/${id}`);
+    return comoBuscaNoRm(data.data);
   },
 
   /** Importação em lote, passo 2: importa o que a prévia indicou; devolve as importações na fila. */

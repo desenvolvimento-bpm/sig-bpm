@@ -506,8 +506,8 @@ export function DREContent() {
               reapurando. O exercício de cada linha, mês a mês, fica em Resultados Empresariais › Resultados, na aba Linhas.
             </li>
             <li>
-              Para levar o custo de uma tarefa à linha dela, escolha a linha na coluna do custo em Cadastros Gerais › Linhas › Correspondência Tarefa ×
-              Linha e reapure; para corrigir as linhas, ajuste as Regras de Rateio, as tarefas das linhas ou os documentos (etapa Importações) e
+              Para levar o custo de uma tarefa à linha dela, escolha a linha na coluna do custo em Cadastros Gerais › Controladoria › Tarefas
+              e reapure; para corrigir as linhas, ajuste as Regras de Rateio, as tarefas das linhas ou os documentos (etapa Importações) e
               reapure. As tarefas sem linha e sem regra e a Sem Tarefa estão na etapa Divergências.
             </li>
             <li>
@@ -650,7 +650,7 @@ export function DREContent() {
               das linhas ou os documentos depois de apurar pede reapurar, como os outros cadastros e entradas. A receita vem da Receita Prévia das
               linhas; em Serviços, a receita de montagem da DRE é o Cubo Contábil menos as complementares (a Vedação fica com as medições dela, e a
               Montagem, com o resto). Os custos e as despesas variáveis de venda vêm dos lançamentos que formaram cada valor da unidade, e cada
-              lançamento vai às linhas por esta ordem: a tarefa das requisições e das notas fiscais (Cadastros Gerais › Linhas › Tarefas), na linha
+              lançamento vai às linhas por esta ordem: a tarefa das requisições e das notas fiscais (Cadastros Gerais › Controladoria › Tarefas), na linha
               da coluna do custo; no resto, a Regra de Rateio do centro de custo; nos centros de obra, o Rateio sem Tarefa da Origem (só entre as
               linhas da unidade); a Regra de Rateio da conta e, por último, o volume da unidade (Cadastros Gerais › Controladoria › Regras de Rateio
               e Rateios sem Tarefa). A tarefa sem linha que nenhuma regra leva vira uma divergência da competência (etapa Divergências). A

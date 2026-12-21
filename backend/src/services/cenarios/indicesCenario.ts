@@ -5,6 +5,7 @@ import { linhasDasVisoes, totaisDaDRE } from "./comparativoCenario.js";
 import { UNIDADES } from "./edicaoCenario.js";
 import { siglaNaTela } from "../../lib/siglaNaTela.js";
 import { aplicacaoDosReajustes, fatoresDasContas, GRUPOS_POR_UNIDADE, indicesDaLinha, indicesDosReajustes, type IndicesDaConta, type IndiceDosReajustes } from "./reajustesCenario.js";
+import { atribuicaoDaLinha } from "../dre/descricaoDeOrigem.js";
 
 /**
  * As combinações dos Índices de Comparação e dos Índices de Reajuste dos cenários analíticos (21/11/2026, pedido do Adão; antes,
@@ -100,15 +101,16 @@ export function montarUniverso(
     const doPS = !!ps && (l.codigo === ps || r.acima[0] === ps);
     if (tipo === "REAJUSTE" && ((l.tipo !== "ITEM" && l.codigo !== IMPOSTOS_OPERACIONAIS) || doPS)) continue;
     const partes = l.codigo.split(".");
-    const atribuicao = partes.length > 2 ? partes[1] : l.grupoSigla;
-    const nomeDaAtribuicao = partes.length > 2 ? (l.atribuicao ?? partes[1]) : (SECOES[l.grupoSigla] ?? l.grupo);
-    const conta = partes.slice(1).join(".");
+    // A atribuição pela do cadastro (10/12/2026: ela muda pela Estrutura da DRE; o código fica com a de nascimento).
+    const atribuicao = partes.length > 2 ? atribuicaoDaLinha(l) : l.grupoSigla;
+    const nomeDaAtribuicao = partes.length > 2 ? (l.atribuicao ?? atribuicao) : (SECOES[l.grupoSigla] ?? l.grupo);
+    const conta = partes.length > 2 ? [atribuicao, ...partes.slice(2)].join(".") : partes.slice(1).join(".");
     let alguma = false;
     for (const u of UNIDADES) {
       if (!visoes.get(u)?.has(l.codigo)) continue;
       alguma = true;
       // A sigla do grupo como a tela a chama (03/12/2026: CP no lugar de CPP).
-      const rotulo = `${l.descricao} (${partes.length > 2 ? `${partes[1]}, ` : ""}${siglaNaTela(l.grupoSigla)})`;
+      const rotulo = `${l.descricao} (${partes.length > 2 ? `${atribuicao}, ` : ""}${siglaNaTela(l.grupoSigla)})`;
       const comVenda = tipo === "REAJUSTE" && GRUPOS_POR_UNIDADE[l.grupoSigla]?.some((g) => g.unidade === u);
       for (const venda of comVenda ? VENDAS : [null]) {
         celulas.push({

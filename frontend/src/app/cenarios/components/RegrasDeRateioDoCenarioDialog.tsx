@@ -118,7 +118,7 @@ export function RegrasDeRateioDoCenarioDialog({ id, mes, onFechar }: { id: strin
           <DialogTitle>Regras de Rateio do Cenário{d ? ` · ${d.rotuloMes}` : ""}</DialogTitle>
           <DialogDescription>
             As regras do cenário no mês (Configurações / Regras de Rateio), com as bases e os percentuais da aba Rateios das Premissas. O rateio do grupo de
-            centros de custo decide como o valor dele chega às unidades: nas cinco chaves, ele se divide entre os destinos; nos rateios diretos, vai
+            centros de custo decide como o valor dele chega às unidades: nas seis chaves (Projeto, Produção, Metalurgia, Armadura, Acompanhamento e Logística), ele se divide entre os destinos; nos rateios diretos, vai
             inteiro a uma unidade.
           </DialogDescription>
         </DialogHeader>

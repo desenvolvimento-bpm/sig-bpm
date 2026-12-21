@@ -2,6 +2,8 @@ import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { VERSAO_DO_SIG } from "./config/versao.js";
 import { auditoriaEmSequencia } from "./services/auditoriaService.js";
+import { iniciarAcompanhamentoDaOperacao } from "./jobs/acompanhamentoOperacaoJob.js";
+import { iniciarAcompanhamentoDosGastos } from "./jobs/acompanhamentoGastosJob.js";
 import { iniciarSyncCadastros } from "./jobs/cadastrosTotvsSyncJob.js";
 import { carregarNomesDasUnidades } from "./services/cadastros/nomesDasUnidades.js";
 import { importacoesService } from "./services/importacoes/importacoesService.js";
@@ -39,6 +41,10 @@ const server = app.listen(env.PORT, () => {
     logger("info", `Swagger UI: http://localhost:${env.PORT}/api/docs`);
   }
   iniciarSyncCadastros();
+  // A consulta diária do Acompanhamento da Operação (18/12/2026): o Plannix às 4h e a planilha do Comercial.
+  iniciarAcompanhamentoDaOperacao();
+  // A busca diária do Acompanhamento dos Gastos (21/12/2026): os gastos do mês no RM, às 5h (ACOMPANHAMENTO_GASTOS_HORA).
+  iniciarAcompanhamentoDosGastos();
 });
 
 server.on("error", (error: NodeJS.ErrnoException) => {

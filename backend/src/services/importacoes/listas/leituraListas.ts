@@ -28,6 +28,12 @@ export type RejeicaoLista = {
   linha: number;
   codigo: "DATA_INVALIDA" | "UNIDADE_INVALIDA" | "LINHA_INVALIDA" | "QUANTIDADE_INVALIDA" | "VALOR_INVALIDO";
   mensagem: string;
+  /**
+   * A peça do Plannix recusada por estar fora da aba Produtos (18/12/2026): o produto e o volume dela (em texto, como o Plannix o
+   * mandou), para a divergência Produto sem Classificação (divergencias/divergenciasDeCadastro.ts).
+   */
+  produto?: string;
+  quantidade?: string;
 };
 
 export type LeituraLista =

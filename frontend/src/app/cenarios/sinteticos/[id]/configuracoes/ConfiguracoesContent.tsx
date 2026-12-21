@@ -98,7 +98,7 @@ export function ConfiguracoesContent() {
                   Lotação mais recente da Gestão de Colaboradores (os colaboradores do fim da competência mais recente, em todos os meses), qualquer
                   que seja o período; os salários das linhas que o cenário já tinha ficam.
                 </li>
-                <li>A Correspondência Tarefa × Linha, que leva os custos do realizado às linhas, fica nos Cadastros Gerais / Linhas, no botão “Tarefas”.</li>
+                <li>A Correspondência Tarefa × Linha, que leva os custos do realizado às linhas, fica em Cadastros Gerais › Controladoria › Tarefas.</li>
                 <li>
                   Se a carga do realizado encontrar movimentações fora dos padrões das premissas (mão de obra e gastos gerais sem centro de custo, em
                   centros fora do cenário — estoque, investimento, obras — ou numa conta fora do grupo do centro), a coluna Movimentações Fora do
@@ -165,13 +165,13 @@ export function ConfiguracoesContent() {
                   regra, se ela está Ativa (as inativas ficam em cinza) e a Origem. “Nova Regra” abre o modal das Regras de Rateio dos Cadastros
                   Gerais: o Rótulo, o Tipo (Paramétrico, Resultados, Fixo ou Unidade) e a tabela do tipo; clique numa linha
                   para abrir a regra (com a permissão de editar, para alterá-la ou excluí-la, com “Excluir” no modal; sem ela, só para ler). No
-                  cálculo do cenário, os centros das cinco chaves (Projeto, Produção, Metalurgia, Armadura e Acompanhamento) se dividem pelas bases
+                  cálculo do cenário, os centros das seis chaves (Projeto, Produção, Metalurgia, Armadura, Acompanhamento e Logística) se dividem pelas bases
                   das premissas do cenário, nas regras Paramétricas, ou pelos percentuais, nas Fixas; as regras de uma unidade só levam o custo a
                   ela; as de Resultados e as de várias unidades sem chave ainda não dividem a DRE, como nos Cadastros Gerais (o sinal de aviso antes
                   do Rótulo e o aviso no modal mostram quais). Os Rateios sem Tarefa não entram no cenário, que não tem tarefas. As regras não têm
                   vigência: a ativa vale em todos os meses do cenário, e cada chave tem uma regra ativa (para trocar, marque Ativa na outra
                   regra da chave: a de antes fica inativa, e os centros dela passam à nova). Cada centro do cenário aponta a sua Regra de Rateio (aba Centros de Custo). Os avisos no destaque listam as chaves sem regra
-                  ativa. Cada mudança deixa a DRE do cenário pendente de recálculo e fica no Histórico (aba
+                  ativa; a Logística só entra neles quando algum centro de custo do cenário está nela. Cada mudança deixa a DRE do cenário pendente de recálculo e fica no Histórico (aba
                   Alterações).
                 </li>
                 <li>

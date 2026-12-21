@@ -45,6 +45,10 @@ conectividadeRoutes.get("/externo/planejamento", autenticacao, usaPlanejamento, 
 const usaTotvsRm = verificarPermissao("conectividade_externo.totvs_rm:ler");
 conectividadeRoutes.get("/externo/totvs-rm", autenticacao, usaTotvsRm, x.situacaoRm);
 conectividadeRoutes.get("/externo/totvs-rm/teste", autenticacao, usaTotvsRm, asyncHandler(x.testarRm));
+// A aba Plannix (17/12/2026): o endereço, a chave (sim/não), as rotas das importações e o Testar Chave.
+const usaPlannix = verificarPermissao("conectividade_externo.plannix:ler");
+conectividadeRoutes.get("/externo/plannix", autenticacao, usaPlannix, x.situacaoPlannix);
+conectividadeRoutes.get("/externo/plannix/teste", autenticacao, usaPlannix, asyncHandler(x.testarPlannix));
 conectividadeRoutes.get("/externo/planejamento/chave", autenticacao, usaPlanejamento, asyncHandler(x.testarChave));
 conectividadeRoutes.get("/externo/planejamento/simulacoes", autenticacao, usaPlanejamento, asyncHandler(x.simulacoes));
 conectividadeRoutes.get("/externo/planejamento/simulacoes/:id", autenticacao, usaPlanejamento, asyncHandler(x.simulacao));

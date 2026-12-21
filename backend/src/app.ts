@@ -37,6 +37,8 @@ import { colaboradoresRoutes } from "./routes/colaboradores/colaboradoresRoutes.
 import { relatoriosExecutivosRoutes } from "./routes/analisesGerenciais/relatoriosExecutivosRoutes.js";
 import { paineisDeBordoRoutes } from "./routes/analisesGerenciais/paineisDeBordoRoutes.js";
 import { comparativosResultadosRoutes } from "./routes/analisesGerenciais/comparativosResultadosRoutes.js";
+import { acompanhamentoOperacaoRoutes } from "./routes/acompanhamentoOperacao/acompanhamentoOperacaoRoutes.js";
+import { acompanhamentoGastosRoutes } from "./routes/acompanhamentoGastos/acompanhamentoGastosRoutes.js";
 import { apiExternaRoutes, conectividadeRoutes } from "./routes/conectividade/conectividadeRoutes.js";
 import { cenariosRoutes } from "./routes/cenarios/cenariosRoutes.js";
 import { movimentoRoutes } from "./routes/movimento/movimentoRoutes.js";
@@ -119,6 +121,10 @@ app.use("/relatorios-executivos", relatoriosExecutivosRoutes);
 app.use("/paineis-de-bordo", paineisDeBordoRoutes);
 // Os Comparativos de Resultados (08/12/2026, Análises Gerenciais): os Resultados Empresariais com os valores escolhidos.
 app.use("/comparativos-resultados", comparativosResultadosRoutes);
+// O Acompanhamento da Operação (18/12/2026): as telas Produção, Serviços e Comercial.
+app.use("/acompanhamento-operacao", acompanhamentoOperacaoRoutes);
+// O Acompanhamento dos Gastos (21/12/2026): as abas Departamentos e Centros de Custo com os gastos do mês buscados no RM.
+app.use("/acompanhamento-gastos", acompanhamentoGastosRoutes);
 // A Biblioteca de APIs (24/10/2026): a API externa (pelo /api/v1 do Next) e a tela.
 app.use("/v1", apiExternaRoutes);
 app.use("/conectividade", conectividadeRoutes);

@@ -9,6 +9,10 @@ import { classificacaoService } from "../classificacao/classificacaoService.js";
 import { manualNoSinalDoBalancete } from "../dre/apuracaoUnidades.js";
 import { chaveDoMovimento, itensDoMovimentoService, type ItensDoMovimento } from "../dre/itensDoMovimento.js";
 import { lancamentosManuaisService } from "../lancamentosManuais/lancamentosManuaisService.js";
+import { ehDosItensContestados, PREFIXO_DO_ACOMPANHAMENTO } from "../../lib/acompanhamentoDosGastos.js";
+import { contarItens, itensPelosIds, listarItens } from "../acompanhamentoGastos/itensDoAcompanhamento.js";
+import { reclassificarDepoisDaContestacao } from "../acompanhamentoGastos/buscaDosGastos.js";
+import { mesmoMovimento, oQueMudou, SAIU_DO_RM, type MovimentoParaConferir } from "../acompanhamentoGastos/contestacoesDoAcompanhamento.js";
 
 /**
  * As Contestações de Gastos (27/10/2026, pedido do Adão).
@@ -116,6 +120,9 @@ const MOVIMENTO_SEL = {
   contaAntesId: true,
   formaValidacao: true,
   competencia: { select: { id: true, ano: true, mes: true, status: true, apuradaEm: true } },
+  // A do Acompanhamento dos Gastos (21/12/2026): o mês dele e o ID do movimento no RM, sem a competência até a importação.
+  mesDoAcompanhamento: true,
+  idMovimento: true,
   // O ID do movimento no RM (10/11/2026), pelo item do balancete: abre os itens do movimento.
   lancamentoContabil: { select: { idMovimento: true } },
   // A contestação de itens (10/11/2026): o valor do movimento inteiro e quantos itens.
@@ -153,6 +160,12 @@ const SELECAO = {
   centroNovoId: true,
   contaNovaId: true,
   competencia: { select: { id: true, ano: true, mes: true, status: true } },
+  // A do Acompanhamento dos Gastos (21/12/2026): o mês, o ID do RM e a revisão (o movimento mudou ou saiu do RM).
+  mesDoAcompanhamento: true,
+  idMovimento: true,
+  revisao: true,
+  revisaoEm: true,
+  valorNoRm: true,
   contaBalancete: contaSel,
   centroAntes: centroSel,
   contaAntes: { select: { id: true, reduzido: true, descricao: true, linhaDRE: { select: { codigo: true, grupoSigla: true, descricao: true } } } },
@@ -263,7 +276,7 @@ const centroAlvo = (c: { centroNovoId: string | null; centroAntesId: string | nu
 const soma = (xs: Array<{ valor: Prisma.Decimal }>) => xs.reduce((s, x) => s.add(x.valor), new Prisma.Decimal(0));
 
 /** Por que o usuário não contesta o item (o recorte e as informações sensíveis, como no balancete); nulo se pode. */
-function recusaDoAcesso(l: LancamentoDoMovimento, acesso: Acesso): string | null {
+function recusaDoAcesso(l: Pick<LancamentoDoMovimento, "linhaDRE" | "centroCustoId">, acesso: Acesso): string | null {
   if (l.linhaDRE && !podeVerSensiveis(acesso, l.linhaDRE)) return MENSAGEM_SENSIVEL(l.linhaDRE.descricao);
   const doCentroDele = acesso.recorteCentro && !!l.centroCustoId && acesso.centros.includes(l.centroCustoId);
   if (l.linhaDRE && !podeVerMovimentos(acesso, l.linhaDRE) && !doCentroDele) return "O movimento não é do seu recorte.";
@@ -392,17 +405,25 @@ const contaTexto = (c: { reduzido: string; descricao: string } | null) => (c ? `
 const ehDeItens = (m: { valorMovimento: Prisma.Decimal | null }) => m.valorMovimento !== null;
 /** O que o Processar olha num movimento: a correção, a situação da competência, o item no balancete e se é de itens. */
 type MovimentoParaProcessar = Pick<MovimentoDaContestacao, "formaValidacao" | "lancamentoContabilId" | "valorMovimento"> & {
-  competencia: { ano: number; mes: number; status: MovimentoDaContestacao["competencia"]["status"] };
+  competencia: { ano: number; mes: number; status: NonNullable<MovimentoDaContestacao["competencia"]>["status"] } | null;
 };
+/** O movimento com a competência (o do Acompanhamento dos Gastos ainda não tem: espera a importação do mês, 21/12/2026). */
+type ComCompetencia<M extends { competencia: unknown }> = M & { competencia: NonNullable<M["competencia"]> };
+const temCompetencia = <M extends { competencia: unknown }>(m: M): m is ComCompetencia<M> => m.competencia !== null;
 /** O movimento sem correção que espera os lançamentos manuais: a competência dele fechada, ou ele fora do balancete reimportado. */
-const esperaLancamentos = (m: MovimentoParaProcessar) => !m.formaValidacao && (m.competencia.status === "FECHADA" || !m.lancamentoContabilId);
+const esperaLancamentos = <M extends MovimentoParaProcessar>(m: M): m is ComCompetencia<M> =>
+  temCompetencia(m) && !m.formaValidacao && (m.competencia.status === "FECHADA" || !m.lancamentoContabilId);
 /** O movimento inteiro sem correção que o Processar corrige no balancete: a competência dele aberta e ele no balancete. */
-const corrigivelNoBalancete = (m: MovimentoParaProcessar) => !m.formaValidacao && m.competencia.status !== "FECHADA" && !!m.lancamentoContabilId && !ehDeItens(m);
+const corrigivelNoBalancete = <M extends MovimentoParaProcessar>(m: M): m is ComCompetencia<M> =>
+  temCompetencia(m) && !m.formaValidacao && m.competencia.status !== "FECHADA" && !!m.lancamentoContabilId && !ehDeItens(m);
 /**
  * O de itens sem correção que o Processar corrige pelos lançamentos manuais na competência dele (10/11/2026): ela aberta e ele no
  * balancete (o estorno e o novo, com o valor dos itens).
  */
-const lancavelNoMes = (m: MovimentoParaProcessar) => !m.formaValidacao && m.competencia.status !== "FECHADA" && !!m.lancamentoContabilId && ehDeItens(m);
+const lancavelNoMes = <M extends MovimentoParaProcessar>(m: M): m is ComCompetencia<M> =>
+  temCompetencia(m) && !m.formaValidacao && m.competencia.status !== "FECHADA" && !!m.lancamentoContabilId && ehDeItens(m);
+/** O movimento do Acompanhamento dos Gastos que espera a importação do mês no Fechamento Mensal (21/12/2026). */
+const esperaOFechamento = (m: MovimentoParaProcessar) => m.competencia === null;
 
 /**
  * O Processamento da contestação (15/12/2026, pedido do Adão: a coluna das Validações), pelos mesmos critérios do Processar:
@@ -413,15 +434,17 @@ const lancavelNoMes = (m: MovimentoParaProcessar) => !m.formaValidacao && m.comp
  * - PARCIAL: a acatada com parte dos movimentos corrigida e o resto à espera do Importar;
  * - PROCESSADA: a validada com movimentos corrigidos (no balancete ou pelos lançamentos);
  * - FORA_DO_SIG: a validada sem correção no SIG (pelo Alterar Status);
+ * - AGUARDA_FECHAMENTO: a acatada do Acompanhamento dos Gastos (21/12/2026), cujo mês ainda não foi importado no Fechamento Mensal;
  * - null: a pendente e a recusada (não se processam).
  * Com os números de movimentos (prontos, à espera e corrigidos) e as competências dos que esperam.
  */
-export type StatusDoProcessamento = "PRONTA" | "AGUARDA_IMPORTAR" | "PARCIAL" | "PROCESSADA" | "FORA_DO_SIG";
+export type StatusDoProcessamento = "PRONTA" | "AGUARDA_IMPORTAR" | "PARCIAL" | "PROCESSADA" | "FORA_DO_SIG" | "AGUARDA_FECHAMENTO";
 export function processamentoDaContestacao(c: { situacao: SituacaoContestacao; movimentos: MovimentoParaProcessar[] }) {
   const corrigidos = c.movimentos.filter((m) => m.formaValidacao).length;
   const acatada = c.situacao === "ACATADA";
   const prontos = acatada ? c.movimentos.filter((m) => corrigivelNoBalancete(m) || lancavelNoMes(m)).length : 0;
   const aguardando = acatada ? c.movimentos.filter(esperaLancamentos) : [];
+  const aguardamFechamento = acatada ? c.movimentos.filter(esperaOFechamento).length : 0;
   const status: StatusDoProcessamento | null =
     c.situacao === "VALIDADA"
       ? corrigidos
@@ -435,12 +458,16 @@ export function processamentoDaContestacao(c: { situacao: SituacaoContestacao; m
             ? corrigidos
               ? "PARCIAL"
               : "AGUARDA_IMPORTAR"
-            : "PROCESSADA";
+            : aguardamFechamento
+              ? "AGUARDA_FECHAMENTO"
+              : "PROCESSADA";
   return {
     status,
     total: c.movimentos.length,
     prontos,
     aguardam: aguardando.length,
+    /** Os do Acompanhamento dos Gastos à espera da importação do mês (21/12/2026). */
+    aguardamFechamento,
     corrigidos,
     /** As competências dos que esperam o Importar ("10/2026"), em ordem. */
     competenciasQueAguardam: [...new Set(aguardando.map((m) => rotulo(m.competencia.ano, m.competencia.mes)))],
@@ -449,7 +476,19 @@ export function processamentoDaContestacao(c: { situacao: SituacaoContestacao; m
   };
 }
 /** O movimento para os lançamentos manuais, com quantos itens (a descrição deles). */
-const paraOsLancamentos = (m: MovimentoDaContestacao) => ({ ...m, itens: m._count.itens });
+const paraOsLancamentos = <M extends MovimentoDaContestacao>(m: M) => ({ ...m, itens: m._count.itens });
+
+/** O mês do Acompanhamento dos Gastos ("2026-12") como na tela ("12/2026"). */
+const rotuloDoMes = (anoMes: string) => `${anoMes.slice(5, 7)}/${anoMes.slice(0, 4)}`;
+/** A competência de um movimento (ou da contestação); sem ela, o mês do Acompanhamento dos Gastos (21/12/2026). */
+function anoMesDoMovimento(m: { competencia: { ano: number; mes: number } | null; mesDoAcompanhamento: string | null }) {
+  if (m.competencia) return { ano: m.competencia.ano, mes: m.competencia.mes };
+  return { ano: Number(m.mesDoAcompanhamento?.slice(0, 4) ?? 0), mes: Number(m.mesDoAcompanhamento?.slice(5, 7) ?? 0) };
+}
+const rotuloDoMovimento = (m: { competencia: { ano: number; mes: number } | null; mesDoAcompanhamento: string | null }) => {
+  const { ano, mes } = anoMesDoMovimento(m);
+  return rotulo(ano, mes);
+};
 
 /** A contestação para as telas: os movimentos, o antes e o depois, a situação, quem fez o quê e os responsáveis. */
 async function apresentar(ls: Linha[], usuarioId: string) {
@@ -461,13 +500,19 @@ async function apresentar(ls: Linha[], usuarioId: string) {
   );
   const ns = await nomes(ls.flatMap((c) => [c.respondidaPorId, c.justificadaPorId, c.validadaPorId]));
   // Os itens de cada movimento (desde 19/11/2026, os documentos com a data perto da emissão dele).
-  const doMovimento = (m: { emissao: Date | null; competencia: { ano: number; mes: number }; lancamentoContabil: { idMovimento: string | null } | null }) => ({
+  const doMovimento = (m: { emissao: Date | null; competencia: { ano: number; mes: number } | null; mesDoAcompanhamento: string | null; lancamentoContabil: { idMovimento: string | null } | null }) => ({
     idMovimento: m.lancamentoContabil?.idMovimento,
     emissao: m.emissao,
-    ano: m.competencia.ano,
-    mes: m.competencia.mes,
+    ...anoMesDoMovimento(m),
   });
   const itens = await itensDoMovimentoService.contar(ls.flatMap((c) => c.movimentos.map(doMovimento)));
+  // Os movimentos do Acompanhamento dos Gastos ainda sem o lançamento (21/12/2026): os itens do RM do mês dele e os das listas importadas.
+  const doAcompanhamento = ls.flatMap((c) => c.movimentos.filter((m) => !m.lancamentoContabilId && !m.competencia && m.mesDoAcompanhamento && m.idMovimento));
+  const itensDoAcompanhamento = new Map<string, number>();
+  for (const anoMes of new Set(doAcompanhamento.map((m) => m.mesDoAcompanhamento!))) {
+    const r = await contarItens(anoMes, doAcompanhamento.filter((m) => m.mesDoAcompanhamento === anoMes));
+    for (const [id, n] of r) itensDoAcompanhamento.set(id, n);
+  }
   return ls.map((c) => {
     const resp = responsaveis.get(centroAlvo(c)) ?? [];
     const manual = c.lancamentosManuais[0]?.competencia;
@@ -476,11 +521,21 @@ async function apresentar(ls: Linha[], usuarioId: string) {
     return {
       id: c.id,
       numero: c.numero,
-      /** A competência do movimento contestado ("09/2026"). */
-      competencia: rotulo(c.competencia.ano, c.competencia.mes),
+      /** A competência do movimento contestado ("09/2026"; a do Acompanhamento dos Gastos antes da importação do mês: "12/2026"). */
+      competencia: rotuloDoMovimento(c),
       /** As competências dos movimentos, em ordem (com as anteriores e as posteriores). */
-      competencias: [...new Set(c.movimentos.map((m) => rotulo(m.competencia.ano, m.competencia.mes)))],
-      competenciaFechada: c.competencia.status === "FECHADA",
+      competencias: [...new Set(c.movimentos.map(rotuloDoMovimento))],
+      competenciaFechada: c.competencia?.status === "FECHADA",
+      /**
+       * A contestação do Acompanhamento dos Gastos (21/12/2026) ainda sem a competência: o mês ("12/2026"), à espera da importação dele
+       * no Fechamento Mensal; nulo na de um balancete importado.
+       */
+      doAcompanhamento: !c.competencia && c.mesDoAcompanhamento ? rotuloDoMes(c.mesDoAcompanhamento) : null,
+      /**
+       * A revisão (21/12/2026, decisão do Adão): o movimento mudou de valor ou saiu do RM; o solicitante a confirma ou cancela
+       * (Solicitadas). Com o valor de agora no RM (nulo, quando saiu).
+       */
+      revisao: c.revisao ? { texto: c.revisao, em: c.revisaoEm, valorNoRm: c.valorNoRm?.toFixed(2) ?? null } : null,
       /** O item ainda está no balancete (uma reimportação pode tê-lo tirado). */
       comItem: c.lancamentoContabilId !== null,
       /**
@@ -516,8 +571,8 @@ async function apresentar(ls: Linha[], usuarioId: string) {
       movimentos: c.movimentos.map((m) => ({
         id: m.id,
         principal: m.principal,
-        competencia: rotulo(m.competencia.ano, m.competencia.mes),
-        competenciaFechada: m.competencia.status === "FECHADA",
+        competencia: rotuloDoMovimento(m),
+        competenciaFechada: m.competencia?.status === "FECHADA",
         comItem: m.lancamentoContabilId !== null,
         filial: m.filial,
         emissao: m.emissao,
@@ -526,8 +581,8 @@ async function apresentar(ls: Linha[], usuarioId: string) {
         valor: m.valor.toFixed(2),
         formaValidacao: m.formaValidacao,
         /** O ID do movimento no RM e quantos itens ele tem nas requisições e nas notas fiscais importadas. */
-        idMovimento: m.lancamentoContabil?.idMovimento ?? null,
-        itens: m.lancamentoContabil?.idMovimento ? (itens.get(chaveDoMovimento(doMovimento(m))) ?? 0) : 0,
+        idMovimento: m.lancamentoContabil?.idMovimento ?? m.idMovimento ?? null,
+        itens: m.lancamentoContabil?.idMovimento ? (itens.get(chaveDoMovimento(doMovimento(m))) ?? 0) : (itensDoAcompanhamento.get(m.id) ?? 0),
         /** A contestação de itens (10/11/2026): quantos itens do movimento e o valor dele inteiro (nulo na do movimento inteiro). */
         itensContestados: m._count.itens,
         valorDoMovimento: m.valorMovimento?.toFixed(2) ?? null,
@@ -808,6 +863,110 @@ async function itensEscolhidos(l: LancamentoDoMovimento, escolhidos: Array<{ ori
   };
 }
 
+// ------------------------------------------------------------------------------------------------------------------ Acompanhamento
+
+/**
+ * Um movimento do Acompanhamento dos Gastos para o Contestar (21/12/2026): o do mês buscado no RM, com a linha da DRE (o recorte e as
+ * informações sensíveis) e o mês. Os redistribuídos e os reclassificados por item ou por contestação não se contestam, como no balancete.
+ */
+async function exigirMovimentoDoAcompanhamento(id: string) {
+  const prisma = getPrismaClient();
+  const m = await prisma.acompanhamentoGastoMovimento.findUnique({ where: { id } });
+  if (!m || !m.competenciaId.startsWith(PREFIXO_DO_ACOMPANHAMENTO))
+    throw new RegraContestacaoError(404, "Movimento não encontrado no Acompanhamento dos Gastos (a busca de cada manhã regrava o mês): abra o extrato de novo.");
+  if (m.redistribuicaoId) throw new RegraContestacaoError(409, "O movimento é redistribuído (Cadastros Gerais / Redistribuições de Gastos) e não pode ser contestado.");
+  // A marca dos itens contestados acatados (21/12/2026) não barra: os demais itens se contestam.
+  if (m.reclassificacaoItemId && !ehDosItensContestados(m.reclassificacaoItemId))
+    throw new RegraContestacaoError(409, "O movimento é reclassificado por item (Cadastros Gerais › Contábil › Reclassificações por Item) e não pode ser contestado.");
+  if (m.reclassificacaoContestacaoId)
+    throw new RegraContestacaoError(409, "O movimento é reclassificado por contestação (Cadastros Gerais › Contábil › Reclassificações por Contestação) e não pode ser contestado: para mudá-lo, edite a regra.");
+  const [linhaDRE, conta] = await Promise.all([
+    m.linhaDREId ? prisma.linhaDRE.findUnique({ where: { id: m.linhaDREId }, select: { codigo: true, grupoSigla: true, descricao: true, atribuicaoSigla: true } }) : null,
+    prisma.contaResultado.findUniqueOrThrow({ where: { id: m.contaResultadoId }, select: { reduzido: true } }),
+  ]);
+  return { ...m, linhaDRE, contaResultado: conta, anoMes: m.competenciaId.slice(PREFIXO_DO_ACOMPANHAMENTO.length) };
+}
+
+/** A identidade de um movimento do acompanhamento na contestação e no movimento dela. */
+const identidadeDoAcompanhamento = (m: Awaited<ReturnType<typeof exigirMovimentoDoAcompanhamento>>) => ({
+  competenciaId: null,
+  mesDoAcompanhamento: m.anoMes,
+  idMovimento: m.idMovimento,
+  lancamentoContabilId: null,
+  filial: m.filial,
+  codigoCentroCusto: m.codigoCentroCusto,
+  nomeCentroCusto: m.nomeCentroCusto,
+  contaBalanceteId: m.contaResultadoId,
+  emissao: m.emissao,
+  cliForn: m.cliForn,
+  historico: m.historico,
+  valor: m.valorMovimento,
+  centroAntesId: m.centroCustoId,
+  contaAntesId: m.contaAdotadaId ?? m.contaResultadoId,
+});
+
+/**
+ * Os itens das contestações de itens não recusadas de um movimento do acompanhamento (21/12/2026), pela identidade dele no mês (a do
+ * movimento inteiro, que a contestação de itens guarda em `valorMovimento`).
+ */
+const contestadosDoMovimentoDoAcompanhamento = (anoMes: string, m: Omit<MovimentoParaConferir, "id" | "idMovimento">): Prisma.ContestacaoItemWhereInput => ({
+  movimento: {
+    competenciaId: null,
+    mesDoAcompanhamento: anoMes,
+    filial: m.filial,
+    codigoCentroCusto: m.codigoCentroCusto,
+    contaBalanceteId: m.contaResultadoId,
+    emissao: m.emissao,
+    cliForn: m.cliForn,
+    historico: m.historico,
+    valorMovimento: new Prisma.Decimal(m.valorMovimento.toString()),
+    contestacao: { situacao: { not: "RECUSADA" } },
+  },
+});
+
+/**
+ * Os itens escolhidos no Contestar Selecionados de um movimento do acompanhamento (21/12/2026), conferidos como no balancete: do
+ * movimento (o ID, a conta e o centro do RM), dos documentos dele (a data perto da emissão), fora de outra contestação de itens não
+ * recusada e, somados, até o valor do movimento.
+ */
+async function itensEscolhidosDoAcompanhamento(m: Awaited<ReturnType<typeof exigirMovimentoDoAcompanhamento>>, escolhidos: Array<{ origem: OrigemItemMovimento; id: string }>) {
+  if (!m.idMovimento) throw new RegraContestacaoError(400, "O movimento não tem o ID do RM: não há itens para contestar.");
+  const { pedidos, achados: todos } = await itensPelosIds(escolhidos);
+  if (todos.length !== pedidos) throw new RegraContestacaoError(404, "Algum item escolhido não está mais nos itens do mês (a busca de cada manhã os regrava): abra os itens de novo.");
+  for (const x of todos) {
+    if (x.identificador !== m.idMovimento || x.contaContabil !== m.contaResultado.reduzido || (!!m.codigoCentroCusto && x.codigoCentroCusto !== m.codigoCentroCusto)) {
+      throw new RegraContestacaoError(400, `O item ${[x.codigoProduto, x.descricaoItem].filter(Boolean).join(" ")} não é do movimento (do ID, do centro de custo e da conta dele no Cubo Contábil).`);
+    }
+  }
+  const lista = await listarItens(m.anoMes, m);
+  const dosDocumentos = new Set([...lista.notas.map((n) => n.id), ...lista.requisicoes.map((r) => r.id)]);
+  const fora = todos.find((x) => !dosDocumentos.has(x.id));
+  if (fora) throw new RegraContestacaoError(400, `O item ${[fora.codigoProduto, fora.descricaoItem].filter(Boolean).join(" ")} não é do movimento (o documento dele é de outra data).`);
+  const ja = (await marcarContestados(lista, contestadosDoMovimentoDoAcompanhamento(m.anoMes, m), null)).find((c) => todos.some((x) => x.id === c.id));
+  if (ja) throw new RegraContestacaoError(409, `Um item escolhido já está na contestação nº ${ja.numero} (${ROTULO_SITUACAO[ja.situacao].toLowerCase()}).`);
+  const total = todos.reduce((s, x) => s.add(x.valorTotal), new Prisma.Decimal(0));
+  if (total.lte(0)) throw new RegraContestacaoError(400, "Os itens escolhidos não têm valor.");
+  if (total.gt(m.valorMovimento.abs().add("0.005"))) {
+    throw new RegraContestacaoError(400, `Os itens escolhidos somam ${reais(total)}, mais que o movimento (${reais(m.valorMovimento.abs())}): conteste o movimento inteiro.`);
+  }
+  return {
+    valor: m.valorMovimento.isNegative() ? total.neg() : total,
+    itens: todos.map((x) => ({
+      origem: x.origem,
+      identificador: x.identificador!,
+      codigoProduto: x.codigoProduto,
+      descricaoItem: x.descricaoItem,
+      codigoCentroCusto: x.codigoCentroCusto,
+      contaContabil: x.contaContabil,
+      quantidade: x.quantidade,
+      valorTotal: x.valorTotal,
+    })),
+  };
+}
+
+/** O mês do acompanhamento ("2026-12") como na tela ("12/2026"), nas mensagens. */
+const doMesDoAcompanhamento = (anoMes: string) => `${anoMes.slice(5, 7)}/${anoMes.slice(0, 4)}`;
+
 export const contestacoesService = {
   /**
    * O que o modal Contestar mostra do movimento (30/10/2026): o departamento do centro dele (a lista das contas novas,
@@ -937,6 +1096,190 @@ export const contestacoesService = {
     return r;
   },
 
+  /**
+   * O que o modal Contestar mostra de um movimento do Acompanhamento dos Gastos (21/12/2026): como a prévia do balancete, sem as
+   * anteriores e as posteriores (o mês ainda não está numa competência).
+   */
+  async previaDoAcompanhamento(d: { movimentoId: string; centroNovoId: string | null; contaNovaId: string | null }, u: UsuarioDaContestacao) {
+    const prisma = getPrismaClient();
+    const m = await exigirMovimentoDoAcompanhamento(d.movimentoId);
+    const recusa = recusaDoAcesso(m, u.acesso);
+    if (recusa) throw new RegraContestacaoError(403, recusa);
+    const centro = m.centroCustoId ? await prisma.centroCusto.findUnique({ where: { id: m.centroCustoId }, select: { departamento: true } }) : null;
+    return {
+      departamentoDoCentro: gestaoDoCentro(centro?.departamento ?? null),
+      contaDoMovimento: await contaComDepartamento(m.contaAdotadaId ?? m.contaResultadoId),
+      semFornecedor: !m.cliForn,
+      valor: m.valorMovimento.toFixed(2),
+      anteriores: resumo([]),
+      posteriores: resumo([]),
+      emAndamento: 0,
+      foraDoAcesso: 0,
+    };
+  },
+
+  /**
+   * Contesta um movimento do Acompanhamento dos Gastos (21/12/2026, pedido do Adão: "com a capacidade de gerar Contestações"): a
+   * contestação nasce sem competência, com o mês e a identidade do movimento do RM; o responsável pelo centro a acata ou recusa como
+   * hoje; a acatada vale já no acompanhamento; a importação do mês no Fechamento Mensal a liga ao lançamento (o religar), e as
+   * Validações a processam como as outras. Sem as anteriores e as posteriores. Com `itens` (21/12/2026, o Contestar Selecionados dos
+   * Itens), só os itens escolhidos: o valor deles muda, e a acatada divide o movimento no acompanhamento.
+   */
+  async criarDoAcompanhamento(
+    d: { movimentoId: string; centroNovoId: string | null; contaNovaId: string | null; motivo: string | null; itens?: Array<{ origem: OrigemItemMovimento; id: string }> },
+    u: UsuarioDaContestacao,
+  ) {
+    await exigirFechamentoFechado();
+    const prisma = getPrismaClient();
+    const m = await exigirMovimentoDoAcompanhamento(d.movimentoId);
+    const recusa = recusaDoAcesso(m, u.acesso);
+    if (recusa) throw new RegraContestacaoError(403, recusa);
+    const identidade = identidadeDoAcompanhamento(m);
+    await conferirDestino({ centroId: m.centroCustoId, contaId: identidade.contaAntesId }, d);
+    // As contestações do mesmo movimento (a identidade dele no mês), como no balancete: a do movimento inteiro em andamento barra as
+    // duas; a de itens em andamento barra a do inteiro, e a de itens não recusada também (os demais itens se contestam pelo Itens).
+    const deItens = !!d.itens?.length;
+    const outras = await prisma.contestacao.findMany({
+      where: {
+        competenciaId: null,
+        mesDoAcompanhamento: m.anoMes,
+        situacao: { not: "RECUSADA" },
+        filial: m.filial,
+        codigoCentroCusto: m.codigoCentroCusto,
+        contaBalanceteId: m.contaResultadoId,
+        emissao: m.emissao,
+        cliForn: m.cliForn,
+        historico: m.historico,
+        valor: m.valorMovimento,
+      },
+      select: { numero: true, situacao: true, movimentos: { where: { principal: true }, select: { valorMovimento: true }, take: 1 } },
+      orderBy: { numero: "asc" },
+    });
+    const ehDeItensAqui = (c: (typeof outras)[number]) => !!c.movimentos[0] && ehDeItens(c.movimentos[0]);
+    const inteiraAberta = outras.find((c) => !ehDeItensAqui(c) && ABERTAS.includes(c.situacao));
+    if (inteiraAberta) throw new RegraContestacaoError(409, `O movimento já tem a contestação nº ${inteiraAberta.numero} em andamento.`);
+    if (!deItens) {
+      const deItensAberta = outras.find((c) => ehDeItensAqui(c) && ABERTAS.includes(c.situacao));
+      if (deItensAberta) throw new RegraContestacaoError(409, `O movimento já tem a contestação nº ${deItensAberta.numero} em andamento.`);
+      const comItens = outras.find(ehDeItensAqui);
+      if (comItens) throw new RegraContestacaoError(409, `O movimento tem itens contestados (a contestação nº ${comItens.numero}): conteste os demais itens pelo botão Itens.`);
+    }
+    const escolhidos = deItens ? await itensEscolhidosDoAcompanhamento(m, d.itens!) : null;
+    const alvo = d.centroNovoId ?? m.centroCustoId;
+    const responsaveis = (await responsaveisDosCentros([alvo])).get(alvo) ?? [];
+    const acatada = responsaveis.some((x) => x.id === u.id);
+    const { competenciaId: _semCompetencia, ...daContestacao } = identidade;
+    const criada = await prisma.contestacao.create({
+      data: {
+        ...daContestacao,
+        centroNovoId: d.centroNovoId,
+        contaNovaId: d.contaNovaId,
+        motivo: d.motivo?.trim() || null,
+        situacao: acatada ? "ACATADA" : "PENDENTE",
+        solicitanteId: u.id,
+        anteriores: false,
+        posteriores: false,
+        movimentos: {
+          create: [
+            escolhidos
+              ? // A de itens: o valor deles (o que muda), o do movimento inteiro (a identidade) e os itens.
+                { ...daContestacao, principal: true, valor: escolhidos.valor, valorMovimento: m.valorMovimento, itens: { create: escolhidos.itens } }
+              : { ...daContestacao, principal: true },
+          ],
+        },
+        ...(acatada ? { respondidaPorId: u.id, respondidaEm: new Date() } : {}),
+      },
+      select: SELECAO,
+    });
+    const [r] = await apresentar([criada], u.id);
+    await auditar({
+      usuarioId: u.id,
+      usuarioNome: u.nome,
+      acao: "CRIACAO",
+      entidade: "contestacao",
+      entidadeId: criada.id,
+      depois: r,
+      metadados: {
+        numero: criada.numero,
+        acompanhamento: doMesDoAcompanhamento(m.anoMes),
+        movimentos: 1,
+        ...(escolhidos ? { itens: escolhidos.itens.length, valorDosItens: escolhidos.valor.toFixed(2) } : {}),
+      },
+    });
+    if (acatada) reclassificarDepoisDaContestacao(criada.mesDoAcompanhamento, criada.competenciaId);
+    return r;
+  },
+
+  /**
+   * O Confirmar da revisão (21/12/2026, decisão do Adão): o solicitante mantém a contestação do movimento que mudou ou saiu do RM. O
+   * que mudou: a contestação passa a ser do movimento de agora (o valor, o histórico, a emissão e o fornecedor dele) e continua
+   * pendente, para o responsável responder. O que saiu: ela fica à espera (do movimento de volta ou da importação do mês), sem novo aviso
+   * até a importação.
+   */
+  async confirmar(id: string, u: UsuarioDaContestacao) {
+    await exigirFechamentoFechado();
+    const prisma = getPrismaClient();
+    const c = await exigirContestacao(id);
+    if (c.solicitanteId !== u.id) throw new RegraContestacaoError(403, "Só quem pediu a contestação a confirma ou cancela.");
+    if (!c.revisao) throw new RegraContestacaoError(409, `A contestação nº ${c.numero} não está em revisão.`);
+    const identidade = { ...c, contaBalanceteId: c.contaBalancete.id };
+    let dados: Prisma.ContestacaoUpdateInput = { revisao: null, revisaoEm: null, valorNoRm: null };
+    let doMovimento: Prisma.ContestacaoMovimentoUpdateManyMutationInput = {};
+    let lancamentoContabilId: string | null = null;
+    if (c.valorNoRm !== null) {
+      // O movimento de agora: o do acompanhamento (o mês sem competência) ou o do balancete importado.
+      const candidatos: Array<MovimentoParaConferir> = c.competenciaId
+        ? await prisma.lancamentoContabil.findMany({
+            where: { competenciaId: c.competenciaId, filial: c.filial, codigoCentroCusto: c.codigoCentroCusto, contaResultadoId: c.contaBalancete.id, idMovimento: c.idMovimento },
+            select: { id: true, filial: true, codigoCentroCusto: true, contaResultadoId: true, emissao: true, cliForn: true, historico: true, valorMovimento: true, idMovimento: true },
+          })
+        : await prisma.acompanhamentoGastoMovimento.findMany({
+            where: { competenciaId: `${PREFIXO_DO_ACOMPANHAMENTO}${c.mesDoAcompanhamento}`, filial: c.filial, codigoCentroCusto: c.codigoCentroCusto, contaResultadoId: c.contaBalancete.id, idMovimento: c.idMovimento },
+            select: { id: true, filial: true, codigoCentroCusto: true, contaResultadoId: true, emissao: true, cliForn: true, historico: true, valorMovimento: true, idMovimento: true },
+          });
+      const agora = candidatos.find((x) => mesmoMovimento(identidade, x));
+      if (!agora) throw new RegraContestacaoError(409, `O movimento da contestação nº ${c.numero} não está mais no RM: cancele a contestação ou espere a próxima busca.`);
+      const novos = { valor: agora.valorMovimento, historico: agora.historico, emissao: agora.emissao, cliForn: agora.cliForn };
+      dados = { ...dados, ...novos };
+      // Na de itens (21/12/2026), o valor do movimento é o da identidade (`valorMovimento`); o dos itens fica.
+      const principal = c.movimentos.find((x) => x.principal);
+      doMovimento = principal && ehDeItens(principal) ? { valorMovimento: agora.valorMovimento, historico: agora.historico, emissao: agora.emissao, cliForn: agora.cliForn } : novos;
+      if (c.competenciaId) lancamentoContabilId = agora.id;
+    } else dados = { ...dados, semMovimentoConfirmadaEm: new Date() };
+    await prisma.$transaction([
+      prisma.contestacao.update({ where: { id }, data: { ...dados, ...(lancamentoContabilId ? { lancamentoContabil: { connect: { id: lancamentoContabilId } } } : {}) } }),
+      prisma.contestacaoMovimento.updateMany({ where: { contestacaoId: id, principal: true }, data: { ...doMovimento, ...(lancamentoContabilId ? { lancamentoContabilId } : {}) } }),
+    ]);
+    const depois = await exigirContestacao(id);
+    await auditar({
+      usuarioId: u.id,
+      usuarioNome: u.nome,
+      acao: "ALTERACAO",
+      entidade: "contestacao",
+      entidadeId: id,
+      antes: { revisao: c.revisao, valor: c.valor.toFixed(2) },
+      depois: { revisao: null, valor: depois.valor.toFixed(2) },
+      metadados: { numero: c.numero, confirmada: true },
+    });
+    reclassificarDepoisDaContestacao(depois.mesDoAcompanhamento, depois.competenciaId);
+    return (await apresentar([depois], u.id))[0];
+  },
+
+  /** O Cancelar da revisão (21/12/2026, decisão do Adão): o solicitante desiste da contestação do movimento que mudou ou saiu do RM; ela sai. */
+  async cancelar(id: string, u: UsuarioDaContestacao) {
+    await exigirFechamentoFechado();
+    const prisma = getPrismaClient();
+    const c = await exigirContestacao(id);
+    if (c.solicitanteId !== u.id) throw new RegraContestacaoError(403, "Só quem pediu a contestação a confirma ou cancela.");
+    if (!c.revisao) throw new RegraContestacaoError(409, `A contestação nº ${c.numero} não está em revisão: só a em revisão se cancela.`);
+    if (c.movimentos.some((m) => m.formaValidacao) || c.lancamentosManuais.length) throw new RegraContestacaoError(409, `A contestação nº ${c.numero} já tem movimentos corrigidos.`);
+    const [antes] = await apresentar([c], u.id);
+    await prisma.contestacao.delete({ where: { id } });
+    await auditar({ usuarioId: u.id, usuarioNome: u.nome, acao: "EXCLUSAO", entidade: "contestacao", entidadeId: id, antes, metadados: { numero: c.numero, cancelada: true, revisao: c.revisao } });
+    reclassificarDepoisDaContestacao(c.mesDoAcompanhamento, c.competenciaId);
+    return { numero: c.numero };
+  },
+
   /** As contestações de uma aba: as do usuário (Solicitadas), as dos centros dele (Recebidas) ou todas (Validações). */
   async listar(aba: AbaDaContestacao, u: UsuarioDaContestacao) {
     const ls = await getPrismaClient().contestacao.findMany({ where: await ondeDaAba(aba, u), select: SELECAO, orderBy: [{ solicitadaEm: "desc" }] });
@@ -953,18 +1296,45 @@ export const contestacoesService = {
       select: {
         movimentos: {
           where: { id: movimentoId },
-          select: { id: true, lancamentoContabilId: true, lancamentoContabil: { select: { idMovimento: true, emissao: true, competencia: { select: { ano: true, mes: true } } } } },
+          select: {
+            id: true,
+            lancamentoContabilId: true,
+            lancamentoContabil: { select: { idMovimento: true, emissao: true, competencia: { select: { ano: true, mes: true } } } },
+            // O do Acompanhamento dos Gastos ainda sem o lançamento (21/12/2026): o mês, o ID do RM e a identidade.
+            competenciaId: true,
+            mesDoAcompanhamento: true,
+            idMovimento: true,
+            filial: true,
+            codigoCentroCusto: true,
+            contaBalanceteId: true,
+            emissao: true,
+            cliForn: true,
+            historico: true,
+            valor: true,
+            valorMovimento: true,
+          },
         },
       },
     });
     if (!c) throw new RegraContestacaoError(404, "Contestação não encontrada.");
     const m = c.movimentos[0];
     if (!m) throw new RegraContestacaoError(404, "O movimento não está na contestação.");
+    if (!m.lancamentoContabil && !m.competenciaId && m.mesDoAcompanhamento) {
+      if (!m.idMovimento) throw new RegraContestacaoError(404, "O movimento não tem o ID do RM.");
+      const lista = await listarItens(m.mesDoAcompanhamento, m);
+      const identidade = { ...m, contaResultadoId: m.contaBalanceteId, valorMovimento: m.valorMovimento ?? m.valor };
+      return { ...lista, contestados: await marcarContestados(lista, { OR: [{ contestacaoMovimentoId: m.id }, contestadosDoMovimentoDoAcompanhamento(m.mesDoAcompanhamento, identidade)] }, m.id) };
+    }
     if (!m.lancamentoContabil?.idMovimento) throw new RegraContestacaoError(404, "O movimento não tem o ID do RM (a coluna ID do Balancete (Lista)).");
     const l = m.lancamentoContabil;
     const lista = await itensDoMovimentoService.listar({ idMovimento: l.idMovimento, emissao: l.emissao, ano: l.competencia.ano, mes: l.competencia.mes });
     const onde: Prisma.ContestacaoItemWhereInput = m.lancamentoContabilId ? { OR: [{ contestacaoMovimentoId: m.id }, contestadosDoMovimento(m.lancamentoContabilId)] } : { contestacaoMovimentoId: m.id };
     return { ...lista, contestados: await marcarContestados(lista, onde, m.id) };
+  },
+
+  /** Os itens contestados de um movimento do Acompanhamento dos Gastos (21/12/2026): os das contestações de itens dele no mês, não recusadas. */
+  async itensContestadosDoAcompanhamento(anoMes: string, m: Omit<MovimentoParaConferir, "id" | "idMovimento">, lista: ItensDoMovimento) {
+    return marcarContestados(lista, contestadosDoMovimentoDoAcompanhamento(anoMes, m), null);
   },
 
   /** Os itens contestados de um movimento do balancete (10/11/2026): os das contestações de itens dele não recusadas. */
@@ -1010,6 +1380,7 @@ export const contestacoesService = {
     const depois = await exigirContestacao(id);
     const texto = (x: Linha) => ({ centroNovo: x.centroNovo ? `${x.centroNovo.codigoRM ?? ""} ${x.centroNovo.nomeRM}`.trim() : null, contaNova: x.contaNova ? `${x.contaNova.reduzido} ${x.contaNova.descricao}` : null });
     await auditar({ usuarioId: u.id, usuarioNome: u.nome, acao: "ALTERACAO", entidade: "contestacao", entidadeId: id, antes: texto(c), depois: texto(depois), metadados: { numero: c.numero, situacao: c.situacao, tela: "Validações" } });
+    reclassificarDepoisDaContestacao(c.mesDoAcompanhamento, c.competenciaId);
     return (await apresentar([depois], u.id))[0];
   },
 
@@ -1019,6 +1390,8 @@ export const contestacoesService = {
     const prisma = getPrismaClient();
     const c = await exigirContestacao(id);
     if (c.situacao !== "PENDENTE") throw new RegraContestacaoError(409, `A contestação nº ${c.numero} está ${ROTULO_SITUACAO[c.situacao].toLowerCase()}: só a pendente se acata ou recusa.`);
+    // A em revisão (21/12/2026): o movimento mudou ou saiu do RM, e o solicitante a confirma ou cancela antes.
+    if (c.revisao) throw new RegraContestacaoError(409, `A contestação nº ${c.numero} espera o solicitante confirmar ou cancelar: ${c.revisao}`);
     const alvo = centroAlvo(c);
     const responsaveis = (await responsaveisDosCentros([alvo])).get(alvo) ?? [];
     if (!responsaveis.some((x) => x.id === u.id)) throw new RegraContestacaoError(403, "Só quem responde pelo centro de custo (no seu recorte) acata ou recusa a contestação.");
@@ -1036,6 +1409,8 @@ export const contestacoesService = {
     });
     const [r] = await apresentar([salva], u.id);
     await auditar({ usuarioId: u.id, usuarioNome: u.nome, acao: d.acatar ? "ACATAR" : "RECUSAR", entidade: "contestacao", entidadeId: id, antes: { situacao: c.situacao }, depois: r, metadados: { numero: c.numero } });
+    // A do Acompanhamento dos Gastos (21/12/2026): a acatada vale já na classificação do mês.
+    reclassificarDepoisDaContestacao(c.mesDoAcompanhamento, c.competenciaId);
     return r;
   },
 
@@ -1054,9 +1429,9 @@ export const contestacoesService = {
     if (c.situacao === d.situacao) throw new RegraContestacaoError(409, `A contestação nº ${c.numero} já está ${ROTULO_SITUACAO[d.situacao].toLowerCase()}.`);
     const agora = new Date();
     const desfaz = d.situacao !== "VALIDADA" && c.movimentos.some((m) => m.formaValidacao);
-    const noBalanceteFechado = desfaz ? c.movimentos.find((m) => m.formaValidacao === "NO_BALANCETE" && m.competencia.status === "FECHADA") : undefined;
+    const noBalanceteFechado = desfaz ? c.movimentos.find((m) => m.formaValidacao === "NO_BALANCETE" && m.competencia?.status === "FECHADA") : undefined;
     if (noBalanceteFechado) {
-      throw new RegraContestacaoError(409, `A correção da contestação nº ${c.numero} está no Cubo Contábil de ${rotulo(noBalanceteFechado.competencia.ano, noBalanceteFechado.competencia.mes)}, fechada: reabra a competência antes.`);
+      throw new RegraContestacaoError(409, `A correção da contestação nº ${c.numero} está no Cubo Contábil de ${rotulo(noBalanceteFechado.competencia!.ano, noBalanceteFechado.competencia!.mes)}, fechada: reabra a competência antes.`);
     }
     const manuais = desfaz ? await prisma.lancamentoManual.findMany({ where: { contestacaoId: id }, select: { id: true, competencia: { select: { ano: true, mes: true, status: true } } } }) : [];
     const fechada = manuais.find((m) => m.competencia.status === "FECHADA");
@@ -1095,6 +1470,7 @@ export const contestacoesService = {
       depois: r,
       metadados: { numero: c.numero, justificativa, lancamentosExcluidos: manuais.length },
     });
+    reclassificarDepoisDaContestacao(c.mesDoAcompanhamento, c.competenciaId);
     return r;
   },
 
@@ -1117,8 +1493,8 @@ export const contestacoesService = {
       select: { id: true, numero: true, historico: true, cliForn: true, centroNovoId: true, contaNovaId: true, movimentos: { select: MOVIMENTO_SEL } },
     });
     const agora = new Date();
-    const competencias = new Map<string, MovimentoDaContestacao["competencia"]>();
-    const dosLancamentos = new Map<string, MovimentoDaContestacao["competencia"]>();
+    const competencias = new Map<string, NonNullable<MovimentoDaContestacao["competencia"]>>();
+    const dosLancamentos = new Map<string, NonNullable<MovimentoDaContestacao["competencia"]>>();
     const validadas: number[] = [];
     const recusadas: Array<{ numero: number; motivo: string }> = [];
     let movimentos = 0;
@@ -1146,7 +1522,7 @@ export const contestacoesService = {
       }
       porLancamentos += lancados.length;
       const depois = c.movimentos.map((m) =>
-        diretos.includes(m) ? { ...m, formaValidacao: "NO_BALANCETE" as const } : lancados.includes(m) ? { ...m, formaValidacao: "LANCAMENTO_MANUAL" as const } : m,
+        diretos.some((x) => x.id === m.id) ? { ...m, formaValidacao: "NO_BALANCETE" as const } : lancados.some((x) => x.id === m.id) ? { ...m, formaValidacao: "LANCAMENTO_MANUAL" as const } : m,
       );
       if (depois.every((m) => m.formaValidacao)) {
         await prisma.contestacao.update({ where: { id: c.id }, data: { situacao: "VALIDADA", formaValidacao: formaDaContestacao(depois), validadaPorId: u.id, validadaEm: agora } });
@@ -1178,7 +1554,8 @@ export const contestacoesService = {
     const destino = await prisma.competencia.findUnique({ where: { ano_mes: { ano, mes } }, select: { id: true } });
     if (!destino) throw new RegraContestacaoError(404, `A competência ${rotulo(ano, mes)} não existe.`);
     const ls = await prisma.contestacao.findMany({
-      where: { situacao: "ACATADA", movimentos: { some: { formaValidacao: null, OR: [{ competencia: { status: "FECHADA" } }, { lancamentoContabilId: null }] } } },
+      // Sem as do Acompanhamento dos Gastos à espera da importação do mês (21/12/2026): os movimentos delas ainda não têm a competência.
+      where: { situacao: "ACATADA", movimentos: { some: { formaValidacao: null, competenciaId: { not: null }, OR: [{ competencia: { status: "FECHADA" } }, { lancamentoContabilId: null }] } } },
       select: SELECAO,
       orderBy: [{ competencia: { ano: "asc" } }, { competencia: { mes: "asc" } }, { numero: "asc" }],
     });
@@ -1210,7 +1587,7 @@ export const contestacoesService = {
         const pares = await lancamentosDaContestacao(c, pendentes.map(paraOsLancamentos));
         await lancamentosManuaisService.criarDeContestacao(destino.id, c.id, MOTIVO_CONTESTACAO, pares, u.id);
         await prisma.contestacaoMovimento.updateMany({ where: { id: { in: pendentes.map((m) => m.id) } }, data: { formaValidacao: "LANCAMENTO_MANUAL" } });
-        const depois = c.movimentos.map((m) => (pendentes.includes(m) ? { ...m, formaValidacao: "LANCAMENTO_MANUAL" as const } : m));
+        const depois = c.movimentos.map((m) => (pendentes.some((x) => x.id === m.id) ? { ...m, formaValidacao: "LANCAMENTO_MANUAL" as const } : m));
         if (depois.every((m) => m.formaValidacao)) {
           await prisma.contestacao.update({ where: { id: c.id }, data: { situacao: "VALIDADA", formaValidacao: formaDaContestacao(depois), validadaPorId: u.id, validadaEm: new Date() } });
         }
@@ -1250,6 +1627,13 @@ export const contestacoesService = {
    */
   async religar(competenciaId: string) {
     const prisma = getPrismaClient();
+    // As do Acompanhamento dos Gastos do mês (21/12/2026): ganham a competência na importação dele e, abaixo, o lançamento pela identidade.
+    const comp = await prisma.competencia.findUnique({ where: { id: competenciaId }, select: { ano: true, mes: true } });
+    if (comp) {
+      const anoMes = `${comp.ano}-${String(comp.mes).padStart(2, "0")}`;
+      await prisma.contestacaoMovimento.updateMany({ where: { competenciaId: null, mesDoAcompanhamento: anoMes }, data: { competenciaId } });
+      await prisma.contestacao.updateMany({ where: { competenciaId: null, mesDoAcompanhamento: anoMes }, data: { competenciaId } });
+    }
     const soltos = await prisma.contestacaoMovimento.findMany({
       where: { competenciaId, lancamentoContabilId: null, contestacao: { situacao: { not: "RECUSADA" } } },
       select: {
@@ -1265,14 +1649,16 @@ export const contestacoesService = {
         historico: true,
         valor: true,
         valorMovimento: true,
-        contestacao: { select: { situacao: true } },
+        idMovimento: true,
+        contestacao: { select: { situacao: true, numero: true, mesDoAcompanhamento: true, revisao: true, semMovimentoConfirmadaEm: true } },
       },
       orderBy: [{ contestacao: { numero: "asc" } }],
     });
     if (!soltos.length) return { religadas: 0, semItem: 0 };
-    const usados = new Set(
-      (await prisma.contestacaoMovimento.findMany({ where: { competenciaId, lancamentoContabilId: { not: null } }, select: { lancamentoContabilId: true } })).map((m) => m.lancamentoContabilId!),
-    );
+    // Os lançamentos já de uma contestação: a do movimento inteiro barra outra; as de itens (21/12/2026) podem ser várias no mesmo movimento.
+    const ligados = await prisma.contestacaoMovimento.findMany({ where: { competenciaId, lancamentoContabilId: { not: null } }, select: { lancamentoContabilId: true, valorMovimento: true } });
+    const usados = new Set(ligados.map((m) => m.lancamentoContabilId!));
+    const usadosPeloInteiro = new Set(ligados.filter((m) => !ehDeItens(m)).map((m) => m.lancamentoContabilId!));
     let religadas = 0;
     let semItem = 0;
     for (const m of soltos) {
@@ -1291,15 +1677,47 @@ export const contestacoesService = {
         select: { id: true },
         orderBy: { linhaArquivo: "asc" },
       });
-      const l = candidatos.find((x) => !usados.has(x.id));
+      const l = candidatos.find((x) => !(ehDeItens(m) ? usadosPeloInteiro : usados).has(x.id));
       if (l) {
         usados.add(l.id);
+        if (!ehDeItens(m)) usadosPeloInteiro.add(l.id);
         await prisma.contestacaoMovimento.update({ where: { id: m.id }, data: { lancamentoContabilId: l.id } });
-        if (m.principal) await prisma.contestacao.update({ where: { id: m.contestacaoId }, data: { lancamentoContabilId: l.id } });
+        // A em revisão cujo movimento voltou a ser o da contestação (21/12/2026): a revisão sai.
+        if (m.principal)
+          await prisma.contestacao.update({ where: { id: m.contestacaoId }, data: { lancamentoContabilId: l.id, ...(m.contestacao.revisao ? { revisao: null, revisaoEm: null, valorNoRm: null } : {}) } });
         religadas++;
         continue;
       }
       semItem++;
+      // A do Acompanhamento dos Gastos sem o lançamento (21/12/2026, decisão do Adão): o movimento mudou ou saiu do RM antes da
+      // importação; ela fica pendente, em revisão, até o solicitante confirmar ou cancelar.
+      if (m.principal && m.contestacao.mesDoAcompanhamento && m.formaValidacao === null) {
+        const identidade = { ...m, idMovimento: m.idMovimento };
+        const mesmo = m.idMovimento
+          ? await prisma.lancamentoContabil.findFirst({
+              where: { competenciaId, filial: m.filial, codigoCentroCusto: m.codigoCentroCusto, contaResultadoId: m.contaBalanceteId, idMovimento: m.idMovimento, historico: m.historico },
+              select: { id: true, filial: true, codigoCentroCusto: true, contaResultadoId: true, emissao: true, cliForn: true, historico: true, valorMovimento: true, idMovimento: true },
+            })
+          : null;
+        const texto = mesmo ? oQueMudou(identidade, mesmo) : m.contestacao.semMovimentoConfirmadaEm ? null : SAIU_DO_RM;
+        if (texto && texto !== m.contestacao.revisao) {
+          await prisma.contestacao.update({
+            where: { id: m.contestacaoId },
+            data: { revisao: texto, revisaoEm: new Date(), valorNoRm: mesmo?.valorMovimento ?? null, ...(m.contestacao.situacao === "ACATADA" ? { situacao: "PENDENTE" } : {}) },
+          });
+          await auditar({
+            usuarioId: null,
+            usuarioNome: "SIG (importação do Cubo Contábil)",
+            acao: "ALTERACAO",
+            entidade: "contestacao",
+            entidadeId: m.contestacaoId,
+            antes: { situacao: m.contestacao.situacao, revisao: m.contestacao.revisao },
+            depois: { revisao: texto },
+            metadados: { numero: m.contestacao.numero },
+          });
+        }
+        continue;
+      }
       if (m.formaValidacao !== "NO_BALANCETE") continue;
       const agora = new Date();
       await prisma.contestacaoMovimento.update({ where: { id: m.id }, data: { formaValidacao: null, corrigidoEm: agora } });

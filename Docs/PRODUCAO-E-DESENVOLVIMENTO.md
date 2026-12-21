@@ -219,37 +219,55 @@ publicada na versão 1.11.0, com o script dos dados rodado na produção logo de
 - O backend lê o `backend/.env.indicadores` (fora do git): o do teste com `PORT=3501`, `schema=indicadores`,
   `CORS_ORIGIN=http://localhost:3500` e `UPLOAD_DIR=./uploads-indicadores`.
 
-### A base teste Manutenção e Locação em GGI
+### A base teste Automação de Mudanças da DRE
 
-Um quinto teste (pedido do Adão, 09/12/2026), com a automação das mudanças de atribuição (abaixo), que fica fora das publicações
-(pedido do Adão, 10/12/2026): para simular mudanças na Estrutura da DRE. Usa o código da pasta `sig-bpm-ggi`, ao lado da
-`sig-bpm`: o código da base teste 3200 (a cópia de trabalho da `sig-bpm`) com a automação. A `sig-bpm-ggi` é um worktree do git
-(branch local `feature/base-ggi-automacao`, sem commits, na tag da produção), com os `node_modules` da `sig-bpm` por ligações: o
-que a `sig-bpm` tem além da tag fica marcado no índice (`git add`), e o `git diff` de lá é só a automação. Para levar à 3600 o código
+Um quinto teste (pedido do Adão, 09/12/2026; até 21/12/2026, a base teste Manutenção e Locação em GGI), com a automação das mudanças de atribuição (abaixo): para simular mudanças na Estrutura da DRE. Desde 21/12/2026 (pedido do
+Adão), as automações estão também no desenvolvimento (a cópia de trabalho da `sig-bpm`, o dev 3100 e a base teste 3200), ainda não
+publicadas (Backups/2026-12-21 automações da 3600 no dev e no teste). Usa o código da pasta `sig-bpm-ggi`, ao lado da
+`sig-bpm`: desde 21/12/2026, o código da produção (a tag v1.31.0) com a automação. A `sig-bpm-ggi` é um worktree do git (branch
+local `feature/base-ggi-automacao`, sem commits, na tag da produção), com os `node_modules` da `sig-bpm` por ligações: o `git diff`
+de lá é só a automação (quando a 3600 segue a 3200, o que a `sig-bpm` tem além da tag fica marcado no índice, com `git add`). Para levar à 3600 o código
 de agora da 3200: `git checkout -f -B feature/base-ggi-automacao vX.Y.Z` (a tag da produção) na `sig-bpm-ggi`, a cópia dos arquivos
 da `sig-bpm` que diferem da tag, marcados no índice, o kit `aplicar-automacao.mjs` (pasta `ggi/automacao` do back-up de 09/12
 abaixo; com qualquer trecho fora do lugar, não grava nada; se o código novo trouxer outra regra pelo código da conta, acrescentar a
 troca no `trocas.json`), `npx prisma generate`, as migrações novas no esquema `ggi` e o `ggi:construir`.
 
-| | Manutenção e Locação em GGI |
+| | Automação de Mudanças da DRE |
 |---|---|
 | Endereço | http://localhost:3600 |
 | Backend | porta 3601 (`backend/dist-ggi`) |
 | Banco | `sig_bpm_dev` (no notebook), esquema `ggi` |
 | Iniciar | `npm run ggi:construir` (gera) e `npm run ggi`, na pasta `sig-bpm-ggi` (na `sig-bpm`, o `ggi:construir` recusa) |
-| Marca | borda e etiqueta azul-céu (Manutenção e Locação em GGI) |
+| Marca | borda e etiqueta azul-céu (Automação de Mudanças da DRE) |
 | Cookie da sessão | `bpm_token_ggi` |
 
-- Os dados: a cópia do banco da base teste 3200 (o esquema `teste`) de 15/12/2026 20:46, restaurada no esquema criado pelas
-  migrações do worktree (117 tabelas iguais às da 3200; pasta `Backups/2026-12-15 base teste 3600 (cópia da base 3200)`, com o
-  LEIA-ME). Os arquivos: `sig-bpm-ggi/backend/uploads-ggi`, iguais aos da `backend/uploads-teste`. O login é o da 3200 (o da
+- Os dados: a cópia do banco da produção de 21/12/2026 09:13, restaurada no esquema criado pelas migrações do worktree (120
+  tabelas iguais às da produção; pasta `Backups/2026-12-21 back-up da produção (09h13, para a base teste 3600 e a simulação do CF)`,
+  com o LEIA-ME e a simulação do grupo Custos de Frete), carregada de novo às 11h45 de 21/12/2026, sem o CF, para o Adão montá-lo
+  pela tela (o estado com o CF simulado ficou no dump esquema-ggi-com-o-cf-simulado-2026-12-21.dump, na pasta Backups/2026-12-15
+  base teste 3600 (cópia da base 3200)). Os arquivos: `sig-bpm-ggi/backend/uploads-ggi`, os da cópia da 3200 de
+  15/12/2026. O login é o da 3200 (o da
   produção). O backend lê o `backend/.env.ggi` (fora do git): o da 3200 com `PORT=3601`, `schema=ggi`,
   `CORS_ORIGIN=http://localhost:3600` e `UPLOAD_DIR=./uploads-ggi`.
 - A automação das mudanças de atribuição (só nesta base, fora das publicações): as regras seguem a Atribuição da Estrutura da DRE, e
   não a parte do código da conta; a Estrutura da DRE troca a Atribuição de uma conta também com movimentos (a conta muda de subtotal
   e as contas contábeis dela, de atribuição) e mostra as Pendências: as competências apuradas a reapurar (a fechada é reaberta,
   apurada e fechada de novo) e os cenários com valores na conta (Atualizar, Refazer Subtotais ou Manter). A mudança fica nas linhas
-  do exercício da conta (a Estrutura da DRE é de cada exercício).
+  do exercício da conta (a Estrutura da DRE é de cada exercício). Na Estrutura da DRE, as linhas também mudam de posição arrastando
+  pela alça, como nos Indicadores (a ordem nova de todas as linhas do exercício, com o registro na Auditoria).
+- O arrastar que reagrupa a Estrutura da DRE (só nesta base, fora das publicações): a linha leva as de dentro dela e, solta dentro de
+  uma do nível acima, entra na soma dela (a conta num Grupo ou num Subtotal, o grupo num Subtotal, o subtotal num Total); um modal
+  mostra as somas, o Grupo e a Atribuição, as Unidades que o destino ganha e a atualização das classificações das Contas de
+  Resultado, e pede Inativar ou Excluir a soma que fica vazia. Os totais, os resultados, as receitas, o financeiro, o IR/CS e os
+  volumes ficam fixos.
+- A chave de rateio Logística (só nesta base, fora das publicações): reparte entre a Matriz e a Filial pela expedição do mês (m³),
+  com a regra Logística em cada exercício. Ao gravar um centro de custo ou uma conta de resultado, as linhas da DRE em que os
+  lançamentos dele caem (ou a Linha do DRE da conta) ganham as unidades da regra.
+- A Conferência dos Departamentos (só nesta base, fora das publicações): a Classificação confere os grupos dos departamentos com
+  Conferência Sim, no lugar da lista fixa; o arrastar troca também o grupo no cadastro Departamentos. Os Resultados por Linha, o
+  Realizado por Obra e os cenários analíticos acham o grupo de cada conta pela Estrutura da DRE (o CF entra neles), e os cenários
+  rateiam pela Logística com a expedição das premissas; num cenário, a chave Logística só é exigida quando algum centro de custo
+  dele está nela.
 
 De 15 a 20/10/2026 a ferramenta rodou no notebook em dois ambientes separados, com bancos separados.
 
@@ -389,8 +407,9 @@ Nenhum desses arquivos vai para o git. Os modelos estão em `backend/.env.exampl
 | 1.28.0 | 17/12/2026 14:11 | #35 | `09320997` | Novidades: as larguras das colunas guardadas (o arraste da divisa entre os rótulos) valem na proporção da tabela, em todas as telas: num monitor de outra resolução, as colunas com rótulo crescem ou diminuem juntas (antes, a sobra ia toda para a última coluna). Sem migração |
 | 1.29.0 | 17/12/2026 15:12 | #36 | `d6c753c7` | Novidades: no montador das fórmulas dos indicadores, a sigla da atribuição nas linhas do CP e do CS (CP › MOD › Remunerações CLT); as unidades de medida R$/kg e kg; o modal de edição dos cadastros lê o registro do banco a cada abertura (a Ordem depois do arraste). Sem migração |
 | 1.30.0 | 17/12/2026 16:41 | #37 | `df09e535` | Novidades: um indicador usado por metas de cenários se exclui (as metas saem dos cenários do exercício junto, também dos congelados; o aviso no modal de confirmação); a exclusão dos cadastros no modal de confirmação padrão; as abas dos Painéis de Bordo com a Operação antes da Performance; o alto do menu lateral sem a linha cinza e com o separador no menu recolhido. Sem migração; a origem Plannix (dev) ficou de fora |
-| 1.31.0 | 17/12/2026 (no merge) | #38 | (no merge) | Novidades: as colunas do cenário comparado com o exercício dele (FORECAST TOTAL/26 numa tabela de 2027), nos Resultados Empresariais e nas tabelas dos Relatórios Executivos e dos Painéis e Apresentações; as abas de Cadastros Gerais / Analítico com a Operação antes da Performance. Sem migração; a origem Plannix e a aba Produtos (dev) ficaram de fora |
-| 1.32.0 | 21/12/2026 (no merge) | (PR) | (no merge) | Novidades: o Novo Cabeçalho (a barra do topo numa linha só em todas as telas: o caminho com o processo, a tela e a aba, as etiquetas à direita, o botão Ações com a lista dos botões; as barras das tabelas só com ícones; as legendas dos Painéis à direita dos grupos; o carrossel dos slides e o Zoom nos Relatórios Executivos e nos Painéis; as referências dos cenários numa tabela na aba Cenário, até duas nos sintéticos, com as rotas novas da referência) e o Painel de Bordo do Realizado por Obra só com o Acumulado, com a receita líquida por natureza nos Resultados da obra. Sem migração. Ficaram de fora: as automações da 3600, a origem Plannix com Produtos e Tarefas, os Acompanhamentos da Operação e dos Gastos e as Fichas Técnicas. |
+| 1.31.0 | 17/12/2026 22:14 | #38 | `8b19ebd9` | Novidades: as colunas do cenário comparado com o exercício dele (FORECAST TOTAL/26 numa tabela de 2027), nos Resultados Empresariais e nas tabelas dos Relatórios Executivos e dos Painéis e Apresentações; as abas de Cadastros Gerais / Analítico com a Operação antes da Performance. Sem migração; a origem Plannix e a aba Produtos (dev) ficaram de fora |
+| 1.32.0 | 21/12/2026 18:40 | #39 | `93ed9066` | Novidades: o Novo Cabeçalho (a barra do topo numa linha só em todas as telas: o caminho com o processo, a tela e a aba, as etiquetas à direita, o botão Ações com a lista dos botões; as barras das tabelas só com ícones; as legendas dos Painéis à direita dos grupos; o carrossel dos slides e o Zoom nos Relatórios Executivos e nos Painéis; as referências dos cenários numa tabela na aba Cenário, até duas nos sintéticos, com as rotas novas da referência) e o Painel de Bordo do Realizado por Obra só com o Acumulado, com a receita líquida por natureza nos Resultados da obra. Sem migração. Ficaram de fora: as automações da 3600, a origem Plannix com Produtos e Tarefas, os Acompanhamentos da Operação e dos Gastos e as Fichas Técnicas. |
+| 1.33.0 | 21/12/2026 (no merge) | (PR) | (no merge) | Novidades: as automações das mudanças da DRE (arrastar e reagrupar a Estrutura da DRE, a Metodologia, as Pendências das mudanças de atribuição, a chave de rateio Logística, a Conferência dos Departamentos, os cenários pelo Grupo da linha, o CPV com todas as contas da soma), a origem Plannix com os cadastros Produtos e Tarefas, as Divergências sem classificação, os processos Acompanhamento da Operação e Acompanhamento dos Gastos e a aba Fichas Técnicas do Realizado por Obra. 16 migrações (simuladas numa cópia da produção: a regra Logística vazia, a Conferência igual à lista fixa, 43 produtos, as leituras das telas novas nos perfis, a carga do Comercial). |
 
 ## Publicar uma alteração (desde 20/10/2026)
 

@@ -1,7 +1,7 @@
 import { Prisma } from "../../generated/prisma/client.js";
 import { avaliarExpressao, codigosDaExpressao } from "./expressao.js";
 import type { CodigoTotais } from "../volumes/totaisOperacao.js";
-import { descricaoDeOrigem, ehAConta, equivalentesDaDRE, semOGrupo, slugDaDRE } from "./descricaoDeOrigem.js";
+import { descricaoDeOrigem, ehAConta, equivalentesDaDRE, semOGrupoDaLinha, slugDaDRE } from "./descricaoDeOrigem.js";
 
 const Decimal = Prisma.Decimal;
 type Decimal = Prisma.Decimal;
@@ -152,7 +152,7 @@ export const VOLUMES_DA_DRE: Record<number, Record<string, CodigoTotais[]>> = {
 };
 
 /** O nome das chaves de rateio, para os avisos. */
-export const NOME_DA_CHAVE: Record<string, string> = { PROJETO: "Projeto", PRODUCAO: "Produção", METALURGIA: "Metalurgia", ARMADURA: "Armadura", ACOMPANHAMENTO: "Acompanhamento" };
+export const NOME_DA_CHAVE: Record<string, string> = { PROJETO: "Projeto", PRODUCAO: "Produção", METALURGIA: "Metalurgia", ARMADURA: "Armadura", ACOMPANHAMENTO: "Acompanhamento", LOGISTICA: "Logística" };
 const FINANCEIRAS = new Set(["RFC", "RFNC", "DFC", "DFNC"]);
 
 /**
@@ -177,8 +177,8 @@ export function rateiosSemVolume(d: Pick<DadosApuracao, "lancamentos" | "percent
   return r;
 }
 
-/** Chaves de rateio que cada unidade de produção recebe, e o destino dela. */
-const RATEIOS_PRODUCAO = ["PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA"] as const;
+/** Chaves de rateio que cada unidade de produção recebe, e o destino dela (a Logística, 20/12/2026: pela expedição). */
+const RATEIOS_PRODUCAO = ["PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "LOGISTICA"] as const;
 const DESTINO_DA_UNIDADE: Record<number, string> = { 1: "MATRIZ", 2: "FILIAL" };
 export const CHAVES_DE_RATEIO = new Set<string>([...RATEIOS_PRODUCAO, "ACOMPANHAMENTO"]);
 
@@ -244,8 +244,9 @@ export function abasQueSomam(
       else if (impostos) { if (b === "OBRAS") abas.push(u); }
       else if (g === "CSM" && b === "OBRAS") abas.push(u);
       else if (g === "CSC" && b === "COMPLEMENTAR") abas.push(u);
-      // O frete dos complementares (24/10/2026): o Frete e Descarga do DVV, só do balde COMPLEMENTAR.
-      else if (g === "DVV" && desc === slugDaDRE("Frete e Descarga") && b === "COMPLEMENTAR") abas.push(u);
+      // O frete dos complementares (24/10/2026): o Frete e Descarga, só do balde COMPLEMENTAR (pela conta, em qualquer grupo: na base
+      // teste 3600 ele pode passar do DVV a outro grupo, arrastado na Estrutura da DRE).
+      else if (desc === slugDaDRE("Frete e Descarga") && b === "COMPLEMENTAR") abas.push(u);
       // A Montagem com o balde COMPLEMENTAR vai para a linha equivalente dos Complementares, quando ela existe.
       else if (g === "CSM" && b === "COMPLEMENTAR" && l.parNaComplementar) abas.push(u);
     } else if (u === UNIDADE.DESPESAS || u === UNIDADE.EXTRA) abas.push(u);
@@ -253,9 +254,10 @@ export function abasQueSomam(
   return abas;
 }
 
-type LinhaDaConta = Pick<LinhaEstrutura, "id" | "codigo" | "tipo" | "grupo" | "grupoSigla" | "atribuicao" | "descricao" | "unidades">;
-// A mesma atribuição e a mesma descrição de origem (25/11/2026: pelo código sem o grupo, que não muda com os nomes).
-const mesmaLinha = (a: LinhaDaConta, b: LinhaDaConta) => semOGrupo(a.codigo) === semOGrupo(b.codigo);
+type LinhaDaConta = Pick<LinhaEstrutura, "id" | "codigo" | "tipo" | "grupo" | "grupoSigla" | "atribuicao" | "descricao" | "unidades"> & { atribuicaoSigla?: string | null };
+// A mesma atribuição e a mesma descrição de origem (25/11/2026: pelo código sem o grupo, que não muda com os nomes; 10/12/2026: a
+// atribuição do cadastro, semOGrupoDaLinha).
+const mesmaLinha = (a: LinhaDaConta, b: LinhaDaConta) => semOGrupoDaLinha(a) === semOGrupoDaLinha(b);
 
 /**
  * As abas que leem uma conta com esta linha e este rateio, na filial 1 e na 2 (24/10/2026): as dos lançamentos que
@@ -559,7 +561,7 @@ export function apurarUnidades(d: DadosApuracao): { resultados: ResultadoLinha[]
         });
       } else if (desc === slugDaDRE("Receita Líquida de Montagem")) {
         continue; // depois dos impostos
-      } else if (l.grupoSigla === "DVV" && desc === slugDaDRE("Frete e Descarga")) {
+      } else if (desc === slugDaDRE("Frete e Descarga")) {
         // O frete dos complementares (24/10/2026, pedido do Adão): em Serviços, só o balde COMPLEMENTAR; o de montagem
         // (OBRAS) não tem a linha. Na Matriz e na Filial, o frete segue como antes.
         const v = somaDireto(l.id, { balde: (b) => b === "COMPLEMENTAR" });

@@ -20,7 +20,8 @@ import { recusaDosCreditos } from "../listas/estornosImpostos/creditosPelaPlanil
 import { plural } from "../../utils/plural.js";
 import { recusasQueAgoraEntram, textoDasRecusas, type RecusasQueAgoraEntram } from "./recusasQueAgoraEntram.js";
 import { FONTES_RM, lerBalanceteDoRm, lerDocumentosDoRm, lerEstoqueDoRm, lerListaDoRm, type LinhaRm, type TipoDoRm } from "./rm/fontesRm.js";
-import { ehRetratoDoRm, lerRetrato, origemDoRetrato, type RetratoDoRm } from "./rm/retratoDoRm.js";
+import { ehOrigemDeRetrato, ehRetratoDoRm, lerRetrato, origemDoRetrato, type RetratoDoRm } from "./rm/retratoDoRm.js";
+import { FONTES_PLANNIX, ehTipoDoPlannix, lerListaDoPlannix } from "./plannix/fontesPlannix.js";
 import type { LeituraLista } from "./listas/leituraListas.js";
 import type { LeituraDocumentos } from "./documentos/leituraDocumentos.js";
 import type { LeituraBalancete } from "./balancete/leiauteBalancete.js";
@@ -72,7 +73,7 @@ type Tipo = {
   alcance: "POR_MES" | "GLOBAL" | "PRIMEIRO_MES";
   /** Lê o mês; null quando não há nada dele. Lança AbaInvalida com o motivo. */
   ler: (linhas: LinhaPlanilha[], ano: number, mes: number) => Leitura;
-  /** O mesmo, com as linhas de um retrato do TOTVS RM (14/12/2026), nos tipos que vêm dele. */
+  /** O mesmo, com as linhas de um retrato do TOTVS RM (14/12/2026) ou do Plannix (17/12/2026), nos tipos que vêm deles. */
   lerRm?: (linhas: LinhaRm[], ano: number, mes: number) => Leitura;
   /** O motivo de o tipo não se importar neste servidor, ou null (sem ele, sempre se importa): os Créditos de Impostos, só sem o TOTVS RM. */
   recusa?: () => string | null;
@@ -138,8 +139,14 @@ const listas: Tipo[] = [...Object.values(DEFINICOES_LISTAS), ...Object.values(DE
   abas: def.abas,
   alcance: "POR_MES",
   ler: (linhas, ano, mes) => resumirLista(def.interpretar(linhas, ano, mes)),
-  // As devoluções e as saídas também vêm do TOTVS RM (14/12/2026).
-  lerRm: def.tipo === "DEVOLUCAO" || def.tipo === "SAIDA" ? (linhas, ano, mes) => resumirLista(lerListaDoRm(def.tipo as "DEVOLUCAO" | "SAIDA", linhas, ano, mes)) : undefined,
+  // As devoluções e as saídas também vêm do TOTVS RM (14/12/2026); os projetos, a produção, a expedição e a montagem, do
+  // Plannix (17/12/2026).
+  lerRm:
+    def.tipo === "DEVOLUCAO" || def.tipo === "SAIDA"
+      ? (linhas, ano, mes) => resumirLista(lerListaDoRm(def.tipo as "DEVOLUCAO" | "SAIDA", linhas, ano, mes))
+      : ehTipoDoPlannix(def.tipo)
+        ? (linhas, ano, mes) => resumirLista(lerListaDoPlannix(def.tipo as Parameters<typeof lerListaDoPlannix>[0], linhas, ano, mes))
+        : undefined,
 }));
 
 /** Os indicadores do mês (abas Indicadores (Admin.) e (Comercial)): sem a coluna do mês, nada do mês. */
@@ -290,11 +297,12 @@ async function assinaturaEmVigor(t: Tipo, c: Competencia, cache: Map<string, Lin
   });
   if (!vigente) return null;
   const abaVigente = (vigente.resumo as { aba?: unknown } | null)?.aba;
-  // Em vigor uma importação do TOTVS RM (14/12/2026, o resumo diz "TOTVS RM (sentença)"): as linhas do retrato guardado.
-  if (typeof abaVigente === "string" && abaVigente.startsWith("TOTVS RM (")) {
+  // Em vigor uma importação do TOTVS RM (14/12/2026, o resumo diz "TOTVS RM (sentença)") ou do Plannix (17/12/2026, "Plannix
+  // (rota)"): as linhas do retrato guardado.
+  if (typeof abaVigente === "string" && ehOrigemDeRetrato(abaVigente)) {
     if (!t.lerRm) return null;
     try {
-      const parte = (await lerRetratoGuardado(vigente.hashArquivo))?.tipos[t.tipo as TipoDoRm];
+      const parte = (await lerRetratoGuardado(vigente.hashArquivo))?.tipos[t.tipo];
       return parte ? (t.lerRm(parte.linhas, c.ano, c.mes)?.assinatura ?? null) : null;
     } catch {
       return null;
@@ -319,7 +327,7 @@ async function assinaturaEmVigor(t: Tipo, c: Competencia, cache: Map<string, Lin
   }
 }
 
-/** O retrato do TOTVS RM guardado pelo hash; null quando o arquivo guardado é uma planilha (ou não existe mais). */
+/** O retrato do TOTVS RM ou do Plannix guardado pelo hash; null quando o arquivo guardado é uma planilha (ou não existe mais). */
 async function lerRetratoGuardado(hash: string): Promise<RetratoDoRm | null> {
   let conteudo: Buffer;
   try {
@@ -491,7 +499,8 @@ export async function analisarArquivo(
  * A prévia de um retrato do TOTVS RM (14/12/2026): para cada tipo buscado, o mês da competência lido direto das linhas do
  * RM (as mesmas regras e o mesmo resumo da planilha) e o que fazer com ele — importar, comparar (o balancete em competência
  * fechada) ou nada, quando é igual ao que está em vigor (venha ele da planilha ou do RM). Só o mês buscado: o RM não traz
- * os meses anteriores, como a planilha do ano.
+ * os meses anteriores, como a planilha do ano. Desde 17/12/2026, também o retrato do Plannix (os projetos, a produção, a
+ * expedição e a montagem).
  */
 export async function analisarRetrato(
   retrato: RetratoDoRm,
@@ -500,16 +509,20 @@ export async function analisarRetrato(
   fontes: FontesAnalise = fontesDoBanco(),
   soTipo?: TipoImportacao,
 ) {
+  const doPlannix = retrato.formato === "SIG · Plannix";
+  const nomeDaOrigem = doPlannix ? "o Plannix" : "o TOTVS RM";
   if (retrato.competencia !== anoMesDe(origem)) {
-    throw new ArquivoInvalidoError(`A busca no TOTVS RM é de ${retrato.competencia.slice(5)}/${retrato.competencia.slice(0, 4)}, e não desta competência.`);
+    throw new ArquivoInvalidoError(`A busca n${nomeDaOrigem} é de ${retrato.competencia.slice(5)}/${retrato.competencia.slice(0, 4)}, e não desta competência.`);
   }
   const fechada = origem.status === "FECHADA";
   const abas: AbaAnalisada[] = [];
   for (const t of TIPOS) {
     if (!t.lerRm || (soTipo && t.tipo !== soTipo)) continue;
-    const parte = retrato.tipos[t.tipo as TipoDoRm];
+    const parte = retrato.tipos[t.tipo];
     if (!parte) continue;
-    const base = { aba: FONTES_RM[t.tipo as TipoDoRm].rotulo, tipo: t.tipo, rotulo: origemDoRetrato(parte), meses: [] as MesDaAba[] };
+    const fonte = doPlannix && ehTipoDoPlannix(t.tipo) ? FONTES_PLANNIX[t.tipo] : FONTES_RM[t.tipo as TipoDoRm];
+    if (!fonte) continue;
+    const base = { aba: fonte.rotulo, tipo: t.tipo, rotulo: origemDoRetrato(parte), meses: [] as MesDaAba[] };
     if (!alcanca(t.tipo)) {
       abas.push({ ...base, situacao: "IGNORADA", mensagem: "Tipo de arquivo fora dos seus setores." });
       continue;
@@ -527,7 +540,7 @@ export async function analisarRetrato(
       continue;
     }
     if (!leitura) {
-      abas.push({ ...base, situacao: "ANALISADA", mensagem: `O TOTVS RM não tem registros de ${rotuloMes(origem.ano, origem.mes)}.` });
+      abas.push({ ...base, situacao: "ANALISADA", mensagem: `${doPlannix ? "O Plannix" : "O TOTVS RM"} não tem registros de ${rotuloMes(origem.ano, origem.mes)}.` });
       continue;
     }
     const mes: MesDaAba = { anoMes: anoMesDe(origem), atual: true, acao: "IMPORTAR", registros: leitura.registros, avisos: leitura.avisos };

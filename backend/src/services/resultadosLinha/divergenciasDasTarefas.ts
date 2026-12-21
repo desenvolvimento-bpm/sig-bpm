@@ -165,7 +165,7 @@ export async function sincronizarDivergenciasDasTarefas(competenciaId: string, t
     const coluna = COLUNAS_DA_TAREFA.find((x) => x.coluna === grupos[0].coluna)?.rotulo ?? unidade;
     const descricao =
       `Sem Tarefa em ${unidade} · conta ${reduzido ?? "—"}${c ? ` ${c.descricao}` : ""} · ${n} ${plural(n, "centro de obra", "centros de obra")} com tarefas sem ` +
-      `linha na coluna ${coluna} (Cadastros Gerais › Linhas › Tarefas): a parte delas foi às linhas pelo Rateio sem Tarefa · ${mostrados.join(" · ")}`;
+      `linha na coluna ${coluna} (Cadastros Gerais › Controladoria › Tarefas): a parte delas foi às linhas pelo Rateio sem Tarefa · ${mostrados.join(" · ")}`;
     const filiais = new Set(grupos.map((g) => g.filial));
     const custo = grupos.reduce((t, g) => t + g.custo, 0);
     juntar({

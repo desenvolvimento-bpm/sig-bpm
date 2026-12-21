@@ -26,6 +26,20 @@ const previaSchema = z.object({
   centroNovoId: idSchema.nullable().catch(null).default(null),
   contaNovaId: idSchema.nullable().catch(null).default(null),
 });
+// O Contestar no Acompanhamento dos Gastos (21/12/2026): o movimento do mês buscado no RM (sem as anteriores e as posteriores) ou, com
+// `itens`, os itens escolhidos dele (o Contestar Selecionados dos Itens).
+const criarDoAcompanhamentoSchema = z.object({
+  movimentoId: idSchema,
+  centroNovoId: idSchema.nullable().default(null),
+  contaNovaId: idSchema.nullable().default(null),
+  motivo: z.string().trim().max(500).nullable().default(null),
+  itens: z.array(z.object({ origem: z.enum(["REQUISICAO", "NOTA_FISCAL"]), id: idSchema })).max(2000).default([]),
+});
+const previaDoAcompanhamentoSchema = z.object({
+  movimentoId: idSchema,
+  centroNovoId: idSchema.nullable().catch(null).default(null),
+  contaNovaId: idSchema.nullable().catch(null).default(null),
+});
 const editarSchema = z.object({ centroNovoId: idSchema.nullable().default(null), contaNovaId: idSchema.nullable().default(null) });
 const responderSchema = z.object({ acatar: z.boolean(), justificativa: z.string().trim().max(500).nullable().default(null) });
 const situacaoSchema = z.object({
@@ -124,6 +138,22 @@ export const contestacoesController = {
     if (!q.success) return invalido(response, q.error);
     return responder(response, () => contestacoesService.previa(q.data, usuario(request)));
   },
+
+  /** O Contestar de um movimento do Acompanhamento dos Gastos (21/12/2026): a prévia e o pedido. */
+  async previaDoAcompanhamento(request: Request, response: Response) {
+    const q = previaDoAcompanhamentoSchema.safeParse(request.query);
+    if (!q.success) return invalido(response, q.error);
+    return responder(response, () => contestacoesService.previaDoAcompanhamento(q.data, usuario(request)));
+  },
+  async criarDoAcompanhamento(request: Request, response: Response) {
+    const b = criarDoAcompanhamentoSchema.safeParse(request.body);
+    if (!b.success) return invalido(response, b.error);
+    return responder(response, () => contestacoesService.criarDoAcompanhamento(b.data, usuario(request)), 201);
+  },
+
+  /** A revisão (21/12/2026): o solicitante confirma ou cancela a contestação do movimento que mudou ou saiu do RM. */
+  confirmar: (request: Request, response: Response) => responder(response, () => contestacoesService.confirmar(String(request.params.id), usuario(request))),
+  cancelar: (request: Request, response: Response) => responder(response, () => contestacoesService.cancelar(String(request.params.id), usuario(request))),
 
   async responder(request: Request, response: Response) {
     const b = responderSchema.safeParse(request.body);

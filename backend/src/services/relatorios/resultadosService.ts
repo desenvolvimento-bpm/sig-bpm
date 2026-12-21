@@ -14,6 +14,11 @@ import { centrosNaDREDoCenario } from "../cenarios/premissasCenario.js";
 import { gruposDoCenario } from "../cenarios/centrosCenario.js";
 import { gruposDoRealizado, juntarPelaLigacao, ligarGrupos } from "../cenarios/ligacaoDosGrupos.js";
 import { atribuicoesDoCentro } from "../dre/recorteCentros.js";
+import { chaveDoMesDoAcompanhamento, ehDoAcompanhamento, lancamentosDe, mesDoAcompanhamento, partesDe } from "../../lib/acompanhamentoDosGastos.js";
+import { SEM_PARTES } from "../classificacao/partesDoMovimento.js";
+import { avaliarEstrutura, soSoma } from "../dre/consolidacao.js";
+import { estrutura as estruturaDaDRE } from "../dre/dreService.js";
+import { Prisma } from "../../generated/prisma/client.js";
 
 /**
  * Relatório de Resultados: as visões da DRE (unidades, consolidado e centros
@@ -44,6 +49,12 @@ type Celula = { valor: number | null; pct: number | null; unitario: number | nul
  * vazios, e sem `ate` o último mês é o último fechado.
  */
 export async function mesesDoExercicio(ano: number, ate?: number, somenteFechadas = false) {
+  // O mês do Acompanhamento dos Gastos (21/12/2026): só ele, com a chave do mês no lugar da competência (lib/acompanhamentoDosGastos).
+  const doAcompanhamento = mesDoAcompanhamento();
+  if (doAcompanhamento && doAcompanhamento.ano === ano) {
+    const { mes } = doAcompanhamento;
+    return { ultimo: mes, meses: [{ mes, rotulo: rotuloMes(ano, mes), competenciaId: chaveDoMesDoAcompanhamento(ano, mes) as string | null }] };
+  }
   const competencias = await getPrismaClient().competencia.findMany({
     where: { ano },
     select: { id: true, mes: true, apuradaEm: true, status: true },
@@ -132,8 +143,40 @@ export async function valoresDoCenarioNaVisao(cenarioId: string, visao: number, 
   return porMes;
 }
 
+/**
+ * O "Consolidado" de um mês do Acompanhamento dos Gastos (21/12/2026): a soma dos movimentos classificados de cada conta da DRE (os
+ * diretos e as partes) e os totais que só somam (avaliarEstrutura, como os agregadores dos centros). Sem a apuração (os rateios, a
+ * receita, as margens), só os gastos: a aba Departamentos do acompanhamento mostra os departamentos de CPV a DA.
+ */
+async function consolidadoDoAcompanhamento(competenciaId: string) {
+  const [linhas, diretos, partes] = await Promise.all([
+    estruturaDaDRE(),
+    lancamentosDe(competenciaId).findMany({ where: { competenciaId, ...SEM_PARTES, linhaDREId: { not: null } }, select: { linhaDREId: true, valorMovimento: true } }),
+    partesDe(competenciaId).findMany({ where: { competenciaId }, select: { linhaDREId: true, valorMovimento: true } }),
+  ]);
+  const porId = new Map(linhas.map((l) => [l.id, l]));
+  const somas = new Map<string, Prisma.Decimal>();
+  for (const m of [...diretos, ...partes]) {
+    const l = m.linhaDREId ? porId.get(m.linhaDREId) : undefined;
+    if (l) somas.set(l.codigo, (somas.get(l.codigo) ?? new Prisma.Decimal(0)).plus(m.valorMovimento));
+  }
+  const r = new Map<string, number>();
+  for (const [codigo, v] of [...somas, ...avaliarEstrutura(linhas, somas, soSoma)]) r.set(codigo, Number(v));
+  return r;
+}
+
+/**
+ * Os departamentos de gastos (21/12/2026, o Acompanhamento dos Gastos): de CUSTO DE PRODUTO VENDIDO a DESPESAS ADMINISTRATIVAS. Sem a
+ * apuração, as receitas e as margens não têm valor: a aba Departamentos do acompanhamento mostra só estas linhas.
+ */
+const DEPARTAMENTOS_DE_GASTOS = new Set(["CPV", "CPP", "CSM", "CSC", "DVV", "DFO", "DL", "DT", "DC", "DA"]);
+export const naRegiaoDosGastos = (codigo: string) => DEPARTAMENTOS_DE_GASTOS.has(codigo.split(".")[0]);
+
 /** Valores por mês e código, de uma unidade (1..5) ou do consolidado (0). */
 export async function valoresDaVisao(competencias: Array<string | null>, unidade: number) {
+  // O mês do Acompanhamento dos Gastos (21/12/2026): o consolidado dos gastos dele.
+  if (unidade === 0 && competencias.some(ehDoAcompanhamento))
+    return Promise.all(competencias.map((c) => (c && ehDoAcompanhamento(c) ? consolidadoDoAcompanhamento(c) : new Map<string, number>())));
   const ids = competencias.filter((c): c is string => c !== null);
   const rs = await getPrismaClient().resultadoApurado.findMany({
     where: { competenciaId: { in: ids }, centroCustoId: null, ...(unidade === 0 ? { unidadeNegocioId: null } : { unidadeNegocio: { codigo: unidade } }) },
@@ -512,7 +555,9 @@ export const resultadosService = {
               ),
             }
           : {}),
-      })),
+      }))
+        // No Acompanhamento dos Gastos (21/12/2026), só os departamentos de gastos.
+        .filter((l) => !mesDoAcompanhamento() || naRegiaoDosGastos(l.codigo)),
     };
   },
 };

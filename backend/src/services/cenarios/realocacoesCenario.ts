@@ -103,8 +103,10 @@ const normalizar = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toU
  * serviços, a mão de obra direta e os gastos gerais diretos (e variáveis) vão ao centro produtivo; a indireta e os
  * gastos gerais indiretos, ao de apoio.
  */
-export function centroPadrao(codigoDaLinha: string, filial: number): string | null {
-  const [departamento, atribuicao] = codigoDaLinha.split(".");
+export function centroPadrao(codigoDaLinha: string, filial: number, atribuicaoDaLinha?: string): string | null {
+  // A atribuição dada (10/12/2026: a do cadastro da linha) ou a do código (a de nascimento).
+  const [departamento, doCodigo] = codigoDaLinha.split(".");
+  const atribuicao = atribuicaoDaLinha ?? doCodigo;
   const direta = ["MOD", "GGD", "GGV"].includes(atribuicao);
   const indireta = ["MOI", "GGI"].includes(atribuicao);
   switch (departamento) {

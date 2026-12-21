@@ -168,13 +168,13 @@ describe("Realizado por Obra: os Créditos de Impostos (04/11/2026)", () => {
     );
   });
 
-  it("a Manutenção e a Locação do CP nos GGI continuam nos créditos, e a importação as acha com a atribuição do grupo (10/12/2026)", () => {
-    assert.equal(ehContaDosCreditos("CPP.GGI.MANUTENCAO_DO_MAQUINARIO"), true);
-    assert.equal(ehContaDosCreditos("CPP.GGI.EQUIPAMENTOS_LOCADOS"), true);
+  it("a Manutenção e a Locação do CP nos GGI continuam nos créditos (pelo código de nascimento), e a importação as acha com a atribuição do grupo (10/12/2026)", () => {
+    assert.equal(ehContaDosCreditos("CPP.GGV.MANUTENCAO_DO_MAQUINARIO"), true);
+    assert.equal(ehContaDosCreditos("CPP.GGV.EQUIPAMENTOS_LOCADOS"), true);
     assert.equal(ehContaDosCreditos("CPP.GGI.OUTROS_CUSTOS_DESPESAS"), false);
     assert.equal(ehContaDosCreditos("CSM.GGV.MANUTENCAO_DO_MAQUINARIO"), false);
     const item = (linhaArquivo: number, atribuicao: string, conta: string) => ({ linhaArquivo, unidade: 1 as const, atribuicao, conta, creditado: 10, estornado: 1 });
-    const manutencao = { id: "man", atribuicao: "Gastos Gerais Indiretos", codigo: "CPP.GGI.MANUTENCAO_DO_MAQUINARIO", descricao: "Manutenção do Maquinário" };
+    const manutencao = { id: "man", atribuicao: "Gastos Gerais Indiretos", codigo: "CPP.GGV.MANUTENCAO_DO_MAQUINARIO", descricao: "Manutenção do Maquinário" };
     const r = separarPorConta(
       [item(2, "Gastos Gerais Variáveis", "Manutenção do Maquinário"), item(3, "Gastos Gerais Indiretos", "Manutenção do Maquinário"), item(4, "Gastos Gerais Indiretos", "Outros Custos/Despesas")],
       [{ ...manutencao, atribuicaoDoGrupo: "Gastos Gerais Variáveis" }],

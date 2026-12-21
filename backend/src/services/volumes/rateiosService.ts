@@ -5,8 +5,8 @@ import { LINHAS_TOTAIS, type CodigoTotais } from "./totaisOperacao.js";
 import { totaisDaCompetencia } from "./volumesService.js";
 
 /** As chaves de rateio e os nomes delas. */
-export const CHAVES_DE_RATEIO = ["PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO"] as const;
-export const NOME_DA_CHAVE: Record<string, string> = { PROJETO: "Projeto", PRODUCAO: "Produção", METALURGIA: "Metalurgia", ARMADURA: "Armadura", ACOMPANHAMENTO: "Acompanhamento" };
+export const CHAVES_DE_RATEIO = ["PROJETO", "PRODUCAO", "METALURGIA", "ARMADURA", "ACOMPANHAMENTO", "LOGISTICA"] as const;
+export const NOME_DA_CHAVE: Record<string, string> = { PROJETO: "Projeto", PRODUCAO: "Produção", METALURGIA: "Metalurgia", ARMADURA: "Armadura", ACOMPANHAMENTO: "Acompanhamento", LOGISTICA: "Logística" };
 
 /** Erro de regra — vira 400/404/409 no controller, não 500. */
 export class RegraRateioError extends Error {

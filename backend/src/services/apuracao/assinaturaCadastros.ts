@@ -29,12 +29,18 @@ const hash = (dados: unknown) => createHash("sha1").update(JSON.stringify(dados)
  * continua valendo enquanto o nome não muda (`cadastrosMudados`). Não se grava (`assinaturaParaGravar`).
  */
 const COM_O_NOME = ":comONome";
+/**
+ * A assinatura das Linhas de 25/11 a 17/12/2026, com as correspondências das tarefas, na chave das Linhas com este sufixo: a das
+ * apurações gravadas nesse tempo continua valendo enquanto as linhas e as tarefas não mudam (`cadastrosMudados`). As tarefas têm a
+ * assinatura delas desde 18/12/2026 (a aba Tarefas). Não se grava (`assinaturaParaGravar`).
+ */
+const COM_AS_TAREFAS = ":comAsTarefas";
 
 /**
  * Os cadastros, na ordem das telas (Contábil, Controladoria e Analítico), com o nome da aba. `comONome`: os dados como
  * eram assinados antes de 25/11/2026.
  */
-const CADASTROS: Array<{ chave: string; nome: string; dados: () => Promise<unknown>; comONome?: () => Promise<unknown> }> = [
+const CADASTROS: Array<{ chave: string; nome: string; dados: () => Promise<unknown>; comONome?: () => Promise<unknown>; comAsTarefas?: () => Promise<unknown> }> = [
   {
     chave: "unidades",
     nome: "Unidades",
@@ -48,10 +54,14 @@ const CADASTROS: Array<{ chave: string; nome: string; dados: () => Promise<unkno
   {
     chave: "linhas",
     nome: "Linhas",
-    // As correspondências das tarefas são gravadas de novo a cada vez (ids novos): entram pelo conteúdo.
-    dados: async () => [await getPrismaClient().linha.findMany({ omit: semNome, orderBy: { id: "asc" } }), await correspondencias()],
+    dados: async () => [await getPrismaClient().linha.findMany({ omit: semNome, orderBy: { id: "asc" } })],
+    // As de antes, com as correspondências das tarefas (até 17/12/2026, quando elas eram um modal da aba Linhas).
     comONome: async () => [await getPrismaClient().linha.findMany({ omit: sem, orderBy: { id: "asc" } }), await correspondencias()],
+    comAsTarefas: async () => [await getPrismaClient().linha.findMany({ omit: semNome, orderBy: { id: "asc" } }), await correspondencias()],
   },
+  // As Tarefas (18/12/2026, a aba delas, depois de Produtos): as correspondências são gravadas de novo a cada vez (ids novos) e entram
+  // pelo conteúdo. A apuração gravada antes não tem esta chave: a mudança nas tarefas aparece nela como das Linhas.
+  { chave: "tarefas", nome: "Tarefas", dados: () => correspondencias() },
   {
     chave: "estruturaDre",
     nome: "Estrutura da DRE",
@@ -115,7 +125,7 @@ const CADASTROS: Array<{ chave: string; nome: string; dados: () => Promise<unkno
 const unidadesDasLinhas = async () =>
   getPrismaClient().linhaDREUnidade.findMany({ where: { linhaDRE: { exercicio: await exercicioAtual() } }, orderBy: [{ linhaDREId: "asc" }, { unidadeNegocioId: "asc" }] });
 
-/** As correspondências das tarefas na assinatura das Linhas. */
+/** As correspondências das tarefas: a assinatura das Tarefas (e a das Linhas de antes de 18/12/2026). */
 const correspondencias = () =>
   getPrismaClient().correspondenciaTarefa.findMany({
     // Por coluna (02/12/2026; antes, pela filial do documento): a tarefa e a coluna identificam a ligação.
@@ -144,6 +154,7 @@ export async function assinaturaDosCadastros(fresca = false): Promise<Assinatura
     CADASTROS.flatMap((c) => [
       (async () => [c.chave, hash(await c.dados())] as const)(),
       ...(c.comONome ? [(async () => [c.chave + COM_O_NOME, hash(await c.comONome!())] as const)()] : []),
+      ...(c.comAsTarefas ? [(async () => [c.chave + COM_AS_TAREFAS, hash(await c.comAsTarefas!())] as const)()] : []),
     ]),
   ).then((r) => ({ ...Object.fromEntries(r), [EXERCICIO]: String(ano) }));
   guardada = { em: Date.now(), ano, valor };
@@ -172,13 +183,14 @@ export function cadastrosMudados(naApuracao: string | null, atual: AssinaturaCad
       !(deAntesDosExercicios && MUDARAM_COM_OS_EXERCICIOS.has(c.chave)) &&
       antes[c.chave] !== undefined &&
       antes[c.chave] !== atual[c.chave] &&
-      antes[c.chave] !== atual[c.chave + COM_O_NOME],
+      antes[c.chave] !== atual[c.chave + COM_O_NOME] &&
+      antes[c.chave] !== atual[c.chave + COM_AS_TAREFAS],
   ).map((c) => c.nome);
 }
 
-/** A assinatura que a apuração grava: sem as de antes de 25/11/2026. */
+/** A assinatura que a apuração grava: sem as de antes (de antes de 25/11/2026 e de antes de 18/12/2026). */
 export function assinaturaParaGravar(a: AssinaturaCadastros): string {
-  return JSON.stringify(Object.fromEntries(Object.entries(a).filter(([k]) => !k.endsWith(COM_O_NOME))));
+  return JSON.stringify(Object.fromEntries(Object.entries(a).filter(([k]) => !k.endsWith(COM_O_NOME) && !k.endsWith(COM_AS_TAREFAS))));
 }
 
 /** A frase da situação da competência com os cadastros que mudaram. */

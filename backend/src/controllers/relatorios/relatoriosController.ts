@@ -98,7 +98,7 @@ function periodo(request: Request, response: Response) {
 
 /** O Compara Com (21/10/2026): ?comparaCom= a marcação do cenário comparado; sem ele, o Orçamento Empresarial; inválido, false. */
 const comparaComSchema = z.enum(["ORCAMENTO_EMPRESARIAL", "RESULTADOS_ANTERIORES", "RESULTADOS_VENDIDOS", "PREVISAO"]);
-function comparaComDe(request: Request) {
+export function comparaComDe(request: Request) {
   if (request.query.comparaCom === undefined || request.query.comparaCom === "") return "ORCAMENTO_EMPRESARIAL" as const;
   const r = comparaComSchema.safeParse(request.query.comparaCom);
   return r.success ? r.data : false;
@@ -109,7 +109,7 @@ function comparaComDe(request: Request) {
  * vêm; sem ela, nenhuma (a Comparação Padrão); inválida, false.
  */
 const provaSchema = z.array(comparaComSchema).min(1).max(4);
-function provaDe(request: Request) {
+export function provaDe(request: Request) {
   if (request.query.prova === undefined || request.query.prova === "") return [];
   const r = provaSchema.safeParse(String(request.query.prova).split(","));
   return r.success ? [...new Set(r.data)] : false;

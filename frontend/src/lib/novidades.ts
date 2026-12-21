@@ -31,6 +31,145 @@ const PAINEL = "/relatorios/painel";
 const DRE = "/competencias/0000-00/dre";
 
 export const NOVIDADES: Novidade[] = [
+  // 21/12/2026, versão 1.33.0, pedidos do Adão ("publique as automações" e "publique também os pacotes retidos"): as automações das
+  // mudanças da DRE, a origem Plannix com Produtos e Tarefas, os Acompanhamentos da Operação e dos Gastos e as Fichas Técnicas.
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Fechamento Mensal",
+    tela: "Importações",
+    rota: "/competencias/0000-00/importar",
+    itens: [
+      "Os Projetos, a Produção, a Expedição e a Montagem têm a origem Plannix, em competência aberta: no Importar Dados (os quatro de uma vez) ou no Importar da linha, “Buscar” traz as peças do mês direto do Plannix e mostra a prévia, como a de um arquivo. Cada peça entra na linha do produto dela em Cadastros Gerais › Controladoria › Produtos; o produto fora do cadastro aparece em vermelho na prévia, e as peças dele ficam fora.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Fechamento Mensal",
+    tela: "Divergências",
+    rota: "/competencias/0000-00/divergencias",
+    itens: [
+      "Três tipos novos, para o que está fora dos Cadastros Gerais do exercício: Centro sem Classificação (o centro de custo do Cubo Contábil fora de Centros de Custo, com a soma em R$), Tarefa sem Classificação (a tarefa das requisições e das notas fiscais das obras fora da aba Tarefas, em R$) e Produto sem Classificação (o produto do Plannix fora da aba Produtos, em m³). Com o cadastro incluído, a reclassificação ou a reapuração resolve a divergência.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Central de Conectividade",
+    tela: "Externo",
+    rota: "/central-de-conectividade/externo",
+    itens: [
+      "Nova aba Plannix, com a permissão própria (Externo › Plannix, na tela Perfis): em Informações Gerais, se a chave da API do Plannix está configurada (ela nunca aparece) e o Testar Chave; abaixo, as Rotas das Importações, com a regra de cada lista, e o código da chamada.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Cadastros Gerais",
+    tela: "Controladoria",
+    rota: "/cadastros/produtos",
+    itens: [
+      "Nova aba Produtos, depois de Linhas: a linha de cada produto do Plannix em cada lista (Projeto, Produção, Expedição e Montagem); sem a linha numa lista, as peças do produto ficam fora dela. “Incluir Produto” inclui um produto, e “Consultar Plannix” mostra os produtos de um mês que ainda não estão no cadastro.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Cadastros Gerais",
+    tela: "Controladoria",
+    rota: "/cadastros/tarefas",
+    itens: [
+      "Nova aba Tarefas, depois de Produtos: a Correspondência Tarefa × Linha, com a linha de cada coluna de custo (Produção, DVV e Serviços de cada unidade), e a aba Linhas fica só com as linhas. “Incluir Tarefa” inclui uma tarefa, e “Consultar RM” mostra as tarefas de um mês que ainda não estão no cadastro. A mudança numa tarefa pede a reapuração das competências apuradas.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Acompanhamento da Operação",
+    rota: "/acompanhamento-da-operacao/projetos/liberacao-de-projetos-matriz",
+    itens: [
+      "Novo processo, logo acima dos Cadastros da Apuração, com as telas Projetos, Produção, Serviços e Comercial. Cada aba é um card com o acumulado do mês (no Comercial, o do ano), o desvio da comparação e o gráfico por dia (no Comercial, por mês).",
+      "Os Projetos, a Produção, a Expedição e a Montagem vêm do Plannix, consultado todo dia às 4h e ao abrir a aba. A Produção: Pistas (Filial) é digitada no Inserir Dados, num calendário do mês. O Comercial vem da aba Painel da planilha de vendas do Comercial.",
+      "Nas Ações: o Exercício e a Competência, a Comparação (como nos Resultados Empresariais), o Apresentar (as telas e as abas em sequência) e o Exportar.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Acompanhamento dos Gastos",
+    rota: "/acompanhamento-dos-gastos/departamentos",
+    itens: [
+      "Novo processo, depois do Acompanhamento da Operação, com as abas Departamentos e Centros de Custo, como as dos Resultados Empresariais. Elas mostram os gastos do mês corrente, buscados no TOTVS RM toda manhã, às 5h, comparados com o mês do orçado. O Fechamento Mensal não muda.",
+      "O valor de uma linha abre o extrato, como o dos Resultados Empresariais, com o Cubo Contábil de cada conta e os Itens de cada movimento (as requisições e as notas fiscais do mês).",
+      "No Cubo Contábil, o Contestar contesta um movimento inteiro, e o Contestar Selecionados, só os itens marcados. A contestação segue em Contestações de Gastos; a acatada muda a tela na hora e entra no Fechamento Mensal com a importação do mês.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Contestações de Gastos",
+    tela: "Solicitadas",
+    rota: "/contestacoes-de-gastos/solicitadas",
+    itens: [
+      "As contestações feitas no Acompanhamento dos Gastos aparecem com a marca Acompanhamento. Se o movimento muda de valor ou sai do RM antes do fechamento do mês, a contestação fica Pendente, e quem a pediu escolhe entre Confirmar e Cancelar Contestação.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Cadastros Gerais",
+    tela: "Controladoria",
+    rota: "/cadastros/estrutura-dre",
+    itens: [
+      "Na Estrutura da DRE, as linhas se arrastam para mudar a ordem e o agrupamento: uma conta para um grupo ou um subtotal, um grupo para um subtotal, um subtotal para um total; a tabela mostra a estrutura toda numa página só.",
+      "A Metodologia de cada soma fica no lugar da Expressão, com as linhas pelo nome; o Grupo e a Atribuição aparecem por extenso, e um Subtotal novo pode nascer sem Composição.",
+      "Uma mudança de atribuição de uma linha mostra as Pendências, passo a passo, e o SIG ajusta os subtotais e os cenários.",
+      "Nas Regras de Rateio, a chave Logística, pela Expedição (Matriz e Filial); na edição das contas e dos centros de custo, as regras ficam em ordem alfabética.",
+      "Nos Departamentos, a coluna Conferência (Sim ou Não): a Classificação confere o departamento do centro de custo e o da conta nos grupos dos departamentos com Sim.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Cadastros Gerais",
+    tela: "Contábil",
+    rota: "/cadastros/contas-resultado",
+    itens: [
+      "Nas Contas de Resultado, a coluna Departamento fica no lugar da coluna Conta, antes do Destino na DRE.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Cenários Analíticos",
+    rota: "/cenarios/analiticos",
+    itens: [
+      "As linhas dos centros de custo entram pelo Grupo da linha da DRE: um grupo novo da estrutura entra nos cenários pelas Unidades da linha e pela chave de rateio dele.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Resultados Empresariais",
+    tela: "Resultados",
+    rota: RESULTADOS,
+    itens: [
+      "Nos Resultados por Linha, o Custo do Produto Vendido, a Margem Bruta e a Margem de Contribuição contam todas as contas da soma do CPV.",
+    ],
+  },
+  {
+    publicada: "2026-12-21T19:33",
+    versao: "1.33.0",
+    processo: "Realizado por Obra",
+    tela: "Resultados",
+    rota: "/realizado-por-obra/resultados",
+    itens: [
+      "A aba Fichas Técnicas, a última dos Resultados: numa tabela, com uma subdivisão por linha de produção da obra e a da Montagem, a Capacidade de Produção (m³/dia), o Volume Médio (m³/pç), o Aço CA e CP (kg/m³) e a Capacidade de Montagem (m³/dia).",
+      "Mostra o realizado de cada mês, o Realizado do período, o Vendido (a aba Demandas do CONTROLE DAS VENDAS), a Diferença e o Atingimento. O realizado vem da produção da linha em Resultados Empresariais e das fichas das peças concretadas no Plannix.",
+      "O Custo do Produto Vendido, a Margem Bruta e a Margem de Contribuição contam todas as contas da soma do CPV.",
+    ],
+  },
   // 21/12/2026, versão 1.32.0, pedidos do Adão: o Novo Cabeçalho (17 a 21/12/2026: a barra do topo numa linha só, a lista Ações, as barras
   // das tabelas, o carrossel dos slides, as referências dos cenários em tabela) e o Painel de Bordo do Realizado por Obra (18/12/2026).
   {

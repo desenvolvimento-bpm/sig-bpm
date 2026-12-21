@@ -93,6 +93,21 @@ export type MemoriaDoRateio = {
   }>;
 };
 
+/**
+ * A aba Fichas Técnicas dos Resultados (18/12/2026, pedido do Adão): os indicadores de cada linha de produção da obra (a Capacidade de
+ * Produção, o Volume Médio e o Aço CA e CP) e os da Montagem (a Capacidade de Montagem), com o realizado de cada mês, o do período e o
+ * vendido. Na tela, uma tabela só, com uma subdivisão por linha (20/12/2026).
+ */
+export type IndicadorDaFicha = { chave: string; descricao: string; meses: Array<number | null>; realizado: number | null; vendido: number | null };
+export type TabelaDaFicha = { chave: string; nome: string; unidade: number; indicadores: IndicadorDaFicha[] };
+export type FichasTecnicas = {
+  meses: Array<{ mes: number; rotulo: string; apurado: boolean }>;
+  versao: number;
+  comVendido: boolean;
+  tabelas: TabelaDaFicha[];
+  avisos: string[];
+};
+
 /** "VER00". */
 export const rotuloDaVersao = (versao: number) => `VER${String(versao).padStart(2, "0")}`;
 export const ROTULO_DA_VENDA = { GLOBAL: "Venda Global", MERCANTIL: "Venda Mercantil" } as const;
@@ -108,6 +123,8 @@ export const realizadoObraService = {
   },
   painel: async (tipo: TipoDeIndicador) => (await api.get<{ data: PainelDaObra }>(`${base}/painel`, { params: { tipo } })).data.data,
   resultados: async () => (await api.get<{ data: ResultadosDaObra }>(`${base}/resultados`)).data.data,
+  /** A aba Fichas Técnicas (18/12/2026), pedida só quando ela abre (o servidor consulta o Plannix). */
+  fichasTecnicas: async () => (await api.get<{ data: FichasTecnicas }>(`${base}/fichas-tecnicas`)).data.data,
   /** `mes`: AAAAMM; `aba`: consolidado ou o id da linha; `codigo`: o subtotal da DRE. */
   memoria: async (mes: number, aba: string, codigo: string) => (await api.get<{ data: MemoriaDoRateio }>(`${base}/memoria`, { params: { mes, aba, codigo } })).data.data,
   /**

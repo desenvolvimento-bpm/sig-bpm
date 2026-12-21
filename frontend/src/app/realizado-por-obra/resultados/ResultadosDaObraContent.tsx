@@ -16,6 +16,7 @@ import { AVISO, Carregando, Erro, MENSAGEM, SeletorVenda } from "../components/S
 import { realizadoObraService, rotuloDaVersao, type AbaDaObra, type ResultadosDaObra } from "../services/realizadoObraService";
 import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
 import { agrupaNaVisao, agruparResultados } from "@/lib/custosDeServicosAgrupados";
+import { ABA_FICHAS, exportarFichas, FichasTecnicas, useFichasTecnicas } from "./FichasTecnicas";
 
 /** O nome da aba de uma linha: o da linha (com a unidade entre parênteses só quando duas abas têm o mesmo nome). */
 export const nomeDaAba = (a: AbaDaObra, abas: AbaDaObra[]) => (a.nomeUnidade && abas.some((b) => b !== a && b.nome === a.nome) ? `${a.nome} (${a.nomeUnidade})` : a.nome);
@@ -117,6 +118,9 @@ export function ResultadosDaObraContent() {
   const dados = consulta.data;
   const [escolhida, setAba] = useAbaLembrada("aba", "consolidado");
   const aba = dados?.abas.find((a) => a.chave === escolhida) ?? dados?.abas[0];
+  // A aba Fichas Técnicas (18/12/2026, pedido do Adão), depois das linhas: pedida só quando abre (o servidor consulta o Plannix).
+  const naFicha = escolhida === ABA_FICHAS && !!dados?.obra && !!aba;
+  const fichas = useFichasTecnicas(naFicha);
   const comVendido = !!aba?.dados.comparado;
   // O Exportar com o CS e as receitas de serviços agrupados, como a tabela (03/12/2026, pedido do Adão: lib/custosDeServicosAgrupados).
   const linhasDoExportar = useMemo(() => {
@@ -131,14 +135,18 @@ export function ResultadosDaObraContent() {
         acoes={<SeletorVenda />}
         exportar={
           dados?.obra && aba ? (
-            <ExportarTabela
-              titulo={`Realizado por Obra · ${dados.obra.codigo} · ${nomeDaAba(aba, dados.abas)}`}
-              colunas={colunasDa(aba, dados.versao, comVendido)}
-              linhas={linhasDoExportar}
-            />
+            naFicha ? (
+              fichas.data ? <ExportarTabela titulo={`Realizado por Obra · ${dados.obra.codigo} · Fichas Técnicas`} {...exportarFichas(fichas.data)} /> : null
+            ) : (
+              <ExportarTabela
+                titulo={`Realizado por Obra · ${dados.obra.codigo} · ${nomeDaAba(aba, dados.abas)}`}
+                colunas={colunasDa(aba, dados.versao, comVendido)}
+                linhas={linhasDoExportar}
+              />
+            )
           ) : null
         }
-        comoExportar="Nesta tela, o arquivo leva a tabela da aba aberta: o Consolidado ou a linha."
+        comoExportar="Nesta tela, o arquivo leva a tabela da aba aberta: o Consolidado, a linha ou, nas Fichas Técnicas, a tabela da aba, com a linha da obra de cada indicador na primeira coluna."
         sobre={
           <>
             <NotaCustosDeServicosAgrupados />
@@ -199,6 +207,22 @@ export function ResultadosDaObraContent() {
               (as contas sem item, como Outros Gastos Gerais Variáveis, entram no subtotal delas). É provisório: vai sair do novo CRM do Comercial, pela tela
               Integrações e Consultas.
             </p>
+            <p>
+              A aba Fichas Técnicas, a última, tem uma tabela com uma subdivisão por linha de produção da obra (as de m³ da Matriz e da Filial) e uma da
+              Montagem, quando a obra tem montagem, com o realizado de cada mês, o Realizado do período e o Vendido. A Capacidade de Produção (m³/dia) realizada é a produção
+              da linha inteira no mês, a de Resultados Empresariais, ÷ os dias úteis do mês (de segunda a sexta, menos os feriados nacionais), nos meses
+              em que a obra produziu na linha; no Realizado, a média dos meses ponderada pelo volume produzido da obra. A Capacidade de Montagem (m³/dia)
+              segue a mesma regra, com a montagem da linha Montagem e o volume montado da obra. O Volume Médio (m³/pç) e o Aço CA e CP (kg/m³) realizados
+              vêm das peças da obra concretadas no mês no Plannix (a concretagem mais recente de cada peça, liberada), pela ficha técnica de cada uma: o
+              volume ÷ as peças, e os kg do aço frouxo (CA) e do protendido (CP) ÷ o volume. As peças sem volume na ficha ficam fora.
+            </p>
+            <p>
+              O vendido das Fichas Técnicas é a aba Demandas do mesmo CONTROLE DAS VENDAS, na versão escolhida: em cada linha, a média dos produtos dela
+              ponderada pelo volume — a CAP. PROD. (m³/d), o AÇO CA e o AÇO CP e, na Montagem, o ACOMP. (m³/d) — e o Volume Médio, o volume ÷ a
+              quantidade. Os produtos do Plannix e das Demandas vão às linhas pelo cadastro Produtos (Cadastros Gerais › Controladoria › Produtos): à
+              linha da coluna Produção e, na Montagem, os que têm a coluna Montagem. Os que não estão no cadastro ficam fora e aparecem num aviso no alto
+              da aba. Uma linha da obra sem nenhum valor fica fora da tabela.
+            </p>
           </>
         }
         comoUsar={
@@ -207,7 +231,7 @@ export function ResultadosDaObraContent() {
               Em Venda, clique no botão, pesquise pelo código, pelo nome ou pela versão (VER00…) e escolha a venda. Cada venda aparece uma vez por versão
               vendida; embaixo, o tipo de venda e se ela tem o realizado e o vendido. A escolha fica gravada para o seu usuário.
             </li>
-            <li>Troque entre o Consolidado e as linhas da obra nas abas.</li>
+            <li>Troque entre o Consolidado, as linhas da obra e as Fichas Técnicas nas abas.</li>
             <li>No menu de níveis (a seta antes do título da tabela), escolha Totais, Atribuições ou Contas; a seta de cada grupo abre e fecha só ele.</li>
             <li>
               O botão de seta ao lado do menu de níveis recolhe (seta para a esquerda) ou expande (seta para a direita) os meses. Recolhidos, a tabela mostra só
@@ -236,6 +260,11 @@ export function ResultadosDaObraContent() {
               Consolidado e as demais linhas ficam sem ele.
             </li>
             <li>
+              Na aba Fichas Técnicas, a última, cada subdivisão da tabela, em amarelo, é uma linha de produção da obra ou a Montagem, com os indicadores
+              dela embaixo: depois dos meses, o Realizado do período, o Vendido, a Diferença e o Atingimento. Ao abrir, a aba consulta o Plannix, o que leva
+              alguns segundos; a consulta de cada venda fica guardada por 15 minutos. O botão de seta recolhe e expande os meses.
+            </li>
+            <li>
               Os totais (Receita Operacional Bruta, Custos de Produção, Despesas Variáveis de Venda…) ficam em amarelo, as atribuições num amarelo mais
               claro e as linhas de resultado (ROL, CPV, MB e MC) num amarelo mais forte, mais claro que o dos rótulos.
             </li>
@@ -256,29 +285,38 @@ export function ResultadosDaObraContent() {
       ) : (
         <>
           <AvisosDaObra dados={dados} outros={aba.dados.meses.length ? [] : ["A venda não tem valores gravados nas competências fechadas: a tabela mostra só o vendido."]} />
-          <Abas rotulo="Linhas da obra" ativa={aba.chave} onMudar={setAba} abas={dados.abas.map((a) => ({ chave: a.chave, rotulo: nomeDaAba(a, dados.abas) }))} />
-          <TabelaResultados
-            key={aba.chave}
-            dados={aba.dados}
-            titulo={nomeDaAba(aba, dados.abas)}
-            visao={{ consolidado: true }}
-            nomeVisao={`${dados.obra.codigo} · ${nomeDaAba(aba, dados.abas)}`}
-            rotulosDoTotal={{ realizado: "REALIZADO", comparado: `VENDIDO ${rotuloDaVersao(dados.versao)}` }}
-            // O R$/m³ (02/12/2026, pedido do Adão): só nas abas das linhas Estrutura, Alveolares, Estacas e Montagem; no Consolidado, não.
-            semUnitario={!linhaComUnitario(aba.codigo)}
-            recolheTodosOsMeses
-            consultaDaVenda={{
-              visao: (i) => (dados.centros[i] ? { obra: dados.centros[i]! } : null),
-              nota: (l, i) => notaDaConsulta(aba, l, i, aba.dados.meses[i]?.rotulo ?? ""),
-              obras: dados.obras,
-              memoria: {
-                abre: temMemoria,
-                modal: (l, i, onFechar) => (
-                  <MemoriaDoRateio mes={aba.dados.meses[i].mes} rotuloMes={aba.dados.meses[i].rotulo} aba={aba.chave} codigo={l.codigo} onFechar={onFechar} />
-                ),
-              },
-            }}
+          <Abas
+            rotulo="Linhas da obra"
+            ativa={naFicha ? ABA_FICHAS : aba.chave}
+            onMudar={setAba}
+            abas={[...dados.abas.map((a) => ({ chave: a.chave, rotulo: nomeDaAba(a, dados.abas) })), { chave: ABA_FICHAS, rotulo: "Fichas Técnicas" }]}
           />
+          {naFicha ? (
+            <FichasTecnicas />
+          ) : (
+            <TabelaResultados
+              key={aba.chave}
+              dados={aba.dados}
+              titulo={nomeDaAba(aba, dados.abas)}
+              visao={{ consolidado: true }}
+              nomeVisao={`${dados.obra.codigo} · ${nomeDaAba(aba, dados.abas)}`}
+              rotulosDoTotal={{ realizado: "REALIZADO", comparado: `VENDIDO ${rotuloDaVersao(dados.versao)}` }}
+              // O R$/m³ (02/12/2026, pedido do Adão): só nas abas das linhas Estrutura, Alveolares, Estacas e Montagem; no Consolidado, não.
+              semUnitario={!linhaComUnitario(aba.codigo)}
+              recolheTodosOsMeses
+              consultaDaVenda={{
+                visao: (i) => (dados.centros[i] ? { obra: dados.centros[i]! } : null),
+                nota: (l, i) => notaDaConsulta(aba, l, i, aba.dados.meses[i]?.rotulo ?? ""),
+                obras: dados.obras,
+                memoria: {
+                  abre: temMemoria,
+                  modal: (l, i, onFechar) => (
+                    <MemoriaDoRateio mes={aba.dados.meses[i].mes} rotuloMes={aba.dados.meses[i].rotulo} aba={aba.chave} codigo={l.codigo} onFechar={onFechar} />
+                  ),
+                },
+              }}
+            />
+          )}
         </>
       )}
     </div>

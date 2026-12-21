@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Cog, EllipsisVertical, FileText, ListTree, MessageSquareShare, MessageSquareText, PencilLine, X } from "lucide-react";
+import { Ban, Check, CheckCheck, Cog, EllipsisVertical, FileText, ListTree, MessageSquareShare, MessageSquareText, PencilLine, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { ExportarTabela } from "@/components/shared/ExportarTabela";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { DataTable } from "@/components/shared/DataTable";
 import { PermissionGuard } from "@/components/shared/PermissionGuard";
+import { ConfirmacaoDialog } from "@/components/shared/ConfirmacaoDialog";
 import { QuadroTabela } from "@/components/shared/QuadroTabela";
 import { useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import { Button } from "@/components/ui/button";
@@ -132,6 +133,7 @@ const ROTULO_PROCESSAMENTO: Record<StatusDoProcessamento, string> = {
   PARCIAL: "Parcial",
   PROCESSADA: "Processada",
   FORA_DO_SIG: "Fora do SIG",
+  AGUARDA_FECHAMENTO: "Aguarda o Fechamento",
 };
 const ESTILO_PROCESSAMENTO: Record<StatusDoProcessamento, string> = {
   PRONTA: "border-blue-200 bg-blue-50 text-blue-700",
@@ -139,6 +141,7 @@ const ESTILO_PROCESSAMENTO: Record<StatusDoProcessamento, string> = {
   PARCIAL: "border-yellow-200 bg-yellow-50 text-yellow-800",
   PROCESSADA: "border-green-200 bg-green-50 text-green-700",
   FORA_DO_SIG: "border-gray-200 bg-gray-50 text-gray-600",
+  AGUARDA_FECHAMENTO: "border-gray-200 bg-gray-50 text-gray-700",
 };
 /** O Processamento em texto (a coluna, o filtro e o Exportar); a pendente e a recusada não se processam. */
 const rotuloDoProcessamento = (c: Contestacao) => (c.processamento.status ? ROTULO_PROCESSAMENTO[c.processamento.status] : null);
@@ -167,6 +170,8 @@ function detalheDoProcessamento(c: Contestacao): string | null {
       return detalheDaCorrecao(c);
     case "FORA_DO_SIG":
       return "Validada pelo Alterar Status";
+    case "AGUARDA_FECHAMENTO":
+      return `Do Acompanhamento dos Gastos: ${c.doAcompanhamento ?? "o mês"} ainda não foi importado no Fechamento Mensal`;
     default:
       return null;
   }
@@ -216,7 +221,29 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
   // recebe as acatadas no próprio balancete.
   const aberta = useFechamentoAberto();
   const podeResponder = (c: Contestacao) =>
-    !aberta && aba === "recebidas" && c.situacao === "PENDENTE" && c.souResponsavel && hasPermission("contestacoes.recebidas:editar");
+    !aberta && aba === "recebidas" && c.situacao === "PENDENTE" && !c.revisao && c.souResponsavel && hasPermission("contestacoes.recebidas:editar");
+  // A revisão (21/12/2026, decisão do Adão): o solicitante confirma ou cancela a contestação do movimento que mudou ou saiu do RM.
+  const podeRevisar = (c: Contestacao) => !aberta && aba === "solicitadas" && !!c.revisao && hasPermission("contestacoes.solicitadas:editar");
+  const [confirmando, setConfirmando] = useState<Contestacao | null>(null);
+  const [cancelando, setCancelando] = useState<Contestacao | null>(null);
+  const confirmar = useMutation({
+    mutationFn: (id: string) => contestacoesService.confirmar(id),
+    onSuccess: (c) => {
+      toast.success(`Contestação nº ${c.numero} confirmada: ela volta para ${quemResponde(c)}.`);
+      setConfirmando(null);
+      void queryClient.invalidateQueries({ queryKey: ["contestacoes"] });
+    },
+    onError: (e) => toast.error(mensagemDeErro(e, "Não foi possível confirmar a contestação.")),
+  });
+  const cancelar = useMutation({
+    mutationFn: (id: string) => contestacoesService.cancelar(id),
+    onSuccess: (r) => {
+      toast.success(`Contestação nº ${r.numero} cancelada.`);
+      setCancelando(null);
+      void queryClient.invalidateQueries({ queryKey: ["contestacoes"] });
+    },
+    onError: (e) => toast.error(mensagemDeErro(e, "Não foi possível cancelar a contestação.")),
+  });
   const atualizar = () => queryClient.invalidateQueries({ queryKey: ["contestacoes"] });
   const responder = useMutation({
     mutationFn: (d: { id: string; acatar: boolean; justificativa: string | null }) => contestacoesService.responder(d.id, { acatar: d.acatar, justificativa: d.justificativa }),
@@ -335,6 +362,14 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
               contestação acatada.
             </li>
             <li>
+              No Acompanhamento dos Gastos, o extrato de um valor tem o “Contestar” em cada movimento do mês buscado no RM (só o movimento, sem as
+              anteriores e as posteriores). A contestação mostra “Acompanhamento” embaixo da competência e é respondida como as outras; a acatada vale
+              já no Acompanhamento dos Gastos, e a Controladoria a valida depois que o mês for importado no Fechamento Mensal (até lá, o
+              Processamento dela é Aguarda o Fechamento). Se o movimento mudar de valor ou sair do RM antes disso, a contestação fica pendente, Em
+              revisão: quem pediu a confirma (ela passa a ser do movimento de agora e volta para o responsável) ou a cancela, no menu da coluna Ações
+              da aba Solicitadas.
+            </li>
+            <li>
               As situações: Pendente (o responsável ainda não respondeu), Acatada (o responsável aceitou; espera a Controladoria), Recusada e Validada (a
               Controladoria corrigiu o movimento — no Cubo Contábil, ou pelos lançamentos da aba Contestações dos Lançamentos).{" "}
               O motivo (de quem pediu) e a justificativa (da recusa ou da mudança de situação em Validações) ficam no menu da coluna Ações.
@@ -362,8 +397,9 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
                   A coluna Processamento mostra onde cada contestação está: Pronta para Processar (o Processar corrige agora os movimentos dela, com a
                   competência aberta), Aguarda Importar (a competência do movimento está fechada: ele vai pelo Importar da aba Contestações dos
                   Lançamentos de uma competência aberta, ou pelo Processar com a competência dele reaberta), Parcial (parte dos movimentos corrigida, o
-                  resto à espera do Importar), Processada (no Cubo Contábil ou pelos lançamentos, com a competência deles) e Fora do SIG (validada pelo
-                  Alterar Status, sem correção no SIG). A pendente e a recusada ficam com um traço. O Exportar leva também o detalhe.
+                  resto à espera do Importar), Processada (no Cubo Contábil ou pelos lançamentos, com a competência deles), Fora do SIG (validada pelo
+                  Alterar Status, sem correção no SIG) e Aguarda o Fechamento (a do Acompanhamento dos Gastos, cujo mês ainda não foi importado no
+                  Fechamento Mensal). A pendente e a recusada ficam com um traço. O Exportar leva também o detalhe.
                 </li>
                 <li>
                   No menu da coluna Ações, “Editar” troca o novo centro de custo e/ou a nova conta de resultado de uma contestação pendente ou acatada,
@@ -434,7 +470,10 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
                 c={c}
                 aba={aba}
                 podeResponder={podeResponder(c)}
+                podeRevisar={podeRevisar(c)}
                 respondendo={responder.isPending}
+                onConfirmar={() => setConfirmando(c)}
+                onCancelar={() => setCancelando(c)}
                 onVerMovimentos={() => setVendo(c)}
                 onLer={(o) => setLendo({ c, o })}
                 onAcatar={() => setAcatando(c)}
@@ -460,6 +499,33 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
       {vendo ? <MovimentosDialog c={vendo} aba={aba} onFechar={() => setVendo(null)} /> : null}
       {criando ? <ReclassificacaoContestacaoDialog registro={null} origem={origemDaReclassificacao(criando)} pode onFechar={() => setCriando(null)} /> : null}
       {lendo ? <TextoDaContestacaoDialog c={lendo.c} o={lendo.o} onFechar={() => setLendo(null)} /> : null}
+      {confirmando ? (
+        <ConfirmacaoDialog
+          titulo={`Confirmar a Contestação nº ${confirmando.numero}`}
+          descricao={
+            confirmando.revisao?.valorNoRm
+              ? `${confirmando.revisao.texto} Confirmada, a contestação passa a ser do movimento de agora (${moeda(confirmando.revisao.valorNoRm)}) e volta para ${quemResponde(confirmando)}.`
+              : `${confirmando.revisao?.texto ?? ""} Confirmada, a contestação fica à espera do movimento (ou da importação do mês no Fechamento Mensal), sem novo aviso até lá.`
+          }
+          acao="Confirmar"
+          acaoPendente="Confirmando…"
+          destrutiva={false}
+          pendente={confirmar.isPending}
+          onConfirmar={() => confirmar.mutate(confirmando.id)}
+          onFechar={() => setConfirmando(null)}
+        />
+      ) : null}
+      {cancelando ? (
+        <ConfirmacaoDialog
+          titulo={`Cancelar a Contestação nº ${cancelando.numero}`}
+          descricao={`${cancelando.revisao?.texto ?? ""} Cancelada, a contestação sai (a Auditoria a guarda), e o movimento fica como está.`}
+          acao="Cancelar Contestação"
+          acaoPendente="Cancelando…"
+          pendente={cancelar.isPending}
+          onConfirmar={() => cancelar.mutate(cancelando.id)}
+          onFechar={() => setCancelando(null)}
+        />
+      ) : null}
       {acatando ? <AcatarDialog c={acatando} pendente={responder.isPending} onFechar={() => setAcatando(null)} onAcatar={() => responder.mutate({ id: acatando.id, acatar: true, justificativa: null })} /> : null}
       {recusando ? <RecusarDialog c={recusando} pendente={responder.isPending} onFechar={() => setRecusando(null)} onRecusar={(j) => responder.mutate({ id: recusando.id, acatar: false, justificativa: j })} /> : null}
       {editando ? (
@@ -524,12 +590,13 @@ function LinhaDaValidacao({
   onCriarReclassificacao: () => void;
 }) {
   const semReclassificacao = motivoSemReclassificacao(c);
-  const detalhe = [`Filial ${c.filial}`, c.contaBalancete ? `Conta do Cubo Contábil ${c.contaBalancete}` : null, !c.comItem ? "fora do Cubo Contábil reimportado" : null].filter(Boolean).join(" · ");
+  const detalhe = [`Filial ${c.filial}`, c.contaBalancete ? `Conta do Cubo Contábil ${c.contaBalancete}` : null, !c.comItem && !c.doAcompanhamento ? "fora do Cubo Contábil reimportado" : null].filter(Boolean).join(" · ");
   return (
     <tr className="border-b border-gray-100 align-top text-xs hover:bg-gray-50">
       <td className="px-2 py-2 font-medium">{c.numero}</td>
       <td className="px-2 py-2 whitespace-nowrap" title={c.competencias.join(", ")}>
         {periodoCurto(c)}
+        {c.doAcompanhamento ? <div className="text-gray-500">Acompanhamento</div> : null}
         {c.competencias.length > 1 ? (
           <div className="text-gray-500">
             {c.competencias.length} {plural(c.competencias.length, "competência", "competências")}
@@ -665,15 +732,22 @@ function LinhaEnxuta({
   c,
   aba,
   podeResponder,
+  podeRevisar,
   respondendo,
   onVerMovimentos,
   onLer,
   onAcatar,
   onRecusar,
+  onConfirmar,
+  onCancelar,
 }: {
   c: Contestacao;
   aba: AbaDasContestacoes;
   podeResponder: boolean;
+  /** A revisão (21/12/2026): o solicitante confirma ou cancela (Solicitadas). */
+  podeRevisar: boolean;
+  onConfirmar: () => void;
+  onCancelar: () => void;
   respondendo: boolean;
   onVerMovimentos: () => void;
   onLer: (o: "motivo" | "justificativa") => void;
@@ -685,6 +759,7 @@ function LinhaEnxuta({
       <td className="px-2 py-2 font-medium">{c.numero}</td>
       <td className="px-2 py-2 whitespace-nowrap" title={c.competencias.join(", ")}>
         {periodoCurto(c)}
+        {c.doAcompanhamento ? <div className="text-gray-500">Acompanhamento</div> : null}
         {c.competencias.length > 1 ? (
           <div className="text-gray-500">
             {c.competencias.length} {plural(c.competencias.length, "competência", "competências")}
@@ -738,6 +813,11 @@ function LinhaEnxuta({
       )}
       <td className="px-2 py-2">
         <Situacao c={c} />
+        {c.revisao ? (
+          <div className="mt-1 max-w-56 rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-2 py-1 text-[11px] text-gray-800" title={c.revisao.texto}>
+            Em revisão: {c.revisao.texto} {aba === "solicitadas" ? "Confirme ou cancele no menu Ações." : "Espera o solicitante confirmar ou cancelar."}
+          </div>
+        ) : null}
       </td>
       <td className="px-2 py-2 whitespace-nowrap">
         <DropdownMenu>
@@ -747,9 +827,15 @@ function LinhaEnxuta({
                 type="button"
                 size="icon"
                 variant="outline"
-                className={`size-7 rounded-sm ${podeResponder ? "border-bpm-primary bg-bpm-primary hover:bg-bpm-primary-hover" : ""}`}
+                className={`size-7 rounded-sm ${podeResponder || podeRevisar ? "border-bpm-primary bg-bpm-primary hover:bg-bpm-primary-hover" : ""}`}
                 aria-label={`Ações da contestação nº ${c.numero}`}
-                title={podeResponder ? "Ações (a contestação espera a sua resposta: acate ou recuse)" : "Ações: Motivo, Justificativa e Ver Movimentos"}
+                title={
+                  podeResponder
+                    ? "Ações (a contestação espera a sua resposta: acate ou recuse)"
+                    : podeRevisar
+                      ? "Ações (o movimento mudou ou saiu do RM: confirme ou cancele a contestação)"
+                      : "Ações: Motivo, Justificativa e Ver Movimentos"
+                }
               >
                 <EllipsisVertical className="size-4" />
               </Button>
@@ -768,6 +854,19 @@ function LinhaEnxuta({
               <ListTree />
               Ver Movimentos
             </DropdownMenuItem>
+            {aba === "solicitadas" && c.revisao ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled={!podeRevisar} onClick={onConfirmar}>
+                  <CheckCheck />
+                  Confirmar
+                </DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" disabled={!podeRevisar} onClick={onCancelar}>
+                  <Ban />
+                  Cancelar
+                </DropdownMenuItem>
+              </>
+            ) : null}
             {aba === "recebidas" ? (
               <>
                 <DropdownMenuSeparator />
