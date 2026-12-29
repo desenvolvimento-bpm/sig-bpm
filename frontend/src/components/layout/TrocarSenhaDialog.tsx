@@ -5,7 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CampoSenha } from "@/components/shared/CampoSenha";
 import { Label } from "@/components/ui/label";
 import { authService } from "@/services/authService";
@@ -28,8 +28,7 @@ export function TrocarSenhaDialog({ onFechar }: { onFechar: () => void }) {
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent avisoAoSair className="rounded-sm sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Trocar Senha</DialogTitle>
-          <DialogDescription>A senha nova precisa de ao menos 8 caracteres.</DialogDescription>
+          <DialogTitle descricao="Troca a sua senha de entrada no SIG. Digite a atual e, duas vezes, a nova, de ao menos 8 caracteres.">Trocar Senha</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -37,7 +36,9 @@ export function TrocarSenhaDialog({ onFechar }: { onFechar: () => void }) {
             <CampoSenha id="s-atual" autoComplete="current-password" value={atual} onChange={(e) => setAtual(e.target.value)} className="rounded-sm" />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="s-nova">Senha nova</Label>
+            <Label htmlFor="s-nova" descricao="Ao menos 8 caracteres. O olho à direita mostra o que foi digitado.">
+              Senha nova
+            </Label>
             <CampoSenha id="s-nova" value={nova} onChange={(e) => setNova(e.target.value)} className="rounded-sm" />
           </div>
           <div className="space-y-1.5">

@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 
-import type { MarcacaoComparavel } from "@/app/relatorios/services/relatoriosService";
+import type { MarcacaoComparavel } from "@/app/resultados-empresariais/services/relatoriosService";
 
 /**
  * O Acompanhamento da Operação (18/12/2026, pedido do Adão; Apuração dos Resultados): as telas Projetos, Produção, Serviços e Comercial.
@@ -89,6 +89,11 @@ export type ComercialDaAba = {
 export type SerieDaComparacao = {
   meses: Array<number | null>;
   acumulados: Array<number | null>;
+  /**
+   * Nos indicadores diários (28/12/2026, pedido do Adão), a meta de cada dia de cada mês: a do mês ÷ os dias da Jornada do cenário, só
+   * nos dias dela (nos totais, a soma das metas do dia da Matriz e da Filial, na proporção da meta do total).
+   */
+  dias?: Array<Array<number | null>>;
 };
 export type CenarioDaComparacao = {
   marcacao: MarcacaoComparavel;

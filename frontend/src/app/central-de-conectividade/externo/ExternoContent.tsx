@@ -1,28 +1,27 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Copy, FlaskConical, KeyRound, ShieldAlert, ShieldCheck } from "lucide-react";
-import { toast } from "sonner";
+import { FlaskConical, KeyRound, ShieldAlert, ShieldCheck } from "lucide-react";
 
 import { Abas } from "@/components/shared/Abas";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
+import type { EtapaDoTour } from "@/components/shared/TourDaTela";
 import { Button } from "@/components/ui/button";
 import { useAbaLembrada } from "@/hooks/useAbaLembrada";
 import { usePermissions } from "@/context/PermissionContext";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { plural } from "@/lib/texto";
 
-import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
+import { mensagemDeErro } from "@/app/resultados-empresariais/services/relatoriosService";
 
-import { BotaoCopiar, Secao } from "./pecas";
+import { BotaoCopiar, Informacoes, Secao } from "./pecas";
 import { TotvsRm } from "./TotvsRm";
 import { Plannix } from "./Plannix";
-import { botaoPrimario, classeSelect, Erro } from "@/app/cenarios/components/CenarioDialog";
+import { botaoPrimario, classeSelect, Erro } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
 
 import {
   ABAS_DA_FERRAMENTA,
-  copiarTexto,
   externoService,
   MESES_DA_FERRAMENTA,
   type AbaDaFerramenta,
@@ -42,6 +41,134 @@ type ChaveDaAba = (typeof ABAS)[number]["chave"];
 const quando = (x: string | null | undefined) => (x ? new Date(x).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
 const numero = (v: unknown) => (typeof v === "number" ? v.toLocaleString("pt-BR", { maximumFractionDigits: 4 }) : v === null || v === undefined ? "" : String(v));
 
+const TABELAS_DA_ABA: EtapaDoTour = {
+  titulo: "Tabelas",
+  alvo: "main table thead",
+  texto: "Para ajustar a largura de uma coluna, arraste a divisa entre dois rótulos; dois cliques nela voltam às larguras padrão.",
+};
+const INFORMACOES = "Pare o mouse sobre o nome de cada informação para ver a explicação.";
+
+/** As etapas do tour de cada aba: o sistema, as informações gerais, o teste, as APIs ou as consultas, o código e a permissão. */
+const TOUR_DA_ABA: Record<ChaveDaAba, EtapaDoTour[]> = {
+  planejamento: [
+    {
+      titulo: "Ferramenta de Planejamento",
+      texto:
+        "O Painel de Bordo Planejamento, do Planejamento. O SIG lê dela as simulações do Resultado Vendido e as premissas do SIG de cada uma, que o botão Do Planejamento do Importar Valores leva às Premissas dos cenários analíticos.",
+    },
+    {
+      titulo: "Informações Gerais",
+      alvo: '[data-tour="informacoes-gerais"]',
+      texto: `O endereço da API, se a chave de API está configurada no servidor do SIG e a origem das chamadas; a chave nunca aparece. ${INFORMACOES}`,
+    },
+    {
+      titulo: "Testar Chave",
+      alvo: '[data-tour="testar-chave"]',
+      texto: "Chama a lista das simulações com a chave e mostra em quanto tempo a Ferramenta atendeu, ou o motivo da recusa.",
+    },
+    {
+      titulo: "APIs",
+      alvo: '[data-tour="apis-da-ferramenta"]',
+      texto:
+        "Um cartão por API, com o código, o endereço, o que ela traz, onde o SIG a usa e os parâmetros. Testar chama a API com a chave e mostra o resultado; a leitura das premissas fica na Auditoria em seu nome.",
+    },
+    {
+      titulo: "Código",
+      alvo: '[data-tour="codigo-da-aba"]',
+      texto: "As chamadas em curl e um exemplo de resposta, para usar a API fora do SIG com a chave de quem as usa, nunca a do SIG.",
+    },
+    TABELAS_DA_ABA,
+    {
+      titulo: "Permissões",
+      texto:
+        "A aba pede a permissão Externo › Ferramenta de Planejamento, na tela Perfis. O Do Planejamento pede também Editar numa das abas Matriz, Filial, Serviços ou Indicadores Manuais dos cenários analíticos.",
+    },
+  ],
+  totvs_rm: [
+    {
+      titulo: "TOTVS RM",
+      texto:
+        "O ERP da BPM. O SIG lê dele, pelas sentenças SQL cadastradas no RM, os dados do mês da origem TOTVS RM das Importações do Fechamento Mensal e, quando ligadas, as sincronizações dos cadastros.",
+    },
+    {
+      titulo: "Informações Gerais",
+      alvo: '[data-tour="informacoes-gerais"]',
+      texto: `Os endereços dos serviços do RM, o usuário, se a senha está configurada no servidor do SIG, a coligada e o sistema padrão; a senha nunca aparece. ${INFORMACOES}`,
+    },
+    {
+      titulo: "Testar Conexão",
+      alvo: '[data-tour="testar-conexao"]',
+      texto: "Roda uma sentença leve no RM e mostra em quanto tempo ele atendeu e quantas linhas vieram, ou o motivo da recusa.",
+    },
+    {
+      titulo: "Sentenças das Importações",
+      alvo: '[data-tour="sentencas-das-importacoes"]',
+      texto: "As sentenças de onde vêm os dados do mês da origem TOTVS RM, com o sistema, a coligada, os parâmetros e quantas consultas cada uma faz por mês.",
+    },
+    {
+      titulo: "Sincronização dos Cadastros",
+      alvo: '[data-tour="sincronizacao-dos-cadastros"]',
+      texto: "As sentenças que copiam os cadastros do RM para as tabelas de integração do SIG, ligadas ou não neste servidor.",
+    },
+    {
+      titulo: "Código",
+      alvo: '[data-tour="codigo-da-aba"]',
+      texto: "A chamada de uma sentença em curl, para usar fora do SIG com o usuário e a senha de quem a usa, nunca os do SIG.",
+    },
+    TABELAS_DA_ABA,
+    { titulo: "Permissões", texto: "A aba pede a permissão Externo › TOTVS RM (Central de Conectividade), na tela Perfis." },
+  ],
+  plannix: [
+    {
+      titulo: "Plannix",
+      texto:
+        "O sistema da produção da BPM. O SIG lê dele, pela API, os Projetos, a Produção, a Expedição e a Montagem do mês da origem Plannix das Importações do Fechamento Mensal, peça a peça.",
+    },
+    {
+      titulo: "Informações Gerais",
+      alvo: '[data-tour="informacoes-gerais"]',
+      texto: `O endereço da API e se a chave está configurada no servidor do SIG; a chave nunca aparece. ${INFORMACOES}`,
+    },
+    {
+      titulo: "Testar Chave",
+      alvo: '[data-tour="testar-chave"]',
+      texto: "Confere a chave no Plannix e mostra em quanto tempo ele atendeu e até quando a chave vale, ou o motivo da recusa.",
+    },
+    {
+      titulo: "Rotas das Importações",
+      alvo: '[data-tour="rotas-das-importacoes"]',
+      texto: "As rotas do Plannix de onde vêm os dados do mês, com os parâmetros e o que entra de cada uma.",
+    },
+    {
+      titulo: "Código",
+      alvo: '[data-tour="codigo-da-aba"]',
+      texto: "A chamada de uma rota em curl, para usar fora do SIG com a chave de quem a usa, nunca a do SIG.",
+    },
+    TABELAS_DA_ABA,
+    { titulo: "Permissões", texto: "A aba pede a permissão Externo › Plannix (Central de Conectividade), na tela Perfis." },
+  ],
+};
+
+/**
+ * O Sobre Esta Tela em tour (28/12/2026, pedido do Adão: o Sobre em tour e os textos objetivos): o que a tela reúne, as abas e as partes
+ * da aba aberta.
+ */
+function tourDoExterno(aba: ChaveDaAba): EtapaDoTour[] {
+  return [
+    {
+      titulo: "Externo",
+      texto: "Os sistemas de fora que o SIG lê pelas APIs deles, um por aba. A tela APIs é o contrário: o SIG abrindo os seus dados a outros aplicativos.",
+    },
+    {
+      titulo: "Abas",
+      alvo: '[data-tour="caminho-da-tela"] [data-segmento="abas"]',
+      texto:
+        "Cada aba é um sistema: a Ferramenta de Planejamento, o TOTVS RM e o Plannix, com as informações gerais, o teste, as APIs ou as consultas e o código das chamadas. Aparecem só as abas que o seu perfil lê.",
+    },
+    ...TOUR_DA_ABA[aba],
+  ];
+}
+
 /**
  * A tela Externo (27/11/2026, pedido do Adão), na Central de Conectividade, logo depois de Acessos: os sistemas de fora que o
  * SIG lê. Na aba Ferramenta de Planejamento, a API do Resultado Vendido dela — as informações gerais (o endereço e a situação),
@@ -57,82 +184,7 @@ export function ExternoContent() {
     <div className="space-y-6">
       <CabecalhoDaTela
         titulo="Externo"
-        sobre={
-          <>
-            <p>
-              Na Central de Conectividade, da Controladoria, os sistemas de fora que o SIG lê pelas APIs deles (a tela APIs é o contrário: o SIG abrindo os
-              seus dados a outros aplicativos). Cada sistema tem uma aba, com as informações gerais, as APIs, os botões de teste e o código das chamadas.
-            </p>
-            <p>
-              Ferramenta de Planejamento: o Painel de Bordo Planejamento, do Planejamento. O SIG lê dela a API do Resultado Vendido — a lista das simulações e as
-              premissas do SIG de cada uma (as abas Matriz, Filial, Serviços e Indicadores Manuais, o mesmo conteúdo do botão “Exportar Premissas (SIG)” da tela
-              Resultado Vendido, linha por linha e mês a mês). Em Cenários Analíticos / Premissas, o botão Do Planejamento do Importar Valores leva essas
-              premissas à lista dos arquivos a importar.
-              Os números são os de quando a simulação foi salva na Ferramenta; ela não manda o realizado do ano anterior nem as justificativas.
-            </p>
-            <p>
-              Pelas regras do TI da BPM, só o servidor do SIG chama a rota pública da API da Ferramenta (/api/v1, no endereço oficial, em HTTPS com
-              certificado válido e só da rede interna; o SIG confere o certificado e não segue redirecionamentos), com a chave de API da conta de serviço do
-              SIG, que fica só no servidor: ninguém digita aqui um login da Ferramenta, e a tela só diz se a chave está configurada. Toda chamada leva a
-              origem (X-Origem): “teste” fora da produção e “sig” na produção, para o registro de uso da Ferramenta.
-            </p>
-            <p>
-              TOTVS RM: o ERP da BPM. O SIG lê dele, pelas sentenças SQL cadastradas no RM, os dados do mês da origem TOTVS RM das importações do
-              Fechamento Mensal (Cubo Contábil, Requisições, Notas Fiscais, Devoluções e Saídas) e, quando ligadas, as sincronizações dos cadastros do TI.
-              O endereço, o usuário e a senha da integração ficam só no .env do servidor, como a chave da Ferramenta: a tela mostra o endereço e o usuário,
-              diz se a senha está configurada (nunca a mostra) e lista as sentenças que o SIG usa.
-            </p>
-            <p>
-              Plannix: o sistema da produção da BPM. O SIG lê dele, pela API, os Projetos, a Produção, a Expedição e a Montagem do mês da origem Plannix
-              das importações do Fechamento Mensal, peça a peça, pelas regras da planilha LISTAS REALIZADO (OPERAÇÃO) e com a linha de cada produto do
-              cadastro Produtos (Cadastros Gerais › Controladoria). A chave de API da BPM fica só no
-              .env do servidor: a tela mostra o endereço, diz se a chave está configurada (nunca a mostra) e lista as rotas que o SIG usa.
-            </p>
-          </>
-        }
-        comoUsar={
-          <ul>
-            <li>
-              Informações Gerais: no destaque, o endereço da API da Ferramenta, se a chave de API está configurada no servidor do SIG (Sim ou Não; a chave
-              nunca aparece) e a origem das chamadas. “Testar Chave” chama a lista das simulações com a chave e mostra o resultado (quantas simulações, em
-              quanto tempo) ou o motivo da recusa: a chave inválida, revogada ou vencida (avise o administrador do Planejamento ou o TI), o servidor fora da
-              rede interna, a conta de serviço sem a leitura do Resultado Vendido, o limite de chamadas ou a Ferramenta fora do ar. Abaixo, a lista
-              Sistema, API, Chave de API, Permissão na Ferramenta, Os Números e Uso no SIG.
-            </li>
-            <li>
-              APIs: um cartão por API (as Simulações do Resultado Vendido, Uma Simulação e as Premissas do SIG de uma Simulação), com o código (copie com o
-              botão), o método e o endereço, o que ela traz, onde o SIG a usa e os parâmetros (o asterisco marca os obrigatórios). “Testar” chama a API com a
-              chave e mostra a situação (Atendido ou o motivo da recusa) e o resultado: a tabela das simulações; o JSON de uma simulação; nas premissas, a
-              simulação, o ano (os que ela tem) e a aba, e a tabela das linhas (a identificação, a Variação Máxima e os doze meses). A leitura das premissas
-              fica na Auditoria em seu nome (Leitura em sistema externo), com a simulação, o ano e o calculadoEm.
-            </li>
-            <li>
-              As chamadas que falham de passagem se repetem sozinhas: a Ferramenta fora do ar ou lenta, até 3 tentativas (15 segundos cada, até 45 segundos
-              no total); o limite de chamadas (60 por minuto), depois da espera que ela pede, até 2 vezes. A chave recusada não se repete.
-            </li>
-            <li>Código: as chamadas em curl, para usar a API fora do SIG, com o botão de copiar (com a chave de API de quem as usar, nunca a do SIG).</li>
-            <li>
-              Aba TOTVS RM: em Informações Gerais, os endereços (wsConsultaSQL e wsDataServer), o usuário, se a senha está configurada no servidor (Sim
-              ou Não; a senha nunca aparece), a coligada e o sistema padrão. “Testar Conexão” roda uma sentença leve (as devoluções de hoje, BPM.CONTR.005)
-              e mostra em quanto tempo o RM atendeu e quantas linhas vieram, ou o motivo da recusa (o usuário ou a senha recusados, sem licença livre, o
-              RM fora do ar). Abaixo, as sentenças das importações do Fechamento Mensal (com o sistema, a coligada da chave, os parâmetros e quantas
-              consultas por mês: o Cubo Contábil, uma por dia), as das sincronizações dos cadastros (ligadas ou não neste servidor) e o código da chamada em
-              curl. A aba pede a permissão Externo › TOTVS RM (Central de Conectividade, na tela Perfis).
-            </li>
-            <li>
-              Aba Plannix: em Informações Gerais, o endereço da API e se a chave está configurada no servidor (Sim ou Não; a chave nunca aparece).
-              “Testar Chave” confere a chave no Plannix (uma chamada que não entra no limite das consultas) e mostra em quanto tempo ele atendeu e até
-              quando a chave vale, ou o motivo da recusa (a chave ausente ou recusada, o Plannix fora do ar). Abaixo, a lista Sistema, Chave de API,
-              Limite, Peças e Uso no SIG, as rotas das importações (com os parâmetros e o que entra de cada uma) e o código da chamada em curl. A aba pede
-              a permissão Externo › Plannix (Central de Conectividade, na tela Perfis).
-            </li>
-            <li>
-              Para usar a aba e o botão Do Planejamento do Importar Valores (Cenários Analíticos / Premissas), o perfil precisa da permissão Externo ›
-              Ferramenta de Planejamento (Central de Conectividade, na tela Perfis); o Do Planejamento pede também Editar numa das abas Matriz, Filial,
-              Serviços ou Indicadores Manuais dos Cenários Analíticos.
-            </li>
-          </ul>
-        }
+        tour={tourDoExterno(aba)}
       />
       <Abas rotulo="Abas de Externo" ativa={aba} onMudar={(a) => setAba(a as ChaveDaAba)} abas={abas.map(({ chave, rotulo }) => ({ chave, rotulo }))} />
       {aba === "planejamento" && hasPermission(ABAS[0].permissao) ? <FerramentaDePlanejamento /> : null}
@@ -165,7 +217,11 @@ function InformacoesGerais({ s }: { s: SituacaoDaFerramenta }) {
   const Icone = s.configurada ? ShieldCheck : ShieldAlert;
   const t = teste.data;
   return (
-    <Secao titulo="Informações Gerais">
+    <Secao
+      titulo="Informações Gerais"
+      tour="informacoes-gerais"
+      dica="Pelas regras do TI da BPM, só o servidor do SIG chama a API da Ferramenta, com a chave de API da conta de serviço do SIG: ninguém digita um login da Ferramenta no SIG."
+    >
       <div className="flex flex-wrap items-start gap-3 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
         <Icone className="mt-0.5 size-5 shrink-0 text-gray-700" />
         <div className="min-w-0 flex-1 space-y-1">
@@ -173,15 +229,24 @@ function InformacoesGerais({ s }: { s: SituacaoDaFerramenta }) {
             A API da Ferramenta de Planejamento fica em <span className="font-mono">{s.endereco}</span>.
           </p>
           <p>
-            <strong className="font-semibold text-gray-900">Chave Configurada:</strong> {s.configurada ? "Sim" : "Não"}
-            {!s.configurada ? " (a variável PLANEJAMENTO_API_KEY, no .env do backend: o TI configura; até lá, as APIs e o Do Planejamento do Importar Valores respondem que falta a configuração)" : ""}
+            <strong data-balao="A chave fica só no servidor do SIG e nunca aparece nas telas." className="cursor-help font-semibold text-gray-900">
+              Chave Configurada:
+            </strong>{" "}
+            {s.configurada ? "Sim" : "Não"}
+            {!s.configurada ? " (a variável PLANEJAMENTO_API_KEY, no .env do backend: o TI configura; sem ela, as APIs e o Do Planejamento do Importar Valores respondem que falta a configuração)" : ""}
             .
           </p>
           <p>
-            <strong className="font-semibold text-gray-900">Origem das Chamadas:</strong> {s.origem}
+            <strong
+              data-balao="O X-Origem de toda chamada: “teste” fora da produção e “sig” na produção, para o registro de uso da Ferramenta."
+              className="cursor-help font-semibold text-gray-900"
+            >
+              Origem das Chamadas:
+            </strong>{" "}
+            {s.origem}
           </p>
         </div>
-        <Button type="button" variant="outline" className="rounded-sm" disabled={teste.isPending} onClick={() => teste.mutate()}>
+        <Button type="button" data-tour="testar-chave" variant="outline" className="rounded-sm" disabled={teste.isPending} onClick={() => teste.mutate()}>
           <KeyRound className="size-4" />
           {teste.isPending ? "Testando…" : "Testar Chave"}
         </Button>
@@ -193,32 +258,32 @@ function InformacoesGerais({ s }: { s: SituacaoDaFerramenta }) {
         </p>
       ) : null}
       <Erro erro={teste.isError ? mensagemDeErro(teste.error, "Não foi possível testar a chave.") : null} />
-      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
-        {(
+      <Informacoes
+        itens={[
+          ["Sistema", "Ferramenta de Planejamento (Painel de Bordo Planejamento), do Planejamento."],
           [
-            ["Sistema", "Ferramenta de Planejamento (Painel de Bordo Planejamento), do Planejamento."],
-            ["API", "Resultado Vendido, versão 1, pela rota pública /api/v1, em HTTPS com certificado válido e só da rede interna: só leitura, em JSON ({ data } ou, no erro, { error, code })."],
-            [
-              "Chave de API",
-              "A chave da conta de serviço do SIG na Ferramenta, gerada pelo administrador do Planejamento (vale um ano; ele a revoga a qualquer momento). Fica só no .env do servidor do SIG (nunca no banco, nas telas, no git ou no log) e vai em toda chamada. Recusada (inválida, revogada ou vencida), as chamadas param com o aviso para o administrador; a troca muda só a variável PLANEJAMENTO_API_KEY.",
-            ],
-            ["Permissão na Ferramenta", "A leitura do Resultado Vendido, dada à conta de serviço do SIG pelo Planejamento; sem ela, a Ferramenta recusa as consultas."],
-            [
-              "Os Números",
-              "Os de quando a simulação foi salva na Ferramenta (calculadoEm). Só as simulações salvas depois da API têm as premissas, e só dos anos com os doze meses; sem o realizado do ano anterior e sem as justificativas.",
-            ],
-            [
-              "Uso no SIG",
-              "Cenários Analíticos / Premissas, Importar Valores, botão Do Planejamento (as abas Matriz, Filial, Serviços e Indicadores Manuais): a Ferramenta é consultada só no clique. Cada leitura e cada importação ficam na Auditoria em nome de quem as fez.",
-            ],
-          ] as const
-        ).map(([titulo, d]) => (
-          <div key={titulo} className="contents">
-            <dt className="font-semibold text-gray-800">{titulo}</dt>
-            <dd className="text-gray-700">{d}</dd>
-          </div>
-        ))}
-      </dl>
+            "API",
+            "Resultado Vendido, versão 1, pela rota pública /api/v1, só de leitura, em JSON.",
+            "Em HTTPS com certificado válido e só da rede interna. A resposta vem em { data } ou, no erro, em { error, code }.",
+          ],
+          [
+            "Chave de API",
+            "A da conta de serviço do SIG na Ferramenta, na variável PLANEJAMENTO_API_KEY do .env do servidor do SIG.",
+            "Gerada pelo administrador do Planejamento, vale um ano e pode ser revogada a qualquer momento. Fica só no servidor, nunca no banco, nas telas, no git ou no log. Recusada, as chamadas param com o aviso para o administrador.",
+          ],
+          ["Permissão na Ferramenta", "A leitura do Resultado Vendido, dada à conta de serviço do SIG pelo Planejamento.", "Sem ela, a Ferramenta recusa as consultas."],
+          [
+            "Os Números",
+            "Os de quando a simulação foi salva na Ferramenta (calculadoEm).",
+            "Só as simulações salvas depois da API têm as premissas, e só dos anos com os doze meses. Não vêm o realizado do ano anterior nem as justificativas.",
+          ],
+          [
+            "Uso no SIG",
+            "Cenários e Projeções / Premissas (cenários analíticos), Importar Valores, botão Do Planejamento.",
+            "Nas abas Matriz, Filial, Serviços e Indicadores Manuais, a Ferramenta é consultada só no clique. Cada leitura e cada importação ficam na Auditoria em nome de quem as fez.",
+          ],
+        ]}
+      />
     </Secao>
   );
 }
@@ -263,7 +328,7 @@ const APIS: ApiDaFerramenta[] = [
 /** Os cartões das APIs, cada um com o teste dele. */
 function ApisDaFerramenta({ s }: { s: SituacaoDaFerramenta }) {
   return (
-    <Secao titulo="APIs">
+    <Secao titulo="APIs" tour="apis-da-ferramenta">
       <div className="space-y-4">
         {APIS.map((a) => (
           <CartaoDaApi key={a.codigo} a={a} configurada={s.configurada} endereco={s.endereco} />
@@ -571,11 +636,11 @@ curl "${endereco}/resultado-vendido/simulacoes/<id>/premissas-sig?ano=2027" \\
   }
 }`;
   return (
-    <Secao titulo="Código">
-      <p className="text-sm text-gray-700">
-        As chamadas que o SIG faz, em curl, para usar a API fora do SIG (num terminal, numa planilha, no Power BI), com a chave de API do seu sistema (o
-        administrador do Planejamento a gera). Não guarde a chave no código; o X-Origem “teste” marca as chamadas de teste no registro de uso da Ferramenta.
-      </p>
+    <Secao
+      titulo="Código"
+      tour="codigo-da-aba"
+      dica="As chamadas que o SIG faz, em curl, para usar a API fora do SIG (num terminal, numa planilha, no Power BI), com a chave de API do seu sistema, gerada pelo administrador do Planejamento. Não guarde a chave no código; o X-Origem “teste” marca as chamadas de teste no registro de uso da Ferramenta."
+    >
       {(
         [
           ["Chamadas (curl)", curl],

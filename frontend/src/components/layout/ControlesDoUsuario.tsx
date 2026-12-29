@@ -7,7 +7,7 @@ import { podeSair } from "@/lib/alteracoesPendentes";
 import { useTema, type Tema } from "@/lib/tema";
 import { useAcessibilidade, type Acessibilidade } from "@/lib/acessibilidade";
 import { useZoom, ZOOMS, type Zoom } from "@/lib/zoom";
-import { Bell, ChevronRight, Eye, GraduationCap, House, KeyRound, LogOut, Palette, ZoomIn } from "lucide-react";
+import { Bell, ChevronRight, Eye, House, Info, KeyRound, LogOut, Palette, ZoomIn } from "lucide-react";
 
 import {
   Avatar,
@@ -33,8 +33,8 @@ import { gravarTelaInicial, lerTelaInicial, processosAcessiveis } from "@/lib/te
 import type { Novidade } from "@/lib/novidades";
 
 
-import { abrirIntroducao } from "./IntroducaoAoSig";
-import { NovidadesDialog, SinoDasNovidades, telasCom, useNovidades } from "./Novidades";
+import { abrirSobreDaTela, useTemSobreDaTela } from "@/lib/sobreDaTela";
+import { NovidadesDialog, telasCom, useNovidades } from "./Novidades";
 import { TrocarSenhaDialog } from "./TrocarSenhaDialog";
 import { UsuariosOnline } from "./UsuariosOnline";
 
@@ -120,12 +120,14 @@ function ListaDoMenu({
 
 /**
  * Os controles do usuário (17/12/2026: na barra do topo, antes do botão Ações; antes, no cabeçalho de cima, com o caminho da tela):
- * quantos usuários estão online (só o Administrador), o sino das novidades e as iniciais, que abrem o menu do usuário.
+ * quantos usuários estão online (só o Administrador) e as iniciais, que abrem o menu do usuário (com as Novidades; o sino da barra saiu em
+ * 29/12/2026, pedido do Adão).
  */
 export function ControlesDoUsuario() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const [trocandoSenha, setTrocandoSenha] = useState(false);
+  const temSobre = useTemSobreDaTela();
   // As Novidades (24/10/2026): as das telas do usuário; ao abrir, as não vistas ganham a etiqueta Nova e ficam vistas.
   const novidades = useNovidades();
   const [vendoNovidades, setVendoNovidades] = useState<Novidade[] | null>(null);
@@ -154,8 +156,6 @@ export function ControlesDoUsuario() {
     <div className="flex items-center gap-2">
         {/* Quantos usuários estão online (24/10/2026): só para o Administrador. */}
         <UsuariosOnline />
-        {/* O sino das novidades ainda não vistas (24/10/2026), antes das iniciais. */}
-        <SinoDasNovidades novas={novidades.novas} onAbrir={abrirNovidades} />
         {/* As iniciais abrem o menu do usuário (17/12/2026, a barra do topo; antes, o nome e a engrenagem ao lado delas). */}
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -287,11 +287,16 @@ export function ControlesDoUsuario() {
                 ) : null}
               </DropdownMenuItem>
             ) : null}
-            {/* A Introdução ao SIG (21/10/2026): o tour sobre a tela atual (o layout o desenha). */}
-            <DropdownMenuItem onClick={abrirIntroducao}>
-              <GraduationCap />
-              Introdução ao SIG
-            </DropdownMenuItem>
+            {/*
+              O Sobre Esta Tela (28/12/2026, pedido do Adão: no lugar da Introdução ao SIG): o mesmo do ícone de informação da barra do topo,
+              o tour da tela aberta; some nas telas sem ele.
+            */}
+            {temSobre ? (
+              <DropdownMenuItem onClick={abrirSobreDaTela}>
+                <Info />
+                Sobre Esta Tela
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem onClick={() => setTrocandoSenha(true)}>
               <KeyRound />
               Trocar senha

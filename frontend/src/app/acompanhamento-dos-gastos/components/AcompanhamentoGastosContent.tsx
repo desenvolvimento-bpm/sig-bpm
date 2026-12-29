@@ -6,33 +6,35 @@ import { useQuery } from "@tanstack/react-query";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { ListaNaLupa, BarraComLupa } from "@/components/shared/ListaNaLupa";
 import { ErroCarga } from "@/components/shared/Estados";
+import type { EtapaDoTour } from "@/components/shared/TourDaTela";
 import { useAuth } from "@/context/AuthContext";
+import { usePermissions } from "@/context/PermissionContext";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
-import { Seletor } from "@/app/relatorios/components/SeletorPeriodo";
+import { Seletor } from "@/app/resultados-empresariais/components/SeletorPeriodo";
 import {
   SeletorComparaCom,
   useComparaCom,
-} from "@/app/relatorios/components/ComparaCom";
+} from "@/app/resultados-empresariais/components/ComparaCom";
 import {
   ExportarRelatorio,
   type OpcaoExportar,
-} from "@/app/relatorios/components/ExportarRelatorio";
-import type { CenarioDoProva } from "@/app/relatorios/components/cenariosDoProva";
+} from "@/app/resultados-empresariais/components/ExportarRelatorio";
+import type { CenarioDoProva } from "@/app/resultados-empresariais/components/cenariosDoProva";
 import {
   AvisoDaComparacao,
   AvisoSemADimensao,
   comparacaoDaTela,
   nomeSemCentro,
   TabelaResultados,
-} from "@/app/relatorios/resultados/ResultadosContent";
+} from "@/app/resultados-empresariais/resultados/ResultadosContent";
 import {
   mensagemDeErro,
   type LinhaResultado,
   type MarcacaoComparavel,
   type Resultados,
-} from "@/app/relatorios/services/relatoriosService";
-import { InfoAgrupamento } from "@/app/competencias/[anoMes]/dre/components/InfoAgrupamento";
-import { MESES } from "@/app/competencias/[anoMes]/utils/formatacao";
+} from "@/app/resultados-empresariais/services/relatoriosService";
+import { InfoAgrupamento } from "@/app/fechamento-mensal/[anoMes]/resultados/components/InfoAgrupamento";
+import { MESES } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
 
 import {
   acompanhamentoGastosService,
@@ -233,7 +235,7 @@ function Departamentos({
       });
   };
   return (
-    <div className="space-y-3">
+    <div data-tour="tabela-dos-gastos" className="space-y-3">
       {!prova && d.orcadoSemCentros ? (
         <AvisoDaComparacao>
           O cenário do orçado, {d.orcadoSemCentros}, é sintético e não tem
@@ -400,7 +402,7 @@ function Centros({
     });
   if (semCentro !== null)
     return (
-      <div className="space-y-3">
+      <div data-tour="tabela-dos-gastos" className="space-y-3">
         <AvisoDaComparacao>
           Os agrupadores S/ Centro de Custo são só do realizado: os cenários não
           têm lançamentos sem centro de custo, e a tabela fica sem a comparação.
@@ -422,7 +424,7 @@ function Centros({
       </div>
     );
   return (
-    <div className="space-y-3">
+    <div data-tour="tabela-dos-gastos" className="space-y-3">
       <AvisoSemADimensao dados={centro.data!} dimensao="centros" />
       <TabelaResultados
         key={atual.chave}
@@ -450,89 +452,96 @@ function Centros({
   );
 }
 
-function Sobre({ atual }: { atual: MesBuscado | null }) {
-  return (
-    <>
-      <p>
-        Os gastos do mês, buscados no RM toda manhã (às 5h), como o Cubo
-        Contábil da importação do Balancete: os movimentos das contas de
-        resultado do dia 1º até o dia anterior à busca, numa base própria (o
-        Fechamento Mensal não muda). Na mesma busca vêm os itens das requisições
-        e das notas fiscais do mês (os da importação de Requisições e Notas
-        Fiscais). Cada movimento passa pelas mesmas regras do Fechamento Mensal
-        (a conta da DRE pelo cadastro, as reclassificações por conta, por
-        centro, por fornecedor, por contestação e por item, as redistribuições),
-        sem a apuração: sem os rateios do mês, a receita e as margens.
-      </p>
-      <p>
-        A aba Departamentos é a dos Resultados Empresariais, de Custo de Produto
-        Vendido a Despesas Administrativas: cada departamento com o total de
-        todos os gastos dele e os grupos de centros de custo com as atribuições
-        que os centros mostram (antes do rateio). A aba Centros de Custo mostra
-        a DRE de cada grupo de centros e, no início da lista, os movimentos sem
-        centro de custo.
-      </p>
-      {atual?.buscadoEm ? (
-        <p>
-          {MESES[atual.mes - 1]}/{atual.ano}: dias 1 a{" "}
-          {doisDigitos(atual.ateDia ?? 1)}, buscados em{" "}
-          {dataHora(atual.buscadoEm)}.
-        </p>
-      ) : null}
-    </>
-  );
-}
-
-function ComoUsar() {
-  return (
-    <ul className="list-disc space-y-1 pl-5">
-      <li>
-        “Competência” escolhe o mês buscado no RM (o mais recente, sem escolha).
-        A escolha vale nas duas abas.
-      </li>
-      <li>
-        “Comparação” escolhe o cenário, como nos Resultados Empresariais: na
-        Padrão, o mês do cenário, a Diferença e o Atingimento; na PROVA, os
-        cenários lado a lado.
-      </li>
-      <li>
-        Clique num valor para ver o extrato, como nos Resultados Empresariais:
-        os lançamentos do mês somados por filial, centro de custo, conta e
-        rateio, num bloco por linha da DRE (num total, um bloco por conta que
-        ele soma), com os filtros nos rótulos das colunas. “Exportar”, no pé,
-        baixa em Excel as Movimentações (os lançamentos) e os Detalhes (os
-        movimentos, um a um).
-      </li>
-      <li>
-        No extrato, clique na conta de um lançamento para ver o Cubo Contábil
-        dela no mês: os movimentos, com a emissão, o cliente ou fornecedor, o
-        histórico e o ID do RM. Abre no centro de custo e na filial do
-        lançamento; desmarque a caixa para ver a conta inteira. Na coluna Ações,
-        “Contestar” abre o modal das Contestações de Gastos para o movimento; o
-        movimento já contestado mostra o número e a situação da contestação (e
-        “Em revisão”, quando ele mudou no RM). Com uma competência do Fechamento
-        Mensal aberta, as Contestações ficam somente leitura, e o Contestar
-        some.
-      </li>
-      <li>
-        No Cubo Contábil, “Itens” abre os itens da requisição ou da nota fiscal
-        com o ID do movimento: os do mês, buscados no RM, e os dos meses
-        anteriores, das listas importadas no Fechamento Mensal. Marque os itens
-        do movimento e clique em “Contestar Selecionados” para contestar só
-        eles: o valor deles muda de centro de custo e/ou de conta, e o resto do
-        movimento fica. A contestação acatada (do movimento ou dos itens) já
-        muda os valores das abas.
-      </li>
-      <li>
-        Na aba Centros de Custo, a lupa antes do nome escolhe o grupo de centros
-        ou o agrupador sem centro de custo.
-      </li>
-      <li>
-        Você vê os centros, as linhas e as informações sensíveis do seu perfil,
-        como nos Resultados Empresariais.
-      </li>
-    </ul>
-  );
+/**
+ * O Sobre Esta Tela em tour (28/12/2026, pedido do Adão: o Sobre em tour e os textos objetivos): de onde vêm os gastos (com o período do
+ * mês buscado), as abas, a tabela da aba aberta, o extrato, o Contestar (de quem contesta) e os botões da lista de ações.
+ */
+function tourDosGastos(
+  aba: AbaDosGastos,
+  atual: MesBuscado | null,
+  podeContestar: boolean,
+): EtapaDoTour[] {
+  const buscado = atual?.buscadoEm
+    ? ` ${MESES[atual.mes - 1]}/${atual.ano}: dias 1 a ${doisDigitos(atual.ateDia ?? 1)}, buscados em ${dataHora(atual.buscadoEm)}.`
+    : "";
+  const semMes = "Nenhum mês foi buscado no RM ainda: a busca é toda manhã, às 5h.";
+  return [
+    {
+      titulo: "Acompanhamento dos Gastos",
+      texto: `Os gastos do mês corrente, buscados no RM toda manhã, antes do Fechamento Mensal. Os movimentos passam pelas mesmas regras de classificação do fechamento, sem os rateios e a apuração.${buscado}`,
+    },
+    {
+      titulo: "Abas",
+      alvo: '[data-tour="caminho-da-tela"] [data-segmento="abas"]',
+      texto:
+        "Departamentos traz os departamentos dos Resultados Empresariais, de Custo de Produto Vendido a Despesas Administrativas, com os grupos de centros de custo de cada um. Centros de Custo traz a DRE de cada grupo de centros e os movimentos sem centro de custo.",
+    },
+    ...(aba === "centros"
+      ? [
+          {
+            titulo: "Centro de Custo",
+            alvo: 'main [aria-label="Pesquisar centro de custo"]',
+            texto:
+              "A lupa antes do nome escolhe o grupo de centros ou, no início da lista, o agrupador dos movimentos sem centro de custo.",
+            semAlvo: "Nenhum centro de custo com gastos no mês.",
+          },
+          {
+            titulo: "DRE do Centro",
+            alvo: '[data-tour="tabela-dos-gastos"]',
+            texto:
+              "A DRE do grupo escolhido no mês, antes do rateio e, com a Comparação, o cenário, a Diferença e o Atingimento.",
+            semAlvo: semMes,
+          },
+        ]
+      : [
+          {
+            titulo: "Departamentos",
+            alvo: '[data-tour="tabela-dos-gastos"]',
+            texto:
+              "Cada departamento com o total dos gastos dele e os grupos de centros de custo, antes do rateio, no mês e, com a Comparação, o cenário, a Diferença e o Atingimento.",
+            semAlvo: semMes,
+          },
+        ]),
+    {
+      titulo: "Extrato",
+      alvo: '[data-tour="tabela-dos-gastos"] tbody',
+      texto:
+        "Clique num valor para ver o extrato: os lançamentos do mês somados por filial, centro de custo, conta e rateio. No extrato, a conta de um lançamento abre o Cubo Contábil dela, com os movimentos do mês.",
+      semAlvo: semMes,
+    },
+    ...(podeContestar
+      ? [
+          {
+            titulo: "Contestar",
+            texto:
+              "No Cubo Contábil, Contestar sugere outro centro de custo ou outra conta para o movimento, e Itens permite contestar só alguns itens dele. A contestação acatada já muda os valores das abas.",
+          },
+        ]
+      : []),
+    {
+      titulo: "Competência",
+      acao: "Competência",
+      texto:
+        "Escolhe o mês buscado no RM; sem escolha, o mais recente. A escolha vale nas duas abas.",
+    },
+    {
+      titulo: "Comparação",
+      acao: "Comparação",
+      texto:
+        "Escolhe o cenário, como nos Resultados Empresariais: na Padrão, o mês do cenário, com a Diferença e o Atingimento; na PROVA, os cenários lado a lado.",
+    },
+    {
+      titulo: "Exportar",
+      acao: "Exportar",
+      texto:
+        "Leva a um arquivo Excel a tabela da aba (o mês e, com a Comparação, o cenário, a Diferença e o Atingimento) e os movimentos do mês, no seu recorte.",
+    },
+    {
+      titulo: "Recorte",
+      texto:
+        "Você vê os centros, as linhas e as informações sensíveis do seu perfil, como nos Resultados Empresariais.",
+    },
+  ];
 }
 
 /**
@@ -542,6 +551,10 @@ function ComoUsar() {
  */
 export function AcompanhamentoGastosContent({ aba }: { aba: AbaDosGastos }) {
   useRegistrarAcessoTela(HREF[aba]);
+  // O Contestar do Cubo Contábil (o tour mostra a etapa dele só a quem contesta).
+  const podeContestar = usePermissions().hasPermission(
+    "contestacoes.solicitadas:editar",
+  );
   const meses = useQuery({
     queryKey: ["acompanhamento-gastos", "meses"],
     queryFn: () => acompanhamentoGastosService.meses(),
@@ -611,17 +624,7 @@ export function AcompanhamentoGastosContent({ aba }: { aba: AbaDosGastos }) {
     <div className="space-y-3">
       <CabecalhoDaTela
         titulo="Acompanhamento dos Gastos"
-        sobre={<Sobre atual={atual} />}
-        comoUsar={<ComoUsar />}
-        comoExportar={
-          <>
-            No Acompanhamento dos Gastos, o arquivo traz a tabela da aba (o mês
-            e, com a Comparação, o cenário, a Diferença e o Atingimento) e os
-            movimentos do mês (a filial, o ID, a emissão, o fornecedor, o
-            histórico, a conta, o centro, o grupo, a linha da DRE e o valor), no
-            seu recorte.
-          </>
-        }
+        tour={tourDosGastos(aba, atual, podeContestar)}
         acoes={
           atual ? (
             <div className="flex flex-wrap items-center justify-end gap-4">

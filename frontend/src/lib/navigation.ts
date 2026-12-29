@@ -1,4 +1,4 @@
-const DEFAULT_REDIRECT = "/competencias";
+const DEFAULT_REDIRECT = "/fechamento-mensal";
 
 /**
  * Permite apenas paths internos relativos (evita open redirect).

@@ -133,7 +133,7 @@ describe("a troca do nome nos dados (19/11/2026)", () => {
   });
 
   it("o resumo diz só o que mudou, no singular e no plural", () => {
-    assert.equal(textoDoResumo({ importados: 12, digitados: 0, cenarios: 1, blocosDosRelatorios: 3 }), "12 valores importados, 1 valor dos cenários, 3 cards dos Relatórios Executivos");
+    assert.equal(textoDoResumo({ importados: 12, digitados: 0, cenarios: 1, blocosDosRelatorios: 3 }), "12 valores importados, 1 valor dos cenários, 3 cards dos Relatórios Executivos guardados");
     assert.equal(textoDoResumo({ importados: 0 }), null);
   });
 });

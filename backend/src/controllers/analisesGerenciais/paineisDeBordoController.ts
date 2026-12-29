@@ -6,9 +6,9 @@ import { corpoDaCopia, corpoDasComparacoes, corpoDasPaginas, corpoDoGrafico, env
 
 const usuario = (request: Request) => usuarioDosSlides(request, "paineis_de_bordo:editar");
 
-const id = (request: Request, response: Response) => idDaUrl(request, response, "Painel inválido.");
+const id = (request: Request, response: Response) => idDaUrl(request, response, "Apresentação inválida.");
 
-/** A tela do painel na URL da gravação: a única, Painel de Bordo. */
+/** A tela da apresentação na URL da gravação: a única, Apresentação (28/12/2026; antes, Painel de Bordo). */
 function tela(request: Request, response: Response) {
   const ok = request.params.tela === CHAVE_DA_TELA;
   if (!ok) response.status(400).json({ error: "Tela inválida." });
@@ -22,7 +22,18 @@ const visualizacao = z.enum(["PRIVADO", "PUBLICO"]);
 const ano = z.number().int().min(2000).max(2100);
 const mes = z.number().int().min(1).max(12);
 
-/** Os Painéis de Bordo (31/10/2026, Análises Gerenciais): montado em /paineis-de-bordo. */
+/** O slide da URL da finalização (28/12/2026): o id da página. */
+const idDaPagina = z.string().trim().min(1).max(80);
+
+function mudarSituacao(request: Request, response: Response, acao: "finalizar" | "reabrir") {
+  const r = id(request, response);
+  if (!r || !tela(request, response)) return;
+  const pagina = idDaPagina.safeParse(request.params.pagina);
+  if (!pagina.success) return response.status(400).json({ error: "Slide inválido." });
+  return responder(response, () => s.mudarSituacao(r, pagina.data, acao, usuario(request)));
+}
+
+/** As Apresentações de Resultados (28/12/2026; antes, os Painéis de Bordo, 31/10/2026): montado em /paineis-de-bordo. */
 export const paineisDeBordoController = {
   listar(request: Request, response: Response) {
     return responder(response, () => s.listar(usuario(request)));
@@ -48,7 +59,7 @@ export const paineisDeBordoController = {
         c.cenarioReferenciaId ? !c.automatica && c.ano === undefined : c.automatica ? c.ano === undefined && c.mes === undefined : c.ano !== undefined && c.mes !== undefined,
       )
       .safeParse(request.body);
-    if (!corpo.success) return response.status(400).json({ error: "Dê um nome ao painel (até 80 caracteres) e escolha a visualização e a referência (a competência ou o cenário e o mês)." });
+    if (!corpo.success) return response.status(400).json({ error: "Dê um nome à apresentação (até 80 caracteres) e escolha a visualização e a referência (a competência ou o cenário e o mês)." });
     return responder(response, () => s.criar(corpo.data, usuario(request)), 201);
   },
 
@@ -125,15 +136,13 @@ export const paineisDeBordoController = {
     return responder(response, () => s.gravarPaginas(r, corpo.data.paginas, usuario(request), { versao: corpo.data.versao, forcar: corpo.data.forcar }));
   },
 
-  /** Finaliza ou reabre o painel (01/11/2026), na rota das abas dos relatórios, com a única tela. */
+  /** Finaliza ou reabre um slide (28/12/2026; antes, o painel inteiro), na rota das abas dos relatórios, com a única tela e o id da página. */
   finalizar(request: Request, response: Response) {
-    const r = id(request, response);
-    return r && tela(request, response) ? responder(response, () => s.mudarSituacao(r, "finalizar", usuario(request))) : undefined;
+    return mudarSituacao(request, response, "finalizar");
   },
 
   reabrir(request: Request, response: Response) {
-    const r = id(request, response);
-    return r && tela(request, response) ? responder(response, () => s.mudarSituacao(r, "reabrir", usuario(request))) : undefined;
+    return mudarSituacao(request, response, "reabrir");
   },
 
   /** O Compartilhar (01/11/2026): os editores convidados e, para quem criou o painel, os usuários que ele pode convidar. */
@@ -146,7 +155,7 @@ export const paineisDeBordoController = {
     const r = id(request, response);
     if (!r) return;
     const corpo = z.object({ usuarios: z.array(z.string().uuid()).min(1).max(200) }).safeParse(request.body);
-    if (!corpo.success) return response.status(400).json({ error: "Escolha os usuários que vão editar o painel." });
+    if (!corpo.success) return response.status(400).json({ error: "Escolha os usuários que vão editar a apresentação." });
     return responder(response, () => s.compartilhar(r, corpo.data.usuarios, usuario(request)));
   },
 

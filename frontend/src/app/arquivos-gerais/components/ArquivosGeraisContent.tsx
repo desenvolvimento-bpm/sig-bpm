@@ -15,15 +15,16 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { usePermissions } from "@/context/PermissionContext";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import type { Coluna } from "@/lib/filtrosDeTabela";
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
-import { dataHora } from "@/app/competencias/[anoMes]/utils/formatacao";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
+import { dataHora } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
 
 import { arquivosGeraisService, mensagemDeErro, tamanhoLegivel, type ArquivoGeral, type TelaDosArquivos } from "../services/arquivosGeraisService";
 import { AdicionarArquivoDialog, EditarArquivoDialog } from "./AdicionarArquivoDialog";
 
 const NOMES: Record<TelaDosArquivos, string> = { treinamentos: "Treinamentos", informativos: "Informativos" };
 
-const SOBRE: Record<TelaDosArquivos, string> = {
+/** O conceito de cada tela: a primeira etapa do tour do Sobre Esta Tela. */
+const CONCEITO: Record<TelaDosArquivos, string> = {
   treinamentos: "Os arquivos dos treinamentos (apostilas, apresentações, vídeos, listas de presença…), guardados no SIG para consulta de todos com acesso a esta tela.",
   informativos: "Os arquivos dos informativos (comunicados, boletins, orientações…), guardados no SIG para consulta de todos com acesso a esta tela.",
 };
@@ -87,34 +88,30 @@ export function ArquivosGeraisContent({ tela }: { tela: TelaDosArquivos }) {
     <div className="space-y-6">
       <CabecalhoDaTela
         titulo={nome}
-        sobre={<p>{SOBRE[tela]}</p>}
-        comoUsar={
-          <ul>
-            <li>
-              Os rótulos das colunas ordenam e filtram a lista, como no Excel; para achar um arquivo pela descrição, use a pesquisa do filtro da
-              coluna Descrição.
-            </li>
-            <li>
-              No menu da coluna Ações: “Visualizar” abre o arquivo numa nova aba do navegador — PDF, imagem, vídeo, áudio ou texto; os demais tipos
-              (como planilhas e apresentações) ficam só com o Baixar —, e “Baixar” salva o arquivo no computador, com o nome original.
-            </li>
-            {podeEditar ? (
-              <>
-                <li>
-                  “Adicionar”, na lista de ações, envia um arquivo (de qualquer tipo, até 500 MB): escolha o arquivo, escreva a descrição, que
-                  aparece na lista e serve para buscá-lo (ela começa pelo nome do arquivo, sem a extensão), e escolha o Processo (Geral ou um dos
-                  processos do menu).
-                </li>
-                <li>No menu da coluna Ações, “Editar” muda a descrição e o processo do arquivo, e “Excluir” apaga o arquivo do SIG, depois da confirmação.</li>
-              </>
-            ) : null}
-            <li>
-              Quem tem Ler nesta tela (Controle de Usuários › Perfis) visualiza e baixa os arquivos; quem tem Editar também os adiciona, edita e
-              exclui. A lista mostra os arquivos Gerais e os dos processos em que o seu perfil lê ou edita alguma tela (a coluna Processo diz de qual
-              é cada um).
-            </li>
-          </ul>
-        }
+        tour={[
+          { titulo: nome, texto: CONCEITO[tela] },
+          {
+            titulo: "Arquivos",
+            alvo: "main table",
+            texto:
+              "A lista mostra os arquivos Gerais e os dos processos em que o seu perfil lê ou edita alguma tela; a coluna Processo diz de qual é cada um. Para achar um arquivo, use a pesquisa do filtro da coluna Descrição.",
+          },
+          {
+            titulo: "Menu Ações",
+            alvo: 'main table tbody [aria-label^="Ações do arquivo"]',
+            texto: `Visualizar abre o arquivo numa nova aba do navegador (PDF, imagem, vídeo, áudio ou texto), e Baixar o salva no computador, com o nome original.${podeEditar ? " Editar muda a descrição e o processo, e Excluir apaga o arquivo do SIG." : ""}`,
+            semAlvo: "Nenhum arquivo nesta tela.",
+          },
+          ...(podeEditar
+            ? [
+                {
+                  titulo: "Adicionar",
+                  acao: "Adicionar",
+                  texto: "Envia um arquivo de qualquer tipo, até 500 MB, com a descrição, que aparece na lista e serve para buscá-lo, e o Processo: Geral ou um dos processos do menu.",
+                },
+              ]
+            : []),
+        ]}
         acoes={
           podeEditar ? (
             <Button type="button" className={botaoPrimario} onClick={() => setAdicionando(true)} title={`Adicionar um arquivo em ${nome}`}>
@@ -133,7 +130,7 @@ export function ArquivosGeraisContent({ tela }: { tela: TelaDosArquivos }) {
           isLoading={consulta.isPending}
           error={consulta.isError ? mensagemDeErro(consulta.error, "Erro ao carregar os arquivos.") : null}
           emptyMessage="Nenhum arquivo"
-          emptyHint={podeEditar ? "Adicione o primeiro pelo botão Adicionar, na lista de ações (o botão Ações, no fim da barra do topo)." : "Nenhum arquivo foi adicionado nesta tela."}
+          emptyHint={podeEditar ? "Adicione o primeiro pelo botão Adicionar, na lista de ações (o botão Ações, as três barras em amarelo-ouro no fim da barra do topo)." : "Nenhum arquivo foi adicionado nesta tela."}
           columns={COLUNAS.map((c) => c.rotulo)}
           renderRow={(a) => (
             <tr key={a.id} className="border-b border-gray-100 align-top text-sm">

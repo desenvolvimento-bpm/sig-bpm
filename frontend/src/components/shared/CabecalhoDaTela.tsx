@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Info } from "lucide-react";
 
 import { AcoesNaBarra, InfoNaBarra, useAbasNaBarra, useTituloNaBarra } from "@/components/layout/BarraDoTopo";
 import { useAbasDaTela } from "@/components/shared/AbasDaTela";
 import { PainelInformacao, SecaoPainel, TextoPainel } from "@/components/shared/PainelInformacao";
+import { TourDaTela, type EtapaDoTour } from "@/components/shared/TourDaTela";
 import { exercicioDaRota } from "@/lib/exercicioDaRota";
+import { registrarSobreDaTela } from "@/lib/sobreDaTela";
 
 type Props = {
   titulo: ReactNode;
@@ -23,7 +25,34 @@ type Props = {
   exportar?: ReactNode;
   /** O que o Exportar desta tela tem de próprio: vem no fim do item dele no Como Usar, depois do texto comum. */
   comoExportar?: ReactNode;
+  /**
+   * O Sobre Esta Tela em tour (28/12/2026, pedido do Adão), no lugar do painel do `sobre` e do `comoUsar`: as etapas, que destacam as
+   * partes da tela e os botões da lista de ações. Com o Exportar na tela e sem etapa dele, o tour termina com a etapa comum do Exportar.
+   */
+  tour?: EtapaDoTour[];
 };
+
+/** A etapa comum do Exportar, a última dos tours das telas que o têm. */
+export const ETAPA_DO_EXPORTAR: EtapaDoTour = {
+  titulo: "Exportar",
+  acao: "Exportar",
+  texto: "Leva a tabela da tela a um arquivo Excel ou PDF, com as linhas que os filtros dos rótulos deixam, na ordem escolhida.",
+};
+
+/** A etapa comum das tabelas (os rótulos que filtram e ordenam e a largura das colunas), nas telas com tabela fora dos modais. */
+export const ETAPA_DAS_TABELAS: EtapaDoTour = {
+  titulo: "Tabelas",
+  alvo: "main table thead",
+  texto:
+    "Os rótulos das colunas filtram e ordenam as linhas, como no Excel. Para ajustar a largura de uma coluna, arraste a divisa entre dois rótulos; dois cliques nela voltam às larguras padrão.",
+};
+
+/** A etapa comum dos Cadastros Gerais: de qual exercício são os cadastros da tela. */
+const etapaDoExercicio = (exercicio: number): EtapaDoTour => ({
+  titulo: `Exercício ${exercicio}`,
+  alvo: '[data-tour="etiquetas-da-barra"]',
+  texto: `Os cadastros desta tela são os do Exercício ${exercicio}. Cada exercício tem os seus: mudar um cadastro deste exercício não muda os dos outros. Para abrir outro exercício, clique em Cadastros Gerais, no início do caminho.`,
+});
 
 /**
  * O cabeçalho de todas as telas (G3 e G10 do levantamento de layout), na barra do topo desde 17/12/2026 (pedido do Adão: o
@@ -36,7 +65,7 @@ type Props = {
  * - O selo, as ações e o Exportar (nessa ordem: o Exportar por último) vão para a lista suspensa do botão Ações, no fim da barra (18/12/2026:
  *   um embaixo do outro, os botões como itens da lista e as caixas de marcar como chaves).
  */
-export function CabecalhoDaTela({ titulo, sobre, comoUsar, selo, acoes, exportar, comoExportar }: Props) {
+export function CabecalhoDaTela({ titulo, sobre, comoUsar, selo, acoes, exportar, comoExportar, tour }: Props) {
   // Numa tela com abas (17/10/2026), o título é o nome da tela, e as abas vêm no caminho; o painel Sobre segue o da aba.
   const daTela = useAbasDaTela();
   // Dentro de um exercício dos Cadastros Gerais (14/12/2026, os Exercícios): o Como Usar começa dizendo de qual exercício são os cadastros.
@@ -49,24 +78,46 @@ export function CabecalhoDaTela({ titulo, sobre, comoUsar, selo, acoes, exportar
     daTela ? { rotulo: `Abas de ${daTela.titulo}`, ativa: daTela.ativa, abas: daTela.abas.map((a) => ({ chave: a.href, rotulo: a.title, href: a.href })) } : null,
   );
   const comAcoes = !!(selo || acoes || exportar);
+  // As etapas do tour aberto: as da tela e, no fim, as comuns que ela não traz (o Exercício, as Tabelas e o Exportar).
+  const [etapas, setEtapas] = useState<EtapaDoTour[] | null>(null);
+  const temSobre = !!(sobre || comoUsar || exportar || tour);
+  const abrirSobre = () => {
+    if (tour) {
+      const temTabela = Array.from(document.querySelectorAll("main table thead")).some((t) => !t.closest('[role="dialog"]'));
+      // O Exportar sempre por último (a etapa própria da tela ou a comum), depois do Exercício e das Tabelas.
+      const doExportar = tour.filter((e) => e.acao === "Exportar");
+      setEtapas([
+        ...tour.filter((e) => e.acao !== "Exportar"),
+        ...(exercicio !== null && !tour.some((e) => e.titulo.startsWith("Exercício")) ? [etapaDoExercicio(exercicio)] : []),
+        ...(temTabela && !tour.some((e) => e.titulo === ETAPA_DAS_TABELAS.titulo) ? [ETAPA_DAS_TABELAS] : []),
+        ...(doExportar.length ? doExportar : exportar ? [ETAPA_DO_EXPORTAR] : []),
+      ]);
+      return;
+    }
+    setExtras({
+      // A tela tem tabela fora dos modais (com cabeçalho): o Como Usar explica a largura das colunas.
+      tabela: Array.from(document.querySelectorAll("main table thead")).some((t) => !t.closest('[role="dialog"]')),
+      // As abas no caminho da barra do topo.
+      abas: !!document.querySelector('[data-tour="caminho-da-tela"] [data-segmento="abas"]'),
+    });
+    setSobreAberto(true);
+  };
+  // O Sobre desta tela também abre pelo menu do usuário (28/12/2026): o registro chama sempre o abrir mais recente.
+  const abrirRef = useRef(abrirSobre);
+  useLayoutEffect(() => {
+    abrirRef.current = abrirSobre;
+  });
+  useEffect(() => (temSobre ? registrarSobreDaTela(() => abrirRef.current()) : undefined), [temSobre]);
 
   return (
     <>
       {marcador}
-      {sobre || comoUsar || exportar ? (
+      {temSobre ? (
         <InfoNaBarra>
           <button
             type="button"
             data-tour="sobre-da-tela"
-            onClick={() => {
-              setExtras({
-                // A tela tem tabela fora dos modais (com cabeçalho): o Como Usar explica a largura das colunas.
-                tabela: Array.from(document.querySelectorAll("main table thead")).some((t) => !t.closest('[role="dialog"]')),
-                // As abas no caminho da barra do topo.
-                abas: !!document.querySelector('[data-tour="caminho-da-tela"] [data-segmento="abas"]'),
-              });
-              setSobreAberto(true);
-            }}
+            onClick={abrirSobre}
             title="Sobre esta tela"
             aria-label="Sobre esta tela"
             className="rounded-sm p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-900"
@@ -82,6 +133,7 @@ export function CabecalhoDaTela({ titulo, sobre, comoUsar, selo, acoes, exportar
           {exportar}
         </AcoesNaBarra>
       ) : null}
+      {etapas ? <TourDaTela nome="Sobre Esta Tela" etapas={etapas} onEncerrar={() => setEtapas(null)} /> : null}
       {/* Painel lateral, da direita para a esquerda, como o relatório das importações em vigor. */}
       <PainelInformacao aberto={sobreAberto} onMudar={setSobreAberto} titulo="Sobre Esta Tela">
         {sobre ? <TextoPainel>{sobre}</TextoPainel> : null}
@@ -95,15 +147,15 @@ export function CabecalhoDaTela({ titulo, sobre, comoUsar, selo, acoes, exportar
               <ul className="mb-1.5">
                 {extras.abas ? (
                   <li>
-                    As abas desta tela ficam no caminho, na etiqueta preta da barra do topo, depois do nome da tela: clique no nome da aba aberta
+                    As abas desta tela ficam no caminho da barra do topo, depois do nome da tela: clique no nome da aba aberta
                     para ver a lista das outras e trocar de aba.
                   </li>
                 ) : null}
                 {comAcoes ? (
                   <li>
-                    Os botões desta tela ficam na lista de ações: clique em “Ações”, no fim da barra do topo, para abri-la, logo abaixo dele. As
+                    Os botões desta tela ficam na lista de ações: clique no botão Ações (as três barras em amarelo-ouro, no fim da barra do topo) para abri-la, logo abaixo dele. As
                     opções de ligar e desligar são chaves, à direita do nome (a bolinha à direita, ligada). A lista fecha depois de escolher uma
-                    ação, com outro clique em “Ações”, com o Esc ou com um clique fora dela.
+                    ação, com outro clique no botão Ações, com o Esc ou com um clique fora dela.
                   </li>
                 ) : null}
               </ul>

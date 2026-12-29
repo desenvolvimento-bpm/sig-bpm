@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
-import { mensagemDeErro } from "@/app/cadastros/services/edicaoService";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
+import { mensagemDeErro } from "@/app/cadastros-gerais/services/edicaoService";
 
 import { quadroService, ROTULO_ORIGEM, type Movimentacao, type NovaMovimentacao } from "../../services/quadroService";
 import { ROTULO_DO_TIPO, TIPOS_DO_COLABORADOR, type TipoDoColaborador } from "../../services/tiposDoColaborador";
@@ -29,10 +29,25 @@ function dataPadrao(anoMes: string) {
 /** A largura de um campo na grade de quatro colunas do modal (10/12/2026: a Matrícula e o Tipo com ¼). */
 const LARGURA = { 1: "", 2: "sm:col-span-2", 4: "sm:col-span-4" } as const;
 
-function Campo({ id, rotulo, obrigatorio, children, largura = 2 }: { id: string; rotulo: string; obrigatorio?: boolean; children: React.ReactNode; largura?: 1 | 2 | 4 }) {
+function Campo({
+  id,
+  rotulo,
+  obrigatorio,
+  descricao,
+  children,
+  largura = 2,
+}: {
+  id: string;
+  rotulo: string;
+  obrigatorio?: boolean;
+  /** A explicação do campo, no balão do nome. */
+  descricao?: string;
+  children: React.ReactNode;
+  largura?: 1 | 2 | 4;
+}) {
   return (
     <div className={`min-w-0 space-y-1.5 ${LARGURA[largura]}`}>
-      <Label htmlFor={id}>
+      <Label htmlFor={id} descricao={descricao}>
         {rotulo}
         {obrigatorio ? <span className="text-red-700"> *</span> : null}
       </Label>
@@ -40,6 +55,9 @@ function Campo({ id, rotulo, obrigatorio, children, largura = 2 }: { id: string;
     </div>
   );
 }
+
+/** A explicação do centro de custo, do tipo e do cargo: vêm da matrícula do quadro, conforme o Tipo de Movimentação. */
+const DA_MATRICULA = "Na Demissão, vem da matrícula do quadro e fica bloqueado; na Atualização, vem dela e se edita; na Admissão, escolha-o.";
 
 /**
  * O modal Nova Movimentação (06/11/2026): a Movimentação e a Classificação (13/11/2026, pedido do Adão: a movimentação primeiro;
@@ -176,26 +194,22 @@ export function NovaMovimentacaoDialog({ anoMes, editando, onFechar }: { anoMes:
     <Dialog open onOpenChange={(aberto) => (!aberto ? onFechar() : undefined)}>
       <DialogContent avisoAoSair className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{editando ? "Editar Movimentação" : "Nova Movimentação"}</DialogTitle>
-          <DialogDescription>
-            {editando ? (
-              <>
-                A movimentação de {rotuloDoMes(anoMes)}, com as regras da Nova Movimentação. Na de aprovação Manual, a reprovada e a aprovada com outra movimentação,
-                matrícula, centro de custo, tipo ou cargo voltam a Pendente.
-              </>
-            ) : (
-              <>
-                A movimentação de {rotuloDoMes(anoMes)}. Com o modelo de aprovação Manual, ela fica Pendente até ser aprovada na aba Aprovações; com o Automático, vale ao
-                gravar.
-              </>
-            )}
-          </DialogDescription>
+          <DialogTitle
+            descricao={
+              editando
+                ? "Altera a movimentação, com as regras da Nova Movimentação. Na de aprovação Manual, a reprovada, e a aprovada com outra movimentação, matrícula, centro de custo, tipo ou cargo, voltam a Pendente."
+                : "Registra uma movimentação do mês. Com o modelo de aprovação Manual, ela fica Pendente até ser aprovada na aba Aprovações; com o Automático, vale ao gravar."
+            }
+          >
+            {editando ? "Editar Movimentação" : "Nova Movimentação"}
+          </DialogTitle>
+          <DialogDescription>Competência {rotuloDoMes(anoMes)}</DialogDescription>
         </DialogHeader>
         {opcoes.isPending ? (
           <div className="h-40 animate-pulse rounded-sm bg-gray-100" />
         ) : (
           <div className="grid gap-4 sm:grid-cols-4">
-            <Campo id="mov-tipo" rotulo="Movimentação" obrigatorio>
+            <Campo id="mov-tipo" rotulo="Movimentação" obrigatorio descricao="O tipo da movimentação, do cadastro Movimentações (Cadastros Auxiliares). O Tipo de Movimentação dele decide os campos que se editam.">
               <select
                 id="mov-tipo"
                 value={v.tipoMovimentacaoId}
@@ -221,7 +235,7 @@ export function NovaMovimentacaoDialog({ anoMes, editando, onFechar }: { anoMes:
                 ))}
               </select>
             </Campo>
-            <Campo id="mov-classificacao" rotulo="Classificação">
+            <Campo id="mov-classificacao" rotulo="Classificação" descricao="Os motivos padronizados do Tipo de Movimentação da movimentação escolhida, do cadastro Classificações (Cadastros Auxiliares).">
               <select
                 id="mov-classificacao"
                 value={v.classificacaoId ?? ""}
@@ -237,11 +251,17 @@ export function NovaMovimentacaoDialog({ anoMes, editando, onFechar }: { anoMes:
                 ))}
               </select>
             </Campo>
-            <Campo id="mov-data" rotulo="Data da Movimentação" obrigatorio>
+            <Campo id="mov-data" rotulo="Data da Movimentação" obrigatorio descricao="Um dia do mês da competência.">
               <Input id="mov-data" type="date" value={v.data} min={`${anoMes}-01`} max={`${anoMes}-31`} onChange={(e) => muda({ data: e.target.value })} className="rounded-sm" />
             </Campo>
             {/* A Matrícula com a lupa do Quadro de Lotação vigente e, ao lado, o Tipo, os dois com ¼ da largura (10/12/2026, pedido do Adão). */}
-            <Campo id="mov-matricula" rotulo="Matrícula" obrigatorio={desligamento || atualizacao} largura={1}>
+            <Campo
+              id="mov-matricula"
+              rotulo="Matrícula"
+              obrigatorio={desligamento || atualizacao}
+              largura={1}
+              descricao="Pela matrícula, o SIG traz o centro de custo, o tipo e o cargo do colaborador no Quadro de Lotação vigente; a lupa abre o quadro. Na Demissão e na Atualização, ela precisa estar no quadro; na Admissão, não pode estar."
+            >
               <div className="flex gap-1.5">
                 <Input
                   id="mov-matricula"
@@ -270,7 +290,7 @@ export function NovaMovimentacaoDialog({ anoMes, editando, onFechar }: { anoMes:
               </div>
               {aviso ? <p className="text-xs text-red-700">{aviso}</p> : null}
             </Campo>
-            <Campo id="mov-vinculo" rotulo="Tipo" obrigatorio largura={1}>
+            <Campo id="mov-vinculo" rotulo="Tipo" obrigatorio largura={1} descricao={`CLT, PJ, Aprendiz ou Estagiário. ${DA_MATRICULA}`}>
               <select
                 id="mov-vinculo"
                 value={vinculo}
@@ -286,7 +306,7 @@ export function NovaMovimentacaoDialog({ anoMes, editando, onFechar }: { anoMes:
                 ))}
               </select>
             </Campo>
-            <Campo id="mov-centro" rotulo="Centro de Custo" obrigatorio largura={4}>
+            <Campo id="mov-centro" rotulo="Centro de Custo" obrigatorio largura={4} descricao={DA_MATRICULA}>
               <select id="mov-centro" value={centroCustoId} disabled={travado} onChange={(e) => muda({ centroCustoId: e.target.value })} className={classeBloqueavel}>
                 <option value="">{vazioDoBloqueado}</option>
                 {centros.map((c) => (
@@ -296,7 +316,7 @@ export function NovaMovimentacaoDialog({ anoMes, editando, onFechar }: { anoMes:
                 ))}
               </select>
             </Campo>
-            <Campo id="mov-funcao" rotulo="Cargo" obrigatorio largura={4}>
+            <Campo id="mov-funcao" rotulo="Cargo" obrigatorio largura={4} descricao={DA_MATRICULA}>
               <select id="mov-funcao" value={funcaoId} disabled={travado} onChange={(e) => muda({ funcaoId: e.target.value })} className={classeBloqueavel}>
                 <option value="">{vazioDoBloqueado}</option>
                 {funcoes.map((f) => (
@@ -316,7 +336,7 @@ export function NovaMovimentacaoDialog({ anoMes, editando, onFechar }: { anoMes:
               />
             </Campo>
             {/* Sempre à mostra; editáveis (e obrigatórias) só na Demissão (09/12/2026, pedido do Adão). */}
-            <Campo id="mov-origem" rotulo="Origem" obrigatorio={desligamento}>
+            <Campo id="mov-origem" rotulo="Origem" obrigatorio={desligamento} descricao="Iniciativa da Empresa ou Pedido do Colaborador. Só se preenche na Demissão, em que é obrigatória.">
               <select
                 id="mov-origem"
                 value={v.origem ?? ""}
@@ -333,7 +353,12 @@ export function NovaMovimentacaoDialog({ anoMes, editando, onFechar }: { anoMes:
               </select>
             </Campo>
             {/* Depois da Origem, a Data de Admissão do colaborador desligado (até a data da movimentação). */}
-            <Campo id="mov-admissao" rotulo="Data de Admissão" obrigatorio={desligamento}>
+            <Campo
+              id="mov-admissao"
+              rotulo="Data de Admissão"
+              obrigatorio={desligamento}
+              descricao="A admissão do colaborador desligado, até a data da movimentação. Só se preenche na Demissão: com ela, o SIG grava o tempo de empresa, que os filtros do Painel de Bordo usam."
+            >
               <Input
                 id="mov-admissao"
                 type="date"

@@ -110,7 +110,8 @@ describe("os slides comuns aos relatórios e aos painéis (31/10/2026)", () => {
         { id: "c", x: 0, y: 3, w: 12, h: 9, tipo: "INDICADOR", nome: "Volume Produzido" },
       ]),
     ];
-    assert.equal(paginasCopiadas(original, true), original);
+    // Com Manter, as páginas iguais (28/12/2026: cópias, sem a situação dos slides).
+    assert.deepEqual(paginasCopiadas(original, true), original);
     const [p] = paginasCopiadas(original, false);
     const [a, f, v, c] = p.blocos;
     assert.deepEqual([a.tipo === "ANOTACAO" && a.texto, a.tipo === "ANOTACAO" && a.titulo], ["", "Destaque"]);

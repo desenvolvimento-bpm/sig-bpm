@@ -13,7 +13,7 @@ export function SemLeitura() {
       <p className="text-sm text-gray-600">
         O seu perfil vê esta tela no menu, mas não inclui a leitura dos dados dela. Se precisar, fale com o setor Contábil.
       </p>
-      <Link href="/competencias" className="inline-block text-sm font-medium text-gray-900 underline underline-offset-2">
+      <Link href="/fechamento-mensal" className="inline-block text-sm font-medium text-gray-900 underline underline-offset-2">
         Voltar às competências
       </Link>
     </div>

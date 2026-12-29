@@ -7,7 +7,7 @@ import { EllipsisVertical, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
@@ -20,12 +20,13 @@ import { usePermissions } from "@/context/PermissionContext";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 import { plural } from "@/lib/texto";
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
-import { mensagemDeErro } from "@/app/cadastros/services/edicaoService";
-import { StatusCompetenciaBadge } from "@/app/competencias/components/StatusCompetenciaBadge";
-import { dataHora } from "@/app/competencias/[anoMes]/utils/formatacao";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
+import { mensagemDeErro } from "@/app/cadastros-gerais/services/edicaoService";
+import { StatusCompetenciaBadge } from "@/app/fechamento-mensal/components/StatusCompetenciaBadge";
+import { dataHora } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
 
 import { quadroService, type CompetenciaDoQuadro } from "../../services/quadroService";
+import { trechoDaAba } from "./SituacaoDaCompetenciaDoQuadro";
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const classeSelect = "h-9 rounded-sm border border-gray-300 bg-white px-3 text-sm";
@@ -77,7 +78,7 @@ export function CompetenciasDoQuadro() {
 
   // A primeira aba que o perfil alcança.
   const abaInicial = ["movimentacoes", "controle", "realizado", "jornada"].find((a) => hasPermission(`colaboradores_quadro.${a}:ler`));
-  const entrar = (c: CompetenciaDoQuadro) => (abaInicial ? router.push(`/gestao-de-colaboradores/quadro-de-lotacao/${anoMes(c)}/${abaInicial}`) : undefined);
+  const entrar = (c: CompetenciaDoQuadro) => (abaInicial ? router.push(`/gestao-de-colaboradores/quadro-de-lotacao/${anoMes(c)}/${trechoDaAba(abaInicial)}`) : undefined);
 
   const depois = () => void queryClient.invalidateQueries({ queryKey: ["quadro"] });
   const abrir = useMutation({
@@ -86,7 +87,7 @@ export function CompetenciasDoQuadro() {
       toast.success(`Competência ${rotulo(c)} aberta.`);
       setAbrindo(null);
       depois();
-      if (abaInicial) router.push(`/gestao-de-colaboradores/quadro-de-lotacao/${anoMes(c)}/${abaInicial}`);
+      if (abaInicial) router.push(`/gestao-de-colaboradores/quadro-de-lotacao/${anoMes(c)}/${trechoDaAba(abaInicial)}`);
     },
   });
   const mudar = useMutation({
@@ -109,27 +110,40 @@ export function CompetenciasDoQuadro() {
     <div className="space-y-4">
       <CabecalhoDaTela
         titulo="Gestão de Colaboradores"
-        sobre={
-          <p>
-            As competências do Quadro de Lotação, próprias deste processo: abertas e fechadas aqui, sem ligação com o Fechamento Mensal. Cada competência
-            guarda as movimentações do mês (admissões, desligamentos, aberturas de vaga…); o quadro do início do mês é o Lançamento Inicial (no mês dele) ou o
-            quadro do fim da competência anterior, e o do fim soma as movimentações aprovadas de contagem Positiva e subtrai as de Negativa.
-          </p>
-        }
-        comoUsar={
-          <ul>
-            <li>Use Abrir Competência, na lista de ações, para abrir um mês; o modal sugere o seguinte ao mais recente.</li>
-            <li>
-              Clique numa linha para abrir o Quadro de Lotação da competência, com as abas Movimentações, Aprovações e Realizado. No caminho da barra do topo, “Gestão de
-              Colaboradores” volta a esta lista, e “Quadro de Lotação”, depois dele, abre a última competência aberta (ou a mais recente).
-            </li>
-            <li>
-              No menu Ações, Fechar trava as movimentações do mês (só fecha sem movimentações pendentes), Reabrir as libera de novo e Excluir apaga a competência
-              aberta por engano, sem movimentações.
-            </li>
-            <li>Quadro Inicial e Quadro Final são os colaboradores do início e do fim do mês; Pendentes, as movimentações à espera de aprovação na aba Aprovações.</li>
-          </ul>
-        }
+        tour={[
+          {
+            titulo: "Gestão de Colaboradores",
+            texto:
+              "As competências do Quadro de Lotação, abertas e fechadas neste processo, sem ligação com o Fechamento Mensal. Cada competência guarda as movimentações dos colaboradores no mês.",
+          },
+          {
+            titulo: "Competências",
+            alvo: "main table",
+            texto:
+              "Cada linha é um mês, com o Quadro Inicial e o Final (os colaboradores do início e do fim do mês), as Movimentações e as Pendentes, à espera de aprovação. Clique numa linha para abrir o Quadro de Lotação da competência.",
+          },
+          ...(pode
+            ? [
+                {
+                  titulo: "Menu Ações da Linha",
+                  alvo: 'main table tbody [aria-label^="Ações de"]',
+                  texto:
+                    "Fechar trava as movimentações do mês e só fecha sem pendentes; Reabrir as libera de novo; Excluir apaga a competência aberta por engano, sem movimentações.",
+                  semAlvo: "Nenhuma competência aberta.",
+                },
+                {
+                  titulo: "Abrir Competência",
+                  acao: "Abrir Competência",
+                  texto: "Abre um mês do Quadro de Lotação. O modal sugere o mês seguinte ao mais recente.",
+                },
+              ]
+            : []),
+          {
+            titulo: "Caminho",
+            alvo: '[data-tour="caminho-da-tela"]',
+            texto: "No caminho da barra do topo, Gestão de Colaboradores volta a esta lista, e Quadro de Lotação abre a última competência aberta (ou a mais recente).",
+          },
+        ]}
         acoes={
           pode && itens ? (
             <Button type="button" className={botaoPrimario} onClick={() => (abrir.reset(), setAbrindo(sugestao(itens, lista.data?.lancamentoInicial ?? null)))}>
@@ -211,8 +225,9 @@ export function CompetenciasDoQuadro() {
       <Dialog open={abrindo !== null} onOpenChange={(o) => (!o ? setAbrindo(null) : undefined)}>
         <DialogContent className="rounded-sm sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Abrir Competência</DialogTitle>
-            <DialogDescription>A competência do Quadro de Lotação nasce aberta: as movimentações do mês são registradas e aprovadas nela até ser fechada.</DialogDescription>
+            <DialogTitle descricao="Abre um mês do Quadro de Lotação: as movimentações do mês são registradas e aprovadas nele até a competência ser fechada.">
+              Abrir Competência
+            </DialogTitle>
           </DialogHeader>
           {abrindo ? (
             // Os rótulos acima das listas (12/11/2026, pedido do Adão: antes, ao lado delas), como no Abrir Competência do Fechamento Mensal.

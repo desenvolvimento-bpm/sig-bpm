@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { DataTable } from "@/components/shared/DataTable";
 import { useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import type { Coluna } from "@/lib/filtrosDeTabela";
-import { dataHora } from "@/app/competencias/[anoMes]/utils/formatacao";
+import { dataHora } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
 
 import { ROTULO_ORIGEM, ROTULO_STATUS, type Movimentacao, type StatusMovimentacao } from "../../services/quadroService";
 import { rotuloDoTipo } from "../../services/tiposDoColaborador";

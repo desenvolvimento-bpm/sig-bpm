@@ -73,40 +73,27 @@ export function RealizadoContent() {
       <CabecalhoDoQuadro
         anoMes={anoMes}
         aba="realizado"
-        sobre={
-          <p>
-            O Quadro de Lotação Realizado do mês, por departamento, centro de custo e cargo (como no Lançamento Inicial): os colaboradores do início do mês (o Lançamento Inicial, no mês dele ou na primeira competência depois dele, ou o fim da
-            competência anterior), as entradas (as movimentações aprovadas de contagem Positiva e, na linha nova, a Atualização que mudou o centro ou o cargo),
-            as saídas (as de Negativa e, na linha anterior, a mesma Atualização) e os do fim do mês, com os de cada
-            tipo (CLT, PJ, Aprendizes e Estagiários).
-            Com a Comparação, por centro e cargo, os colaboradores do mês na aba Quadro de Lotação do cenário escolhido (nos cenários analíticos que a têm) e a
-            diferença. Os indicadores do mês (Quadro de Lotação, Turnover e Abertura de Vagas x Contratações) ficam no Painel de Bordo.
-          </p>
-        }
-        comoUsar={
-          <ul>
-            <li>
-              Cada linha é um centro de custo e um cargo (os cargos do Lançamento Inicial e das movimentações aprovadas), com o departamento e a atribuição
-              do centro. Use os filtros nos rótulos das colunas (por exemplo, o Centro de Custo, para ver os cargos de um centro); a linha Total soma as linhas
-              filtradas.
-            </li>
-            <li>
-              Acima da tabela, um card de destaque com os colaboradores do fim do mês numa linha: o Total e os de cada unidade e de cada departamento, com o
-              percentual do total ao lado (parado sobre um número, a dica traz os colaboradores e o percentual). O departamento é o do cadastro
-              Departamentos (Cadastros Gerais / Controladoria) com o grupo da DRE do centro de custo (Produção, Montagem, Administrativo…); a unidade, a dos
-              colaboradores do Lançamento Inicial no centro e no cargo (a linha só das movimentações fica em Sem Unidade). O card segue os filtros dos
-              rótulos das colunas.
-            </li>
-            <li>
-              “Comparação”, na lista de ações, escolhe o cenário marcado (Forecast, Orçamento, Anterior ou Vendido, nos Cenários Sintéticos e Analíticos)
-              com a versão congelada (o já escolhido neste navegador continua na lista mesmo sem estar congelado) ou Sem
-              Comparação; a escolha fica guardada neste navegador e vale também no Painel de Bordo. Na tabela, as colunas Cenário (os colaboradores do centro e do
-              cargo no mês, na aba Quadro de Lotação do cenário) e Diferença (Fim do Mês − Cenário) aparecem quando o cenário é analítico e tem linhas nessa
-              aba; as linhas só do cenário entram com o realizado zero.
-            </li>
-            <li>O mês e a situação da competência (Aberta ou Fechada) ficam nas etiquetas, à direita da barra do topo.</li>
-          </ul>
-        }
+        tour={[
+          {
+            titulo: "Totais",
+            alvo: '[data-tour="faixa-de-indicadores"]',
+            texto: "Os colaboradores do fim do mês: o Total e os de cada unidade e departamento, com o percentual do total. Os totais seguem os filtros dos rótulos da tabela.",
+            semAlvo: "Nenhum colaborador no quadro desta competência.",
+          },
+          {
+            titulo: "Realizado",
+            alvo: "main table",
+            texto:
+              "Cada linha é um centro de custo e um cargo: os colaboradores do início do mês, as entradas e as saídas aprovadas e os do fim do mês, por tipo (CLT, PJ, Aprendizes e Estagiários). A linha Total soma as linhas filtradas.",
+          },
+          {
+            titulo: "Comparação",
+            acao: "Comparação",
+            texto:
+              "Escolhe o cenário marcado (Forecast, Orçamento, Anterior ou Vendido) para comparar. Com um cenário analítico que tem a aba Quadro de Lotação, a tabela ganha as colunas Cenário e Diferença. A escolha vale também no Painel de Bordo.",
+            semAlvo: "Nenhum cenário marcado tem a versão congelada.",
+          },
+        ]}
         acoes={<SeletorDaComparacao comparacao={comparacao} />}
         exportar={<ExportarTabela titulo={`Quadro de Lotação · Realizado · ${rotuloDoMes(anoMes)}`} colunas={colunas} linhas={tabela.filtradas} />}
       />

@@ -118,7 +118,41 @@ export type TransicaoDoGrupo = "ESMAECER" | "ROLAR_VERTICAL" | "ROLAR_HORIZONTAL
  * na coluna `blocos` da aba; a lista antiga (só os blocos, de antes das páginas) vira uma página. O nome da página
  * (16/10/2026) é o do slide na apresentação; sem ele, "Página N".
  */
-export type PaginaDoRelatorio = { id: string; nome?: string; blocos: BlocoDoRelatorio[]; fundo?: FundoDaPagina; transicao?: TransicaoDoGrupo; /** Avançar Após (30/10/2026), em segundos. */ avancarApos?: number; /** Recomeçar ao Terminar (11/11/2026, os painéis). */ recomecarAoTerminar?: boolean; /** Ocultar Página (12/11/2026): fora dos slides. */ oculta?: boolean };
+export type PaginaDoRelatorio = { id: string; nome?: string; blocos: BlocoDoRelatorio[]; fundo?: FundoDaPagina; transicao?: TransicaoDoGrupo; /** Avançar Após (30/10/2026), em segundos. */ avancarApos?: number; /** Recomeçar ao Terminar (11/11/2026, os painéis). */ recomecarAoTerminar?: boolean; /** Ocultar Página (12/11/2026): fora dos slides. */ oculta?: boolean } & SituacaoDaPagina;
+
+/**
+ * A situação do slide (28/12/2026, pedido do Adão: "O botão finalizar deve [...] valer apenas para o slide em edição"): finalizado, ele
+ * fica só para leitura, com quem o finalizou e quando; sem `situacao`, em elaboração. A apresentação fica finalizada quando todos os
+ * slides que aparecem (os não ocultos) estão (situacaoDasPaginas).
+ */
+export type SituacaoDaPagina = { situacao?: "FINALIZADO"; finalizadoPor?: string; finalizadoEm?: string };
+export const paginaFinalizada = (p: Pick<PaginaDoRelatorio, "situacao">) => p.situacao === "FINALIZADO";
+/** A página sem a situação (a cópia de um slide começa em elaboração). */
+export function semASituacao<P extends SituacaoDaPagina>(p: P): Omit<P, keyof SituacaoDaPagina> {
+  const { situacao: _s, finalizadoPor: _p, finalizadoEm: _e, ...resto } = p;
+  return resto;
+}
+/**
+ * A situação da apresentação pelos slides (28/12/2026): finalizada quando há algum slide que aparece (não oculto) e todos os que
+ * aparecem estão finalizados, com quem finalizou o último e quando; senão, em elaboração.
+ */
+export function situacaoDasPaginas(paginas: PaginaDoRelatorio[]): { situacao: "EM_ELABORACAO" | "FINALIZADO"; finalizadoPor: string | null; finalizadoEm: Date | null } {
+  const visiveis = paginas.filter((p) => !p.oculta);
+  if (!visiveis.length || !visiveis.every(paginaFinalizada)) return { situacao: "EM_ELABORACAO", finalizadoPor: null, finalizadoEm: null };
+  const ultima = [...visiveis].sort((a, b) => (b.finalizadoEm ?? "").localeCompare(a.finalizadoEm ?? ""))[0];
+  return { situacao: "FINALIZADO", finalizadoPor: ultima.finalizadoPor ?? null, finalizadoEm: ultima.finalizadoEm ? new Date(ultima.finalizadoEm) : null };
+}
+/** O texto de um valor com as chaves em ordem (para comparar o slide finalizado com o que chegou, sem depender da ordem das chaves). */
+export function textoEstavel(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(textoEstavel).join(",")}]`;
+  if (v && typeof v === "object")
+    return `{${Object.keys(v)
+      .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${textoEstavel((v as Record<string, unknown>)[k])}`)
+      .join(",")}}`;
+  return JSON.stringify(v ?? null);
+}
 export function paginasDe(json: unknown): PaginaDoRelatorio[] {
   const lista = Array.isArray(json) ? json : [];
   if (!lista.length) return [{ id: "p1", blocos: [] }];
@@ -133,8 +167,9 @@ export function paginasDe(json: unknown): PaginaDoRelatorio[] {
  * (a Imagem de Fundo vem sempre: 27/10/2026, pedido do Adão). Com `manterFotos` (16/12/2026, pedido do Adão: a Capa e o
  * Encerramento dos relatórios), as fotos vêm iguais, com a imagem e a legenda.
  */
-export function paginasCopiadas(paginas: PaginaDoRelatorio[], manter: boolean, { manterFotos = false }: { manterFotos?: boolean } = {}) {
-  if (manter) return paginas;
+export function paginasCopiadas(paginas: PaginaDoRelatorio[], manter: boolean, { manterFotos = false }: { manterFotos?: boolean } = {}): PaginaDoRelatorio[] {
+  // A cópia começa em elaboração (28/12/2026: a situação é de cada slide).
+  if (manter) return paginas.map((p) => semASituacao(p));
   const esvaziar = (b: BlocoDoRelatorio): BlocoDoRelatorio =>
     b.tipo === "ANOTACAO"
       ? { ...b, texto: "", html: undefined }
@@ -144,7 +179,7 @@ export function paginasCopiadas(paginas: PaginaDoRelatorio[], manter: boolean, {
           b.tipo === "VIDEO"
           ? { ...b, arquivo: "", url: "", legenda: "", legendaHtml: undefined }
           : b;
-  return paginas.map((p) => ({ ...p, blocos: p.blocos.map(esvaziar) }));
+  return paginas.map((p) => ({ ...semASituacao(p), blocos: p.blocos.map(esvaziar) }));
 }
 
 /** As fotos (16/10/2026): na pasta do documento, dentro dos uploads, com um nome sorteado. */

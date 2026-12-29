@@ -53,8 +53,8 @@ export const RECURSOS: RecursoSistema[] = [
   "CONTROLE_USUARIOS",
 ];
 const ROTULO_RECURSO: Record<RecursoSistema, string> = {
-  CENARIOS_SINTETICOS: "Cenários Sintéticos",
-  CENARIOS_ANALITICOS: "Cenários Analíticos",
+  CENARIOS_SINTETICOS: "Cenários e Projeções · Sintéticos",
+  CENARIOS_ANALITICOS: "Cenários e Projeções · Analíticos",
   RESULTADOS_REALIZADOS: "Resultados Empresariais",
   FECHAMENTO_MENSAL: "Fechamento Mensal",
   CADASTROS_APURACAO: "Cadastros da Apuração",

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 import { plural } from "@/lib/texto";
@@ -68,8 +68,7 @@ export function ContasDeResultadoDialog<C extends ContaOpcao>({
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent className="flex max-h-[90vh] w-[min(80rem,calc(100%_-_2rem))] max-w-none flex-col overflow-hidden rounded-sm sm:max-w-none">
         <DialogHeader>
-          <DialogTitle>Contas de Resultado</DialogTitle>
-          <DialogDescription>{descricao}</DialogDescription>
+          <DialogTitle descricao={descricao}>Contas de Resultado</DialogTitle>
         </DialogHeader>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-4">
@@ -77,7 +76,9 @@ export function ContasDeResultadoDialog<C extends ContaOpcao>({
             {doCentro ? (
               <label className="inline-flex items-center gap-2 text-sm text-gray-800">
                 <input type="checkbox" className="accent-black" checked={soDoCentro} onChange={(e) => setSoDoCentro(e.target.checked)} />
-                Só as do Centro de Custo ({doCentro})
+                <span data-balao="Desmarcada, a lista mostra também as contas de fora do departamento do centro, em cinza e sem o clique." className="cursor-help">
+                  Só as do Centro de Custo ({doCentro})
+                </span>
               </label>
             ) : null}
           </div>

@@ -9,10 +9,10 @@ import { usePermissions } from "@/context/PermissionContext";
 import { chaveDaEtapa, etapasDoMes, rotuloDoMes } from "@/lib/etapasDoMes";
 import { processoDoMenu } from "@/lib/navigation-config";
 
-import { estornosImpostosService, LISTA_ESTORNOS } from "@/app/competencias/[anoMes]/listas/services/estornosImpostosService";
-import { apuracaoService } from "@/app/competencias/services/apuracaoService";
-import { competenciasService } from "@/app/competencias/services/competenciasService";
-import { StatusCompetenciaBadge } from "@/app/competencias/components/StatusCompetenciaBadge";
+import { estornosImpostosService, LISTA_ESTORNOS } from "@/app/fechamento-mensal/[anoMes]/listas/services/estornosImpostosService";
+import { apuracaoService } from "@/app/fechamento-mensal/services/apuracaoService";
+import { competenciasService } from "@/app/fechamento-mensal/services/competenciasService";
+import { StatusCompetenciaBadge } from "@/app/fechamento-mensal/components/StatusCompetenciaBadge";
 import { SinalDadosNovos } from "@/components/shared/SinalDadosNovos";
 import { ETIQUETA_DO_SELETOR, SeletorNaBarra, TelasNaBarra } from "./BarraDoTopo";
 import { EtiquetasDaBarra } from "./EtiquetasDaBarra";
@@ -59,10 +59,10 @@ export function EtapasDoMes({ anoMes, chave }: Props) {
     if (k === "classificacao" && s.pendenciasClassificacao > 0) {
       return <span className="bg-bpm-primary rounded-sm px-1.5 text-xs font-bold text-black" title="Lançamentos com pendência de classificação">{s.pendenciasClassificacao}</span>;
     }
-    if (k === "dre" && s.mudancas.length > 0) {
+    if (k === "resultados" && s.mudancas.length > 0) {
       return <span className="size-2 rounded-full bg-yellow-600" title="Entradas alteradas depois da apuração: reapure" />;
     }
-    if (k === "dre" && s.competencia.status === "FECHADA") return <Lock className="size-3 text-gray-500" aria-label="Fechada" />;
+    if (k === "resultados" && s.competencia.status === "FECHADA") return <Lock className="size-3 text-gray-500" aria-label="Fechada" />;
     return null;
   };
   // As divergências abertas do mês, no número em amarelo (como as pendências da classificação).
@@ -71,7 +71,7 @@ export function EtapasDoMes({ anoMes, chave }: Props) {
   const avisoDe = (k: string) =>
     (k === "listas" && semAproveitamento > 0) ||
     (k === "divergencias" && abertas > 0) ||
-    (!!s && ((k === "classificacao" && s.pendenciasClassificacao > 0) || (k === "dre" && s.mudancas.length > 0)));
+    (!!s && ((k === "classificacao" && s.pendenciasClassificacao > 0) || (k === "resultados" && s.mudancas.length > 0)));
   const sinalDe = (k: string) =>
     k === "divergencias" && abertas > 0 ? (
       <span className="bg-bpm-primary rounded-sm px-1.5 text-xs font-bold text-black" title="Divergências abertas">
@@ -93,9 +93,9 @@ export function EtapasDoMes({ anoMes, chave }: Props) {
       </SeletorNaBarra>
       <TelasNaBarra
         rotulo="Etapas do mês"
-        processo={processoDoMenu("/competencias")}
+        processo={processoDoMenu("/fechamento-mensal")}
         atual={etapaAtual ?? ""}
-        telas={etapas.map((e) => ({ chave: e.chave, rotulo: e.rotulo, href: `/competencias/${anoMes}/${e.caminho}`, sinal: sinalDe(e.chave), aviso: avisoDe(e.chave) }))}
+        telas={etapas.map((e) => ({ chave: e.chave, rotulo: e.rotulo, href: `/fechamento-mensal/${anoMes}/${e.caminho}`, sinal: sinalDe(e.chave), aviso: avisoDe(e.chave) }))}
       />
       {/* A situação da competência à direita da barra (27/10/2026; antes, ao lado do mês), como nas barras dos cenários e dos relatórios. */}
       {atual ? (

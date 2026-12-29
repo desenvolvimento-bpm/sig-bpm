@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { SemResultado, useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 import { plural } from "@/lib/texto";
@@ -38,7 +38,7 @@ export function CentrosDeCustoDialog<C extends CentroDaLupa>({
   centros,
   onEscolher,
   onFechar,
-  descricao = "Clique num centro para escolhê-lo como o novo centro de custo. São os ativos de um departamento da DRE, com o código de três níveis (como 1.01.00000001). O rateio do centro decide como os lançamentos dele chegam às unidades (Regras de Rateio).",
+  descricao = "Clique num centro para escolhê-lo como o novo centro de custo. A lista traz os centros ativos de um departamento da DRE, com o código de três níveis; o rateio do centro decide como os lançamentos dele chegam às unidades.",
 }: {
   centros: C[];
   onEscolher: (c: C) => void;
@@ -57,8 +57,7 @@ export function CentrosDeCustoDialog<C extends CentroDaLupa>({
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent className="flex max-h-[90vh] w-[min(72rem,calc(100%_-_2rem))] max-w-none flex-col overflow-hidden rounded-sm sm:max-w-none">
         <DialogHeader>
-          <DialogTitle>Centros de Custo</DialogTitle>
-          <DialogDescription>{descricao}</DialogDescription>
+          <DialogTitle descricao={descricao}>Centros de Custo</DialogTitle>
         </DialogHeader>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
           <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Código, nome ou departamento" className="h-8 w-80 rounded-sm border-gray-300" autoComplete="off" />

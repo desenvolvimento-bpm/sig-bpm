@@ -554,6 +554,24 @@ export const cenariosController = {
     return responder(response, () => cenariosService.gravarPremissas(c, corpo.data.unidade as 1 | 2 | 3, corpo.data.alteracoes, usuario(request), corpo.data.origem));
   },
 
+  /** A Jornada pelo calendário (28/12/2026): { unidade, venda, meses: [{ mes, dias: [1..31] }] }. */
+  gravarJornada(request: Request, response: Response) {
+    const c = id(request, response);
+    if (!c) return;
+    const corpo = z
+      .object({
+        unidade: unidadeSchema,
+        venda: z.enum(["GLOBAL", "MERCANTIL"]),
+        meses: z
+          .array(z.object({ mes: z.number().int().min(1).max(12), dias: z.array(z.number().int().min(1).max(31)).max(31) }))
+          .min(1)
+          .max(12),
+      })
+      .safeParse(request.body);
+    if (!corpo.success) return response.status(400).json({ error: corpo.error.issues[0]?.message ?? "Jornada inválida." });
+    return responder(response, () => cenariosService.gravarJornada(c, corpo.data.unidade as 1 | 2 | 3, corpo.data.venda, corpo.data.meses, usuario(request)));
+  },
+
   /** A lista de um tipo (?tipo=SINTETICO, o padrão, ou ANALITICO). */
   listar(request: Request, response: Response) {
     const tipo = tipoSchema.default("SINTETICO").safeParse(request.query.tipo);
@@ -607,11 +625,14 @@ export const cenariosController = {
   async replicarMedias(request: Request, response: Response) {
     const c = id(request, response);
     if (!c) return;
-    const corpo = z.object({ acao: z.enum(["replicar", "apagar"]) }).safeParse(request.body);
+    // As contas (28/12/2026, pedido do Adão): as Contas Editáveis, as Contas Bloqueadas ou as duas (sem o campo, as duas).
+    const corpo = z
+      .object({ acao: z.enum(["replicar", "apagar"]), contas: z.object({ editaveis: z.boolean(), bloqueadas: z.boolean() }).optional() })
+      .safeParse(request.body);
     if (!corpo.success) return response.status(400).json({ error: "Ação inválida." });
     const faltam = ABAS_DAS_PREMISSAS.filter((a) => !abasDasPremissas(request, response, "editar").includes(a));
     if (faltam.length) return response.status(403).json({ error: `Replicar Médias e Apagar Valores mexem em todas as abas das premissas: seu perfil não edita ${faltam.map((a) => NOME_DA_ABA[a]).join(", ")}.` });
-    return responder(response, () => cenariosService.replicarMedias(c, corpo.data.acao, usuario(request)));
+    return responder(response, () => cenariosService.replicarMedias(c, corpo.data.acao, usuario(request), corpo.data.acao === "replicar" ? corpo.data.contas : undefined));
   },
 
   /** O Exportar Premissas (15/10/2026), só em Excel: ?escopo=atual (com ?aba=), todas, centros_abas ou centros_arquivos. */
@@ -978,6 +999,21 @@ export const cenariosController = {
   criarRevisao(request: Request, response: Response) {
     const c = id(request, response);
     return c ? responder(response, () => cenariosService.criarRevisao(c, usuario(request)), 201) : undefined;
+  },
+
+  /** As Linhas da DRE do cenário analítico (28/12/2026): as contas das premissas, por Departamento e Grupo, e as bloqueadas. */
+  linhasDaDRE(request: Request, response: Response) {
+    const c = id(request, response);
+    return c ? responder(response, () => cenariosService.linhasDaDRE(c, usuario(request))) : undefined;
+  },
+
+  /** Grava as Linhas da DRE: { bloqueadas: códigos das contas desmarcadas }. */
+  gravarLinhasDaDRE(request: Request, response: Response) {
+    const c = id(request, response);
+    if (!c) return;
+    const corpo = z.object({ bloqueadas: z.array(z.string().min(1).max(200)).max(5000) }).safeParse(request.body);
+    if (!corpo.success) return response.status(400).json({ error: "Contas inválidas." });
+    return responder(response, () => cenariosService.gravarLinhasDaDRE(c, corpo.data.bloqueadas, usuario(request)));
   },
 
   /** O comparativo do cenário: o comparado, as opções e as variações máximas dos totais. */

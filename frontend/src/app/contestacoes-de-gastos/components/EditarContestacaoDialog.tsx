@@ -10,13 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
-import { moeda } from "@/app/competencias/[anoMes]/utils/formatacao";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
+import { moeda } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
 
 import { contaCabeNoCentro, contestacoesService, mensagemDeErro, ROTULO_DEPARTAMENTO, ROTULO_SITUACAO, type Contestacao } from "../services/contestacoesService";
 import { CentrosDeCustoDialog } from "./CentrosDeCustoDialog";
 import { ContasDeResultadoDialog } from "./ContasDeResultadoDialog";
-import { opcaoDaConta, opcaoDoCentro } from "./ContestarDialog";
+import { DICA_DO_CENTRO, dicaDaConta, opcaoDaConta, opcaoDoCentro } from "./ContestarDialog";
 
 const dataCurta = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : null);
 
@@ -73,11 +73,10 @@ export function EditarContestacaoDialog({ c, onFechar, onEditada }: { c: Contest
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent avisoAoSair={!igual} className="rounded-sm sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Editar a Contestação nº {c.numero}</DialogTitle>
-          <DialogDescription>
-            Troque o novo centro de custo e/ou a nova conta de resultado da contestação ({ROTULO_SITUACAO[c.situacao].toLowerCase()}). A situação não muda; a
-            alteração fica na Auditoria.
-          </DialogDescription>
+          <DialogTitle descricao="Troca o novo centro de custo e/ou a nova conta de resultado da contestação. A situação não muda, e a alteração fica na Auditoria.">
+            Editar a Contestação nº {c.numero}
+          </DialogTitle>
+          <DialogDescription>{ROTULO_SITUACAO[c.situacao]}</DialogDescription>
         </DialogHeader>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-sm border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
           <dt className="text-gray-500">Movimento</dt>
@@ -92,7 +91,9 @@ export function EditarContestacaoDialog({ c, onFechar, onEditada }: { c: Contest
         </dl>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="ed-centro">Novo Centro de Custo</Label>
+            <Label htmlFor="ed-centro" descricao={DICA_DO_CENTRO}>
+              Novo Centro de Custo
+            </Label>
             <div className="flex gap-2">
               <div className="min-w-0 flex-1">
                 <BuscaNaLista id="ed-centro" opcoes={centrosDoCadastro.map(opcaoDoCentro)} valor={centro} onEscolher={escolherCentro} placeholder="Código ou nome do centro de custo" />
@@ -103,7 +104,7 @@ export function EditarContestacaoDialog({ c, onFechar, onEditada }: { c: Contest
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ed-conta">
+            <Label htmlFor="ed-conta" descricao={dicaDaConta("o de antes")}>
               Nova Conta de Resultado
               {departamentoDoCentro ? <span className="ml-1 font-normal text-gray-500">({ROTULO_DEPARTAMENTO[departamentoDoCentro]} e Extra-Operacional)</span> : null}
             </Label>

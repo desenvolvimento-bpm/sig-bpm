@@ -3,10 +3,10 @@
 import { Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { FUNDO_DE_RESULTADO, fundoDaLinha, fundoDoOrcado, ROTULO_DO_ORCADO } from "../../competencias/[anoMes]/dre/components/NiveisDRE";
-import { BotaoMeses, useMesesRecolhidos } from "../../relatorios/components/MesesRecolhidos";
-import { TabelaLarga } from "../../relatorios/components/TabelaLarga";
-import { formato, mensagemDeErro } from "../../relatorios/services/relatoriosService";
+import { FUNDO_DE_RESULTADO, fundoDaLinha, fundoDoOrcado, ROTULO_DO_ORCADO } from "@/app/fechamento-mensal/[anoMes]/resultados/components/NiveisDRE";
+import { BotaoMeses, useMesesRecolhidos } from "@/app/resultados-empresariais/components/MesesRecolhidos";
+import { TabelaLarga } from "@/app/resultados-empresariais/components/TabelaLarga";
+import { formato, mensagemDeErro } from "@/app/resultados-empresariais/services/relatoriosService";
 import type { ColunaExportavel } from "@/components/shared/ExportarTabela";
 
 import { AVISO, Carregando, Erro, MENSAGEM } from "../components/SeletorVenda";
@@ -153,7 +153,7 @@ export function FichasTecnicas() {
   if (consulta.isError) return <Erro>{mensagemDeErro(consulta.error, "Erro ao carregar as fichas técnicas.")}</Erro>;
   if (!dados) return <Carregando />;
   return (
-    <div className="space-y-6">
+    <div data-tour="fichas-tecnicas" className="space-y-6">
       {dados.avisos.length ? (
         <div className={`${AVISO} space-y-1`}>
           {dados.avisos.map((a) => (

@@ -6,11 +6,11 @@ import { PlugZap, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/texto";
 
-import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
-import { Erro } from "@/app/cenarios/components/CenarioDialog";
+import { mensagemDeErro } from "@/app/resultados-empresariais/services/relatoriosService";
+import { Erro } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
 
 import { totvsRmService, type SituacaoDoRm } from "../services/conectividadeService";
-import { BotaoCopiar, Secao } from "./pecas";
+import { BotaoCopiar, Informacoes, Secao } from "./pecas";
 
 /**
  * A aba TOTVS RM da tela Externo (14/12/2026, pedido do Adão): as informações da conexão do SIG com o TOTVS RM — o endereço,
@@ -37,7 +37,7 @@ function InformacoesGerais({ s }: { s: SituacaoDoRm }) {
   const Icone = s.configurado ? ShieldCheck : ShieldAlert;
   const t = teste.data;
   return (
-    <Secao titulo="Informações Gerais">
+    <Secao titulo="Informações Gerais" tour="informacoes-gerais">
       <div className="flex flex-wrap items-start gap-3 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 text-sm text-gray-700">
         <Icone className="mt-0.5 size-5 shrink-0 text-gray-700" />
         <div className="min-w-0 flex-1 space-y-1">
@@ -54,15 +54,18 @@ function InformacoesGerais({ s }: { s: SituacaoDoRm }) {
             <strong className="font-semibold text-gray-900">Usuário:</strong> {s.usuario ?? "não configurado (a variável TOTVS_USER)"}
           </p>
           <p>
-            <strong className="font-semibold text-gray-900">Senha Configurada:</strong> {s.senhaConfigurada ? "Sim" : "Não"}
-            {s.senhaConfigurada ? " (a senha nunca aparece)" : " (a variável TOTVS_PASSWORD, no .env do backend: o TI configura)"}.
+            <strong data-balao="A senha fica só no servidor do SIG e nunca aparece nas telas." className="cursor-help font-semibold text-gray-900">
+              Senha Configurada:
+            </strong>{" "}
+            {s.senhaConfigurada ? "Sim" : "Não"}
+            {s.senhaConfigurada ? "" : " (a variável TOTVS_PASSWORD, no .env do backend: o TI configura)"}.
           </p>
           <p>
             <strong className="font-semibold text-gray-900">Coligada:</strong> {s.coligada} · <strong className="font-semibold text-gray-900">Sistema Padrão:</strong>{" "}
             {s.sistema}
           </p>
         </div>
-        <Button type="button" variant="outline" className="rounded-sm" disabled={teste.isPending || !s.configurado} onClick={() => teste.mutate()}>
+        <Button type="button" data-tour="testar-conexao" variant="outline" className="rounded-sm" disabled={teste.isPending || !s.configurado} onClick={() => teste.mutate()}>
           <PlugZap className="size-4" />
           {teste.isPending ? "Testando…" : "Testar Conexão"}
         </Button>
@@ -74,49 +77,47 @@ function InformacoesGerais({ s }: { s: SituacaoDoRm }) {
         </p>
       ) : null}
       <Erro erro={teste.isError ? mensagemDeErro(teste.error, "Não foi possível testar a conexão.") : null} />
-      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
-        {(
+      <Informacoes
+        itens={[
+          ["Sistema", "TOTVS RM, o ERP da BPM, na nuvem da TOTVS. Só leitura.", "O SIG usa as sentenças SQL cadastradas no RM e a leitura de registros."],
           [
-            ["Sistema", "TOTVS RM (o ERP da BPM), na nuvem da TOTVS: as sentenças SQL cadastradas no RM e a leitura de registros. Só leitura."],
-            [
-              "Serviços",
-              "wsConsultaSQL (RealizarConsultaSQL): roda uma sentença do RM com os parâmetros dela e devolve as linhas. wsDataServer (ReadRecord): lê um registro, como um movimento com os itens.",
-            ],
-            [
-              "Usuário e Senha",
-              "Os da integração do SIG no RM (autenticação Basic). Ficam só no .env do servidor do SIG (nunca no banco, nas telas, no git ou no log); a troca muda só as variáveis TOTVS_USER e TOTVS_PASSWORD.",
-            ],
-            [
-              "Coligada",
-              "A da chave da sentença: 0 na sentença global (a CUBO.0001, o cubo contábil) e a da BPM (1) nas demais. Na sentença global, a coligada dos dados vai no parâmetro CODCOLIGADA.",
-            ],
-            [
-              "Licenças",
-              "Cada chamada ocupa uma licença do RM enquanto roda: o SIG faz uma por vez. Sem licença livre, até 3 tentativas, com 5 segundos entre elas; com a conexão interrompida, até 3 tentativas, com 3 segundos entre elas.",
-            ],
-            [
-              "Uso no SIG",
-              "Fechamento Mensal / Importações: a origem TOTVS RM do Importar Dados e do Importar ou Reimportar da linha (Cubo Contábil, Requisições, Notas Fiscais, Devoluções e Saídas). A consulta de um movimento pelo número, pelo wsDataServer (a tela Movimento, do TI, fora do menu). As sincronizações dos cadastros, quando ligadas.",
-            ],
-          ] as const
-        ).map(([titulo, d]) => (
-          <div key={titulo} className="contents">
-            <dt className="font-semibold text-gray-800">{titulo}</dt>
-            <dd className="text-gray-700">{d}</dd>
-          </div>
-        ))}
-      </dl>
+            "Serviços",
+            "wsConsultaSQL (RealizarConsultaSQL) e wsDataServer (ReadRecord).",
+            "O wsConsultaSQL roda uma sentença do RM com os parâmetros dela e devolve as linhas; o wsDataServer lê um registro, como um movimento com os itens.",
+          ],
+          [
+            "Usuário e Senha",
+            "Os da integração do SIG no RM (autenticação Basic), nas variáveis TOTVS_USER e TOTVS_PASSWORD do .env do servidor do SIG.",
+            "Ficam só no servidor, nunca no banco, nas telas, no git ou no log.",
+          ],
+          [
+            "Coligada",
+            "0 na sentença global (CUBO.0001, o cubo contábil) e 1, a da BPM, nas demais.",
+            "A coligada da chave da sentença. Na sentença global, a coligada dos dados vai no parâmetro CODCOLIGADA.",
+          ],
+          [
+            "Licenças",
+            "Cada chamada ocupa uma licença do RM enquanto roda: o SIG faz uma por vez.",
+            "Sem licença livre ou com a conexão interrompida, o SIG espera uns segundos e tenta de novo, até 3 vezes.",
+          ],
+          [
+            "Uso no SIG",
+            "Fechamento Mensal / Importações: a origem TOTVS RM (Cubo Contábil, Requisições, Notas Fiscais, Devoluções e Saídas).",
+            "A origem TOTVS RM do Importar Dados e do Importar ou Reimportar da linha. Também a consulta de um movimento pelo número, na tela Movimento, do TI, fora do menu, e as sincronizações dos cadastros, quando ligadas.",
+          ],
+        ]}
+      />
     </Secao>
   );
 }
 
 function SentencasDasImportacoes({ s }: { s: SituacaoDoRm }) {
   return (
-    <Secao titulo="Sentenças das Importações">
-      <p className="text-sm text-gray-700">
-        As sentenças de onde vêm os dados do mês da origem TOTVS RM (Fechamento Mensal / Importações), as mesmas de onde as abas das planilhas saíam.
-        Os dados vão direto para o SIG, pelas mesmas regras da planilha.
-      </p>
+    <Secao
+      titulo="Sentenças das Importações"
+      tour="sentencas-das-importacoes"
+      dica="As sentenças de onde vêm os dados do mês da origem TOTVS RM (Fechamento Mensal / Importações). Os dados vão direto para o SIG, pelas mesmas regras das planilhas."
+    >
       <div className="overflow-x-auto rounded-sm border border-gray-200 [--topo-tabela:0px]">
         <table className="tabela-sig w-full border-collapse text-sm">
           <thead>
@@ -149,11 +150,11 @@ function SentencasDasImportacoes({ s }: { s: SituacaoDoRm }) {
 
 function SincronizacaoDosCadastros({ s }: { s: SituacaoDoRm }) {
   return (
-    <Secao titulo="Sincronização dos Cadastros">
-      <p className="text-sm text-gray-700">
-        As sentenças que o TI usa para copiar os cadastros do RM para as tabelas de integração do SIG, a cada 2 horas, quando a sincronização está ligada
-        no .env do servidor.
-      </p>
+    <Secao
+      titulo="Sincronização dos Cadastros"
+      tour="sincronizacao-dos-cadastros"
+      dica="As sentenças que o TI usa para copiar os cadastros do RM para as tabelas de integração do SIG, a cada 2 horas, quando a sincronização está ligada no .env do servidor."
+    >
       <div className="overflow-x-auto rounded-sm border border-gray-200 [--topo-tabela:0px]">
         <table className="tabela-sig w-full border-collapse text-sm">
           <thead>
@@ -187,11 +188,11 @@ function Codigo({ s }: { s: SituacaoDoRm }) {
     `  "${endereco}"`,
   ].join("\n");
   return (
-    <Secao titulo="Código">
-      <p className="text-sm text-gray-700">
-        A chamada de uma sentença em curl, para usar fora do SIG, com o usuário e a senha de quem a usar (nunca os do SIG). A resposta traz as linhas no
-        elemento RealizarConsultaSQLResult, um Resultado por linha.
-      </p>
+    <Secao
+      titulo="Código"
+      tour="codigo-da-aba"
+      dica="A chamada de uma sentença em curl, para usar fora do SIG, com o usuário e a senha de quem a usar, nunca os do SIG. A resposta traz as linhas no elemento RealizarConsultaSQLResult, um Resultado por linha."
+    >
       <div className="flex items-start gap-2 rounded-sm border border-gray-200 bg-gray-50 p-3">
         <pre className="min-w-0 flex-1 overflow-x-auto text-xs text-gray-800">{curl}</pre>
         <BotaoCopiar texto={curl} rotulo="o código" />

@@ -18,8 +18,8 @@ import { useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
 import { usePermissions } from "@/context/PermissionContext";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import type { Coluna } from "@/lib/filtrosDeTabela";
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
-import { mensagemDeErro } from "@/app/cadastros/services/edicaoService";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
+import { mensagemDeErro } from "@/app/cadastros-gerais/services/edicaoService";
 
 import { quadroService, type LinhaDaJornada } from "../../services/quadroService";
 import { CabecalhoDoQuadro, rotuloDoMes } from "./CabecalhoDoQuadro";
@@ -67,10 +67,10 @@ function EditarJornadaDialog({ anoMes, linha, onFechar }: { anoMes: string; linh
     <Dialog open onOpenChange={(aberto) => (!aberto ? onFechar() : undefined)}>
       <DialogContent avisoAoSair className="rounded-sm sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Editar Jornada</DialogTitle>
+          <DialogTitle descricao="A Assiduidade e as Refeições do colaborador no mês.">Editar Jornada</DialogTitle>
           <DialogDescription>
             Matrícula {linha.matricula}
-            {quem ? ` · ${quem}` : ""}, em {rotuloDoMes(anoMes)}: a assiduidade e as refeições.
+            {quem ? ` · ${quem}` : ""} · {rotuloDoMes(anoMes)}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -85,7 +85,9 @@ function EditarJornadaDialog({ anoMes, linha, onFechar }: { anoMes: string; linh
             </select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="jornada-refeicoes">Refeições</Label>
+            <Label htmlFor="jornada-refeicoes" descricao="As refeições do colaborador no mês: um número inteiro.">
+              Refeições
+            </Label>
             <Input
               id="jornada-refeicoes"
               value={refeicoes}
@@ -140,24 +142,25 @@ export function JornadaContent() {
       <CabecalhoDoQuadro
         anoMes={anoMes}
         aba="jornada"
-        sobre={
-          <p>
-            A jornada do mês por colaborador: uma linha para cada colaborador do quadro de lotação do fim do mês e para cada desligado no mês (com a data
-            da demissão abaixo do cargo), pela matrícula, com a assiduidade (Sim ou Não) e as refeições. Todas as linhas aparecem, com qualquer recorte.
-          </p>
-        }
-        comoUsar={
-          <ul>
-            <li>
-              No menu Ações de cada linha (os três pontos, na última coluna), clique em Editar, escolha a Assiduidade (Sim ou Não), digite as Refeições (um número
-              inteiro) e clique em Gravar. A gravação fica na Auditoria.
-            </li>
-            <li>Sem informar, a Assiduidade aparece como um traço e as Refeições, como zero.</li>
-            <li>O colaborador sem matrícula não se edita: informe a matrícula dele no Lançamento Inicial (Cadastros Auxiliares).</li>
-            <li>Com a competência fechada, a jornada fica como está: reabra-a na lista das competências para mudar.</li>
-            <li>Use os filtros nos rótulos das colunas; a linha Total conta as assiduidades Sim e Não e soma as refeições das linhas filtradas.</li>
-          </ul>
-        }
+        tour={[
+          {
+            titulo: "Jornada",
+            alvo: "main table",
+            texto:
+              "Uma linha por colaborador do quadro do fim do mês e por desligado no mês (com a data da demissão abaixo do cargo), com a Assiduidade e as Refeições. A linha Total conta as assiduidades Sim e Não e soma as refeições das linhas filtradas.",
+          },
+          ...(pode
+            ? [
+                {
+                  titulo: "Editar",
+                  alvo: 'main table tbody [aria-label^="Ações da matrícula"]',
+                  texto:
+                    "No menu Ações da linha, Editar grava a Assiduidade (Sim ou Não) e as Refeições do colaborador no mês. O colaborador sem matrícula não se edita: informe a matrícula dele no Lançamento Inicial (Cadastros Auxiliares).",
+                  semAlvo: "Nenhum colaborador no quadro desta competência.",
+                },
+              ]
+            : []),
+        ]}
         exportar={<ExportarTabela titulo={`Quadro de Lotação · Jornada · ${rotuloDoMes(anoMes)}`} colunas={COLUNAS} linhas={tabela.filtradas} />}
       />
       <QuadroTabela>

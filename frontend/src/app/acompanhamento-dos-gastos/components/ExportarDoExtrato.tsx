@@ -5,11 +5,11 @@ import { Download } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
 import {
   mensagemDoErro,
   nomeDoArquivo,
-} from "@/app/competencias/[anoMes]/dre/components/ExportarDRE";
+} from "@/app/fechamento-mensal/[anoMes]/resultados/components/ExportarDRE";
 
 import {
   acompanhamentoGastosService,

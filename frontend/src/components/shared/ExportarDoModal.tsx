@@ -7,8 +7,8 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
-import { mensagemDoErro, nomeDoArquivo } from "@/app/competencias/[anoMes]/dre/components/ExportarDRE";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
+import { mensagemDoErro, nomeDoArquivo } from "@/app/fechamento-mensal/[anoMes]/resultados/components/ExportarDRE";
 
 import { montar, type ColunaExportavel } from "./ExportarTabela";
 

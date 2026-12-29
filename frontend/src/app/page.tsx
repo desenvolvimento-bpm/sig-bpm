@@ -18,7 +18,7 @@ export default function HomePage() {
   useEffect(() => {
     if (isLoading) return;
     if (!user) return void router.replace("/auth/login");
-    router.replace(enderecoDaTelaInicial(user.id, hasPermission) ?? "/competencias");
+    router.replace(enderecoDaTelaInicial(user.id, hasPermission) ?? "/fechamento-mensal");
   }, [isLoading, user, hasPermission, router]);
   return null;
 }

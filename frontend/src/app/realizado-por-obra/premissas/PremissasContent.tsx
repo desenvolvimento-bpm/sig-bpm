@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { AvisoSemLinhas, PainelDeLinhas } from "@/app/relatorios/resultados/ResultadosContent";
-import { ExportarRelatorio, type OpcaoExportar } from "@/app/relatorios/components/ExportarRelatorio";
-import { SeletorPeriodo, useExercicios } from "@/app/relatorios/components/SeletorPeriodo";
-import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
+import { AvisoSemLinhas, ETAPA_DAS_TABELAS_DA_DRE, ETAPA_DOS_NIVEIS_E_MESES, PainelDeLinhas } from "@/app/resultados-empresariais/resultados/ResultadosContent";
+import { ExportarRelatorio, type OpcaoExportar } from "@/app/resultados-empresariais/components/ExportarRelatorio";
+import { SeletorPeriodo, useExercicios } from "@/app/resultados-empresariais/components/SeletorPeriodo";
+import { mensagemDeErro } from "@/app/resultados-empresariais/services/relatoriosService";
 import { Abas } from "@/components/shared/Abas";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
-import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
+import type { EtapaDoTour } from "@/components/shared/TourDaTela";
 import { usePermissions } from "@/context/PermissionContext";
 import { useAbaLembrada } from "@/hooks/useAbaLembrada";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
@@ -59,6 +59,71 @@ function RateiosPorLinha({ ano, ate, escolhida, onEscolher }: { ano: number; ate
 }
 
 /**
+ * O Sobre Esta Tela em tour (28/12/2026, pedido do Adão: o Sobre em tour e os textos objetivos, no conceito e nas funcionalidades): as abas,
+ * as partes da aba aberta e os botões da lista de ações.
+ */
+function tourDasPremissasDaObra(aba: string): EtapaDoTour[] {
+  const nosCreditos = aba === "creditos_estornos";
+  return [
+    {
+      titulo: "Premissas",
+      texto:
+        "O que vai às obras além dos lançamentos dos centros de custo delas: o rateio de cada linha e os créditos e estornos de impostos. Os valores são os das competências fechadas, congelados com o fechamento.",
+    },
+    {
+      titulo: "Abas",
+      alvo: '[data-tour="caminho-da-tela"] [data-segmento="abas"]',
+      texto: "Rateios por Linha, com o que cada linha divide entre as obras dela, e Créditos e Estornos, com os créditos de impostos de cada mês.",
+      semAlvo: "Seu perfil não tem acesso a nenhuma aba desta tela.",
+    },
+    ...(nosCreditos
+      ? [
+          {
+            titulo: "Créditos e Estornos",
+            alvo: '[data-tour="creditos-e-estornos"]',
+            texto:
+              "Uma tabela por unidade (Matriz e Filial), com o Creditado e o Estornado de cada mês, em R$ e em % do valor da conta. Os Resultados do Realizado por Obra usam esses percentuais nos custos das obras.",
+            semAlvo: "A tabela aparece com uma competência fechada.",
+          },
+          {
+            titulo: "Níveis, Meses e Contas",
+            alvo: '[data-tour="creditos-e-estornos"] thead',
+            texto: "O menu de níveis mostra o Total, os grupos ou as contas; a seta ao lado recolhe os meses anteriores, e o filtro ao lado do nome da unidade escolhe as contas.",
+          },
+        ]
+      : [
+          {
+            titulo: "Linha",
+            alvo: '[data-tour="lupa-da-tabela"]',
+            texto: "A lupa antes do nome abre a lista das linhas de produto e de obra de cada unidade, com a busca.",
+            semAlvo: "Nenhuma linha no período.",
+          },
+          {
+            titulo: "Rateio da Linha",
+            alvo: '[data-tour="tabela-resultados"]',
+            texto:
+              "A DRE da linha só com o que ela divide entre as obras: os custos que não foram direto a uma obra, com os volumes da linha no alto. Clique no valor de um mês para abrir o Extrato do Rateio.",
+            semAlvo: "A tabela aparece com uma competência fechada.",
+          },
+          ETAPA_DOS_NIVEIS_E_MESES,
+        ]),
+    ETAPA_DAS_TABELAS_DA_DRE,
+    {
+      titulo: "Exercício e Até o Mês",
+      acao: "Exercício",
+      texto: "Escolhem o exercício e o último mês mostrado. Só as competências fechadas aparecem.",
+    },
+    {
+      titulo: "Exportar",
+      acao: "Exportar",
+      texto: nosCreditos
+        ? "Leva as tabelas das duas unidades a um arquivo Excel ou PDF."
+        : "Leva a Linha Atual ou Todas as Linhas a um arquivo Excel ou PDF; em Imagem, a tabela da tela.",
+    },
+  ];
+}
+
+/**
  * As Premissas do Realizado por Obra (07/12/2026, pedido do Adão), depois de Resultados: o que vai às obras além dos lançamentos delas —
  * na aba Rateios por Linha, o que cada linha divide entre as obras (antes, a aba Rateios das Linhas dos Resultados Empresariais, fora da tela
  * desde 27/10/2026); na aba Créditos e Estornos, os créditos de impostos de cada mês (antes, a aba Impostos de Resultados Empresariais ›
@@ -89,75 +154,7 @@ export function PremissasContent() {
     <div className="space-y-6">
       <CabecalhoDaTela
         titulo="Premissas"
-        comoUsar={
-          <ul>
-            <li>Escolha o exercício e o mês até onde ver; só as competências fechadas aparecem (os meses abertos ou em conferência ficam de fora).</li>
-            <li>Troque entre as abas Rateios por Linha e Créditos e Estornos.</li>
-            <li>
-              Em Rateios por Linha, a lupa antes do nome, no rótulo da tabela, traz as linhas de produto e de obra, por unidade (Matriz, Filial e
-              Serviços), com a busca; a tabela mostra a DRE da escolhida só com o que ela divide entre as obras: os custos do CPV (de produção, de serviços e dos demais grupos que ele soma, como o de frete) e as despesas variáveis de venda que não foram
-              direto a uma obra pela tarefa dos centros de obra — os lançamentos dos centros de custo operacionais (os do Quadro de Lotação), os sem
-              centro de custo e os sem tarefa —, com os volumes da linha (a base do rateio) no alto. O % é sobre a mesma base da aba Linhas de
-              Resultados Empresariais (a receita líquida da linha), e o R$/m³ aparece nas linhas Estrutura, Alveolares, Estacas e Montagem, no mês de
-              referência e no total. Uma competência fechada sem as linhas gravadas aparece sem
-              valor até alguém gravar as linhas dela (Fechamento Mensal › competência › Resultados › Linhas, botão Gravar).
-            </li>
-            <li>
-              No menu de níveis (a seta antes do título da tabela), escolha Totais, Atribuições ou Contas; a seta de cada grupo abre e fecha só ele. O
-              botão de seta ao lado do menu recolhe (seta para a esquerda) ou expande (seta para a direita) os meses anteriores ao escolhido; a escolha
-              fica guardada neste navegador.
-            </li>
-            <li>
-              Clique no valor de um mês (menos os volumes) para abrir o Extrato do Rateio: os movimentos rateados que formaram o valor, por conta,
-              centro de custo e filial, com o passo da etapa Linhas de cada um. “Cubo Contábil”, na coluna Ações, abre os movimentos do Cubo Contábil da conta,
-              no centro de custo e na filial do grupo, com os Itens e o Contestar, pelas regras das Contestações de Gastos. O extrato segue o recorte do
-              seu perfil (os departamentos, os centros de custo e as informações sensíveis, em Controle de Usuários / Perfis): os itens fora dele não
-              abrem, e os totais mostram só os movimentos que você consulta (um destaque avisa). No centro do rodapé do extrato, “&lt; Maio” e
-              “Julho &gt;” abrem o extrato do mesmo valor no mês anterior e no seguinte (só os meses fechados com valor na linha).
-            </li>
-            <li>
-              Em Créditos e Estornos, uma tabela por unidade (Matriz e Filial), no padrão do Consolidado: no alto, o Total e, embaixo, cada grupo
-              (Matérias Primas e Gastos Gerais Variáveis, com o Frete e Descarga) com as contas dele; cada mês fechado do exercício, até o mês escolhido,
-              tem o Creditado (R$) e o Estornado (R$), cada um com o % (sobre o valor da conta na unidade); o % do Total e dos grupos é sobre a soma das
-              contas; um traço é o mês sem os créditos importados (Fechamento Mensal › Resultados › Impostos). Na conta de destino de uma Reclassificação
-              por Item (Cadastros Gerais › Contábil), os R$ são a parte dos da conta de origem na proporção do valor que passou para ela no mês, com o
-              mesmo % da origem. O menu de níveis, a seta de cada grupo e a
-              seta dos meses anteriores funcionam como em Rateios por Linha; recolhidos os meses, o Creditado e o Estornado ficam com a mesma largura, e
-              a sobra vai para a descrição. O filtro ao lado do nome da unidade escolhe as contas que aparecem (o Total e os grupos ficam, com os valores
-              inteiros).
-            </li>
-            <li>
-              “Exportar”, o último item da lista de ações: em Rateios por Linha, baixa em Excel ou PDF a Linha Atual ou Todas as Linhas (uma por aba
-              no Excel, uma por página no PDF), ou a tabela da tela numa imagem (PNG), do jeito que está, mas inteira; em Créditos e Estornos, baixa as
-              duas tabelas em Excel ou PDF.
-            </li>
-          </ul>
-        }
-        sobre={
-          <>
-            <NotaCustosDeServicosAgrupados />
-            <p>
-              As premissas do Realizado por Obra: o que vai às obras além dos lançamentos dos centros de custo delas. Os valores são os das competências
-              fechadas do exercício, gravados e congelados com o fechamento.
-            </p>
-            <p>
-              Em Rateios por Linha, o rateio de cada linha de produto e de obra: na etapa Linhas da apuração do Fechamento Mensal, cada custo vai às linhas da
-              unidade dele (pela tarefa das requisições e das notas fiscais, pelas Regras de Rateio ou pelo volume da unidade); a parte que um centro de
-              obra levou a uma linha pela tarefa é direta na obra, e o resto — os custos dos centros de custo operacionais, os sem centro de custo e os
-              dos centros de obra sem tarefa — é o rateio da linha, que se divide entre as obras dela pelas bases da etapa Linhas (os custos de produção
-              pelo m³ produzido, os de montagem da linha Montagem pelo m³ montado, os complementares e os demais serviços pelos dias de acompanhamento e
-              as despesas variáveis de venda pela receita bruta). A obra sem movimento na linha não recebe, e as obras genéricas ficam fora da base.
-              A receita não entra: cada obra fica com a dela, pela Receita Prévia.
-            </p>
-            <p>
-              Em Créditos e Estornos, em cada unidade (Matriz e Filial), as contas de Matérias Primas, de Gastos Gerais Variáveis da Produção e o Frete e
-              Descarga, com o Creditado e o Estornado de cada mês fechado, em R$ e em % sobre o valor da conta na unidade (Fechamento Mensal › Resultados ›
-              Impostos). Nas Reclassificações por Item, o Creditado e o Estornado da conta de origem se dividem entre ela e a conta de destino, na
-              proporção do valor que ficou em cada uma no mês: as duas ficam com o mesmo %. Os Resultados do Realizado por Obra usam esses percentuais
-              nos custos dessas contas: na venda mercantil, sem o Estornado; na venda global, sem o Estornado e com o Creditado reaplicado.
-            </p>
-          </>
-        }
+        tour={tourDasPremissasDaObra(aba)}
         acoes={
           ano && ate ? (
             <div className="flex flex-wrap items-center justify-end gap-3">

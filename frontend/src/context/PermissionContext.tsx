@@ -28,7 +28,8 @@ export function PermissionProvider({ children }: PermissionProviderProps) {
   const value = useMemo<PermissionContextValue>(
     () => ({
       permissions,
-      hasPermission: (permission: string) => permissions.includes(permission),
+      // "a|b" (28/12/2026, o processo Cenários e Projeções: a lista com os dois tipos): qualquer uma das permissões.
+      hasPermission: (permission: string) => permission.split("|").some((p) => permissions.includes(p)),
     }),
     [permissions],
   );

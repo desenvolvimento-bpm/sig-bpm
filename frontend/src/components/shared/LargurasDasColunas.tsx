@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 
+import { enderecoAtual, ehEnderecoAntigo } from "@/lib/enderecosAntigos";
+
 /**
  * A largura das colunas (13/11/2026, pedido do Adão): em todas as tabelas do SIG, menos as dos modais, cada divisa entre
  * dois rótulos (marcada com um traço discreto) é uma alça: arrastá-la alarga uma coluna e estreita a vizinha, sem mudar a
@@ -21,6 +23,34 @@ import { usePathname } from "next/navigation";
  */
 
 const PREFIXO = "sig:larguras:";
+
+/**
+ * As larguras guardadas com o endereço de antes da troca (29/12/2026, pedido do Adão: os endereços pelos nomes das telas e das abas) passam
+ * ao endereço novo, uma vez por navegador: a rota guardada tem ":" no lugar do mês, do ano e do id; ele vira um valor de amostra para a
+ * tabela dos endereços antigos e volta depois. Uma largura já guardada no endereço novo fica.
+ */
+const MIGRADAS = "sig:larguras-migradas";
+function migrarLargurasAntigas() {
+  try {
+    if (window.localStorage.getItem(MIGRADAS)) return;
+    const chaves = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i)).filter((k): k is string => !!k?.startsWith(PREFIXO));
+    for (const chave of chaves) {
+      const resto = chave.slice(PREFIXO.length);
+      const barra = resto.indexOf("|");
+      const rota = barra < 0 ? resto : resto.slice(0, barra);
+      const comValores = rota.replace(/(^|\/):(?=\/|$)/g, "$10000");
+      if (!ehEnderecoAntigo(comValores)) continue;
+      const nova = enderecoAtual(comValores).replace(/(^|\/)0000(?=\/|$)/g, "$1:");
+      const novaChave = `${PREFIXO}${nova}${barra < 0 ? "" : resto.slice(barra)}`;
+      const valor = window.localStorage.getItem(chave);
+      if (valor !== null && window.localStorage.getItem(novaChave) === null) window.localStorage.setItem(novaChave, valor);
+      window.localStorage.removeItem(chave);
+    }
+    window.localStorage.setItem(MIGRADAS, "1");
+  } catch {
+    // Sem o armazenamento do navegador, nada a migrar.
+  }
+}
 const MINIMO = 40;
 const ALCA = "alca-coluna";
 
@@ -337,6 +367,7 @@ function varrer(pathname: () => string) {
 /** Montado uma vez no layout das telas (ProtectedLayout). */
 export function LargurasDasColunas() {
   const pathname = usePathname();
+  useEffect(() => migrarLargurasAntigas(), []);
   useEffect(() => {
     const rota = () => pathname;
     let pedido = 0;

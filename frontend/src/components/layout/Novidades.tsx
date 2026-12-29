@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { Bell, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,7 +10,7 @@ import { usePermissions } from "@/context/PermissionContext";
 import { assinarVistas, iconeDoProcesso, marcarVistas, novidadesDoUsuario, ordemDoProcesso, vistasAte, type Novidade } from "@/lib/novidades";
 import { plural } from "@/lib/texto";
 
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
 
 /**
  * As Novidades do usuário (24/10/2026): as das telas que ele alcança e as que ainda não viu (publicadas depois da última
@@ -20,7 +20,7 @@ export function useNovidades() {
   const { user } = useAuth();
   const { hasPermission } = usePermissions();
   const lista = useMemo(() => (user ? novidadesDoUsuario(hasPermission, user.perfil.codigo === "ADMINISTRADOR") : []), [user, hasPermission]);
-  // undefined: ainda sem ler o navegador (no servidor), para o sino não piscar.
+  // undefined: ainda sem ler o navegador (no servidor), para o número das novidades não piscar.
   const vistas = useSyncExternalStore(
     assinarVistas,
     () => (user ? vistasAte(user.id) : undefined),
@@ -32,19 +32,6 @@ export function useNovidades() {
 
 /** Em quantas telas (os processos e as telas) há novidades. */
 export const telasCom = (novas: Novidade[]) => new Set(novas.map((n) => `${n.processo}|${n.tela ?? ""}`)).size;
-
-/** O sino ao lado do nome (24/10/2026), com as novidades ainda não vistas: balança de leve; o clique abre as Novidades. */
-export function SinoDasNovidades({ novas, onAbrir }: { novas: Novidade[]; onAbrir: () => void }) {
-  if (!novas.length) return null;
-  const n = telasCom(novas);
-  const dica = `Novidades no SIG, em ${plural(n, "uma tela", `${n} telas`)}: clique para ver`;
-  return (
-    <button type="button" onClick={onAbrir} title={dica} aria-label={dica} className="relative inline-flex size-8 items-center justify-center rounded-sm text-foreground hover:bg-accent">
-      <Bell className="size-4 origin-top motion-safe:animate-[sino_5s_ease-in-out_infinite]" />
-      <span aria-hidden className="absolute top-1.5 right-1.5 size-2 rounded-full bg-bpm-primary ring-2 ring-background" />
-    </button>
-  );
-}
 
 type Tela = { tela: string | null; itens: string[]; nova: boolean };
 type Processo = { processo: string; telas: Tela[] };
@@ -108,15 +95,14 @@ export function NovidadesDialog({ lista, novas, onFechar }: { lista: Novidade[];
     <Dialog open onOpenChange={(a) => (!a ? onFechar() : undefined)}>
       <DialogContent className="max-h-[85vh] overflow-y-auto rounded-sm sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          {/* O ícone fora do título: o balão do título (28/12/2026) envolve só o nome. */}
+          <div className="flex items-center gap-2">
             <Sparkles className="size-5 text-bpm-primary" />
-            Novidades
-          </DialogTitle>
-          {/* O texto do alto (27/10/2026, pedido do Adão): sem a contagem das telas com novidades (a etiqueta Nova as marca). */}
-          <DialogDescription>
-            {primeiroNome ? `Olá, ${primeiroNome}. ` : ""}
-            Estas são as atualizações do SIG nas telas que você acessa, das mais recentes para as mais antigas.
-          </DialogDescription>
+            <DialogTitle descricao="As atualizações do SIG nas telas que você acessa, das mais recentes para as mais antigas. A etiqueta Nova marca as que você ainda não tinha visto.">
+              Novidades
+            </DialogTitle>
+          </div>
+          {primeiroNome ? <DialogDescription>Olá, {primeiroNome}.</DialogDescription> : null}
         </DialogHeader>
         <div className="space-y-6">
           {dias.map((d) => (

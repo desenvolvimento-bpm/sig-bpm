@@ -136,7 +136,7 @@ export const importacoesService = {
     if (input.tipo === "METAS_ORCAMENTO") {
       throw new RegraImportacaoError(
         400,
-        "As metas do orçamento não se importam mais no mês: importe a aba Metas (Orçamento) num cenário (Análises Gerenciais / Cenários Sintéticos) e marque-o como Orçamento.",
+        "As metas do orçamento não se importam mais no mês: importe a aba Metas (Orçamento) num cenário sintético (Análises Gerenciais / Cenários e Projeções) e marque-o como Orçamento.",
       );
     }
     const recusaDosCreditosDoMes = input.tipo === "CREDITOS_IMPOSTOS" ? recusaDosCreditos() : null;

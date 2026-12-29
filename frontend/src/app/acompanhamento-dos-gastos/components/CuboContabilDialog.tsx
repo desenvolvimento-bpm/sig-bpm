@@ -44,12 +44,12 @@ import { ROTULO_SITUACAO } from "@/app/contestacoes-de-gastos/services/contestac
 import {
   ItensDoMovimentoDialog,
   type ItensSelecionados,
-} from "@/app/competencias/[anoMes]/dre/components/ItensDoMovimentoDialog";
+} from "@/app/fechamento-mensal/[anoMes]/resultados/components/ItensDoMovimentoDialog";
 import {
   mensagemDeErro,
   type LancamentoDetalhe,
-} from "@/app/competencias/[anoMes]/dre/services/dreService";
-import { moeda } from "@/app/competencias/[anoMes]/utils/formatacao";
+} from "@/app/fechamento-mensal/[anoMes]/resultados/services/dreService";
+import { moeda } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
 
 import {
   acompanhamentoGastosService,
@@ -423,7 +423,19 @@ export function CuboContabilDialog({
     <Dialog open onOpenChange={(o) => (!o ? onVoltar() : undefined)}>
       <DialogContent className="flex max-h-[90vh] w-[min(84rem,calc(100%_-_2rem))] max-w-none flex-col overflow-hidden rounded-sm sm:max-w-none">
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle
+            descricao={[
+              `Os movimentos da conta no Cubo Contábil do RM (CUBO.0001), buscados ${periodo}, com a emissão, o cliente ou fornecedor e o histórico de cada um.`,
+              comId
+                ? "O botão Itens abre os itens da requisição ou da nota fiscal com o ID do movimento."
+                : null,
+              podeContestar && !aberta
+                ? "Contestar sugere outro centro de custo ou outra conta para o movimento."
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          >
             Cubo Contábil ·{" "}
             <span>
               {lancamento.conta.reduzido} ·{" "}
@@ -435,15 +447,8 @@ export function CuboContabilDialog({
             {soDoLancamento
               ? ` · Filial ${lancamento.filial}${temCentro ? ` · ${lancamento.centro!.codigoRM} · ${lancamento.centro!.nome ?? ""}` : lancamento.centro ? "" : " · sem centro de custo"}`
               : " · todas as filiais e centros de custo"}
-            . Os movimentos da conta no Cubo Contábil do RM (CUBO.0001),
-            buscados {periodo}: a emissão, o cliente ou fornecedor e o histórico
-            de cada um
-            {comId
-              ? "; o botão Itens abre os itens da requisição ou da nota fiscal com o ID do movimento"
-              : ""}
-            .
             {lancamento.contaAdotada
-              ? ` Na DRE, a conta é a ${lancamento.contaAdotada.reduzido}.`
+              ? ` · Conta na DRE ${lancamento.contaAdotada.reduzido}`
               : ""}
           </DialogDescription>
         </DialogHeader>
@@ -459,7 +464,12 @@ export function CuboContabilDialog({
               checked={soDoLancamento}
               onChange={(e) => setSoDoLancamento(e.target.checked)}
             />
-            Só do Centro de Custo e da Filial do Lançamento
+            <span
+              data-balao="Desmarcada, a tabela mostra a conta inteira, em todas as filiais e centros de custo."
+              className="cursor-help"
+            >
+              Só do Centro de Custo e da Filial do Lançamento
+            </span>
           </label>
           {d ? (
             <p className="text-sm text-gray-700">

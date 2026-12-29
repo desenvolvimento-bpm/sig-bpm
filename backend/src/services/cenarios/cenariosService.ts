@@ -56,7 +56,6 @@ import { limiteDaLinha, linhasDasVisoes, mesesAcima, totaisDaDRE } from "./compa
 import { cenariosParaEscolha, recusaDoNaoCongelado } from "./cenariosCongelados.js";
 import { ABAS_DRE, ABAS_METAS, acharAba, lerAbaDRE, lerAbaMetas, MESES, separarDespesasEExtra, type AbaDRELida, type AbaMetasLida } from "./leituraCenario.js";
 import {
-  C as CONTAS_DAS_PREMISSAS,
   alteradoSemRecalcular,
   calcularAnalitico,
   materializarPremissas,
@@ -147,7 +146,7 @@ import {
 } from "./investimentosCenario.js";
 import { CONTA_DO_PATRIMONIO, depreciacaoDosGrupos, referenciaDaDepreciacaoDosGrupos } from "./depreciacaoDosGrupos.js";
 import { mediaDoPeriodo, mediaNoPeriodo, referenciaDoRealizado } from "./referenciaAnalitico.js";
-import { diasUteis } from "./calendario.js";
+import { DIAS_DA_JORNADA, diasDaJornada, diasUteis, diasUteisDoMes, feriadosDoMes, mascaraDosDias, ultimoDiaDoMes } from "./calendario.js";
 import type { OrigemDoResultadoVendido } from "../conectividade/ferramentaPlanejamento.js";
 import { diferencasDasDecisoes, lerRealocacoes, type Realocacoes } from "./realocacoesCenario.js";
 import { erroDosReajustes, daChave, type ReajusteDoIndice } from "./reajustesCenario.js";
@@ -227,6 +226,7 @@ import { centrosPelaIdentidade, unidadesPelaIdentidade } from "../colaboradores/
 import { esquecerExercicioDoCenario } from "../../middlewares/exercicio.js";
 import { previaDaTroca, trocarExercicioDoCenario } from "./exercicioDoCenario.js";
 import { traducaoPara } from "../../lib/traducaoDeExercicio.js";
+import { bloqueiosDoUsuario, contaDaPremissa, contasBloqueadasDe, contasDasPremissas, editaContasBloqueadas, linhasDaDREDasPremissas, recusaDasBloqueadas } from "./linhasDaDRECenario.js";
 
 /**
  * Os cenários sintéticos (Criação de Cenários, 11/10/2026): a lista dos cenários gerados, a criação (vazio ou cópia
@@ -272,7 +272,7 @@ export const MARCACOES: Record<MarcacaoCenario, string> = {
  * entre os tipos (pela DRE; o que só os analíticos têm, como os centros de custo, só se compara entre analíticos).
  */
 export type TipoCenario = "SINTETICO" | "ANALITICO";
-export const TIPOS: Record<TipoCenario, string> = { SINTETICO: "Cenários Sintéticos", ANALITICO: "Cenários Analíticos" };
+export const TIPOS: Record<TipoCenario, string> = { SINTETICO: "sintético", ANALITICO: "analítico" };
 
 /** O que só os sintéticos fazem: a importação de um arquivo, a edição da DRE e (por enquanto) a referência realizada. */
 function exigirSintetico(c: { nome: string; tipo: string }, oQue: string) {
@@ -315,6 +315,8 @@ const mesmaParte = (a: ParteDaReferencia, b: ParteDaReferencia) =>
 /** O que a tela fez numa gravação de valores (o histórico de reajustes, 12/10/2026). */
 /** `modo` REFERENCIA (13/11/2026): o Replicar Referências dos marcados (a Média de Referência de cada conta nos meses marcados). */
 export type OrigemDaGravacao = { tipo: "MARCADOS" | "VALOR"; modo: "PERCENTUAL" | "ABSOLUTO" | "DIGITADO" | "REFERENCIA"; reajuste: number | null; replicado: boolean };
+/** As contas do Replicar Médias (28/12/2026, pedido do Adão): as Contas Editáveis, as Contas Bloqueadas (Configurações / Linhas da DRE) ou as duas. */
+export type EscolhaDasContas = { editaveis: boolean; bloqueadas: boolean };
 /** As chamadas internas (testes, scripts) veem todos os cenários. */
 const SISTEMA: Usuario = { id: "", nome: "Sistema", admin: true };
 
@@ -1030,8 +1032,6 @@ async function previa(lido: Awaited<ReturnType<typeof lerArquivo>>, cenarioId: s
 
 export type PreviaCenario = Awaited<ReturnType<typeof previa>>;
 
-/** A conta da DRE de uma premissa de unidade: a da receita (RB:linha:conta) ou a do custo (CUSTO:linha:conta). */
-const contaDaPremissa = (chave: string) => (/^(RB|CUSTO):/.test(chave) ? (chave.split(":")[2] ?? null) : chave.startsWith("COMISSOES:") ? CONTAS_DAS_PREMISSAS.COMISSOES : null);
 /** A aba da permissão (cenarios_analiticos_premissas.<aba>) de cada aba das premissas. */
 export const ABA_DA_PERMISSAO: Record<AbaDasPremissas, string> = { "1": "matriz", "2": "filial", "3": "servicos", quadro: "quadro", centros: "centros", investimentos: "investimentos", extra: "extra", manuais: "manuais" };
 const iguais = (a: number | null, b: number | null) => (a === null || b === null ? a === b : Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a)));
@@ -1953,7 +1953,7 @@ export const cenariosService = {
         daOrigem.length && origem ? await chavesDoCenario(origem.id) : undefined,
       );
     }
-    if (origem && origem.tipo !== tipo) throw new CenarioError(400, `${TIPOS[tipo]} só copiam de ${TIPOS[tipo]}: ${origem.nome} é de outro tipo.`);
+    if (origem && origem.tipo !== tipo) throw new CenarioError(400, `Um cenário ${TIPOS[tipo]} só copia de outro cenário ${TIPOS[tipo]}: ${origem.nome} é de outro tipo.`);
     // O Copiar de só de um cenário congelado (08/12/2026, decisão do Adão), como as listas de escolha (cenariosCongelados.ts).
     const recusaDaOrigem = origem ? recusaDoNaoCongelado(origem) : null;
     if (recusaDaOrigem) throw new CenarioError(400, recusaDaOrigem);
@@ -1979,6 +1979,8 @@ export const cenariosService = {
             indicesReajuste: origem?.indicesReajuste ?? undefined,
             indicesDoComparativo: origem?.indicesDoComparativo ?? undefined,
             realocacoes: origem?.realocacoes ?? undefined,
+            // As contas bloqueadas das Linhas da DRE (28/12/2026).
+            contasBloqueadas: origem?.contasBloqueadas ?? undefined,
             // Os Reajustes das Premissas do analítico (11/11/2026), como as premissas: a DRE copiada já os traz, quando aplicados.
             indicesDosReajustes: origem?.indicesDosReajustes ?? undefined,
             aplicacaoDosReajustes: origem?.aplicacaoDosReajustes ?? undefined,
@@ -3078,6 +3080,8 @@ export const cenariosService = {
             reajustesAplicados: origem.reajustesAplicados,
             reajustesCalculados: origem.reajustesCalculados,
             realocacoes: origem.realocacoes ?? undefined,
+            // As contas bloqueadas das Linhas da DRE (28/12/2026).
+            contasBloqueadas: origem.contasBloqueadas ?? undefined,
             versao,
             familiaId: familia,
             revisaoDeId: origem.id,
@@ -3134,12 +3138,16 @@ export const cenariosService = {
     // O cenário travado desde antes das linhas por percentual (10/12/2026) mostra as premissas de antes, como estão.
     const linhas = linhasDasPremissas(doCadastro, gravadas);
     const estrutura = linhasDaTabela(est, linhas, unidade);
+    // As contas bloqueadas para o usuário (28/12/2026, Configurações / Linhas da DRE): a tela não as edita.
+    const bloqueios = bloqueiosDoUsuario(c, usuario);
     return {
       ano: c.ano,
       unidade,
       nome: NOME_DA_UNIDADE[unidade],
       meses: Array.from({ length: 12 }, (_, k) => ({ mes: k + 1, rotulo: rotuloMes(c.ano, k + 1) })),
       editavel: !c.marcacao && !c.versaoSalvaEm,
+      // O calendário de cada mês do exercício (28/12/2026, a Jornada no calendário): os dias úteis e os feriados nacionais.
+      calendario: Array.from({ length: 12 }, (_, k) => ({ uteis: diasUteisDoMes(c.ano, k + 1), feriados: feriadosDoMes(c.ano, k + 1) })),
       // As linhas de produto ou de obra da unidade, na ordem das tabelas (11/12/2026, pedido do Adão: a tela agrupa as premissas por
       // linha): o nome e o grupo das premissas dela.
       linhas: linhas.filter((l) => l.unidade === unidade).map((l) => ({ codigo: l.codigo, nome: l.nome, grupo: nomeDaLinhaDasPremissas(l) })),
@@ -3151,12 +3159,15 @@ export const cenariosService = {
         return {
           venda,
           titulo: NOME_DA_VENDA[venda],
+          // Os dias da Jornada de cada mês (28/12/2026): os marcados no calendário ou, sem eles, os dias úteis até a quantidade gravada.
+          jornada: Array.from({ length: 12 }, (_, k) => diasDaJornada(c.ano, k + 1, daVenda.get(`DIAS_UTEIS|${k + 1}`), daVenda.get(`${DIAS_DA_JORNADA}|${k + 1}`))),
           linhas: [...estrutura, ...dasLinhas.linhas].map((l) => ({
             ...l,
             referencia: referencia.get(l.chave) ?? null,
             valores: valores.get(l.chave) ?? dasLinhas.valores.get(l.chave) ?? Array(12).fill(null),
             // Os meses com a premissa gravada (os demais valem o padrão: os dias úteis do calendário, ou zero).
             gravados: Array.from({ length: 12 }, (_, k) => daVenda.has(`${l.chave}|${k + 1}`)),
+            ...(l.tipo === "PREMISSA" && bloqueios.has(contaDaPremissa(l.chave) ?? "") ? { bloqueada: true } : {}),
           })),
         };
       }),
@@ -3185,6 +3196,9 @@ export const cenariosService = {
     const vendas = VENDAS_DA_UNIDADE[unidade];
     const fora = alteracoes.filter((a) => !daTabela.has(a.chave) || !vendas.includes(a.venda));
     if (fora.length) throw new CenarioError(400, `Não são premissas de ${NOME_DA_UNIDADE[unidade]}: ${[...new Set(fora.map((a) => a.chave))].slice(0, 3).join(", ")}.`);
+    // As contas bloqueadas (28/12/2026, Configurações / Linhas da DRE): só quem criou o cenário e o Administrador as editam.
+    const bloqueadas = recusaDasBloqueadas(bloqueiosDoUsuario(c, usuario), alteracoes.map((a) => contaDaPremissa(a.chave)), est);
+    if (bloqueadas) throw new CenarioError(403, bloqueadas);
     // A última alteração de cada premissa e mês vale.
     const finais = new Map(alteracoes.map((a) => [`${a.venda}|${a.chave}|${a.mes}`, a]));
     const anteriores = await prisma.cenarioPremissa.findMany({ where: { cenarioId: id, unidade, mes: { in: [...new Set([...finais.values()].map((a) => a.mes))] } } });
@@ -3243,6 +3257,80 @@ export const cenariosService = {
       metadados: { cenario: c.nome, premissas: NOME_DA_UNIDADE[unidade], valores: finais.size, meses, chaves: contas.map((x) => x.codigo).slice(0, 50), origem: origem ?? null },
     });
     return { alteradas: finais.size, meses };
+  },
+
+  /**
+   * Grava a Jornada de uma unidade e venda pelo calendário (28/12/2026, pedido do Adão: "mostrar o calendário do mês, já previamente
+   * preenchido com os dias úteis"): os dias marcados de cada mês (a máscara, DIAS_DA_JORNADA) e a quantidade deles (DIAS_UTEIS, a premissa
+   * que entra no cálculo). Os meses com outra quantidade deixam a DRE pendente de recálculo; só os dias trocados, não (mudam as metas
+   * diárias do Acompanhamento da Operação). Vai para o Histórico, como as outras premissas.
+   */
+  async gravarJornada(id: string, unidade: UnidadePremissa, venda: Venda, meses: Array<{ mes: number; dias: number[] }>, usuario: Usuario) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirNoRecorte(veDepartamentos(recorteDoCenario(c, usuario), departamentosDaUnidade(unidade)));
+    exigirAnalitico(c);
+    exigirEditavel(c);
+    if (!VENDAS_DA_UNIDADE[unidade].includes(venda)) throw new CenarioError(400, `${NOME_DA_UNIDADE[unidade]} não tem a venda ${venda}.`);
+    if (!meses.length) throw new CenarioError(400, "Nenhum mês para gravar.");
+    const vistos = new Set<number>();
+    for (const m of meses) {
+      if (!Number.isInteger(m.mes) || m.mes < 1 || m.mes > 12 || vistos.has(m.mes)) throw new CenarioError(400, `Mês inválido: ${m.mes}.`);
+      vistos.add(m.mes);
+      const ultimo = ultimoDiaDoMes(c.ano, m.mes);
+      if (m.dias.some((d) => !Number.isInteger(d) || d < 1 || d > ultimo) || new Set(m.dias).size !== m.dias.length)
+        throw new CenarioError(400, `Dias inválidos em ${rotuloMes(c.ano, m.mes)}.`);
+    }
+    const prisma = getPrismaClient();
+    const anteriores = await prisma.cenarioPremissa.findMany({ where: { cenarioId: id, unidade, venda, chave: { in: ["DIAS_UTEIS", DIAS_DA_JORNADA] }, mes: { in: [...vistos] } } });
+    const antes = new Map(anteriores.map((p) => [`${p.chave}|${p.mes}`, Number(p.valor)]));
+    const quantidadeAntes = (mes: number) => antes.get(`DIAS_UTEIS|${mes}`) ?? diasUteis(c.ano, mes);
+    const ordenados = [...meses].sort((a, b) => a.mes - b.mes);
+    const mudaAQuantidade = ordenados.some((m) => quantidadeAntes(m.mes) !== m.dias.length);
+    await prisma.$transaction(
+      async (tx) => {
+        for (const m of ordenados) {
+          for (const [chave, valor] of [
+            ["DIAS_UTEIS", m.dias.length],
+            [DIAS_DA_JORNADA, mascaraDosDias(m.dias)],
+          ] as const) {
+            const k = { cenarioId: id, unidade, venda, chave, mes: m.mes };
+            const v = new Prisma.Decimal(valor);
+            await tx.cenarioPremissa.upsert({ where: { cenarioId_unidade_venda_chave_mes: k }, create: { ...k, valor: v }, update: { valor: v } });
+          }
+        }
+        if (mudaAQuantidade) await alteradoSemRecalcular(tx, id, "premissas");
+      },
+      { timeout: 120_000 },
+    );
+    const somaAntes = ordenados.reduce((s, m) => s + quantidadeAntes(m.mes), 0);
+    const somaDepois = ordenados.reduce((s, m) => s + m.dias.length, 0);
+    await prisma.cenarioReajuste.create({
+      data: {
+        cenarioId: id,
+        usuarioId: usuario.id || null,
+        usuarioNome: usuario.nome,
+        tipo: "VALOR",
+        modo: "DIGITADO",
+        visao: unidade,
+        replicado: ordenados.length > 1,
+        contas: [{ codigo: "DIAS_UTEIS", descricao: [NOME_DA_VENDA[venda], "Jornada (Calendário)", "Dias Úteis"].join(" · ") }],
+        meses: ordenados.map((m) => m.mes),
+        valores: ordenados.length,
+        somaAntes,
+        somaDepois,
+        descricao: `Premissas · ${NOME_DA_UNIDADE[unidade]}`,
+        alcance: [{ d: departamentosDaUnidade(unidade) }],
+      },
+    });
+    await auditar({
+      usuarioId: usuario.id,
+      usuarioNome: usuario.nome,
+      acao: "ALTERACAO",
+      entidade: "cenario",
+      entidadeId: id,
+      metadados: { cenario: c.nome, premissas: NOME_DA_UNIDADE[unidade], jornada: { venda, meses: ordenados.map((m) => ({ mes: m.mes, dias: m.dias.length })) } },
+    });
+    return { alteradas: ordenados.length, meses: ordenados.map((m) => m.mes), recalculo: mudaAQuantidade };
   },
 
   /**
@@ -3679,6 +3767,8 @@ export const cenariosService = {
       valores: Array.from({ length: 12 }, (_, k) => (prem.get(`${venda}|${k + 1}`) ?? padrao ?? 0) * escala),
       gravados: Array.from({ length: 12 }, (_, k) => prem.has(`${venda}|${k + 1}`)),
     });
+    // As contas bloqueadas para o usuário (28/12/2026, Configurações / Linhas da DRE): a tela não as edita.
+    const bloqueios = bloqueiosDoUsuario(c, usuario);
     const contas = contasDoGrupo(est, g).map((l) => {
       const comBeneficios = l.codigo === contaDosBeneficios;
       // Sem os Benefícios Adicionais e (21/11/2026) os Benefícios Padrão: as linhas deles ficam à parte.
@@ -3698,6 +3788,7 @@ export const cenariosService = {
         referencia: referencia === undefined ? null : referencia - menos(0),
         valores: Array.from({ length: 12 }, (_, k) => (porLinha.get(`${l.id}|${k + 1}`) ?? 0) - menos(k + 1)),
         gravados: Array.from({ length: 12 }, (_, k) => porLinha.has(`${l.id}|${k + 1}`)),
+        ...(bloqueios.has(l.codigo) ? { bloqueada: true } : {}),
       };
     });
     const lotacao = {
@@ -3816,6 +3907,9 @@ export const cenariosService = {
     };
     const fora = [...new Set(alteracoes.filter((a) => !premissa(a.linha) && (!contas.has(a.linha) || ehContaDeEncargos(a.linha))).map((a) => a.linha))];
     if (fora.length) throw new CenarioError(400, `Não são linhas que se digitam no grupo ${grupo}: ${fora.slice(0, 3).join(", ")}.`);
+    // As contas bloqueadas (28/12/2026, Configurações / Linhas da DRE).
+    const bloqueadas = recusaDasBloqueadas(bloqueiosDoUsuario(c, usuario), alteracoes.filter((a) => contas.has(a.linha)).map((a) => a.linha), est);
+    if (bloqueadas) throw new CenarioError(403, bloqueadas);
     // As Remunerações CLT e PJ vêm sempre da aba Quadro de Lotação (11/11/2026, pedido do Adão; antes, só nos grupos com
     // linhas lá) e não se digitam — nem na mão de obra das médias (22/11/2026: a única fonte além do quadro é o Replicar Médias);
     // os colaboradores, nos grupos com linhas (09/11/2026).
@@ -3930,6 +4024,8 @@ export const cenariosService = {
     const investimentos = comValores;
     const daDepreciacao = comValores.filter((i) => veDepartamentos(r, departamentosDoInvestimento(i)));
     const contas = CONTAS_DEPRECIACAO.filter((d) => veDepartamentos(r, departamentosDaUnidade(d.unidade)));
+    // As contas bloqueadas para o usuário (28/12/2026, Configurações / Linhas da DRE): a Depreciação Base delas não se edita.
+    const bloqueios = bloqueiosDoUsuario(c, usuario);
     const linhas = contas.flatMap((d) => {
       const chave = `${d.unidade}|${d.conta}`;
       const gravado = new Map(base.filter((p) => p.chave === chave).map((p) => [p.mes, Number(p.valor)]));
@@ -3941,7 +4037,10 @@ export const cenariosService = {
       const linha = (k: string, rotulo: string, tipo: "PREMISSA" | "CALCULO", valores: number[], gravados: boolean[], referencia: number | null = null) => ({ chave: k, secao, grupo: null, rotulo, und: "R$", tipo, casas: 2, referencia, valores, gravados });
       return [
         // A Média de Referência da base (o mês 0; 15/10/2026).
-        linha(chave, `Depreciação Base (${d.rotulo.replace(/^Depreciação d[oa] /, "")})`, "PREMISSA", valoresBase, valoresBase.map((_, k) => gravado.has(k + 1)), gravado.get(0) ?? null),
+        {
+          ...linha(chave, `Depreciação Base (${d.rotulo.replace(/^Depreciação d[oa] /, "")})`, "PREMISSA", valoresBase, valoresBase.map((_, k) => gravado.has(k + 1)), gravado.get(0) ?? null),
+          ...(bloqueios.has(d.conta) ? { bloqueada: true } : {}),
+        },
         linha(`${chave}|INVESTIMENTOS`, "Depreciação dos Investimentos", "CALCULO", dosInvestimentos, dosInvestimentos.map(() => false)),
         linha(`${chave}|TOTAL`, "Depreciação Total", "CALCULO", valoresBase.map((v, k) => v + dosInvestimentos[k]), valoresBase.map(() => false)),
       ];
@@ -3971,6 +4070,8 @@ export const cenariosService = {
     exigirNoRecorte(veDepartamentos(recorteDoCenario(c, usuario), ["EXTRA"]));
     const [est, gravadas] = await Promise.all([estruturaDRE(), getPrismaClient().cenarioPremissa.findMany({ where: { cenarioId: id, venda: VENDA_EXTRA } })]);
     const valor = new Map(gravadas.map((p) => [`${p.chave}|${p.mes}`, Number(p.valor)]));
+    // As contas bloqueadas para o usuário (28/12/2026, Configurações / Linhas da DRE): a tela não as edita.
+    const bloqueios = bloqueiosDoUsuario(c, usuario);
     return {
       ano: c.ano,
       meses: Array.from({ length: 12 }, (_, k) => ({ mes: k + 1, rotulo: rotuloMes(c.ano, k + 1) })),
@@ -3993,6 +4094,7 @@ export const cenariosService = {
             referencia: valor.get(`${chave}|0`) ?? null,
             valores: Array.from({ length: 12 }, (_, k) => valor.get(`${chave}|${k + 1}`) ?? 0),
             gravados: Array.from({ length: 12 }, (_, k) => valor.has(`${chave}|${k + 1}`)),
+            ...(bloqueios.has(l.codigo) ? { bloqueada: true } : {}),
           };
         }),
       })),
@@ -4015,6 +4117,9 @@ export const cenariosService = {
     );
     const fora = [...new Set(alteracoes.filter((a) => !validas.has(a.linha)).map((a) => a.linha))];
     if (fora.length) throw new CenarioError(400, `Contas inválidas: ${fora.slice(0, 3).join(", ")}.`);
+    // As contas bloqueadas (28/12/2026, Configurações / Linhas da DRE).
+    const bloqueadas = recusaDasBloqueadas(bloqueiosDoUsuario(c, usuario), alteracoes.map((a) => a.linha.split("|")[1] ?? null), est);
+    if (bloqueadas) throw new CenarioError(403, bloqueadas);
     // O recorte (12/11/2026): a depreciação base das unidades dele ou o extra-operacional.
     const deps = (linha: string): Departamento[] => (tipo === "BASE" ? departamentosDaUnidade(Number(linha.split("|")[0])) : ["EXTRA"]);
     const r = recorteDoCenario(c, usuario);
@@ -4631,13 +4736,17 @@ export const cenariosService = {
    * Replicar Médias / Apagar Valores (15/10/2026), em todas as abas das premissas: replicar leva a Média de Referência de
    * cada linha aos doze meses (as linhas sem média ficam como estão); apagar deixa os meses em branco. Recalcula a DRE; vai para o histórico (tela Reajustes).
    */
-  async replicarMedias(id: string, acao: "replicar" | "apagar", usuario: Usuario) {
+  async replicarMedias(id: string, acao: "replicar" | "apagar", usuario: Usuario, contas?: EscolhaDasContas) {
     const c = await obterOuFalhar(id, usuario);
     // Em Configurações / Referência (12/11/2026): a Edição das Configurações vale para eles.
     exigirQuemCriou(c, usuario);
     exigirAnalitico(c);
     exigirEditavel(c);
-    return this.replicarAsMedias(c, acao, usuario);
+    // As Contas Editáveis e as Contas Bloqueadas do Replicar Médias (28/12/2026, pedido do Adão; Configurações / Linhas da DRE).
+    if (contas && !contas.editaveis && !contas.bloqueadas) throw new CenarioError(400, "Marque as Contas Editáveis, as Contas Bloqueadas ou as duas.");
+    if (contas?.bloqueadas && !editaContasBloqueadas(c, usuario) && contasBloqueadasDe(c).size)
+      throw new CenarioError(403, "As Contas Bloqueadas (Configurações / Linhas da DRE) só se replicam por quem criou o cenário (ou pelo Administrador).");
+    return this.replicarAsMedias(c, acao, usuario, undefined, contas);
   },
 
   /**
@@ -4645,14 +4754,22 @@ export const cenariosService = {
    * médias do grupo que sai vai junto): só a mão de obra das médias desses grupos — as Remunerações pela Média de Referência, o
    * marcador e a base dos Encargos (recalculada) —, sem as outras linhas, sem o Histórico e sem a Auditoria (quem chama os registra).
    */
-  async replicarAsMedias(c: Awaited<ReturnType<typeof obterOuFalhar>>, acao: "replicar" | "apagar", usuario: Usuario, soMaoDeObraDe?: string[]) {
+  async replicarAsMedias(c: Awaited<ReturnType<typeof obterOuFalhar>>, acao: "replicar" | "apagar", usuario: Usuario, soMaoDeObraDe?: string[], contas?: EscolhaDasContas) {
     const id = c.id;
     // As linhas calculadas (o Total de Colaboradores e a conta Encargos e Benefícios, 19/10/2026) não se replicam nem apagam.
     // Com o Acesso às Informações Por Recorte (12/11/2026), só as linhas do recorte de quem o usa (a Edição Pública).
     const recorte = recorteDoCenario(c, usuario);
     const gruposDoMedias = new Map((await gruposDoCenario(id)).map((g) => [g.grupo, g]));
     const todas = (await linhasDaPlanilha(c)).filter((l) => veLinha(recorte, l, gruposDoMedias));
-    const linhas = soMaoDeObraDe ? [] : todas.filter((l) => !l.calculada);
+    // As Contas Editáveis e as Contas Bloqueadas (28/12/2026, pedido do Adão; Configurações / Linhas da DRE): as linhas das contas
+    // desmarcadas são as bloqueadas; as outras (com as premissas sem conta da DRE), as editáveis. Para quem não criou o cenário (nem é
+    // Administrador), as bloqueadas ficam de fora, também no Apagar Valores. Ao juntar grupos (soMaoDeObraDe), todas.
+    const bloqueadasDoCenario = contasBloqueadasDe(c);
+    const escolha = soMaoDeObraDe
+      ? { editaveis: true, bloqueadas: true }
+      : { editaveis: contas?.editaveis ?? true, bloqueadas: (contas?.bloqueadas ?? true) && editaContasBloqueadas(c, usuario) };
+    const escolhida = (l: LinhaDaPlanilha) => (l.conta && bloqueadasDoCenario.has(l.conta) ? escolha.bloqueadas : escolha.editaveis);
+    const linhas = soMaoDeObraDe ? [] : todas.filter((l) => !l.calculada && escolhida(l));
     const prisma = getPrismaClient();
     // A média como ela fica gravada (22/11/2026): os meses já iguais a ela não mudam — sem isso, a média com mais casas que as
     // gravadas (os padrões de Férias, 1/9, e do 13º, 1/12) contava como alteração a cada Replicar Médias.
@@ -4666,7 +4783,10 @@ export const cenariosService = {
     // mudar. O Apagar Valores tira as marcas (os grupos voltam ao quadro).
     const quadro = quadroDosGrupos(await linhasDoQuadro(prisma, id), [...gruposDoMedias.values()]);
     const jaDasMedias = gruposDasMedias(await marcadoresDasMedias(prisma, id), quadro).validos;
-    const daMaoDeObra = todas.filter((l) => l.aba === "centros" && l.grupo && l.conta && (/\.REMUNERACOES_(CLT|PJ)$/.test(l.conta) || ehContaDeEncargos(l.conta)));
+    const daMaoDeObraDeTodos = todas.filter((l) => l.aba === "centros" && l.grupo && l.conta && (/\.REMUNERACOES_(CLT|PJ)$/.test(l.conta) || ehContaDeEncargos(l.conta)));
+    // Um grupo entra na mão de obra das médias (ou sai dela) só com as Remunerações e os Encargos dele todos na escolha (28/12/2026).
+    const gruposForaDaEscolha = new Set(daMaoDeObraDeTodos.filter((l) => !escolhida(l)).map((l) => l.grupo!));
+    const daMaoDeObra = daMaoDeObraDeTodos.filter((l) => !gruposForaDaEscolha.has(l.grupo!));
     const comMedia = (l: LinhaDaPlanilha) => l.media !== null && Math.abs(l.media) >= 0.005;
     const gruposDaMaoDeObra =
       acao === "replicar" ? [...new Set(daMaoDeObra.filter(comMedia).map((l) => l.grupo!))].filter((g) => !soMaoDeObraDe || soMaoDeObraDe.includes(g)) : [];
@@ -4724,6 +4844,12 @@ export const cenariosService = {
     await prisma.$transaction(
       async (tx) => {
         await aplicarMudancas(tx, id, mudancas, est);
+        // Os dias da Jornada (28/12/2026) saem com os Dias Úteis apagados: a Jornada volta ao calendário.
+        const jornadasApagadas = mudancas.flatMap((m) => {
+          const x = /^P\|(\d)\|([A-Z]+)\|DIAS_UTEIS$/.exec(m.chave);
+          return x && m.valor === null ? [{ unidade: Number(x[1]), venda: x[2], mes: m.mes }] : [];
+        });
+        if (jornadasApagadas.length) await tx.cenarioPremissa.deleteMany({ where: { cenarioId: id, chave: DIAS_DA_JORNADA, OR: jornadasApagadas } });
         await marcarGrupos(tx, id, gruposDaMaoDeObra, quadro);
         await tirarMarcadores(tx, id, desmarcados);
         await alteradoSemRecalcular(tx, id, "premissas");
@@ -4739,10 +4865,12 @@ export const cenariosService = {
       : desmarcados.length
         ? `; ${desmarcados.length} ${desmarcados.length === 1 ? "grupo volta" : "grupos voltam"} ao Quadro de Lotação`
         : "";
+    // Só uma das escolhas (28/12/2026): o histórico diz qual.
+    const daEscolha = bloqueadasDoCenario.size && escolha.editaveis !== escolha.bloqueadas ? (escolha.editaveis ? ", só nas Contas Editáveis" : ", só nas Contas Bloqueadas") : "";
     const descricao =
       acao === "replicar"
-        ? `Médias de Referência replicadas nos doze meses (${nLinhas} ${nLinhas === 1 ? "linha" : "linhas"}, em todas as abas das premissas${maoDeObra})`
-        : `Valores mensais apagados (${nLinhas} ${nLinhas === 1 ? "linha" : "linhas"}, em todas as abas das premissas${maoDeObra})`;
+        ? `Médias de Referência replicadas nos doze meses (${nLinhas} ${nLinhas === 1 ? "linha" : "linhas"}, em todas as abas das premissas${daEscolha}${maoDeObra})`
+        : `Valores mensais apagados (${nLinhas} ${nLinhas === 1 ? "linha" : "linhas"}, em todas as abas das premissas${daEscolha}${maoDeObra})`;
     await prisma.cenarioReajuste.create({
       data: {
         cenarioId: id,
@@ -5007,6 +5135,8 @@ export const cenariosService = {
     const chaveDoManual = new Map(atuais.filter((l) => l.chave.startsWith("I|")).map((l) => [String(l.descricao[1] ?? ""), l.chave]));
     // O recorte (12/11/2026): as linhas, os investimentos e o Quadro de Lotação de fora dele recusam o arquivo.
     const recorte = recorteDoCenario(c, usuario);
+    // As contas bloqueadas para o usuário (28/12/2026, Configurações / Linhas da DRE): os valores delas ficam como estão.
+    const bloqueios = bloqueiosDoUsuario(c, usuario);
     const gruposPorNome = new Map((await gruposDoCenario(id)).map((g) => [g.grupo, g]));
     // Sem a coluna Código (11/11/2026, pedido do Adão), a linha pela aba e pelas descrições (que não se repetem numa aba; a
     // repetida não se acha).
@@ -5162,6 +5292,7 @@ export const cenariosService = {
       const antigos = nomesAntigos();
       const comNomeAntigo: string[] = [];
       const foraDoRecorte = new Set<string>();
+      const nasBloqueadas = new Set<string>();
       const abasDasLinhas = new Set<AbaDasPremissas>();
       // Os trechos do arquivo (15/10/2026): a unidade, o centro, a depreciação base de uma unidade… — para conferir os
       // repetidos entre os arquivos de uma importação.
@@ -5189,6 +5320,10 @@ export const cenariosService = {
         const daLinha = atual.chave;
         if (!veLinha(recorte, atual, gruposPorNome)) {
           foraDoRecorte.add(blocoDaChave(daLinha, atual.descricao));
+          continue;
+        }
+        if (atual.conta && bloqueios.has(atual.conta)) {
+          nasBloqueadas.add(`${NOME_DA_ABA[atual.aba]} › ${atual.descricao.filter(Boolean).join(" · ")}`);
           continue;
         }
         abasDasLinhas.add(atual.aba);
@@ -5270,6 +5405,10 @@ export const cenariosService = {
           `${desconhecidas.length} ${desconhecidas.length === 1 ? "linha que este cenário não tem foi ignorada" : "linhas que este cenário não tem foram ignoradas"} (as descrições não batem com as do cenário: ${desconhecidas.slice(0, 5).join("; ")}${desconhecidas.length > 5 ? "…" : ""}).`,
         );
       }
+      if (nasBloqueadas.size)
+        avisos.push(
+          `${nasBloqueadas.size} ${nasBloqueadas.size === 1 ? "linha de conta bloqueada ficou" : "linhas de contas bloqueadas ficaram"} como ${nasBloqueadas.size === 1 ? "está" : "estão"} (Configurações / Linhas da DRE: só quem criou o cenário, ou o Administrador, as edita): ${[...nasBloqueadas].slice(0, 5).join("; ")}${nasBloqueadas.size > 5 ? "…" : ""}.`,
+        );
       const semLinhas = r.linhas.length > 0 && r.linhas.length === desconhecidas.length && !r.investimentos.length && !r.comInvestimentos && !r.quadro.length && !r.substituiQuadro;
       // Nada a importar (20/11/2026, pedido do Adão): o arquivo sem erros que não muda nada no cenário fica Inválido, com o
       // motivo — antes, Válido e o Importar sem nada a gravar.
@@ -5402,6 +5541,9 @@ export const cenariosService = {
     const gruposPorNome = new Map((await gruposDoCenario(id)).map((g) => [g.grupo, g]));
     const tocadas = [...new Set([...[...mudancas.values()].map((m) => m.chave), ...justificativas.keys()])].map((k) => porChave.get(k)!);
     exigirNoRecorte(tocadas.every((l) => veLinha(recorte, l, gruposPorNome)));
+    // As contas bloqueadas (28/12/2026, Configurações / Linhas da DRE), conferidas de novo.
+    const nasBloqueadas = recusaDasBloqueadas(bloqueiosDoUsuario(c, usuario), [...mudancas.values()].map((m) => porChave.get(m.chave)!.conta), await estruturaDRE());
+    if (nasBloqueadas) throw new CenarioError(403, nasBloqueadas);
     const investimentosDeAntes = new Map(
       (await getPrismaClient().cenarioInvestimento.findMany({ where: { cenarioId: id, id: { in: [...alterados.keys()] } }, include: { criadoPor: { select: { nome: true } } } })).map((i) => [
         i.id,
@@ -5763,6 +5905,72 @@ export const cenariosService = {
       metadados: { comparativo: true },
     });
     return this.comparativo(id, usuario);
+  },
+
+  /**
+   * As Linhas da DRE do cenário analítico (28/12/2026, pedido do Adão; Configurações / Linhas da DRE): as contas que as Premissas editam,
+   * por Departamento e Grupo (linhasDaDRECenario.ts), cada uma editável (marcada) ou bloqueada (desmarcada: nas Premissas, só quem criou
+   * o cenário e o Administrador a editam). `podeEditar`: quem altera a aba — quem criou o cenário e o Administrador, também com a Edição
+   * das Configurações Pública.
+   */
+  async linhasDaDRE(id: string, usuario: Usuario = SISTEMA) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirAnalitico(c);
+    const [est, cadastro, premissas, grupos] = await Promise.all([
+      estruturaDRE(),
+      linhasDoCadastro(),
+      getPrismaClient().cenarioPremissa.findMany({ where: { cenarioId: id, unidade: { in: [...UNIDADES_PREMISSAS] } }, select: { unidade: true, chave: true } }),
+      gruposDoCenario(id),
+    ]);
+    const contas = contasDasPremissas(est, linhasDasPremissas(cadastro, premissas), grupos);
+    const bloqueadas = contasBloqueadasDe(c);
+    const linhas = linhasDaDREDasPremissas(est, contas);
+    return {
+      podeEditar: editaContasBloqueadas(c, usuario),
+      criadoPor: c.criadoPor,
+      linhas: linhas.map((l) => ({ ...l, editavel: l.conta ? !bloqueadas.has(l.codigo) : null })),
+    };
+  },
+
+  /**
+   * Grava as Linhas da DRE (28/12/2026): as contas desmarcadas (`bloqueadas`), entre as da aba. Só quem criou o cenário e o Administrador
+   * alteram (também com a Edição das Configurações Pública); não vale no cenário travado (marcado ou com a versão congelada). Não muda
+   * nenhum valor: a DRE não fica pendente de recálculo. Fica no Histórico (aba Alterações) e na Auditoria.
+   */
+  async gravarLinhasDaDRE(id: string, bloqueadas: string[], usuario: Usuario) {
+    const c = await obterOuFalhar(id, usuario);
+    exigirAnalitico(c);
+    if (!editaContasBloqueadas(c, usuario)) throw new CenarioError(403, `Só quem criou o cenário ${c.nome} (ou o Administrador) altera as Linhas da DRE.`);
+    exigirEditavel(c);
+    const atual = await this.linhasDaDRE(id, usuario);
+    const daAba = new Set(atual.linhas.filter((l) => l.conta).map((l) => l.codigo));
+    const fora = [...new Set(bloqueadas)].filter((x) => !daAba.has(x));
+    if (fora.length) throw new CenarioError(400, `Não são contas das Premissas do cenário: ${fora.slice(0, 3).join(", ")}.`);
+    const antes = contasBloqueadasDe(c);
+    const depois = new Set(bloqueadas);
+    // A ordem da DRE; as bloqueadas que já não são das Premissas (outra estrutura) ficam de fora.
+    const lista = atual.linhas.filter((l) => l.conta && depois.has(l.codigo)).map((l) => l.codigo);
+    const passamABloqueadas = lista.filter((x) => !antes.has(x));
+    const passamAEditaveis = [...antes].filter((x) => daAba.has(x) && !depois.has(x));
+    if (!passamABloqueadas.length && !passamAEditaveis.length && lista.length === antes.size) return { ...atual, alteradas: 0 };
+    await getPrismaClient().cenario.update({ where: { id }, data: { contasBloqueadas: lista } });
+    const nome = new Map(atual.linhas.map((l) => [l.codigo, l.descricao]));
+    const partes = [
+      passamABloqueadas.length ? `${passamABloqueadas.length} ${passamABloqueadas.length === 1 ? "conta bloqueada" : "contas bloqueadas"} (${passamABloqueadas.slice(0, 5).map((x) => nome.get(x) ?? x).join(", ")}${passamABloqueadas.length > 5 ? "…" : ""})` : "",
+      passamAEditaveis.length ? `${passamAEditaveis.length} ${passamAEditaveis.length === 1 ? "conta editável" : "contas editáveis"} (${passamAEditaveis.slice(0, 5).map((x) => nome.get(x) ?? x).join(", ")}${passamAEditaveis.length > 5 ? "…" : ""})` : "",
+    ].filter(Boolean);
+    await this.registrarCadastroNoHistorico(id, usuario, `Linhas da DRE: ${partes.join("; ") || "contas bloqueadas regravadas"}. Total: ${lista.length} de ${daAba.size} ${daAba.size === 1 ? "conta bloqueada" : "contas bloqueadas"}.`);
+    await auditar({
+      usuarioId: usuario.id,
+      usuarioNome: usuario.nome,
+      acao: "ALTERACAO",
+      entidade: "cenario",
+      entidadeId: id,
+      antes: { contasBloqueadas: [...antes] },
+      depois: { contasBloqueadas: lista },
+      metadados: { cenario: c.nome, linhasDaDRE: true },
+    });
+    return { ...(await this.linhasDaDRE(id, usuario)), alteradas: passamABloqueadas.length + passamAEditaveis.length };
   },
 
   /**

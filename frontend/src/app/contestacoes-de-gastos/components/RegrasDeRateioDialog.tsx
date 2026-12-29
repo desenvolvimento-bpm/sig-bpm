@@ -101,12 +101,22 @@ function CartaoDaChave({ c, apurado }: { c: Chave; apurado: boolean }) {
       </section>
     );
   const nomes = c.destinos.map((d) => DESTINO[d.destino]);
+  // Como o rateio se divide, no balão do nome (28/12/2026, pedido do Adão: as descrições em balões).
+  const explicacao = [
+    `Os lançamentos com o rateio ${c.nome} se dividem entre ${lista(nomes)} ${c.fixo ? "por percentuais fixos" : `pelo volume de cada um no mês, em ${c.baseFisica ? (BASE[c.baseFisica] ?? c.baseFisica) : "—"}`}.`,
+    "Os centros de custo levam os lançamentos deles; as contas, os lançamentos sem centro de custo.",
+    c.chave === "ACOMPANHAMENTO" ? "As receitas e as despesas financeiras com este rateio não se dividem: vão inteiras ao Extra-Operacional." : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const semVolume = apurado && !c.fixo && c.destinos.every((d) => Number(d.percentual ?? 0) === 0);
   const semPercentual = c.destinos.every((d) => d.percentual === null);
   return (
     <section className="rounded-sm border border-gray-200 bg-white">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-2.5">
-        <h3 className="text-sm font-bold text-gray-900">{c.nome}</h3>
+        <h3 data-balao={explicacao} className="cursor-help text-sm font-bold text-gray-900">
+          {c.nome}
+        </h3>
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-700">
           <span className="rounded-sm border border-gray-200 bg-gray-50 px-1.5 py-0.5">{c.fixo ? "Percentuais Fixos" : `Pelo Volume (${c.baseFisica ? (BASE[c.baseFisica] ?? c.baseFisica) : "—"})`}</span>
           {c.regras.map((v) => (
@@ -118,11 +128,7 @@ function CartaoDaChave({ c, apurado }: { c: Chave; apurado: boolean }) {
       </header>
       <div className="space-y-3 px-4 py-3">
         <p className="text-sm text-gray-700">
-          Os lançamentos com o rateio {c.nome} se dividem entre {lista(nomes)}{" "}
-          {c.fixo ? "por percentuais fixos." : `pelo volume de cada um no mês, em ${c.baseFisica ? (BASE[c.baseFisica] ?? c.baseFisica) : "—"}.`} Usam este rateio{" "}
-          {c.centros} {plural(c.centros, "centro de custo", "centros de custo")} (os lançamentos deles) e {c.contas} {plural(c.contas, "conta", "contas")} (os lançamentos sem
-          centro de custo).
-          {c.chave === "ACOMPANHAMENTO" ? " As receitas e as despesas financeiras com este rateio não se dividem: vão inteiras ao Extra-Operacional." : ""}
+          Usado por {c.centros} {plural(c.centros, "centro de custo", "centros de custo")} e {c.contas} {plural(c.contas, "conta", "contas")}.
         </p>
         {semVolume ? (
           <p className="rounded-sm border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900">Sem volume no mês: os lançamentos com este rateio não vão para nenhuma unidade.</p>
@@ -174,11 +180,10 @@ export function RegrasDeRateioDialog({ anoMes, onFechar }: { anoMes: string; onF
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent className="rounded-sm sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Regras de Rateio Vigentes</DialogTitle>
-          <DialogDescription>
-            As regras vigentes em {mes}. O rateio do lançamento (o do centro de custo; sem centro, o da conta) decide como ele chega às unidades: nos cinco
-            rateios de chave, o valor se divide entre os destinos da regra; nos rateios diretos, vai inteiro a uma unidade.
-          </DialogDescription>
+          <DialogTitle descricao="O rateio do lançamento (o do centro de custo; sem centro, o da conta) decide como ele chega às unidades: nos rateios de chave, o valor se divide entre os destinos da regra; nos rateios diretos, vai inteiro a uma unidade.">
+            Regras de Rateio Vigentes
+          </DialogTitle>
+          <DialogDescription>{mes}</DialogDescription>
         </DialogHeader>
         {consulta.isError ? (
           <p className="text-sm text-red-700">{mensagemDeErro(consulta.error, "Erro ao carregar as regras de rateio.")}</p>
@@ -196,13 +201,14 @@ export function RegrasDeRateioDialog({ anoMes, onFechar }: { anoMes: string; onF
             ))}
             <section className="rounded-sm border border-gray-200 bg-white">
               <header className="border-b border-gray-100 px-4 py-2.5">
-                <h3 className="text-sm font-bold text-gray-900">Baldes Diretos</h3>
+                <h3
+                  data-balao="Não se dividem: o valor vai inteiro à unidade do rateio. As linhas da DRE de Despesas e do Extra-Operacional recebem os lançamentos diretos delas qualquer que seja o rateio."
+                  className="w-fit cursor-help text-sm font-bold text-gray-900"
+                >
+                  Baldes Diretos
+                </h3>
               </header>
               <div className="space-y-2 px-4 py-3">
-                <p className="text-sm text-gray-700">
-                  Não se dividem: o valor vai inteiro à unidade do rateio. As linhas da DRE de Despesas e do Extra-Operacional recebem os lançamentos diretos delas qualquer que
-                  seja o rateio.
-                </p>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-200 text-left text-xs font-bold text-gray-900">

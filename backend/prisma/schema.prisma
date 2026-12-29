@@ -2980,6 +2980,9 @@ model Cenario {
   /// O Acesso às Informações dos analíticos (12/11/2026, pedido do Adão): Geral (o padrão: todos veem todas as premissas) ou
   /// Por Recorte (quem tem recorte no perfil vê só as premissas e o histórico do seu recorte; recorteCenario.ts).
   acessoInformacoes AcessoInformacoesCenario @default(GERAL) @map("acesso_informacoes")
+  /// As contas bloqueadas dos analíticos (28/12/2026, pedido do Adão; Configurações / Linhas da DRE): os códigos das contas da DRE
+  /// desmarcadas, que nas Premissas só quem criou o cenário e o Administrador editam. Vazio (o padrão): todas as contas editáveis.
+  contasBloqueadas Json? @db.Json @map("contas_bloqueadas")
   /// O comparativo (12/10/2026): o cenário com que este se compara; com ele, as contas que variam acima da variação
   /// máxima do total delas pedem justificativa (tela Justificativas).
   comparadoComId   String?  @map("comparado_com_id")
@@ -4014,6 +4017,9 @@ model RelatorioExecutivo {
   /// A Comparação PROVA (31/10/2026; a aba Configurações): as marcações dos cenários que os objetos PROVA (os cards e as
   /// tabelas) comparam, dois ou mais; vazia, todos os cenários marcados.
   comparacaoProva    MarcacaoCenario[]       @default([]) @map("comparacao_prova")
+  /// A conversão em apresentação (28/12/2026: os Relatórios Executivos viraram Apresentações de Resultados, conversaoDosRelatorios.ts):
+  /// quando o RE virou a apresentação de mesmo id; nula, ainda não convertido.
+  convertidoEm       DateTime?               @map("convertido_em")
   abas          RelatorioExecutivoAba[]
 
   @@unique([ano, mes])

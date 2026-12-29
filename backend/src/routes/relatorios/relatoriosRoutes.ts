@@ -52,4 +52,6 @@ relatoriosRoutes.get("/indicadores/exportar", autenticacao, verificarAlgumaPermi
 relatoriosRoutes.get("/indicadores", autenticacao, verificarAlgumaPermissao(...ABAS_DOS_INDICADORES), asyncHandler(c.indicadores));
 // O Compara Com (21/10/2026): os cenários marcados do exercício.
 // As opções da Comparação também nas telas do Acompanhamento da Operação (18/12/2026, pedido do Adão: "como nos Resultados Empresariais").
+// A aba Receitas por Obra (28/12/2026) da tela Resultados de Resultados Empresariais e do Fechamento Mensal.
+relatoriosRoutes.get("/receitas-por-obra", autenticacao, verificarAlgumaPermissao("relatorio_resultados.receitas_obras:ler", "dre.receitas_obras:ler"), asyncHandler(c.receitasPorObra));
 relatoriosRoutes.get("/comparaveis", autenticacao, verificarAlgumaPermissao("relatorio_resultados:ler", "relatorio_painel:ler", "acompanhamento_projetos:ler", "acompanhamento_producao:ler", "acompanhamento_servicos:ler", "acompanhamento_comercial:ler", "acompanhamento_gastos:ler"), asyncHandler(c.comparaveis));

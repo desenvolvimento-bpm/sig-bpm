@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
 
-import { classeSelect } from "@/app/cenarios/components/CenarioDialog";
+import { classeSelect } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
 
 import {
   arquivosGeraisService,
@@ -24,6 +24,8 @@ import {
 } from "../services/arquivosGeraisService";
 
 const MAXIMO_DA_DESCRICAO = 300;
+/** A explicação da Descrição, no balão do nome (28/12/2026: as descrições em balões). */
+const DA_DESCRICAO = "Aparece na lista e serve para buscar o arquivo.";
 
 /**
  * O modal Adicionar Arquivo (05/11/2026, pedido do Adão): o arquivo (até 500 MB, qualquer tipo), a descrição, obrigatória,
@@ -63,14 +65,14 @@ export function AdicionarArquivoDialog({
     <Dialog open onOpenChange={(o) => (!o && !enviar.isPending ? onFechar() : undefined)}>
       <DialogContent avisoAoSair className="rounded-sm sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Adicionar Arquivo</DialogTitle>
-          <DialogDescription>
-            Em {nomeDaTela}: escolha o arquivo (até 500 MB) e escreva a descrição, que aparece na lista e serve para buscá-lo.
-          </DialogDescription>
+          <DialogTitle descricao="Envia um arquivo, de qualquer tipo e até 500 MB, para a lista da tela, com a descrição e o processo.">Adicionar Arquivo</DialogTitle>
+          <DialogDescription>{nomeDaTela}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="ag-arquivo">Arquivo</Label>
+            <Label htmlFor="ag-arquivo" descricao="Qualquer tipo de arquivo, até 500 MB.">
+              Arquivo
+            </Label>
             <input
               ref={entrada}
               id="ag-arquivo"
@@ -96,7 +98,9 @@ export function AdicionarArquivoDialog({
             {grande ? <p className="text-sm text-red-700">O arquivo passa de 500 MB.</p> : null}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ag-descricao">Descrição</Label>
+            <Label htmlFor="ag-descricao" descricao={`${DA_DESCRICAO} Ao escolher o arquivo, ela começa pelo nome dele, sem a extensão.`}>
+              Descrição
+            </Label>
             <textarea
               id="ag-descricao"
               value={descricao}
@@ -135,7 +139,9 @@ export function AdicionarArquivoDialog({
 function CampoDoProcesso({ id, valor, processos, onMudar, disabled }: { id: string; valor: string; processos: ProcessoDosArquivos[]; onMudar: (v: string) => void; disabled?: boolean }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>Processo</Label>
+      <Label htmlFor={id} descricao="Geral aparece para todos com acesso a esta tela; um processo, só para quem lê ou edita alguma tela dele.">
+        Processo
+      </Label>
       <select id={id} value={valor} onChange={(e) => onMudar(e.target.value)} disabled={disabled} className={classeSelect}>
         <option value="">Geral</option>
         {processos.map((p) => (
@@ -144,7 +150,6 @@ function CampoDoProcesso({ id, valor, processos, onMudar, disabled }: { id: stri
           </option>
         ))}
       </select>
-      <p className="text-xs text-gray-500">Geral aparece para todos com acesso a esta tela; um processo, só para quem lê ou edita alguma tela dele.</p>
     </div>
   );
 }
@@ -178,7 +183,7 @@ export function EditarArquivoDialog({
     <Dialog open onOpenChange={(o) => (!o && !gravar.isPending ? onFechar() : undefined)}>
       <DialogContent avisoAoSair={mudou} className="rounded-sm sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Editar Arquivo</DialogTitle>
+          <DialogTitle descricao="Muda a descrição e o processo do arquivo; o arquivo continua o mesmo.">Editar Arquivo</DialogTitle>
           <DialogDescription render={<div />}>
             <span className="[overflow-wrap:anywhere]">
               {arquivo.nomeOriginal} · {tamanhoLegivel(arquivo.tamanho)}
@@ -187,7 +192,9 @@ export function EditarArquivoDialog({
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="ag-editar-descricao">Descrição</Label>
+            <Label htmlFor="ag-editar-descricao" descricao={DA_DESCRICAO}>
+              Descrição
+            </Label>
             <textarea
               id="ag-editar-descricao"
               value={descricao}

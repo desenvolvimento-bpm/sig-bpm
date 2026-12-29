@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, Handshake, Search } from "lucide-react";
 import { toast } from "sonner";
 
-import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
+import { mensagemDeErro } from "@/app/resultados-empresariais/services/relatoriosService";
 import { CAIXA_DO_CAMPO, CampoDaLista, useNaListaDeAcoes } from "@/components/ui/lista-de-acoes";
 
 import { realizadoObraService, ROTULO_DA_VENDA, rotuloDaVersao, type OpcaoDeVenda } from "../services/realizadoObraService";

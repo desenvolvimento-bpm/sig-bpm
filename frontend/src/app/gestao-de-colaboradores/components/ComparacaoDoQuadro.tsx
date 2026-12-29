@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import { Seletor } from "@/app/relatorios/components/SeletorPeriodo";
+import { ROTULO_DO_TIPO } from "@/app/cenarios-e-projecoes/services/cenariosService";
+import { Seletor } from "@/app/resultados-empresariais/components/SeletorPeriodo";
 
 import { quadroService, type CenarioComparado, type IndicadoresDoMes, type MarcacaoComparavel } from "../services/quadroService";
 
@@ -139,7 +140,8 @@ export function SeletorDaComparacao({ comparacao }: { comparacao: ComparacaoDoQu
       <Seletor
         rotulo="Comparação"
         valor={comparacao.marcacao ?? "NENHUMA"}
-        opcoes={[{ valor: "NENHUMA", rotulo: "Sem Comparação" }, ...comparacao.opcoes.map((o) => ({ valor: o.marcacao, rotulo: o.rotulo }))]}
+        // O tipo do cenário depois da marcação (28/12/2026: os dois tipos juntos, com a etiqueta do tipo).
+        opcoes={[{ valor: "NENHUMA", rotulo: "Sem Comparação" }, ...comparacao.opcoes.map((o) => ({ valor: o.marcacao, rotulo: `${o.rotulo} · ${ROTULO_DO_TIPO[o.cenario.tipo]}` }))]}
         onMudar={(v) => comparacao.mudar(v === "NENHUMA" ? null : (v as MarcacaoComparavel))}
         largura="w-40"
       />

@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { CalendarRange } from "lucide-react";
 
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
+import { CAIXA_DO_CAMPO, CampoDaLista, useNaListaDeAcoes } from "@/components/ui/lista-de-acoes";
+import type { EtapaDoTour } from "@/components/shared/TourDaTela";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { usePermissions } from "@/context/PermissionContext";
-import { Seletor } from "@/app/relatorios/components/SeletorPeriodo";
-import { SeletorComparaCom, useComparaCom } from "@/app/relatorios/components/ComparaCom";
-import { ExportarRelatorio } from "@/app/relatorios/components/ExportarRelatorio";
-import { ConfigurarGraficos } from "@/app/relatorios/components/ConfigurarGraficos";
-import { SeletorRotulos, SeletorTipoGrafico, useRotulosDosValores, useTipoGrafico } from "@/app/relatorios/components/GraficoRealizadoOrcado";
-import { MESES } from "@/app/competencias/[anoMes]/utils/formatacao";
+import { Seletor } from "@/app/resultados-empresariais/components/SeletorPeriodo";
+import { SeletorComparaCom, useComparaCom } from "@/app/resultados-empresariais/components/ComparaCom";
+import { ExportarRelatorio } from "@/app/resultados-empresariais/components/ExportarRelatorio";
+import { ConfigurarGraficos } from "@/app/resultados-empresariais/components/ConfigurarGraficos";
+import { SeletorRotulos, SeletorTipoGrafico, useRotulosDosValores, useTipoGrafico } from "@/app/resultados-empresariais/components/GraficoRealizadoOrcado";
+import { MESES } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
 
 import { Apresentar, ApresentacaoDasAbas, type Configuracao } from "./Apresentacao";
 import { ConteudoDaAba, useCenariosComparados } from "./ConteudoDaAba";
@@ -18,8 +21,12 @@ import { ABAS, abaPelaChave, abasDaTela, hrefDaAba, NOME_DA_TELA, PERMISSAO_DA_T
 import { InserirPistasDialog } from "./InserirPistasDialog";
 import { usePeriodo } from "./usePeriodo";
 
-/** O Exercício digitado: vale ao sair do campo ou com Enter, com quatro algarismos (2000 a 2100). */
+/**
+ * O Exercício digitado: vale ao sair do campo ou com Enter, com quatro algarismos (2000 a 2100). Na lista das ações (28/12/2026, pedido do
+ * Adão: com a formatação dos demais itens), como os outros campos dela: o ícone e o nome à esquerda e a caixa na metade direita.
+ */
 function CampoDoExercicio({ ano, onMudar }: { ano: number; onMudar: (ano: number) => void }) {
+  const naLista = useNaListaDeAcoes();
   const [texto, setTexto] = useState(String(ano));
   const [anterior, setAnterior] = useState(ano);
   if (ano !== anterior) {
@@ -32,21 +39,34 @@ function CampoDoExercicio({ ano, onMudar }: { ano: number; onMudar: (ano: number
       if (n !== ano) onMudar(n);
     } else setTexto(String(ano));
   };
+  const campo = (
+    <input
+      inputMode="numeric"
+      maxLength={4}
+      value={texto}
+      onChange={(e) => setTexto(e.target.value.replace(/\D/g, ""))}
+      onBlur={aplicar}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") aplicar();
+      }}
+      aria-label="Exercício"
+      className={
+        naLista
+          ? `${CAIXA_DO_CAMPO} outline-none focus-visible:border-gray-500`
+          : "h-8 w-20 rounded-sm border border-input bg-white px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+      }
+    />
+  );
+  if (naLista)
+    return (
+      <CampoDaLista icone={CalendarRange} rotulo="Exercício">
+        {campo}
+      </CampoDaLista>
+    );
   return (
     <label className="flex items-center gap-2">
       <span className="text-xs font-medium whitespace-nowrap text-gray-600">Exercício</span>
-      <input
-        inputMode="numeric"
-        maxLength={4}
-        value={texto}
-        onChange={(e) => setTexto(e.target.value.replace(/\D/g, ""))}
-        onBlur={aplicar}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") aplicar();
-        }}
-        aria-label="Exercício"
-        className="h-8 w-20 rounded-sm border border-input bg-white px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-      />
+      {campo}
     </label>
   );
 }
@@ -74,136 +94,97 @@ function useAlturaUtil() {
   return { ref, altura };
 }
 
-function Sobre({ aba }: { aba: AbaDoAcompanhamento }) {
-  if (aba.tela === "comercial")
-    return (
-      <>
-        <p>
-          Os números da aba Painel da planilha CONTROLE DAS VENDAS - COMERCIAL, no arquivo salvo em 18/12/2026, às 09:41 (Período 2026):{" "}
-          {aba.chave === "vendas-efetivadas"
-            ? "a Venda Total (a linha TOTAL (GERAL) do bloco VENDA (R$))"
-            : aba.chave === "receita-liquida-vendida"
-              ? "a Receita Líquida Total (a linha TOTAL (GERAL) do bloco RECEITA LÍQUIDA (R$))"
-              : aba.chave === "margem-de-contribuicao-vendida"
-                ? "a Margem de Contribuição Total (a linha TOTAL (GERAL) do bloco MARGEM DE CONTRIB. (%))"
-                : aba.chave === "demanda-vendida-matriz"
-                  ? "a Demanda de Matriz (a linha TOTAL (MATRIZ) do bloco DEMANDA (m³))"
-                  : aba.chave === "demanda-vendida-filial"
-                    ? "a Demanda de Filial, em pistas (a linha TOTAL (FILIAL) do bloco DEMANDA (pistas))"
-                    : "a Demanda de Montagem (a linha TOTAL (SERVIÇOS) do bloco DEMANDA (m³), igual à linha Montagem)"}
-          .
-        </p>
-        <p className="mt-2">
-          A planilha tem o mês de cada venda (não o dia): o card mostra o Acumulado do Ano, de janeiro ao mês da Competência (a soma dos meses
-          {aba.chave === "margem-de-contribuicao-vendida"
-            ? "; na Margem de Contribuição, a média dos meses ponderada pela Receita Líquida da mesma linha, como a coluna TOTAL da aba Painel"
-            : ""}
-          ). Com a Comparação, o indicador do cenário:{" "}
-          {aba.chave === "vendas-efetivadas"
-            ? "Venda: Total"
-            : aba.chave === "receita-liquida-vendida"
-              ? "Receita Líquida Vendida: Total"
-              : aba.chave === "margem-de-contribuicao-vendida"
-                ? "Margem de Contribuição: Total"
-                : aba.chave === "demanda-vendida-matriz"
-                  ? "Demanda (Vol.): Matriz"
-                  : aba.chave === "demanda-vendida-filial"
-                    ? "Demanda (Pistas.): Filial"
-                    : "Demanda (Vol.): Montagem"}
-          .
-        </p>
-      </>
-    );
-  // A rota do Plannix e a unidade da aba (21/12/2026: Projetos, Produção e Expedição por unidade).
-  const rota = aba.indicador.startsWith("PROJETOS")
-    ? "projetos"
-    : aba.indicador.startsWith("PRODUCAO")
-      ? "producao"
-      : aba.indicador.startsWith("EXPEDICAO")
-        ? "expedicao"
-        : "montagem";
-  const daUnidade = aba.indicador.endsWith("_MATRIZ")
-    ? " da Matriz (as peças das linhas da unidade Matriz)"
-    : aba.indicador.endsWith("_FILIAL")
-      ? " da Filial (as peças das linhas da unidade Filial)"
-      : aba.indicador.endsWith("_TOTAL")
-        ? " da Matriz e da Filial juntas"
-        : "";
-  return (
-    <>
-      <p>
-        {aba.fonte === "DIGITADA"
-          ? "As pistas concretadas na Filial em cada dia do mês da Competência, digitadas no Inserir Dados (nenhum sistema as tem): o Acumulado do Mês e o gráfico dos dias."
-          : `${rota === "projetos" ? "Os volumes liberados (m³) das obras de venda global (sigla com G)" : rota === "producao" ? "Os volumes das peças concretadas (m³)" : rota === "expedicao" ? "Os volumes expedidos (m³)" : "Os volumes montados (m³)"}${daUnidade} em cada dia do mês da Competência: o Acumulado do Mês e o gráfico dos dias.`}
-      </p>
-      {aba.fonte === "PLANNIX" ? (
-        <p className="mt-2">
-          Os volumes vêm do Plannix, pelas mesmas consultas da Lista Operacional{" "}
-          {rota === "projetos" ? "Projetos" : rota === "producao" ? "Produção" : rota === "expedicao" ? "Expedição" : "Montagem"} do Fechamento Mensal, com as
-          mesmas regras (
-          {rota === "projetos"
-            ? "todas as peças projetadas, cada uma com o volume dela"
-            : rota === "producao"
-              ? "as concretagens liberadas; a armação e as recusadas ficam fora"
-              : rota === "expedicao"
-                ? "as peças expedidas das cargas, com o volume adotado; as devolvidas ficam fora"
-                : "as peças montadas das obras de venda global"}
-          ), no dia da data do Plannix.{" "}
-          {rota === "montagem"
-            ? "Os produtos sem linha na Montagem em Cadastros Gerais › Controladoria › Produtos ficam fora."
-            : "A unidade é a da linha do produto nessa lista em Cadastros Gerais › Controladoria › Produtos; as peças das linhas de Serviços e dos produtos sem linha ou fora do cadastro ficam fora da Matriz, da Filial e do Total."}{" "}
-          A aba consulta o Plannix ao ser aberta (o mês da Competência; aberta de novo em menos de 5 minutos, mostra a mesma consulta) e, todo dia às 4h, o mês
-          de ontem. Se o Plannix estiver no limite de consultas ou demorar, a aba mostra os valores da última consulta.
-        </p>
-      ) : null}
-    </>
-  );
+/** O que cada aba acompanha, numa frase. */
+function oQueAcompanha(aba: AbaDoAcompanhamento): string {
+  switch (aba.chave) {
+    case "vendas-efetivadas":
+      return "o valor das vendas fechadas pelo Comercial";
+    case "receita-liquida-vendida":
+      return "a receita líquida das vendas fechadas";
+    case "margem-de-contribuicao-vendida":
+      return "a margem de contribuição das vendas fechadas";
+    case "demanda-vendida-matriz":
+      return "o volume vendido para a Matriz";
+    case "demanda-vendida-filial":
+      return "as pistas vendidas para a Filial";
+    case "demanda-vendida-montagem":
+      return "o volume vendido de montagem";
+  }
+  if (aba.tela === "comercial") return "as vendas do Comercial";
+  const unidade = aba.indicador.endsWith("_MATRIZ") ? " da Matriz" : aba.indicador.endsWith("_FILIAL") ? " da Filial" : aba.indicador.endsWith("_TOTAL") ? " da Matriz e da Filial" : "";
+  if (aba.indicador === "PRODUCAO_PISTAS") return "as pistas concretadas na Filial";
+  if (aba.indicador.startsWith("PROJETOS")) return `o volume de projetos liberados para a produção${unidade}`;
+  if (aba.indicador.startsWith("PRODUCAO")) return `o volume concretado${unidade}`;
+  if (aba.indicador.startsWith("EXPEDICAO")) return `o volume expedido${unidade}`;
+  return "o volume montado nas obras";
 }
 
-function ComoUsar({ aba, podeInserir }: { aba: AbaDoAcompanhamento; podeInserir: boolean }) {
-  return (
-    <ul>
-      <li>
-        “Exercício” (digite o ano e tecle Enter) e “Competência” escolhem o mês dos cards; valem em todas as abas e telas do processo, até fechar o navegador.
-      </li>
-      {aba.tela === "comercial" ? (
-        <li>
-          O card mostra, à esquerda, o Acumulado do Ano (de janeiro ao mês da Competência; R$ em milhões) e, embaixo dele, com a Comparação, o desvio contra o
-          cenário, como nas outras telas; à direita, o gráfico dos meses (a planilha tem o mês de cada venda, não o dia). Os números são os de 2026 (o Período
-          da aba Painel): em outro exercício, um aviso diz que ele não tem os números do Comercial.
-        </li>
-      ) : (
-        <li>
-          O card da aba mostra, à esquerda, o Acumulado do Mês ({aba.unidade}), com os dias que ele soma, e, à direita, o gráfico dos dias, o dos cards dos
-          Painéis de Bordo: o realizado de cada dia em amarelo-ouro e, com a Comparação, a meta do dia, com o número do dia embaixo. O dia sem valor
-          {aba.fonte === "PLANNIX" ? " (depois da última consulta ao Plannix)" : " (não digitado)"} fica sem coluna. Passe o mouse sobre um dia para ver os
-          valores dele.
-        </li>
-      )}
-      <li>
-        “Configurar Gráficos” escolhe os Rótulos (Com ou Sem: os valores escritos no gráfico) e o Tipo (Barras ou Área), como nos Painéis de Bordo; as escolhas
-        valem na hora, em todas as abas e na apresentação, ficam guardadas neste navegador e são as mesmas dos outros painéis.
-      </li>
-      <li>
-        “Comparação” escolhe o cenário marcado (Forecast, Orçamento, Anterior ou Vendido), como em Resultados Empresariais: a escolha é a mesma das telas de
-        Resultados Empresariais, guardada neste navegador.{" "}
-        {aba.tela === "comercial"
-          ? "Na Padrão, o desvio do Acumulado do Ano contra o do cenário (a variação com o sinal: ▲ acima, ▼ abaixo; até 5%, amarelo; senão, verde ou vermelho), “vs.” o cenário e o valor dele, e o cenário no gráfico; na PROVA, uma linha por cenário, cada um na cor dele."
-          : "A meta de um dia útil (de segunda a sexta, menos os feriados nacionais) é a do mês no cenário ÷ os dias úteis do mês: no gráfico, a série do cenário (na Padrão, em preto; na PROVA, cada cenário na cor dele; sem meta nos sábados, domingos e feriados). No Acumulado do Mês, como nos cards dos Painéis de Bordo, a soma das metas dos mesmos dias que têm valor (depois do fim do mês, a do mês inteiro): na Padrão, a variação (realizado ÷ meta − 100%) com o sinal — ▲ acima, ▼ abaixo; até 5%, amarelo; senão, verde (melhor) ou vermelho (pior) —, “vs.” o cenário e a meta; na PROVA, uma linha por cenário."}
-      </li>
-      {podeInserir ? (
-        <li>
-          “Inserir Dados” abre o calendário do mês da Competência (de domingo a sábado; os fins de semana e os feriados em cinza): digite as pistas concretadas
-          de cada dia (em branco, sem valor) e clique em “Gravar”.
-        </li>
-      ) : null}
-      <li>
-        “Apresentar” abre o modal da apresentação: o Tempo por Aba (em segundos), a Transição (como nos Relatórios Executivos) e as Telas e Abas que entram (só
-        as das telas que você lê; marcar uma tela marca as abas dela). No “Apresentar” do modal, as abas passam em tela inteira, sem o menu lateral, na ordem do
-        menu e em ciclo, a partir da aba aberta; as setas do teclado trocam a aba, e Esc encerra. As escolhas ficam guardadas neste navegador.
-      </li>
-    </ul>
-  );
+/**
+ * O Sobre Esta Tela em tour (28/12/2026, pedido do Adão: o Sobre em tour e os textos objetivos, no conceito e nas funcionalidades): o que a aba
+ * acompanha, as partes do card e os botões da lista de ações.
+ */
+function tourDoAcompanhamento(aba: AbaDoAcompanhamento, podeInserir: boolean): EtapaDoTour[] {
+  const comercial = aba.tela === "comercial";
+  const fonte = comercial
+    ? "Os números vêm da planilha de controle das vendas do Comercial."
+    : aba.fonte === "DIGITADA"
+      ? "Os números são digitados no SIG, no Inserir Dados: nenhum sistema registra as pistas."
+      : "Os números vêm do Plannix, consultado ao abrir a aba.";
+  return [
+    {
+      titulo: NOME_DA_TELA[aba.tela],
+      texto: comercial
+        ? `Acompanha, mês a mês, ${oQueAcompanha(aba)} no ano, para comparar com um cenário antes do fechamento. ${fonte}`
+        : `Acompanha, dia a dia, ${oQueAcompanha(aba)} no mês, para comparar o realizado com a meta de um cenário antes do fechamento. ${fonte}`,
+    },
+    {
+      titulo: "Abas",
+      alvo: '[data-tour="caminho-da-tela"] [data-segmento="abas"]',
+      texto: "Cada aba é um indicador desta tela. Clique no nome da aba aberta, no caminho, para trocar de aba.",
+    },
+    {
+      titulo: comercial ? "Acumulado do Ano" : "Acumulado do Mês",
+      alvo: '[data-tour="acumulado-da-aba"]',
+      texto: comercial
+        ? "O total do ano, de janeiro ao mês escolhido. Com a Comparação, mostra também quanto ele está acima ou abaixo do cenário."
+        : "O total do mês até o último dia com dado. Com a Comparação, mostra também quanto ele está acima ou abaixo da meta do cenário nos mesmos dias.",
+    },
+    {
+      titulo: comercial ? "Gráfico dos Meses" : "Gráfico dos Dias",
+      alvo: '[data-tour="grafico-da-aba"]',
+      texto: comercial
+        ? "O realizado de cada mês e, com a Comparação, o do cenário. Pare o mouse sobre um mês para ver os valores."
+        : "O realizado de cada dia e, com a Comparação, a meta do dia, só nos dias da Jornada do cenário. Pare o mouse sobre um dia para ver os valores.",
+    },
+    {
+      titulo: "Exercício e Competência",
+      acao: "Exercício",
+      texto: "Escolhem o mês mostrado. Valem para todas as abas e telas do Acompanhamento da Operação.",
+    },
+    {
+      titulo: "Comparação",
+      acao: "Comparação",
+      texto: "Escolhe o cenário de referência (Forecast, Orçamento, Anterior ou Vendido). A escolha é a mesma das telas de Resultados Empresariais.",
+    },
+    {
+      titulo: "Configurar Gráficos",
+      acao: "Configurar Gráficos",
+      texto: "Mostra ou esconde os valores escritos nos gráficos e troca entre barras e área.",
+    },
+    ...(podeInserir
+      ? [{ titulo: "Inserir Dados", acao: "Inserir Dados", texto: "Abre o calendário do mês, para digitar as pistas concretadas em cada dia." }]
+      : []),
+    {
+      titulo: "Apresentar",
+      acao: "Apresentar",
+      texto: "Passa as abas escolhidas em tela inteira, uma após a outra, para reuniões e monitores.",
+    },
+    {
+      titulo: "Exportar",
+      acao: "Exportar",
+      texto: "Leva a aba aberta, ou todas as abas da tela, a um arquivo Excel, com o cenário da Comparação.",
+    },
+  ];
 }
 
 /**
@@ -230,15 +211,7 @@ export function AcompanhamentoContent({ chave }: { chave: string }) {
     <div className="space-y-3">
       <CabecalhoDaTela
         titulo={NOME_DA_TELA[aba.tela]}
-        sobre={<Sobre aba={aba} />}
-        comoUsar={<ComoUsar aba={aba} podeInserir={podeInserir} />}
-        comoExportar={
-          <>
-            No Acompanhamento da Operação, o arquivo traz a aba aberta ou todas as abas da tela, uma aba do arquivo para cada{" "}
-            {aba.tela === "comercial" ? "(as linhas, o mês e o Acumulado)" : "(os dias, o dia da semana, o valor e o Acumulado do Mês)"}; com a Comparação
-            Padrão, também o cenário (nos dias, a meta do dia; no Acumulado do Mês, a soma das metas dos dias com valor) e o Atingimento.
-          </>
-        }
+        tour={tourDoAcompanhamento(aba, podeInserir)}
         acoes={
           pronto ? (
             <div className="flex flex-wrap items-center justify-end gap-4">

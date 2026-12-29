@@ -1,0 +1,351 @@
+{
+  "descricao": "Os endereços antigos das telas do SIG e os novos, pelos nomes atuais dos processos, das telas e das abas (29/12/2026, pedido do Adão). Vale a primeira regra que casa. Usada nos redirecionamentos do next.config.mjs, na Auditoria (os acessos antigos) e nas larguras das colunas guardadas no navegador.",
+  "regras": [
+    {
+      "de": "/competencias/:mes/importar/:resto*",
+      "para": "/fechamento-mensal/:mes/importacoes/:resto*"
+    },
+    {
+      "de": "/competencias/:mes/dre/:resto*",
+      "para": "/fechamento-mensal/:mes/resultados/:resto*"
+    },
+    {
+      "de": "/competencias/:mes/painel/:resto*",
+      "para": "/fechamento-mensal/:mes/painel-de-bordo/:resto*"
+    },
+    {
+      "de": "/competencias/:mes/indicadores",
+      "para": "/fechamento-mensal/:mes/painel-de-bordo"
+    },
+    {
+      "de": "/competencias/:mes/lancamentos-manuais/:resto*",
+      "para": "/fechamento-mensal/:mes/lancamentos/controladoria/:resto*"
+    },
+    {
+      "de": "/competencias/:mes/lancamentos-contestacoes/:resto*",
+      "para": "/fechamento-mensal/:mes/lancamentos/contestacoes/:resto*"
+    },
+    {
+      "de": "/competencias/:mes/receita-previa/:resto*",
+      "para": "/fechamento-mensal/:mes/previas/receita/:resto*"
+    },
+    {
+      "de": "/competencias/:mes/estoque/:resto*",
+      "para": "/fechamento-mensal/:mes/previas/estoque/:resto*"
+    },
+    {
+      "de": "/competencias/:mes/linhas",
+      "para": "/fechamento-mensal/:mes/resultados?aba=linhas"
+    },
+    {
+      "de": "/competencias/:mes/rateios",
+      "para": "/fechamento-mensal/:mes/resultados?aba=rateios"
+    },
+    {
+      "de": "/competencias/:resto*",
+      "para": "/fechamento-mensal/:resto*"
+    },
+    {
+      "de": "/divergencias",
+      "para": "/fechamento-mensal/divergencias"
+    },
+    {
+      "de": "/relatorios/painel/:resto*",
+      "para": "/resultados-empresariais/painel-de-bordo/:resto*"
+    },
+    {
+      "de": "/relatorios/indicadores",
+      "para": "/resultados-empresariais/painel-de-bordo?aba=indicadores"
+    },
+    {
+      "de": "/relatorios/:resto*",
+      "para": "/resultados-empresariais/:resto*"
+    },
+    {
+      "de": "/cenarios/:tipo(analiticos|sinteticos)",
+      "para": "/cenarios-e-projecoes"
+    },
+    {
+      "de": "/cenarios/:tipo(analiticos|sinteticos)/:id/painel/:resto*",
+      "para": "/cenarios-e-projecoes/:tipo/:id/painel-de-bordo/:resto*"
+    },
+    {
+      "de": "/cenarios/:tipo(analiticos|sinteticos)/:id/indicadores",
+      "para": "/cenarios-e-projecoes/:tipo/:id/painel-de-bordo?aba=indicadores"
+    },
+    {
+      "de": "/cenarios/analiticos/:id/reajustes/:resto*",
+      "para": "/cenarios-e-projecoes/analiticos/:id/historico/:resto*"
+    },
+    {
+      "de": "/cenarios/:resto*",
+      "para": "/cenarios-e-projecoes/:resto*"
+    },
+    {
+      "de": "/analises-gerenciais/paineis-de-bordo/:resto*",
+      "para": "/apresentacoes-de-resultados/:resto*"
+    },
+    {
+      "de": "/analises-gerenciais/relatorios-executivos/:resto*",
+      "para": "/apresentacoes-de-resultados/:resto*"
+    },
+    {
+      "de": "/analises-gerenciais/comparativos-resultados/:id/painel/:resto*",
+      "para": "/comparativos-de-resultados/:id/painel-de-bordo/:resto*"
+    },
+    {
+      "de": "/analises-gerenciais/comparativos-resultados/:resto*",
+      "para": "/comparativos-de-resultados/:resto*"
+    },
+    {
+      "de": "/analises-gerenciais/demonstrativos-financeiros",
+      "para": "/demonstrativos-financeiros"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/unidades/:resto*",
+      "para": "/cadastros-gerais/:ano/contabil/unidades/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/centros-custo/:resto*",
+      "para": "/cadastros-gerais/:ano/contabil/centros-de-custo/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/contas-resultado/:resto*",
+      "para": "/cadastros-gerais/:ano/contabil/contas-de-resultado/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/reclassificacoes/:resto*",
+      "para": "/cadastros-gerais/:ano/contabil/reclassificacoes-por-conta/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/reclassificacoes-fornecedor/:resto*",
+      "para": "/cadastros-gerais/:ano/contabil/reclassificacoes-por-fornecedor/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/reclassificacoes-item/:resto*",
+      "para": "/cadastros-gerais/:ano/contabil/reclassificacoes-por-item/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/reclassificacoes-contestacao/:resto*",
+      "para": "/cadastros-gerais/:ano/contabil/reclassificacoes-por-contestacao/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/departamentos/:resto*",
+      "para": "/cadastros-gerais/:ano/controladoria/departamentos/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/linhas/:resto*",
+      "para": "/cadastros-gerais/:ano/controladoria/linhas/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/produtos/:resto*",
+      "para": "/cadastros-gerais/:ano/controladoria/produtos/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/tarefas/:resto*",
+      "para": "/cadastros-gerais/:ano/controladoria/tarefas/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/estrutura-dre/:resto*",
+      "para": "/cadastros-gerais/:ano/controladoria/estrutura-da-dre/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/regras-rateio/:resto*",
+      "para": "/cadastros-gerais/:ano/controladoria/regras-de-rateio/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/rateios-sem-tarefa/:resto*",
+      "para": "/cadastros-gerais/:ano/controladoria/rateios-sem-tarefa/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/redistribuicoes-gastos/:resto*",
+      "para": "/cadastros-gerais/:ano/controladoria/redistribuicoes-de-gastos/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/indicadores-resultados/:resto*",
+      "para": "/cadastros-gerais/:ano/analitico/resultados/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/indicadores-operacao/:resto*",
+      "para": "/cadastros-gerais/:ano/analitico/operacao/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/indicadores-performance/:resto*",
+      "para": "/cadastros-gerais/:ano/analitico/performance/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/indicadores-eficiencia/:resto*",
+      "para": "/cadastros-gerais/:ano/analitico/eficiencia/:resto*"
+    },
+    {
+      "de": "/cadastros/:ano(\\d{4})/indicadores-precificacao/:resto*",
+      "para": "/cadastros-gerais/:ano/analitico/precificacao/:resto*"
+    },
+    {
+      "de": "/cadastros/unidades/:resto*",
+      "para": "/cadastros-gerais/contabil/unidades/:resto*"
+    },
+    {
+      "de": "/cadastros/centros-custo/:resto*",
+      "para": "/cadastros-gerais/contabil/centros-de-custo/:resto*"
+    },
+    {
+      "de": "/cadastros/contas-resultado/:resto*",
+      "para": "/cadastros-gerais/contabil/contas-de-resultado/:resto*"
+    },
+    {
+      "de": "/cadastros/reclassificacoes/:resto*",
+      "para": "/cadastros-gerais/contabil/reclassificacoes-por-conta/:resto*"
+    },
+    {
+      "de": "/cadastros/reclassificacoes-fornecedor/:resto*",
+      "para": "/cadastros-gerais/contabil/reclassificacoes-por-fornecedor/:resto*"
+    },
+    {
+      "de": "/cadastros/reclassificacoes-item/:resto*",
+      "para": "/cadastros-gerais/contabil/reclassificacoes-por-item/:resto*"
+    },
+    {
+      "de": "/cadastros/reclassificacoes-contestacao/:resto*",
+      "para": "/cadastros-gerais/contabil/reclassificacoes-por-contestacao/:resto*"
+    },
+    {
+      "de": "/cadastros/departamentos/:resto*",
+      "para": "/cadastros-gerais/controladoria/departamentos/:resto*"
+    },
+    {
+      "de": "/cadastros/linhas/:resto*",
+      "para": "/cadastros-gerais/controladoria/linhas/:resto*"
+    },
+    {
+      "de": "/cadastros/produtos/:resto*",
+      "para": "/cadastros-gerais/controladoria/produtos/:resto*"
+    },
+    {
+      "de": "/cadastros/tarefas/:resto*",
+      "para": "/cadastros-gerais/controladoria/tarefas/:resto*"
+    },
+    {
+      "de": "/cadastros/estrutura-dre/:resto*",
+      "para": "/cadastros-gerais/controladoria/estrutura-da-dre/:resto*"
+    },
+    {
+      "de": "/cadastros/regras-rateio/:resto*",
+      "para": "/cadastros-gerais/controladoria/regras-de-rateio/:resto*"
+    },
+    {
+      "de": "/cadastros/rateios-sem-tarefa/:resto*",
+      "para": "/cadastros-gerais/controladoria/rateios-sem-tarefa/:resto*"
+    },
+    {
+      "de": "/cadastros/redistribuicoes-gastos/:resto*",
+      "para": "/cadastros-gerais/controladoria/redistribuicoes-de-gastos/:resto*"
+    },
+    {
+      "de": "/cadastros/indicadores-resultados/:resto*",
+      "para": "/cadastros-gerais/analitico/resultados/:resto*"
+    },
+    {
+      "de": "/cadastros/indicadores-operacao/:resto*",
+      "para": "/cadastros-gerais/analitico/operacao/:resto*"
+    },
+    {
+      "de": "/cadastros/indicadores-performance/:resto*",
+      "para": "/cadastros-gerais/analitico/performance/:resto*"
+    },
+    {
+      "de": "/cadastros/indicadores-eficiencia/:resto*",
+      "para": "/cadastros-gerais/analitico/eficiencia/:resto*"
+    },
+    {
+      "de": "/cadastros/indicadores-precificacao/:resto*",
+      "para": "/cadastros-gerais/analitico/precificacao/:resto*"
+    },
+    {
+      "de": "/cadastros/precos-contrato",
+      "para": "/cadastros-da-apuracao/precos-do-contrato"
+    },
+    {
+      "de": "/cadastros/tipos-movimento",
+      "para": "/cadastros-da-apuracao/tipos-de-movimento"
+    },
+    {
+      "de": "/cadastros/tabela-estacas",
+      "para": "/cadastros-da-apuracao/tabela-de-estacas"
+    },
+    {
+      "de": "/cadastros/alocacao-linhas",
+      "para": "/cadastros-gerais/controladoria/regras-de-rateio"
+    },
+    {
+      "de": "/cadastros/estrutura-indicadores",
+      "para": "/cadastros-gerais/analitico/resultados"
+    },
+    {
+      "de": "/cadastros/painel-bordo",
+      "para": "/cadastros-gerais/analitico/resultados"
+    },
+    {
+      "de": "/cadastros/:resto*",
+      "para": "/cadastros-gerais/:resto*"
+    },
+    {
+      "de": "/central-de-conectividade/biblioteca-de-apis/:resto*",
+      "para": "/central-de-conectividade/apis/:resto*"
+    },
+    {
+      "de": "/gestao-de-colaboradores/cadastros/funcoes/:resto*",
+      "para": "/cadastros-auxiliares/gestao-de-colaboradores/cargos/:resto*"
+    },
+    {
+      "de": "/gestao-de-colaboradores/cadastros/:resto*",
+      "para": "/cadastros-auxiliares/gestao-de-colaboradores/:resto*"
+    },
+    {
+      "de": "/gestao-de-colaboradores/painel/:resto*",
+      "para": "/gestao-de-colaboradores/painel-de-bordo/:resto*"
+    },
+    {
+      "de": "/gestao-de-colaboradores/quadro-de-lotacao/:mes/controle/:resto*",
+      "para": "/gestao-de-colaboradores/quadro-de-lotacao/:mes/aprovacoes/:resto*"
+    },
+    {
+      "de": "/contestacoes-de-gastos/solicitadas/:resto*",
+      "para": "/contestacoes-de-gastos/contestacoes/solicitadas/:resto*"
+    },
+    {
+      "de": "/contestacoes-de-gastos/recebidas/:resto*",
+      "para": "/contestacoes-de-gastos/contestacoes/recebidas/:resto*"
+    },
+    {
+      "de": "/perfis/:resto*",
+      "para": "/controle-de-usuarios/perfis/:resto*"
+    },
+    {
+      "de": "/usuarios/:resto*",
+      "para": "/controle-de-usuarios/usuarios/:resto*"
+    },
+    {
+      "de": "/auditoria/:resto*",
+      "para": "/controle-de-usuarios/auditoria/:resto*"
+    },
+    {
+      "de": "/realizado-por-obra/painel/:resto*",
+      "para": "/realizado-por-obra/painel-de-bordo/:resto*"
+    },
+    {
+      "de": "/processos-administrativos/:resto*",
+      "para": "/:resto*"
+    },
+    {
+      "de": "/gestao-do-patrimonio/:resto*",
+      "para": "/:resto*"
+    }
+  ],
+  "semPagina": [
+    {
+      "de": "/cenarios-e-projecoes/:tipo(analiticos|sinteticos)",
+      "para": "/cenarios-e-projecoes"
+    }
+  ]
+}
