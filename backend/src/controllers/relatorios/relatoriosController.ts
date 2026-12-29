@@ -7,6 +7,7 @@ import { indicadoresService } from "../../services/relatorios/indicadoresService
 import { orcamentosDoProva } from "../../services/relatorios/orcamento.js";
 
 import { pesquisaDosResultados } from "../../services/relatorios/pesquisaDosResultados.js";
+import { receitasPorObra } from "../../services/relatorios/receitasPorObra.js";
 import { RelatorioError, resultadosService } from "../../services/relatorios/resultadosService.js";
 import { centroComparado, linhaComparada } from "../../services/relatorios/comparacaoDasAbas.js";
 import { ABA_DO_TIPO, ehTipoDeIndicador, TIPOS_DE_INDICADOR, type TipoDeIndicador } from "../../services/relatorios/tiposDeIndicador.js";
@@ -134,6 +135,17 @@ export const relatoriosController = {
    */
   async comparaveis(request: Request, response: Response) {
     return responder(response, () => cenariosMarcados(marcacoesParaManter(request.query.manter)));
+  },
+
+  /**
+   * A aba Receitas por Obra da tela Resultados (28/12/2026; de Resultados Empresariais e do Fechamento Mensal): ?ano=&mes=, as obras com
+   * movimento no mês e a receita líquida de cada natureza de cada uma (receitasPorObra.ts).
+   */
+  async receitasPorObra(request: Request, response: Response) {
+    const ano = anoSchema.safeParse(request.query.ano);
+    const mes = ateSchema.safeParse(request.query.mes);
+    if (!ano.success || !mes.success || mes.data === undefined) return response.status(400).json({ error: "Exercício ou mês inválido" });
+    return responder(response, () => receitasPorObra(ano.data, mes.data!));
   },
 
   /**

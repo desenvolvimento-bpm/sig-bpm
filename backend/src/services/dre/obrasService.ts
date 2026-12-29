@@ -168,10 +168,20 @@ export const DE_SERVICOS = "@OBRAS";
  * complementar fica com quem chama.
  */
 export async function receitasDaObra(competenciaIds: string[], numero: string) {
+  return (await receitasDasObras(competenciaIds, numero)).get(numero) ?? receitasVazias(competenciaIds);
+}
+
+const receitasVazias = (competenciaIds: string[]) => new Map(competenciaIds.map((id) => [id, { receitas: new Map<string, number>(), centros: new Map<string, number>() }]));
+
+/**
+ * As receitas e os impostos das obras (28/12/2026: a aba Receitas por Obra dos Painéis de Bordo), pelas regras de receitasDaObra: de todas
+ * as obras com lançamento nos centros de obra nas competências ou, com `numero`, de uma. Pelo número da obra.
+ */
+export async function receitasDasObras(competenciaIds: string[], numero?: string) {
   const [ls, cpv] = await Promise.all([
     getPrismaClient()
       .lancamentoContabil.findMany({
-        where: { competenciaId: { in: competenciaIds }, linhaDREId: { not: null }, ...ondeOCentroVale({ endsWith: numero }) },
+        where: { competenciaId: { in: competenciaIds }, linhaDREId: { not: null }, ...ondeOCentroVale(numero ? { endsWith: numero } : { startsWith: "1.9" }) },
         // O reclassificado por item (12/12/2026) pelas partes: a conta da DRE e o valor de cada uma.
         select: { competenciaId: true, codigoCentroCusto: true, centroCustoId: true, centroCusto: { select: { codigoRM: true } }, balde: true, valorMovimento: true, contaResultadoId: true, contaAdotadaId: true, linhaDREId: true, linhaDRE: { select: { codigo: true } }, reclassificacaoItemId: true, partesRedistribuidas: { where: { reclassificacaoItemId: { not: null } }, select: { linhaDREId: true, valorMovimento: true, linhaDRE: { select: { codigo: true } } } } },
       })
@@ -182,10 +192,12 @@ export async function receitasDaObra(competenciaIds: string[], numero: string) {
       ),
     contasDoReconhecimentoDoCpv(),
   ]);
-  const r = new Map(competenciaIds.map((id) => [id, { receitas: new Map<string, number>(), centros: new Map<string, number>() }]));
+  const r = new Map<string, ReturnType<typeof receitasVazias>>();
   for (const m of ls) {
-    if (!ehCentroDeObra(m.codigoCentroCusto) || numeroDaObra(m.codigoCentroCusto) !== numero || !m.linhaDRE) continue;
-    const x = r.get(m.competenciaId)!;
+    const n = numeroDaObra(m.codigoCentroCusto);
+    if (!ehCentroDeObra(m.codigoCentroCusto) || !n || (numero && n !== numero) || !m.linhaDRE) continue;
+    if (!r.has(n)) r.set(n, receitasVazias(competenciaIds));
+    const x = r.get(n)!.get(m.competenciaId)!;
     x.centros.set(m.codigoCentroCusto, (x.centros.get(m.codigoCentroCusto) ?? 0) + 1);
     const codigo = m.linhaDRE.codigo;
     if (!codigo.startsWith("ROB.") && !codigo.startsWith("IRB.")) continue;

@@ -5,14 +5,14 @@ import type {
   MarcacaoComparavel,
   Resultados,
   SemCentrosResultados,
-} from "@/app/relatorios/services/relatoriosService";
+} from "@/app/resultados-empresariais/services/relatoriosService";
 import type {
   BalanceteDaConta,
   BlocoDetalhe,
   DetalheDRE,
   ItensDoMovimento,
   MovimentoDoBalancete,
-} from "@/app/competencias/[anoMes]/dre/services/dreService";
+} from "@/app/fechamento-mensal/[anoMes]/resultados/services/dreService";
 
 /**
  * O Acompanhamento dos Gastos (21/12/2026, pedido do Adão; Apuração dos Resultados): as abas Departamentos e Centros de Custo dos

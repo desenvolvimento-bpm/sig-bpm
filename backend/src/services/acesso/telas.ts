@@ -75,6 +75,11 @@ export const TIPOS_DE_INDICADOR: AbaDoCatalogo[] = [
 ];
 /** As abas dos Painéis de Bordo (07/12/2026): Variações e uma por tipo de indicador. */
 const PAINEL: AbaDoCatalogo[] = [{ codigo: "variacoes", nome: "Variações" }, ...TIPOS_DE_INDICADOR];
+/**
+ * A aba Receitas por Obra (28/12/2026, pedido do Adão), a última da tela Resultados de Resultados Empresariais e do Fechamento Mensal: as obras
+ * com movimento no mês e a receita líquida de cada natureza (de início, nos Painéis de Bordo; migrações 20261228180000 e 20261228190000).
+ */
+const RECEITAS_POR_OBRA: AbaDoCatalogo = { codigo: "receitas_obras", nome: "Receitas por Obra" };
 
 /** As telas de um cenário (sintético ou analítico), com o prefixo da área do tipo. */
 function telasDoCenario(base: string, analitico: boolean): TelaDoCatalogo[] {
@@ -98,6 +103,9 @@ function telasDoCenario(base: string, analitico: boolean): TelaDoCatalogo[] {
               // A cópia das Regras de Rateio (21/11/2026): os perfis com a aba Centros de Custo a herdaram (migração 20261121170000).
               { codigo: "regras_rateio", nome: "Regras de Rateio" },
               { codigo: "redistribuicoes", nome: "Redistribuições de Gastos" },
+              // As Linhas da DRE (28/12/2026, pedido do Adão): as contas que todos editam nas Premissas; os perfis com a aba Cenário a
+              // herdaram, com a mesma ação (migração 20261228200000).
+              { codigo: "linhas_dre", nome: "Linhas da DRE" },
             ]
           : []),
         // Nos analíticos (21/11/2026, pedido do Adão), a aba Comparativo e Reajustes junta três quadros, cada um com a sua permissão:
@@ -169,9 +177,11 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
   // o grupo do menu): os Relatórios Executivos (15/10/2026) e os Painéis e Apresentações (31/10/2026; de início, Painéis de
   // Bordo; de 03 a 04/11/2026, Apresentações de Resultados), cada um com a sua tela; os demais processos do grupo ainda em
   // desenvolvimento. A área de leitura do grupo continua a mesma nos dois.
-  { recurso: "RELATORIOS_EXECUTIVOS", nome: "Relatórios Executivos", area: "analises_gerenciais", telas: [{ codigo: "relatorios_executivos", nome: "Relatórios Executivos" }] },
-  { recurso: "PAINEIS_DE_BORDO", nome: "Painéis e Apresentações", area: "analises_gerenciais", telas: [{ codigo: "paineis_de_bordo", nome: "Painéis e Apresentações" }] },
-  // Os Comparativos de Resultados (08/12/2026, pedido do Adão), acima dos Cenários Analíticos: a lista dos comparativos e as telas de cada
+  // As Apresentações de Resultados (28/12/2026, pedido do Adão: os Relatórios Executivos e os Painéis e Apresentações num processo só; os
+  // REs viraram apresentações): a tela das apresentações, com a permissão de antes dos painéis (os perfis ficaram com a maior das duas,
+  // migração 20261228150000). A permissão dos Relatórios Executivos (relatorios_executivos) saiu da matriz.
+  { recurso: "PAINEIS_DE_BORDO", nome: "Apresentações de Resultados", area: "analises_gerenciais", telas: [{ codigo: "paineis_de_bordo", nome: "Apresentações de Resultados" }] },
+  // Os Comparativos de Resultados (08/12/2026, pedido do Adão), acima dos Cenários e Projeções: a lista dos comparativos e as telas de cada
   // um, Resultados (com o Editar) e Painel de Bordo (as de Resultados Empresariais com os Valores de Referência e os de
   // Comparação), todas com esta permissão. Ler vê os comparativos (os seus e os públicos);
   // Editar também cria e altera ou exclui os seus. Os perfis receberam a ação dos Painéis e Apresentações (migração 20261208120000).
@@ -181,8 +191,10 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
     area: "analises_gerenciais",
     telas: [{ codigo: "comparativos_resultados", nome: "Comparativos de Resultados" }],
   },
-  { recurso: "CENARIOS_SINTETICOS", nome: "Cenários Sintéticos", area: "cenarios", telas: telasDoCenario("cenarios", false) },
-  { recurso: "CENARIOS_ANALITICOS", nome: "Cenários Analíticos", area: "cenarios_analiticos", telas: telasDoCenario("cenarios_analiticos", true) },
+  // Os Cenários e Projeções (28/12/2026, pedido do Adão: um processo só no menu, com a lista dos dois tipos juntos): as permissões
+  // continuam por tipo, cada um com as suas linhas na matriz dos Perfis (antes, os processos Cenários Sintéticos e Cenários Analíticos).
+  { recurso: "CENARIOS_SINTETICOS", nome: "Cenários e Projeções · Sintéticos", area: "cenarios", telas: telasDoCenario("cenarios", false) },
+  { recurso: "CENARIOS_ANALITICOS", nome: "Cenários e Projeções · Analíticos", area: "cenarios_analiticos", telas: telasDoCenario("cenarios_analiticos", true) },
   // O Realizado por Obra (03/11/2026, pedido do Adão; antes, o processo Resultados por Obra, em desenvolvimento): os
   // Resultados (o Consolidado e uma aba por linha da obra), com a venda escolhida na lista Venda. O Painel de Bordo saiu no
   // mesmo dia, até os Resultados Vendidos e a busca no RM. A tela Premissas (07/12/2026, pedido do Adão), depois de Resultados: as
@@ -231,6 +243,7 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
           CENTROS,
           { codigo: "sem_centros", nome: "Sem Centros de Custo" },
           { codigo: "linhas", nome: "Linhas" },
+          RECEITAS_POR_OBRA,
         ],
       },
       // Os Indicadores são uma aba do Painel de Bordo (19/10/2026; antes, uma tela). A aba Variações (18/11/2026, pedido do
@@ -318,6 +331,7 @@ export const CATALOGO_DE_TELAS: GrupoDoCatalogo[] = [
           { codigo: "sem_centros", nome: "Sem Centros de Custo" },
           { codigo: "rateios", nome: "Rateios" },
           { codigo: "impostos", nome: "Impostos" },
+          RECEITAS_POR_OBRA,
         ],
       },
       // A Conferência com a Planilha (`conferencia`, com uma aba por aba da planilha) saiu em 16/12/2026 (pedido do Adão: não estava

@@ -45,6 +45,7 @@ export function FaixaIndicadores({
   return (
     // Destaque amarelo-ouro à esquerda, como nos quadros das tabelas (vermelho no de atenção).
     <dl
+      data-tour="faixa-de-indicadores"
       className={`flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-sm border border-l-4 bg-white px-4 py-2.5 border-gray-200 ${borda === "atencao" ? "border-l-red-600" : "border-l-bpm-primary"}`}
     >
       {titulo ? (

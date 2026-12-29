@@ -25,7 +25,7 @@ import { useAuth } from "@/context/AuthContext";
 import { usePermissions } from "@/context/PermissionContext";
 import { useQuery } from "@tanstack/react-query";
 
-import { competenciasService } from "@/app/competencias/services/competenciasService";
+import { competenciasService } from "@/app/fechamento-mensal/services/competenciasService";
 import { SinalDadosNovos } from "@/components/shared/SinalDadosNovos";
 import { itemAtivo, itemPermitido, navGrupos } from "@/lib/navigation-config";
 import { VERSAO_DO_SIG } from "@/lib/versao";
@@ -201,7 +201,7 @@ export function AppSidebar() {
                     >
                       <item.icon />
                       <span>{item.title}</span>
-                      {item.href === "/competencias" && algumComDadosNovos ? <SinalDadosNovos titulo="Há meses com entradas alteradas depois da apuração: reapure" /> : null}
+                      {item.href === "/fechamento-mensal" && algumComDadosNovos ? <SinalDadosNovos titulo="Há meses com entradas alteradas depois da apuração: reapure" /> : null}
                     </SidebarMenuButton>
                     {item.badge ? <SidebarMenuBadge className="bg-[color:var(--cor-contador-menu)] text-[color:var(--cor-texto-contador-menu)] peer-data-active/menu-button:text-[color:var(--cor-texto-contador-menu)] peer-hover/menu-button:text-[color:var(--cor-texto-contador-menu)]">{item.badge}</SidebarMenuBadge> : null}
                   </SidebarMenuItem>

@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 
-import type { CreditosDosMeses, ExtratoDaLinha, Indicadores, LinhasResultados, Resultados, ResultadosDaLinha, TipoDeIndicador } from "@/app/relatorios/services/relatoriosService";
+import type { CreditosDosMeses, ExtratoDaLinha, Indicadores, LinhasResultados, Resultados, ResultadosDaLinha, TipoDeIndicador } from "@/app/resultados-empresariais/services/relatoriosService";
 
 /**
  * O Painel de Bordo da venda (07/12/2026, a Reformulação dos Indicadores): os indicadores dos tipos com a DRE da venda escolhida, mês a

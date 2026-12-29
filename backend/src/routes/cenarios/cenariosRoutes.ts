@@ -82,6 +82,9 @@ cenariosRoutes.post("/:id/recalcular", autenticacao, tela("resultados", "editar"
 cenariosRoutes.post("/:id/versao", autenticacao, tela("resultados", "editar"), asyncHandler(c.congelarVersao));
 cenariosRoutes.post("/:id/versao/reabrir", autenticacao, tela("resultados", "editar"), asyncHandler(c.reabrirVersao));
 cenariosRoutes.post("/:id/revisao", autenticacao, tela("resultados", "editar"), asyncHandler(c.criarRevisao));
+// As Linhas da DRE dos analíticos (28/12/2026): as contas que todos editam nas Premissas.
+cenariosRoutes.get("/:id/linhas-dre", autenticacao, tela("configuracoes", "ler", "linhas_dre"), asyncHandler(c.linhasDaDRE));
+cenariosRoutes.put("/:id/linhas-dre", autenticacao, tela("configuracoes", "editar", "linhas_dre"), express.json({ limit: "1mb" }), asyncHandler(c.gravarLinhasDaDRE));
 // O comparativo com outro cenário e as justificativas (12/10/2026).
 cenariosRoutes.get("/:id/comparativo", autenticacao, tela("configuracoes", "ler", "comparativo"), asyncHandler(c.comparativo));
 cenariosRoutes.put("/:id/comparativo", autenticacao, tela("configuracoes", "editar", "comparativo"), express.json(), asyncHandler(c.gravarComparativo));
@@ -99,6 +102,8 @@ cenariosRoutes.post("/:id/premissas/importar/analise", autenticacao, ler, expres
 cenariosRoutes.post("/:id/premissas/importar", autenticacao, ler, express.json({ limit: "50mb" }), asyncHandler(c.importarPremissas));
 // O Importar Resultados (27/11/2026): as premissas de uma simulação do Resultado Vendido da Ferramenta de Planejamento, pela API dela.
 cenariosRoutes.post("/:id/premissas/importar/resultados-vendidos", autenticacao, ler, express.json(), asyncHandler(c.analisarResultadosVendidos));
+// A Jornada pelo calendário (28/12/2026), com a permissão de editar a aba da unidade.
+cenariosRoutes.put("/:id/premissas/jornada", autenticacao, express.json(), tela("premissas", "editar", (r) => abaDaUnidade((r.body as { unidade?: unknown } | undefined)?.unidade)), asyncHandler(c.gravarJornada));
 cenariosRoutes.put("/:id/premissas", autenticacao, express.json({ limit: "2mb" }), tela("premissas", "editar", (r) => abaDaUnidade((r.body as { unidade?: unknown } | undefined)?.unidade)), asyncHandler(c.gravarPremissas));
 // Os centros de custo dos cenários analíticos (13/10/2026).
 cenariosRoutes.get("/:id/centros", autenticacao, tela("premissas", "ler", "centros"), asyncHandler(c.centros));

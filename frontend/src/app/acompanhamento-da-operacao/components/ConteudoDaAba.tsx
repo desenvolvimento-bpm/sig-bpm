@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { ErroCarga } from "@/components/shared/Estados";
-import { LegendaRealizadoOrcado, RotulosDoGrafico, type MesDoGrafico, type TipoGrafico } from "@/app/relatorios/components/GraficoRealizadoOrcado";
-import { MiniGrafico } from "@/app/relatorios/components/MiniGrafico";
+import { LegendaRealizadoOrcado, RotulosDoGrafico, type MesDoGrafico, type TipoGrafico } from "@/app/resultados-empresariais/components/GraficoRealizadoOrcado";
+import { MiniGrafico } from "@/app/resultados-empresariais/components/MiniGrafico";
 import {
   blocoComparado,
   CardDoPainel,
@@ -13,11 +13,11 @@ import {
   useCoresDoPainel,
   type ComparacaoDoCard,
   type FormatacaoDoCard,
-} from "@/app/relatorios/painel/PainelContent";
-import { corDaMarcacao } from "@/app/relatorios/components/cenariosDoProva";
-import type { Comparacao } from "@/app/relatorios/components/ComparaCom";
-import { dataHora, MESES } from "@/app/competencias/[anoMes]/utils/formatacao";
-import { mensagemDeErro } from "@/app/cadastros/services/edicaoService";
+} from "@/app/resultados-empresariais/painel-de-bordo/PainelContent";
+import { corDaMarcacao } from "@/app/resultados-empresariais/components/cenariosDoProva";
+import type { Comparacao } from "@/app/resultados-empresariais/components/ComparaCom";
+import { dataHora, MESES } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
+import { mensagemDeErro } from "@/app/cadastros-gerais/services/edicaoService";
 
 import {
   acompanhamentoService,
@@ -97,14 +97,15 @@ function CardDaAba({
   return (
     <article
       aria-label={rotulo}
+      data-tour="card-da-aba"
       className="grid min-h-[12rem] flex-1 grid-cols-[minmax(17rem,1fr)_minmax(0,4fr)] gap-x-4 rounded-sm border border-l-4 border-gray-200 border-l-bpm-primary bg-white px-4 py-3 shadow-sm"
     >
-      <div className="flex min-h-0 min-w-0 flex-col gap-5 border-r border-gray-100 pr-4">
+      <div data-tour="acumulado-da-aba" className="flex min-h-0 min-w-0 flex-col gap-5 border-r border-gray-100 pr-4">
         <h2 className="text-xl leading-snug font-bold text-gray-900">{titulo}</h2>
         {bloco}
       </div>
       <RotulosDoGrafico.Provider value={{ realizado: "Realizado", orcado: rotuloDoCenario }}>
-        <div className="flex min-h-0 min-w-0 flex-col gap-1">
+        <div data-tour="grafico-da-aba" className="flex min-h-0 min-w-0 flex-col gap-1">
           {comparados.cenarios.length ? (
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-xs text-gray-700">
               <LegendaRealizadoOrcado
@@ -167,8 +168,11 @@ function CardsDiarios({
   const uteis = doMes?.uteis ?? Array.from({ length: n }, () => true);
   const nUteis = uteis.filter(Boolean).length;
   const metaDoMes = (c: CenarioDaComparacao) => c.indicadores[aba.indicador]?.meses[mes - 1] ?? null;
-  // A meta do dia: a do mês no cenário ÷ os dias úteis (de segunda a sexta, menos os feriados nacionais); sem meta nos outros dias.
+  // A meta do dia (28/12/2026, pedido do Adão: só nos dias da Jornada do cenário): a do servidor (SerieDaComparacao.dias); sem ela, a do
+  // mês ÷ os dias úteis (de segunda a sexta, menos os feriados nacionais).
   const metaDoDia = (c: CenarioDaComparacao, i: number) => {
+    const doServidor = c.indicadores[aba.indicador]?.dias?.[mes - 1];
+    if (doServidor) return doServidor[i] ?? null;
     const m = metaDoMes(c);
     return uteis[i] && m !== null && nUteis ? m / nUteis : null;
   };

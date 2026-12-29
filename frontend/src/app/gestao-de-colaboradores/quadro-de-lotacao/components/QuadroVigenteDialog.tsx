@@ -56,8 +56,10 @@ export function QuadroVigenteDialog({
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent className="flex max-h-[90vh] w-[min(72rem,calc(100%_-_2rem))] max-w-none flex-col overflow-hidden rounded-sm sm:max-w-none">
         <DialogHeader>
-          <DialogTitle>Quadro de Lotação Vigente</DialogTitle>
-          <DialogDescription>Os colaboradores no fim de {rotuloDoMes(anoMes)}. Clique num colaborador para escolher a matrícula.</DialogDescription>
+          <DialogTitle descricao="Os colaboradores no fim do mês: o Lançamento Inicial com as movimentações aprovadas. Clique num colaborador para escolher a matrícula dele; a busca acha por qualquer termo.">
+            Quadro de Lotação Vigente
+          </DialogTitle>
+          <DialogDescription>Fim de {rotuloDoMes(anoMes)}</DialogDescription>
         </DialogHeader>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
           <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Matrícula, cargo ou centro de custo" className="h-8 w-80 rounded-sm border-gray-300" autoComplete="off" />

@@ -8,9 +8,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Carregando } from "@/components/shared/Estados";
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
-import { mensagemDeErro } from "@/app/cadastros/services/edicaoService";
-import { MESES } from "@/app/competencias/[anoMes]/utils/formatacao";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
+import { mensagemDeErro } from "@/app/cadastros-gerais/services/edicaoService";
+import { MESES } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
 
 import { acompanhamentoService } from "../services/acompanhamentoService";
 import { DIAS_DA_SEMANA } from "./definicoes";
@@ -76,9 +76,11 @@ function Formulario({ ano, mes, onFechar }: { ano: number; mes: number; onFechar
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent avisoAoSair className="rounded-sm sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Inserir Dados</DialogTitle>
+          <DialogTitle descricao="Digite as pistas concretadas em cada dia do mês. Os fins de semana e os feriados ficam em cinza; o dia em branco fica sem valor.">
+            Inserir Dados
+          </DialogTitle>
           <DialogDescription>
-            As pistas concretadas em cada dia de {MESES[mes - 1]}/{ano}. Em branco, o dia fica sem valor.
+            {MESES[mes - 1]}/{ano}
           </DialogDescription>
         </DialogHeader>
         {atuais.isPending ? (

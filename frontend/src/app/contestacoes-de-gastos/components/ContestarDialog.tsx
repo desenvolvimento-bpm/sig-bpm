@@ -7,13 +7,13 @@ import { toast } from "sonner";
 
 import { BuscaNaLista, type OpcaoDaBusca } from "@/components/shared/BuscaNaLista";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { plural } from "@/lib/texto";
 
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
-import type { ItensSelecionados } from "@/app/competencias/[anoMes]/dre/components/ItensDoMovimentoDialog";
-import { moeda } from "@/app/competencias/[anoMes]/utils/formatacao";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
+import type { ItensSelecionados } from "@/app/fechamento-mensal/[anoMes]/resultados/components/ItensDoMovimentoDialog";
+import { moeda } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
 
 import {
   contaCabeNoCentro,
@@ -39,6 +39,12 @@ export const opcaoDaConta = (c: ContaOpcao): OpcaoDaBusca => ({
   nome: c.descricao,
   detalhe: [c.departamento, c.atribuicao, c.balde ? `Rateio ${c.balde}` : null].filter(Boolean).join(" · ") || null,
 });
+
+/** As explicações dos campos do Contestar e do Editar, nos balões dos nomes (28/12/2026, pedido do Adão: as descrições em balões). */
+export const DICA_DO_CENTRO =
+  "Os centros de um departamento da DRE, com o código de três níveis. A contestação vai para quem responde pelo centro; em branco, fica o centro de hoje. A lupa abre a lista inteira.";
+export const dicaDaConta = (semCentroNovo: string) =>
+  `As contas do departamento do centro (o novo; sem ele, ${semCentroNovo}) e as do Extra-Operacional. Em branco, fica a conta de hoje. A lupa abre a lista inteira.`;
 
 /** O movimento contestado, como o balancete mostra: o centro e a conta que valem hoje. */
 export type MovimentoContestado = {
@@ -168,7 +174,12 @@ export function ContestarDialog({
     return (
       <label className={`inline-flex items-center gap-2 text-sm ${vazia ? "text-gray-400" : "text-gray-800"}`} title={titulo}>
         <input id={id} type="checkbox" className="accent-black" checked={marcada && !vazia} disabled={vazia || !p} onChange={(e) => setMarcada(e.target.checked)} />
-        {rotulo}
+        <span
+          data-balao={`Leva junto os movimentos do mesmo fornecedor, na mesma conta e no mesmo centro de custo, nas competências ${id === "ct-anteriores" ? "anteriores" : "seguintes já importadas"}, sem os que já têm uma contestação em andamento.${titulo ? ` ${titulo}` : ""}`}
+          className="cursor-help"
+        >
+          {rotulo}
+        </span>
         <span className="text-gray-500">({r ? `${r.movimentos} ${plural(r.movimentos, "movimento", "movimentos")}, ${competenciasDoResumo(r)}` : "…"})</span>
       </label>
     );
@@ -177,15 +188,21 @@ export function ContestarDialog({
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent avisoAoSair className="rounded-sm sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{itens ? "Contestar os Itens do Movimento" : "Contestar o Movimento"}</DialogTitle>
-          <DialogDescription>
-            Sugira o novo centro de custo e/ou a nova conta de resultado {itens ? "dos itens marcados (só o valor deles muda; o resto do movimento fica)" : "do movimento"}. A contestação vai para o responsável do novo centro de custo, que a
-            acata ou recusa (se em branco, fica o atual). Se acatada, a Controladoria valida e corrige o movimento. Se recusada, a contestação é cancelada, e
-            o movimento contábil permanece como está.
-            {doAcompanhamento
-              ? ` No Acompanhamento dos Gastos, a acatada já muda o centro e a conta ${itens ? "dos itens" : "do movimento"} lá; a Controladoria a valida depois que o mês for importado no Fechamento Mensal.`
-              : null}
-          </DialogDescription>
+          <DialogTitle
+            descricao={[
+              itens
+                ? "Sugere o novo centro de custo e/ou a nova conta de resultado dos itens marcados: só o valor deles muda, e o resto do movimento fica."
+                : "Sugere o novo centro de custo e/ou a nova conta de resultado do movimento.",
+              "A contestação vai para o responsável pelo centro de custo, que a acata ou recusa. Acatada, a Controladoria valida e corrige o movimento; recusada, ela é cancelada, e o movimento fica como está.",
+              doAcompanhamento
+                ? `No Acompanhamento dos Gastos, a acatada já muda o centro e a conta ${itens ? "dos itens" : "do movimento"}; a Controladoria a valida depois que o mês for importado no Fechamento Mensal.`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          >
+            {itens ? "Contestar os Itens do Movimento" : "Contestar o Movimento"}
+          </DialogTitle>
         </DialogHeader>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-sm border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
           <dt className="text-gray-500">Movimento</dt>
@@ -209,7 +226,9 @@ export function ContestarDialog({
         </dl>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="ct-centro">Novo Centro de Custo</Label>
+            <Label htmlFor="ct-centro" descricao={DICA_DO_CENTRO}>
+              Novo Centro de Custo
+            </Label>
             <div className="flex gap-2">
               <div className="min-w-0 flex-1">
                 <BuscaNaLista id="ct-centro" opcoes={centros} valor={centro} onEscolher={escolherCentro} placeholder="Código ou nome do centro de custo" />
@@ -220,7 +239,7 @@ export function ContestarDialog({
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ct-conta">
+            <Label htmlFor="ct-conta" descricao={dicaDaConta("o do movimento")}>
               Nova Conta de Resultado
               {departamentoDoCentro ? <span className="ml-1 font-normal text-gray-500">({ROTULO_DEPARTAMENTO[departamentoDoCentro]} e Extra-Operacional)</span> : null}
             </Label>
@@ -290,7 +309,9 @@ export function ContestarDialog({
             ) : null}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ct-motivo">Motivo (Opcional)</Label>
+            <Label htmlFor="ct-motivo" descricao="Por que o movimento é de outro centro ou de outra conta. Aparece para quem responde e para a Controladoria.">
+              Motivo (Opcional)
+            </Label>
             <textarea
               id="ct-motivo"
               value={motivo}

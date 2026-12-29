@@ -4,12 +4,18 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
-import { StatusCompetenciaBadge } from "@/app/competencias/components/StatusCompetenciaBadge";
+import { StatusCompetenciaBadge } from "@/app/fechamento-mensal/components/StatusCompetenciaBadge";
 import { usePermissions } from "@/context/PermissionContext";
 
 import { quadroService } from "../../services/quadroService";
 
 /** A competência do Quadro de Lotação no endereço ("/gestao-de-colaboradores/quadro-de-lotacao/2026-10/realizado" → "2026-10"). */
+/**
+ * O trecho do endereço de uma aba do Quadro de Lotação (29/12/2026, pedido do Adão: os endereços pelos nomes das abas): a Aprovações
+ * fica em "aprovacoes"; a chave dela, nas permissões e nas consultas, continua "controle".
+ */
+export const trechoDaAba = (chave: string) => (chave === "controle" ? "aprovacoes" : chave);
+
 export function competenciaDoQuadroNaRota(pathname: string) {
   return pathname.match(/^\/gestao-de-colaboradores\/quadro-de-lotacao\/(\d{4}-\d{2})(\/|$)/)?.[1] ?? null;
 }
@@ -67,7 +73,7 @@ export function AbrirQuadroDeLotacao() {
     if (ultima && daUltima && itens.some((c) => anoMes(c) === daUltima)) return void router.replace(ultima);
     const escolhida = itens.find((c) => c.status === "ABERTA") ?? itens[0];
     const aba = ["movimentacoes", "controle", "realizado", "jornada"].find((a) => hasPermission(`colaboradores_quadro.${a}:ler`));
-    router.replace(escolhida && aba ? `/gestao-de-colaboradores/quadro-de-lotacao/${anoMes(escolhida)}/${aba}` : "/gestao-de-colaboradores");
+    router.replace(escolhida && aba ? `/gestao-de-colaboradores/quadro-de-lotacao/${anoMes(escolhida)}/${trechoDaAba(aba)}` : "/gestao-de-colaboradores");
   }, [lista.data, lista.isError, hasPermission, router]);
   return <div className="h-40 animate-pulse rounded-sm bg-gray-100" />;
 }

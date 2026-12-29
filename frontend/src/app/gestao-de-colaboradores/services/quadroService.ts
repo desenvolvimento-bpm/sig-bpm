@@ -146,7 +146,7 @@ export type LinhaDaJornada = {
 
 /** As marcações dos cenários da Comparação (as mesmas de Resultados Empresariais). */
 export type MarcacaoComparavel = "PREVISAO" | "ORCAMENTO_EMPRESARIAL" | "RESULTADOS_ANTERIORES" | "RESULTADOS_VENDIDOS";
-export type OpcaoDaComparacao = { marcacao: MarcacaoComparavel; rotulo: string; cenario: { id: string; nome: string; ano: number } };
+export type OpcaoDaComparacao = { marcacao: MarcacaoComparavel; rotulo: string; cenario: { id: string; nome: string; ano: number; tipo: "SINTETICO" | "ANALITICO" } };
 /** O cenário comparado (09/11/2026): os indicadores do Painel de Bordo mês a mês (12 valores; null sem valor). */
 export type CenarioComparado = {
   cenario: { id: string; nome: string; ano: number; analitico: boolean; porCentro: boolean };

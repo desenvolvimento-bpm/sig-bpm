@@ -35,7 +35,7 @@ export const motivoDoFechamentoAberto = (c: CompetenciaAberta) =>
 export function AvisoDoFechamentoAberto({ competencia, onde }: { competencia: CompetenciaAberta | null; onde: "tela" | "modal" }) {
   if (!competencia) return null;
   return (
-    <div role="status" className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
+    <div role="status" data-tour="somente-leitura" className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-3 text-sm text-gray-700">
       <p className="font-medium text-gray-900">Somente Leitura</p>
       <p className="mt-0.5">
         A competência {descricaoDa(competencia)} no Fechamento Mensal.{" "}

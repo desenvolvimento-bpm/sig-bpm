@@ -11,10 +11,10 @@ import { EstruturaDaBarra } from "@/components/layout/BarraDoTopo";
 import { BarraDeTelas } from "@/components/layout/BarraDeTelas";
 import { EtapasDoMes } from "@/components/layout/EtapasDoMes";
 import { FaixaDaPublicacao } from "@/components/layout/FaixaDaPublicacao";
-import { IntroducaoDoLayout } from "@/components/layout/IntroducaoAoSig";
 import { VoltarAoTopo } from "@/components/layout/VoltarAoTopo";
-import { BarraDoCenario, lerRotaDoCenario } from "@/app/cenarios/components/BarraDoCenario";
-import { BarraDoComparativo, lerRotaDoComparativo } from "@/app/analises-gerenciais/comparativos-resultados/components/BarraDoComparativo";
+import { BaloesDoSig } from "@/components/ui/balao";
+import { BarraDoCenario, lerRotaDoCenario } from "@/app/cenarios-e-projecoes/components/BarraDoCenario";
+import { BarraDoComparativo, lerRotaDoComparativo } from "@/app/comparativos-de-resultados/components/BarraDoComparativo";
 import { SituacaoDaCompetenciaDoQuadro, competenciaDoQuadroNaRota } from "@/app/gestao-de-colaboradores/quadro-de-lotacao/components/SituacaoDaCompetenciaDoQuadro";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useAuth } from "@/context/AuthContext";
@@ -57,7 +57,7 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
   const [menuAberto, setMenuAberto] = useState(false);
   // O início (as competências) sem o Fechamento Mensal: vai para a primeira tela do menu que o perfil alcança.
   useEffect(() => {
-    if (bloqueada && pathname === "/competencias" && inicio) router.replace(inicio);
+    if (bloqueada && pathname === "/fechamento-mensal" && inicio) router.replace(inicio);
   }, [bloqueada, pathname, inicio, router]);
   // Nas telas de um mês, as etapas na barra do topo (o mês no seletor, a etapa no caminho).
   const doMes = lerRotaDoMes(pathname);
@@ -79,8 +79,8 @@ export function ProtectedLayout({ children }: ProtectedLayoutProps) {
       <LargurasDasColunas />
       {/* O Voltar ao Topo (11/12/2026), em todas as telas: com a tela rolada, no centro do alto, logo abaixo da parte fixa (14/12/2026). */}
       <VoltarAoTopo />
-      {/* A Introdução ao SIG (21/10/2026), aberta pelo menu do usuário: por cima do menu lateral e da tela. */}
-      <IntroducaoDoLayout />
+      {/* Os balões (28/12/2026): as descrições e as dicas, com o mouse parado meio segundo sobre um título, um rótulo ou um termo. */}
+      <BaloesDoSig />
       <AppSidebar />
       {/* Fundo opaco (a mesma cor de antes), para o título fixo da tela cobrir o que passa por baixo. */}
       <SidebarInset className="min-w-0 bg-[color-mix(in_srgb,var(--muted)_30%,var(--background))]">

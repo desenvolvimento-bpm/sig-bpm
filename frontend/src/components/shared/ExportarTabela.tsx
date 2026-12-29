@@ -11,7 +11,7 @@ import { api } from "@/lib/api";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 import { plural } from "@/lib/texto";
 
-import { mensagemDoErro, nomeDoArquivo } from "@/app/competencias/[anoMes]/dre/components/ExportarDRE";
+import { mensagemDoErro, nomeDoArquivo } from "@/app/fechamento-mensal/[anoMes]/resultados/components/ExportarDRE";
 
 /**
  * Uma coluna do Exportar: a da tabela filtrável (`Coluna`) ou uma montada à mão, com o rótulo, o valor e o texto. `moeda`

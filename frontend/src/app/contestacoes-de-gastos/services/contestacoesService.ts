@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 
-import type { ItensDoMovimento, SituacaoContestacao } from "@/app/competencias/[anoMes]/dre/services/dreService";
+import type { ItensDoMovimento, SituacaoContestacao } from "@/app/fechamento-mensal/[anoMes]/resultados/services/dreService";
 
 export type { SituacaoContestacao };
 /** O Processamento da contestação (15/12/2026): pronta para o Processar, à espera do Importar, parcial, processada ou validada fora do SIG. */

@@ -3,7 +3,7 @@ import { Calculator, FileBarChart, Gauge, ListChecks, NotebookPen, Rows3, Triang
 
 /** Uma etapa do fechamento do mês: a tela, na ordem em que o Contábil trabalha. */
 export type Etapa = {
-  /** O trecho da rota depois de /competencias/AAAA-MM/ (as listas abrem numa lista). */
+  /** O trecho da rota depois de /fechamento-mensal/AAAA-MM/ (as listas abrem numa lista; as etapas com abas, na primeira aba). */
   caminho: string;
   /** O que identifica a etapa na rota atual: o primeiro trecho do caminho. */
   chave: string;
@@ -17,7 +17,10 @@ export type Etapa = {
   abas?: AbaDaEtapa[];
 };
 
-/** Uma aba de uma etapa: o trecho da rota (o primeiro, depois do mês), o nome e a permissão. */
+/**
+ * Uma aba de uma etapa: o trecho da rota depois do mês (desde 29/12/2026, pedido do Adão: a etapa e a aba, como lancamentos/controladoria;
+ * antes, só a aba), o nome e a permissão.
+ */
 export type AbaDaEtapa = { caminho: string; rotulo: string; permissao: string };
 
 /** As etapas com abas: as abas de cada uma, na ordem da tela. */
@@ -29,24 +32,23 @@ const ABAS_DAS_ETAPAS: Record<string, { rotulo: string; /** O título no cabeça
     titulo: "Lançamentos Manuais",
     icone: NotebookPen,
     abas: [
-      { caminho: "lancamentos-manuais", rotulo: "Controladoria", permissao: "lancamentos_manuais.controladoria:ler" },
-      { caminho: "lancamentos-contestacoes", rotulo: "Contestações", permissao: "lancamentos_manuais.contestacoes:ler" },
+      { caminho: "lancamentos/controladoria", rotulo: "Controladoria", permissao: "lancamentos_manuais.controladoria:ler" },
+      { caminho: "lancamentos/contestacoes", rotulo: "Contestações", permissao: "lancamentos_manuais.contestacoes:ler" },
     ],
   },
   previas: {
     rotulo: "Prévias",
     icone: Calculator,
     abas: [
-      { caminho: "receita-previa", rotulo: "Receita", permissao: "previas.receita:ler" },
-      { caminho: "estoque", rotulo: "Estoque", permissao: "previas.estoque:ler" },
+      { caminho: "previas/receita", rotulo: "Receita", permissao: "previas.receita:ler" },
+      { caminho: "previas/estoque", rotulo: "Estoque", permissao: "previas.estoque:ler" },
     ],
   },
 };
 
-/** A etapa com abas de um trecho da rota ("estoque" → "previas"), ou o próprio trecho. */
+/** A etapa de um trecho da rota: o primeiro trecho depois do mês ("previas", de previas/estoque). */
 export function chaveDaEtapa(trecho: string | null): string | null {
-  if (!trecho) return null;
-  return Object.entries(ABAS_DAS_ETAPAS).find(([, e]) => e.abas.some((a) => a.caminho === trecho))?.[0] ?? trecho;
+  return trecho ? trecho.split("/")[0] : null;
 }
 
 /** Uma etapa com abas, com as que o perfil alcança; nula sem nenhuma. */
@@ -74,7 +76,7 @@ export function etapasDoMes(hasPermission: (p: string) => boolean, acesso: Acess
   // Sem lista de rateio: os Estornos de Impostos (16/12/2026) ou as abas dos indicadores, na ordem da tela.
   const primeiraLista = rateio ? slugDaLista(rateio) : [["CREDITOS_IMPOSTOS", "estornos-de-impostos"], ...LISTAS_INDICADORES].find(([t]) => acesso?.setores.includes(t))?.[1];
   const todas: Etapa[] = [
-    { caminho: "importar", chave: "importar", rotulo: "Importações", icone: Upload, permissao: "importacao:ler" },
+    { caminho: "importacoes", chave: "importacoes", rotulo: "Importações", icone: Upload, permissao: "importacao:ler" },
     { caminho: "classificacao", chave: "classificacao", rotulo: "Classificação", icone: ListChecks, permissao: "classificacao:ler" },
     // As Divergências logo depois da Classificação (16/12/2026, pedido do Adão; antes, a última etapa).
     { caminho: "divergencias", chave: "divergencias", rotulo: "Divergências", icone: TriangleAlert, permissao: "divergencia:ler" },
@@ -85,10 +87,10 @@ export function etapasDoMes(hasPermission: (p: string) => boolean, acesso: Acess
     ...[etapaComAbas("previas", hasPermission)].filter((e): e is Etapa => e !== null),
     // A DRE apurada do mês, por unidade (a tela Resultados; a rota e a permissão são as da DRE), com as abas Linhas (a DRE de cada
     // unidade dividida entre as linhas, gravada na apuração), Rateios e Impostos.
-    { caminho: "dre", chave: "dre", rotulo: "Resultados", icone: FileBarChart, permissao: "dre:ler" },
+    { caminho: "resultados", chave: "resultados", rotulo: "Resultados", icone: FileBarChart, permissao: "dre:ler" },
     // O Painel de Bordo do mês (07/12/2026, a Reformulação dos Indicadores), depois de Resultados: Variações e uma aba por tipo de
     // indicador, em cards (a chave da permissão é totais).
-    { caminho: "painel", chave: "painel", rotulo: "Painel de Bordo", icone: Gauge, permissao: "totais:ler" },
+    { caminho: "painel-de-bordo", chave: "painel-de-bordo", rotulo: "Painel de Bordo", icone: Gauge, permissao: "totais:ler" },
     // A Conferência com a Planilha saiu em 16/12/2026 (pedido do Adão: não estava mais em uso).
   ];
   return todas.filter((e) => hasPermission(e.permissao));
@@ -103,21 +105,23 @@ export function abasDoMes(pathname: string, hasPermission: (p: string) => boolea
   const chave = chaveDaEtapa(rota?.chave ?? null);
   const etapa = chave && Object.hasOwn(ABAS_DAS_ETAPAS, chave) ? etapaComAbas(chave, hasPermission) : null;
   if (!rota || !etapa?.abas) return null;
-  const href = (a: AbaDaEtapa) => `/competencias/${rota.anoMes}/${a.caminho}`;
-  return { titulo: ABAS_DAS_ETAPAS[etapa.chave].titulo ?? etapa.rotulo, abas: etapa.abas.map((a) => ({ title: a.rotulo, href: href(a) })), ativa: `/competencias/${rota.anoMes}/${rota.chave}` };
+  const href = (a: AbaDaEtapa) => `/fechamento-mensal/${rota.anoMes}/${a.caminho}`;
+  // A aba aberta: a do endereço (a etapa e a aba), ou a primeira.
+  const aberta = etapa.abas.find((a) => rota.resto === a.caminho || rota.resto.startsWith(`${a.caminho}/`)) ?? etapa.abas[0];
+  return { titulo: ABAS_DAS_ETAPAS[etapa.chave].titulo ?? etapa.rotulo, abas: etapa.abas.map((a) => ({ title: a.rotulo, href: href(a) })), ativa: href(aberta) };
 }
 
-/** O nome da etapa de um trecho da rota, com o da aba nas etapas com abas ("estoque" → ["Prévias", "Estoque"]). */
+/** O nome da etapa de um trecho da rota, com o da aba nas etapas com abas ("previas/estoque" → ["Prévias", "Estoque"]). */
 export function rotulosDaEtapa(etapas: Etapa[], trecho: string): string[] | null {
   const e = etapas.find((x) => x.chave === chaveDaEtapa(trecho));
   if (!e) return null;
-  const aba = e.abas?.find((a) => a.caminho === trecho);
+  const aba = e.abas?.find((a) => trecho === a.caminho || trecho.startsWith(`${a.caminho}/`));
   return aba ? [e.rotulo, aba.rotulo] : [e.rotulo];
 }
 
-/** "/competencias/2026-08/listas/producao" → { anoMes: "2026-08", chave: "listas", resto: "listas/producao" }. */
+/** "/fechamento-mensal/2026-08/listas/producao" → { anoMes: "2026-08", chave: "listas", resto: "listas/producao" }. */
 export function lerRotaDoMes(pathname: string) {
-  const m = pathname.match(/^\/competencias\/(\d{4}-\d{2})(?:\/(.*))?$/);
+  const m = pathname.match(/^\/fechamento-mensal\/(\d{4}-\d{2})(?:\/(.*))?$/);
   if (!m) return null;
   const resto = m[2] ?? "";
   return { anoMes: m[1], chave: resto.split("/")[0] || null, resto };

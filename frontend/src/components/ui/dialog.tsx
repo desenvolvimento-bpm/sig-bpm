@@ -227,8 +227,12 @@ function DialogFooter({
   )
 }
 
-/** O título com iniciais maiúsculas, como os nomes das telas (11/10/2026); os textos de dados também. */
-function DialogTitle({ className, children, ...props }: DialogPrimitive.Title.Props) {
+/**
+ * O título com iniciais maiúsculas, como os nomes das telas (11/10/2026); os textos de dados também. A `descricao` (28/12/2026, pedido do
+ * Adão: as descrições dos modais em balões) é o que o modal faz: aparece no balão, com o mouse parado sobre o título.
+ */
+function DialogTitle({ className, children, descricao, ...props }: DialogPrimitive.Title.Props & { descricao?: string }) {
+  const texto = React.Children.map(children, (c) => (typeof c === "string" ? iniciaisMaiusculas(c) : c))
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
@@ -238,7 +242,13 @@ function DialogTitle({ className, children, ...props }: DialogPrimitive.Title.Pr
       )}
       {...props}
     >
-      {React.Children.map(children, (c) => (typeof c === "string" ? iniciaisMaiusculas(c) : c))}
+      {descricao ? (
+        <span data-balao={descricao} className="cursor-help">
+          {texto}
+        </span>
+      ) : (
+        texto
+      )}
     </DialogPrimitive.Title>
   )
 }

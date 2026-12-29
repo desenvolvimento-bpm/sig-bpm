@@ -1,7 +1,7 @@
 "use client";
 
-import { Quadradinho } from "@/app/relatorios/components/GraficoRealizadoOrcado";
-import { blocoComparado, useCoresDoPainel } from "@/app/relatorios/painel/PainelContent";
+import { Quadradinho } from "@/app/resultados-empresariais/components/GraficoRealizadoOrcado";
+import { blocoComparado, useCoresDoPainel } from "@/app/resultados-empresariais/painel-de-bordo/PainelContent";
 
 import { formatar } from "./definicoes";
 

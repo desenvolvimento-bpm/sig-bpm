@@ -6,12 +6,12 @@ import { ChevronLeft, ChevronRight, Minimize2, Presentation } from "lucide-react
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { BpmLogo } from "@/components/layout/BpmLogo";
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
-import { entrarEmTelaInteira } from "@/app/analises-gerenciais/relatorios-executivos/components/ApresentacaoDoRelatorio";
-import { TRANSICOES } from "@/app/analises-gerenciais/relatorios-executivos/components/TransicoesDoSlide";
-import type { Transicao } from "@/app/analises-gerenciais/relatorios-executivos/services/relatoriosExecutivosService";
-import { MESES } from "@/app/competencias/[anoMes]/utils/formatacao";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
+import { entrarEmTelaInteira } from "@/app/apresentacoes-de-resultados/_slides/components/ApresentacaoDoRelatorio";
+import { CabecalhoDoSlide } from "@/app/apresentacoes-de-resultados/_slides/components/CabecalhoDoSlide";
+import { TRANSICOES } from "@/app/apresentacoes-de-resultados/_slides/components/TransicoesDoSlide";
+import type { Transicao } from "@/app/apresentacoes-de-resultados/_slides/services/relatoriosExecutivosService";
+import { MESES } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
 
 import type { TelaDoAcompanhamento } from "../services/acompanhamentoService";
 import { ConteudoDaAba, type CenariosComparados, type OpcoesDoGrafico } from "./ConteudoDaAba";
@@ -94,14 +94,18 @@ export function Apresentar({ ano, mes, onApresentar }: { ano: number; mes: numbe
         {config ? (
           <DialogContent className="rounded-sm sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Apresentar</DialogTitle>
+              <DialogTitle descricao="Passa as abas marcadas em tela inteira, uma de cada vez e em ciclo, com o mês e a Comparação da tela. As setas do teclado trocam a aba, e o Esc encerra.">
+                Apresentar
+              </DialogTitle>
               <DialogDescription>
-                As abas marcadas em tela inteira, uma de cada vez, na ordem do menu e em ciclo, com {MESES[mes - 1]}/{ano} e a Comparação da tela.
+                {MESES[mes - 1]}/{ano}
               </DialogDescription>
             </DialogHeader>
             <section className="space-y-2">
               <label className="flex items-center gap-2 text-sm text-gray-800">
-                <span className="w-32 shrink-0">Tempo por Aba</span>
+                <span data-balao="Quanto tempo cada aba fica na tela antes de passar para a próxima." className="w-32 shrink-0 cursor-help">
+                  Tempo por Aba
+                </span>
                 <input
                   type="number"
                   min={3}
@@ -122,7 +126,9 @@ export function Apresentar({ ano, mes, onApresentar }: { ano: number; mes: numbe
                 <span className="text-gray-500">segundos</span>
               </label>
               <label className="flex items-center gap-2 text-sm text-gray-800">
-                <span className="w-32 shrink-0">Transição</span>
+                <span data-balao="O efeito na troca de uma aba para a outra." className="w-32 shrink-0 cursor-help">
+                  Transição
+                </span>
                 <Select
                   value={config.transicao ?? NENHUMA}
                   onValueChange={(v) =>
@@ -147,7 +153,9 @@ export function Apresentar({ ano, mes, onApresentar }: { ano: number; mes: numbe
               </label>
             </section>
             <fieldset className="space-y-2 border-t border-gray-200 pt-3">
-              <legend className="mb-1.5 text-xs text-gray-500">Telas e Abas</legend>
+              <legend data-balao="As abas que entram na apresentação. Marcar uma tela marca todas as abas dela." className="mb-1.5 cursor-help text-xs text-gray-500">
+                Telas e Abas
+              </legend>
               {telas.map((t) => {
                 const daTela = abasDaTela(t).map((a) => a.chave);
                 const marcadas = daTela.filter((a) => config.abas.includes(a)).length;
@@ -297,20 +305,8 @@ export function ApresentacaoDasAbas({
   const aba = abas[k];
   const pagina = (a: AbaDoAcompanhamento) => (
     <div className="flex h-full flex-col gap-3 p-4">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-gray-200 pb-2">
-        <div className="flex min-w-0 items-center gap-4">
-          <BpmLogo className="h-9 w-auto" />
-          <h1 className="truncate text-2xl font-extrabold text-gray-900">
-            {NOME_DA_TELA[a.tela]} › {a.nome}
-          </h1>
-        </div>
-        <div className="shrink-0 text-right">
-          <p className="text-xl font-bold text-gray-900">
-            {MESES[mes - 1]}/{ano}
-          </p>
-          <p className="text-xs text-gray-500">Acompanhamento da Operação</p>
-        </div>
-      </header>
+      {/* O cabeçalho das Apresentações de Resultados (28/12/2026, pedido do Adão): a logo à esquerda, a tela em cinza, a seta e a aba em preto; à direita, Acompanhamento da Operação em cinza, a seta e o mês em preto. */}
+      <CabecalhoDoSlide grupo={NOME_DA_TELA[a.tela]} titulo={a.nome} documento="Acompanhamento da Operação" periodo={`${MESES[mes - 1]}/${ano}`} />
       <div className="flex min-h-0 flex-1 flex-col">
         <ConteudoDaAba aba={a} ano={ano} mes={mes} comparados={comparados} grafico={grafico} atualizarACada={5 * 60_000} />
       </div>

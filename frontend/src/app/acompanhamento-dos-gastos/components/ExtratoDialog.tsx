@@ -13,12 +13,12 @@ import {
 } from "@/components/ui/dialog";
 import { RodapeComMeses } from "@/components/shared/NavegacaoDosMeses";
 import { plural } from "@/lib/texto";
-import { TabelaLancamentos } from "@/app/competencias/[anoMes]/dre/components/DetalheDialog";
+import { TabelaLancamentos } from "@/app/fechamento-mensal/[anoMes]/resultados/components/DetalheDialog";
 import {
   mensagemDeErro,
   type LancamentoDetalhe,
-} from "@/app/competencias/[anoMes]/dre/services/dreService";
-import { MESES, moeda } from "@/app/competencias/[anoMes]/utils/formatacao";
+} from "@/app/fechamento-mensal/[anoMes]/resultados/services/dreService";
+import { MESES, moeda } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
 
 import {
   acompanhamentoGastosService,
@@ -117,7 +117,7 @@ export function ExtratoDialog({
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-5xl">
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle descricao="Os lançamentos do mês que formam o valor, somados por filial, centro de custo, conta e rateio, com os filtros nos rótulos das colunas. Clique na conta de um lançamento para ver o Cubo Contábil dela no mês.">
             {data
               ? `${data.visao} · ${data.linha.descricao} · ${rotuloMes}`
               : "Detalhamento"}
@@ -125,10 +125,10 @@ export function ExtratoDialog({
               <span className="ml-2 text-gray-600">{moeda(data.valor)}</span>
             ) : null}
           </DialogTitle>
-          <DialogDescription>
-            {data?.regra ??
-              "Os movimentos do mês que formaram o valor, buscados no RM."}
-          </DialogDescription>
+          {/* O recorte e o período do extrato (os dados que o identificam). */}
+          {data?.regra ? (
+            <DialogDescription>{data.regra}</DialogDescription>
+          ) : null}
         </DialogHeader>
         {consulta.isError ? (
           <p className="text-sm text-red-700">

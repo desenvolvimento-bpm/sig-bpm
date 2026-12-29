@@ -34,7 +34,6 @@ import { creditosImpostosRoutes } from "./routes/impostos/creditosImpostosRoutes
 import { realizadoObraRoutes } from "./routes/realizadoObra/realizadoObraRoutes.js";
 import { arquivosGeraisRoutes } from "./routes/arquivosGerais/arquivosGeraisRoutes.js";
 import { colaboradoresRoutes } from "./routes/colaboradores/colaboradoresRoutes.js";
-import { relatoriosExecutivosRoutes } from "./routes/analisesGerenciais/relatoriosExecutivosRoutes.js";
 import { paineisDeBordoRoutes } from "./routes/analisesGerenciais/paineisDeBordoRoutes.js";
 import { comparativosResultadosRoutes } from "./routes/analisesGerenciais/comparativosResultadosRoutes.js";
 import { acompanhamentoOperacaoRoutes } from "./routes/acompanhamentoOperacao/acompanhamentoOperacaoRoutes.js";
@@ -115,9 +114,8 @@ app.use("/realizado-por-obra", realizadoObraRoutes);
 app.use("/arquivos-gerais", arquivosGeraisRoutes);
 // A Gestão de Colaboradores (06/11/2026): as importações da tela Cadastros.
 app.use("/gestao-de-colaboradores", colaboradoresRoutes);
-// Os Relatórios Executivos (15/10/2026, Análises Gerenciais).
-app.use("/relatorios-executivos", relatoriosExecutivosRoutes);
-// Os Painéis de Bordo (31/10/2026, Análises Gerenciais), feitos a partir dos Relatórios Executivos.
+// As Apresentações de Resultados (28/12/2026; antes, os Painéis de Bordo, 31/10/2026, feitos a partir dos Relatórios Executivos, que
+// viraram apresentações e saíram da API).
 app.use("/paineis-de-bordo", paineisDeBordoRoutes);
 // Os Comparativos de Resultados (08/12/2026, Análises Gerenciais): os Resultados Empresariais com os valores escolhidos.
 app.use("/comparativos-resultados", comparativosResultadosRoutes);

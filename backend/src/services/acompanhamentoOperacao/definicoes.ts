@@ -96,6 +96,23 @@ export const ABAS: Record<string, AbaDoAcompanhamento> = {
   },
 };
 
+/**
+ * A Jornada que dá os dias da meta de cada indicador diário (28/12/2026, pedido do Adão: as metas diárias só nos dias da Jornada do
+ * cenário): a da unidade das premissas (1, a Matriz; 2, a Filial; 3, Serviços) e, nos totais, as das partes (a Matriz e a Filial).
+ */
+export const JORNADA_DO_INDICADOR: Record<IndicadorDiario, { unidade: 1 | 2 | 3 } | { partes: [IndicadorDiario, IndicadorDiario] }> = {
+  PROJETOS_MATRIZ: { unidade: 1 },
+  PROJETOS_FILIAL: { unidade: 2 },
+  PROJETOS_TOTAL: { partes: ["PROJETOS_MATRIZ", "PROJETOS_FILIAL"] },
+  PRODUCAO_MATRIZ: { unidade: 1 },
+  PRODUCAO_FILIAL: { unidade: 2 },
+  PRODUCAO_TOTAL: { partes: ["PRODUCAO_MATRIZ", "PRODUCAO_FILIAL"] },
+  PRODUCAO_PISTAS: { unidade: 2 },
+  EXPEDICAO_MATRIZ: { unidade: 1 },
+  EXPEDICAO_FILIAL: { unidade: 2 },
+  EXPEDICAO_TOTAL: { partes: ["EXPEDICAO_MATRIZ", "EXPEDICAO_FILIAL"] },
+  MONTAGEM: { unidade: 3 },
+};
 export const abasDaTela = (tela: TelaDoAcompanhamento) => Object.entries(ABAS).filter(([, a]) => a.tela === tela);
 export const abaDoIndicador = (indicador: IndicadorDiario) => Object.values(ABAS).find((a): a is AbaDiaria => a.tela !== "comercial" && a.indicador === indicador)!;
 

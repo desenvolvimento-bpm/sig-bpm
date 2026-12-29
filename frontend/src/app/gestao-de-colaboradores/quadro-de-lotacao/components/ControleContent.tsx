@@ -15,10 +15,10 @@ import { QuadroTabela } from "@/components/shared/QuadroTabela";
 import { usePermissions } from "@/context/PermissionContext";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import { plural } from "@/lib/texto";
-import { mensagemDeErro } from "@/app/cadastros/services/edicaoService";
+import { mensagemDeErro } from "@/app/cadastros-gerais/services/edicaoService";
 
 import { quadroService, type Movimentacao } from "../../services/quadroService";
-import { CabecalhoDoQuadro, rotuloDoMes } from "./CabecalhoDoQuadro";
+import { CabecalhoDoQuadro, MENU_DA_MOVIMENTACAO, rotuloDoMes } from "./CabecalhoDoQuadro";
 import { colunasParaExportar, TabelaDeMovimentacoes } from "./TabelaDeMovimentacoes";
 
 /**
@@ -28,7 +28,7 @@ import { colunasParaExportar, TabelaDeMovimentacoes } from "./TabelaDeMovimentac
  */
 export function ControleContent() {
   const { anoMes } = useParams<{ anoMes: string }>();
-  useRegistrarAcessoTela(`/gestao-de-colaboradores/quadro-de-lotacao/${anoMes}/controle`);
+  useRegistrarAcessoTela(`/gestao-de-colaboradores/quadro-de-lotacao/${anoMes}/aprovacoes`);
   const queryClient = useQueryClient();
   const { hasPermission } = usePermissions();
   const lista = useQuery({ queryKey: ["quadro", "controle", anoMes], queryFn: () => quadroService.controle(anoMes) });
@@ -52,25 +52,41 @@ export function ControleContent() {
       <CabecalhoDoQuadro
         anoMes={anoMes}
         aba="controle"
-        sobre={
-          <p>
-            As movimentações de aprovação Manual (o Modelo de Aprovação do tipo, nos Cadastros Auxiliares) do mês. Elas nascem Pendentes e só mudam o quadro depois de
-            aprovadas; a reprovada fica registrada, com o motivo, e não conta. A competência só fecha sem movimentações pendentes. Quem tem recorte
-            por departamento ou por centro de custo vê e decide só as dos centros que alcança.
-          </p>
-        }
-        comoUsar={
-          <ul>
-            <li>No menu Ações de uma movimentação Pendente, use Aprovar (fica Aprovada e passa a contar no quadro) ou Reprovar (com o motivo, opcional).</li>
-            <li>Use os filtros nos rótulos das colunas; a coluna Situação separa as Pendentes das já decididas.</li>
-            <li>Com a competência fechada, as decisões ficam como estão: reabra-a na lista das competências para mudar.</li>
-          </ul>
-        }
+        tour={[
+          {
+            titulo: "Aprovações",
+            alvo: "main table",
+            texto:
+              "As movimentações de aprovação Manual do mês. Elas nascem Pendentes e só contam no quadro depois de aprovadas; a reprovada fica registrada, com o motivo. Quem tem recorte vê e decide só as dos centros de custo que alcança.",
+          },
+          {
+            titulo: "Pendentes",
+            alvo: '[data-tour="pendentes-da-aprovacao"]',
+            texto: "Quantas movimentações aguardam a decisão. A competência só fecha sem movimentações pendentes.",
+            semAlvo: "Nenhuma movimentação aguarda a aprovação nesta competência.",
+          },
+          ...(pode
+            ? [
+                {
+                  titulo: "Aprovar ou Reprovar",
+                  alvo: MENU_DA_MOVIMENTACAO,
+                  texto:
+                    "No menu Ações de uma movimentação Pendente, Aprovar a faz contar no Quadro de Lotação, e Reprovar a registra sem contar, com o motivo (opcional).",
+                  semAlvo: "Nenhuma movimentação pendente nesta competência.",
+                },
+              ]
+            : []),
+          {
+            titulo: "Exportar",
+            acao: "Exportar",
+            texto: "Leva as movimentações da aba a um arquivo Excel ou PDF, com quem registrou e quem decidiu cada uma.",
+          },
+        ]}
         exportar={<ExportarTabela titulo={`Quadro de Lotação · Aprovações · ${rotuloDoMes(anoMes)}`} colunas={colunasParaExportar(true)} linhas={lista.data?.itens ?? []} />}
       />
       {pendentes ? (
         // O destaque padrão das pendentes, com a borda esquerda espessa em vermelho (13/11/2026, pedido do Adão).
-        <p className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-2 text-sm text-gray-700">
+        <p data-tour="pendentes-da-aprovacao" className="rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-4 py-2 text-sm text-gray-700">
           {pendentes} {plural(pendentes, "movimentação aguarda", "movimentações aguardam")} a aprovação.
         </p>
       ) : null}

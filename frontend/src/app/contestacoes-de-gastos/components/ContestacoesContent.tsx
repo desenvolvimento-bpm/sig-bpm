@@ -12,6 +12,7 @@ import { PermissionGuard } from "@/components/shared/PermissionGuard";
 import { ConfirmacaoDialog } from "@/components/shared/ConfirmacaoDialog";
 import { QuadroTabela } from "@/components/shared/QuadroTabela";
 import { useTabelaFiltravel } from "@/components/shared/TabelaFiltravel";
+import type { EtapaDoTour } from "@/components/shared/TourDaTela";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -21,13 +22,13 @@ import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 import type { Coluna } from "@/lib/filtrosDeTabela";
 import { plural } from "@/lib/texto";
 
-import { botaoPrimario } from "@/app/cenarios/components/CenarioDialog";
-import { ItensDoMovimentoDialog } from "@/app/competencias/[anoMes]/dre/components/ItensDoMovimentoDialog";
+import { botaoPrimario } from "@/app/cenarios-e-projecoes/components/CenarioDialog";
+import { ItensDoMovimentoDialog } from "@/app/fechamento-mensal/[anoMes]/resultados/components/ItensDoMovimentoDialog";
 import { AvisoDoFechamentoAberto, useFechamentoAberto } from "./FechamentoAberto";
-import { moeda } from "@/app/competencias/[anoMes]/utils/formatacao";
+import { moeda } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
 
 import { contestacoesService, mensagemDeErro, quemResponde, ROTULO_SITUACAO, type Contestacao, type SituacaoContestacao, type StatusDoProcessamento } from "../services/contestacoesService";
-import { ReclassificacaoContestacaoDialog, type OrigemDaReclassificacao } from "@/app/cadastros/reclassificacoes-contestacao/ReclassificacaoContestacaoDialog";
+import { ReclassificacaoContestacaoDialog, type OrigemDaReclassificacao } from "@/app/cadastros-gerais/[ano]/contabil/reclassificacoes-por-contestacao/ReclassificacaoContestacaoDialog";
 import { EditarContestacaoDialog } from "./EditarContestacaoDialog";
 
 export type AbaDasContestacoes = "solicitadas" | "recebidas" | "validacoes";
@@ -195,13 +196,133 @@ function Processamento({ c }: { c: Contestacao }) {
   );
 }
 
+/** O que a pessoa pode fazer na tela: o tour mostra só as etapas dos botões e dos itens do menu que ela vê. */
+type PodeNasContestacoes = { processar: boolean; editar: boolean; criarReclassificacao: boolean };
+
+/**
+ * O Sobre Esta Tela em tour (28/12/2026, pedido do Adão: o Sobre em tour e os textos objetivos): o que são as contestações, as abas (na
+ * tela Contestações), como contestar, a tabela, as situações, o menu de cada linha, o Processar (na tela Validações), o somente leitura e
+ * o Exportar.
+ */
+function tourDasContestacoes(aba: AbaDasContestacoes, pode: PodeNasContestacoes): EtapaDoTour[] {
+  const validacoes = aba === "validacoes";
+  const situacao: EtapaDoTour = {
+    titulo: "Situação",
+    alvo: '[data-tour="situacao-da-contestacao"]',
+    texto:
+      "Pendente: o responsável ainda não respondeu. Acatada: aceita, espera a Controladoria. Recusada: cancelada, com o movimento como está. Validada: a Controladoria corrigiu o movimento.",
+    semAlvo: "Nenhuma contestação na tabela.",
+  };
+  const doMenu = "O menu de cada linha abre o Motivo, a Justificativa e Ver Movimentos, com cada movimento, a correção dele e os itens.";
+  const somenteLeitura: EtapaDoTour = {
+    titulo: "Somente Leitura",
+    alvo: '[data-tour="somente-leitura"]',
+    texto: validacoes
+      ? "Com uma competência do Fechamento Mensal aberta ou em conferência, as contestações não se editam nem mudam de situação até ela ser fechada. O Processar e o Criar Reclassificação continuam."
+      : "Com uma competência do Fechamento Mensal aberta ou em conferência, as contestações não se pedem, acatam ou recusam até ela ser fechada. A consulta, os movimentos e os itens continuam.",
+    semAlvo: "Nenhuma competência do Fechamento Mensal aberta: as contestações seguem normalmente.",
+  };
+  const exportar: EtapaDoTour = {
+    titulo: "Exportar",
+    acao: "Exportar",
+    texto: validacoes
+      ? "Leva a tabela a um arquivo Excel ou PDF, com as linhas que os filtros dos rótulos deixam, e também o detalhe do Processamento, os itens contestados, o valor do movimento, o Motivo e a Justificativa."
+      : "Leva a tabela a um arquivo Excel ou PDF, com as linhas que os filtros dos rótulos deixam, e também os itens contestados e o valor do movimento.",
+  };
+  if (validacoes)
+    return [
+      {
+        titulo: "Validações",
+        texto:
+          "Todas as contestações de gastos, de todos os usuários e de todas as competências. A Controladoria processa as acatadas, que corrigem os movimentos, e acompanha onde cada uma está.",
+      },
+      {
+        titulo: "Lista das Contestações",
+        alvo: '[data-tour="tabela-das-contestacoes"]',
+        texto:
+          "Cada linha é uma contestação: a competência, o movimento, o valor, o De e o Para (o centro e a conta de antes e os novos), o solicitante, a situação, o responsável e o Processamento.",
+      },
+      situacao,
+      {
+        titulo: "Processamento",
+        alvo: '[data-tour="processamento-da-contestacao"]',
+        texto:
+          "Onde a contestação acatada está: Pronta para Processar, Aguarda Importar (a competência do movimento está fechada), Parcial, Processada, Fora do SIG (validada pelo Alterar Status) ou Aguarda o Fechamento (a do Acompanhamento dos Gastos, antes da importação do mês).",
+        semAlvo: "Nenhuma contestação na tabela.",
+      },
+      ...(pode.processar
+        ? [
+            {
+              titulo: "Processar",
+              acao: "Processar",
+              texto:
+                "Corrige os movimentos das acatadas: com a competência aberta, no próprio Cubo Contábil; com ela fechada, pelo Importar da aba Contestações dos Lançamentos. A contestação com todos os movimentos corrigidos fica validada.",
+            },
+          ]
+        : []),
+      {
+        titulo: "Menu Ações",
+        alvo: '[data-tour="menu-da-contestacao"]',
+        texto: [
+          doMenu,
+          pode.editar ? "Editar troca o centro e a conta novos de uma contestação pendente ou acatada; Alterar Status muda a situação, com a justificativa." : null,
+          pode.criarReclassificacao ? "Criar Reclassificação cria a regra que repete a contestação de um movimento inteiro nos fechamentos seguintes." : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        semAlvo: "Nenhuma contestação na tabela.",
+      },
+      somenteLeitura,
+      exportar,
+    ];
+  return [
+    {
+      titulo: "Contestações",
+      texto:
+        "Os pedidos para levar um movimento contábil a outro centro de custo ou a outra conta de resultado. Quem responde pelo centro acata ou recusa; a Controladoria valida e corrige o movimento acatado.",
+    },
+    {
+      titulo: "Abas",
+      alvo: '[data-tour="caminho-da-tela"] [data-segmento="abas"]',
+      texto: "Solicitadas traz as contestações que você pediu; Recebidas, as pedidas por outros usuários para os centros de custo do seu recorte, para acatar ou recusar.",
+    },
+    {
+      titulo: "Como Contestar",
+      texto:
+        "No extrato de uma linha dos Resultados ou do Acompanhamento dos Gastos, clique na conta de um lançamento. No Cubo Contábil da conta, Contestar sugere o novo centro de custo e/ou a nova conta do movimento, e Itens permite contestar só alguns itens dele.",
+    },
+    {
+      titulo: "Quem Responde",
+      texto:
+        "Os usuários com Editar em Contestações › Recebidas que têm no recorte o centro de custo novo ou, sem ele, o do movimento. Quem pede e responde pelo centro já tem a contestação acatada.",
+    },
+    {
+      titulo: "Lista das Contestações",
+      alvo: '[data-tour="tabela-das-contestacoes"]',
+      texto: `Cada linha é uma contestação: a competência (da primeira à última, com as anteriores e as posteriores), o fornecedor, o valor, o De e o Para (o centro e a conta de antes e os novos), ${aba === "recebidas" ? "o solicitante" : "o responsável"} e a situação.`,
+    },
+    situacao,
+    {
+      titulo: "Menu Ações",
+      alvo: '[data-tour="menu-da-contestacao"]',
+      texto:
+        aba === "recebidas"
+          ? `${doMenu} Acatar aceita a contestação pendente e Recusar a recusa; o menu fica destacado quando ela espera a sua resposta.`
+          : `${doMenu} Na contestação Em revisão (o movimento mudou ou saiu do RM), Confirmar a mantém e Cancelar a retira.`,
+      semAlvo: "Nenhuma contestação na tabela.",
+    },
+    somenteLeitura,
+    exportar,
+  ];
+}
+
 /**
  * As telas das Contestações de Gastos (27/10/2026, pedido do Adão): a aba Solicitadas (as do usuário), a Recebidas (as
  * dos centros de custo de que ele é o responsável, com Acatar e Recusar) e a tela Validações (todas, com Processar,
  * Alterar Status e, desde 14/12/2026, Criar Reclassificação). A tabela tem os filtros nos rótulos das colunas, como as demais do SIG.
  */
 export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
-  useRegistrarAcessoTela(`/contestacoes-de-gastos/${aba}`);
+  useRegistrarAcessoTela(aba === "validacoes" ? "/contestacoes-de-gastos/validacoes" : `/contestacoes-de-gastos/contestacoes/${aba}`);
   const queryClient = useQueryClient();
   const { hasPermission } = usePermissions();
   const consulta = useQuery({ queryKey: ["contestacoes", aba], queryFn: () => contestacoesService.listar(aba) });
@@ -310,130 +431,16 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
   const itensNoMes = acatadas.reduce((s, c) => s + c.correcao.itensNoMes, 0);
   const paraLancamentos = acatadas.reduce((s, c) => s + c.correcao.paraLancamentos, 0);
 
-  const titulos: Record<AbaDasContestacoes, { titulo: string; sobre: string }> = {
-    solicitadas: { titulo: "Contestações", sobre: "As contestações que você pediu, com a situação de cada uma." },
-    recebidas: {
-      titulo: "Contestações",
-      sobre: "As contestações pedidas por outros usuários para os centros de custo do seu recorte (as suas ficam em Solicitadas): acate ou recuse as pendentes.",
-    },
-    validacoes: {
-      titulo: "Validações",
-      sobre:
-        "Todas as contestações, de todos os usuários e de todas as competências: processe as acatadas e veja, na coluna Processamento, onde cada uma está; edite o centro e a conta novos das pendentes e das acatadas, mude a situação de qualquer uma e crie, a partir da contestação de um movimento inteiro, a reclassificação que vale nos fechamentos seguintes.",
-    },
-  };
-
   return (
     <div className="space-y-6">
       <CabecalhoDaTela
-        titulo={titulos[aba].titulo}
+        titulo={aba === "validacoes" ? "Validações" : "Contestações"}
         exportar={<ExportarTabela titulo={`Contestações de Gastos · ${aba === "validacoes" ? "Validações" : aba === "solicitadas" ? "Solicitadas" : "Recebidas"}`} colunas={colunasDoExportar} linhas={tabela.filtradas} />}
-        sobre={<p>{titulos[aba].sobre}</p>}
-        comoUsar={
-          <ul>
-            <li>
-              Para contestar um movimento, abra o extrato de uma linha (a lupa) na tela Resultados do Fechamento Mensal ou nos Resultados Empresariais e
-              clique na conta de um lançamento: no Cubo Contábil da conta, “Contestar”, na coluna Ações, abre o modal para sugerir o novo centro de custo e/ou
-              a nova conta de resultado (as listas buscam por código ou nome) e, se quiser, o motivo. Os centros são os de um departamento da DRE com o código de três níveis (como 1.01.00000001; sem os genéricos, como 1.01, e sem os sem código); as
-              contas, as do departamento do centro (o novo; sem ele, o do movimento) e as do Extra-Operacional; com um centro novo de outro departamento, a conta do movimento não serve, e a nova conta é obrigatória. A lupa ao lado de cada campo abre a lista inteira — os centros de custo (o departamento, a atribuição e o rateio) e as Contas de Resultado (a linha e o grupo da DRE, o departamento, a atribuição e o rateio) —, e clicar num item o escolhe. No canto de baixo do modal, “Regras de Rateio” mostra as regras vigentes no mês do movimento: como cada rateio se divide entre as unidades.
-            </li>
-            <li>
-              “Contestar Anteriores” e “Contestar Posteriores” levam junto os movimentos do mesmo fornecedor, na mesma conta e no mesmo centro de custo,
-              nas competências anteriores e nas seguintes já importadas (sem os que já têm uma contestação em andamento); marcadas, o modal mostra o
-              total que muda de centro e/ou de conta, competência por competência. A contestação é uma só: a coluna Competência mostra da primeira à
-              última, o Valor é o total, e “Ver Movimentos”, no menu da coluna Ações, lista cada um (a emissão, o
-              histórico e o valor), com a correção dele. Com o ID do movimento no RM (a coluna ID do Balancete (Lista)), o botão Itens abre os itens da
-              requisição ou da nota fiscal dele (as abas Requisições (Lista) e Notas Fiscais (Lista) importadas), e o “Exportar”, no canto de baixo dele, à
-              direita, baixa esses itens em Excel.
-            </li>
-            <li>
-              Para contestar só alguns itens de um movimento: no Cubo Contábil da conta, o botão Itens abre os itens da requisição ou da nota fiscal; marque
-              os itens do movimento e clique em “Contestar Selecionados”. A contestação leva só o valor deles (o resto do movimento fica no centro e na
-              conta de hoje), sem anteriores e posteriores; o Valor mostra o dos itens, com quantos são, e os itens contestados aparecem com o número da
-              contestação no Itens do Ver Movimentos. Um item fica numa contestação só (a recusada o libera), e o movimento com itens contestados não se
-              contesta inteiro. Só os itens da conta e do centro de custo do movimento se contestam assim: quando a nota ou a requisição foi lançada no
-              Cubo Contábil em outra conta (como num pagamento a fornecedor), os itens ficam sem a caixa, com um aviso, e o movimento se contesta inteiro.
-            </li>
-            <li>
-              A contestação vai para quem responde pelo centro de custo (o novo; sem centro novo, o do movimento): os usuários com Editar em Contestações
-              › Recebidas, cada um no seu recorte (Controle de Usuários › Perfis) — com recorte por centro de custo, os centros da lista dele; por
-              departamento, os centros dos departamentos dele; sem recorte (a Controladoria), todos. Qualquer um deles acata ou recusa, na aba
-              Recebidas, que só traz as pedidas por outros usuários (as suas ficam em Solicitadas). Quem pede e responde pelo centro já tem a
-              contestação acatada.
-            </li>
-            <li>
-              No Acompanhamento dos Gastos, o extrato de um valor tem o “Contestar” em cada movimento do mês buscado no RM (só o movimento, sem as
-              anteriores e as posteriores). A contestação mostra “Acompanhamento” embaixo da competência e é respondida como as outras; a acatada vale
-              já no Acompanhamento dos Gastos, e a Controladoria a valida depois que o mês for importado no Fechamento Mensal (até lá, o
-              Processamento dela é Aguarda o Fechamento). Se o movimento mudar de valor ou sair do RM antes disso, a contestação fica pendente, Em
-              revisão: quem pediu a confirma (ela passa a ser do movimento de agora e volta para o responsável) ou a cancela, no menu da coluna Ações
-              da aba Solicitadas.
-            </li>
-            <li>
-              As situações: Pendente (o responsável ainda não respondeu), Acatada (o responsável aceitou; espera a Controladoria), Recusada e Validada (a
-              Controladoria corrigiu o movimento — no Cubo Contábil, ou pelos lançamentos da aba Contestações dos Lançamentos).{" "}
-              O motivo (de quem pediu) e a justificativa (da recusa ou da mudança de situação em Validações) ficam no menu da coluna Ações.
-            </li>
-            {aba === "recebidas" ? (
-              <li>
-                No menu da coluna Ações, “Acatar” aceita a contestação pendente e “Recusar” a recusa (a justificativa é opcional), cada um depois da
-                confirmação num modal (contra o clique acidental). Recusada, a contestação é cancelada, e o movimento contábil permanece como está. O
-                menu fica destacado quando a contestação espera a sua resposta.
-              </li>
-            ) : null}
-            {aba === "validacoes" ? (
-              <>
-                <li>
-                  “Processar” corrige os movimentos das acatadas: com a competência do movimento aberta, no próprio Cubo Contábil (a classificação aplica o
-                  centro e a conta novos; a competência apurada pede reapuração); com ela fechada, o movimento fica para o Importar da aba Contestações
-                  dos Lançamentos, para virar o estorno e o lançamento novo numa competência aberta (com rateio, divididos entre as unidades pelos
-                  percentuais da competência do movimento). A contestação de itens vira o estorno e o lançamento novo, com o valor dos itens, nos
-                  lançamentos da competência do movimento (a aba Contestações dos Lançamentos; com ela fechada, também fica para o Importar), e o Cubo Contábil
-                  não muda. A contestação fica validada quando todos os movimentos dela estão corrigidos. O Processar funciona também com uma
-                  competência do Fechamento Mensal aberta: para levar ao Cubo Contábil de um mês fechado as acatadas dele, reabra a competência no Fechamento
-                  Mensal, clique em “Processar”, apure e feche de novo.
-                </li>
-                <li>
-                  A coluna Processamento mostra onde cada contestação está: Pronta para Processar (o Processar corrige agora os movimentos dela, com a
-                  competência aberta), Aguarda Importar (a competência do movimento está fechada: ele vai pelo Importar da aba Contestações dos
-                  Lançamentos de uma competência aberta, ou pelo Processar com a competência dele reaberta), Parcial (parte dos movimentos corrigida, o
-                  resto à espera do Importar), Processada (no Cubo Contábil ou pelos lançamentos, com a competência deles), Fora do SIG (validada pelo
-                  Alterar Status, sem correção no SIG) e Aguarda o Fechamento (a do Acompanhamento dos Gastos, cujo mês ainda não foi importado no
-                  Fechamento Mensal). A pendente e a recusada ficam com um traço. O Exportar leva também o detalhe.
-                </li>
-                <li>
-                  No menu da coluna Ações, “Editar” troca o novo centro de custo e/ou a nova conta de resultado de uma contestação pendente ou acatada,
-                  sem movimento corrigido, com as mesmas listas e regras do Contestar (com um centro novo de outro departamento, a nova conta é
-                  obrigatória); a situação não muda, e a alteração fica na Auditoria.
-                </li>
-                <li>
-                  No menu da coluna Ações, “Alterar Status” muda a situação de qualquer contestação, com a justificativa (obrigatória). Tirar uma validada (ou
-                  uma acatada com movimentos já corrigidos) desfaz as correções (no Cubo Contábil, na próxima apuração; os lançamentos manuais saem); pôr
-                  como validada por aqui não corrige nada no SIG.
-                </li>
-                <li>
-                  No menu da coluna Ações, “Criar Reclassificação” (de quem edita Cadastros Gerais › Contábil › Reclassificações por Contestação) abre o
-                  modal da regra que repete a contestação nos fechamentos seguintes. O Fornecedor, o Centro de Custo Antigo e a Conta de Resultado
-                  Antiga (os do Cubo Contábil do RM) vêm da contestação e ficam bloqueados. O Centro de Custo Novo e a Conta de Resultado Nova (os da
-                  contestação; sem um deles, o que valia ao contestar) e a Vigência (De) (a primeira competência da contestação) vêm preenchidos e se
-                  trocam: a busca acha por código ou nome, e a lupa ao lado abre a lista inteira dos centros de custo ou das contas de resultado,
-                  como no Contestar. A Vigência (Até) fica em branco — preencha-a ou deixe-a em branco, sem data limite. O Gravar leva a regra para a aba Reclassificações por Contestação, e a classificação de cada competência da
-                  vigência (a importação do Cubo Contábil, a apuração e a reapuração) passa a levar os movimentos do fornecedor no centro e na conta antigos
-                  para os novos (os movimentos com contestação própria, como os desta, ficam com a contestação deles). Só a contestação de um movimento
-                  inteiro cria reclassificação: na de itens de um movimento, a ação fica indisponível.
-                </li>
-              </>
-            ) : null}
-            <li>
-              Com uma competência do Fechamento Mensal aberta ou em conferência, as Contestações de Gastos ficam somente leitura até ela ser
-              fechada: o destaque Somente Leitura, com a borda esquerda vermelha, diz qual é a competência, e Acatar, Recusar, Editar, Alterar Status
-              e o Contestar dos extratos ficam indisponíveis (a consulta, os movimentos e os itens continuam). Continuam o Processar das Validações e a
-              Importação das contestações na aba Contestações dos Lançamentos Manuais, que fazem parte do fechamento, e o Criar Reclassificação (ele
-              grava no cadastro das Reclassificações por Contestação).
-            </li>
-            <li>Use os filtros nos rótulos das colunas.</li>
-          </ul>
-        }
+        tour={tourDasContestacoes(aba, {
+          processar: hasPermission("contestacoes_validacoes:editar"),
+          editar: !aberta && hasPermission("contestacoes_validacoes:editar"),
+          criarReclassificacao: hasPermission("contestacoes_validacoes:editar") && hasPermission("cadastro_contabil.reclassificacoes_contestacao:editar"),
+        })}
         acoes={
           aba === "validacoes" ? (
             <PermissionGuard permission="contestacoes_validacoes:editar">
@@ -452,49 +459,57 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
         }
       />
       <AvisoDoFechamentoAberto competencia={aberta} onde="tela" />
-      <QuadroTabela>
-        <DataTable<Contestacao>
-          data={tabela.visiveis}
-          cabecalho={tabela.cabecalho}
-          filtrosAtivos={tabela.ativos}
-          onLimparFiltros={tabela.limpar}
-          isLoading={consulta.isPending}
-          error={consulta.isError ? mensagemDeErro(consulta.error, "Erro ao carregar as contestações.") : null}
-          emptyMessage="Nenhuma contestação"
-          emptyHint={aba === "solicitadas" ? "Conteste um movimento no Cubo Contábil de uma conta (o extrato das linhas, nos Resultados)." : "Nada por aqui."}
-          columns={colunas.map((c) => c.rotulo)}
-          renderRow={(c) =>
-            enxuta ? (
-              <LinhaEnxuta
-                key={c.id}
-                c={c}
-                aba={aba}
-                podeResponder={podeResponder(c)}
-                podeRevisar={podeRevisar(c)}
-                respondendo={responder.isPending}
-                onConfirmar={() => setConfirmando(c)}
-                onCancelar={() => setCancelando(c)}
-                onVerMovimentos={() => setVendo(c)}
-                onLer={(o) => setLendo({ c, o })}
-                onAcatar={() => setAcatando(c)}
-                onRecusar={() => setRecusando(c)}
-              />
-            ) : (
-              <LinhaDaValidacao
-                key={c.id}
-                c={c}
-                podeEditar={!aberta && hasPermission("contestacoes_validacoes:editar")}
-                podeCriarReclassificacao={hasPermission("contestacoes_validacoes:editar") && hasPermission("cadastro_contabil.reclassificacoes_contestacao:editar")}
-                onVerMovimentos={() => setVendo(c)}
-                onLer={(o) => setLendo({ c, o })}
-                onEditar={() => setEditando(c)}
-                onAlterar={() => setAlterando(c)}
-                onCriarReclassificacao={() => setCriando(c)}
-              />
-            )
-          }
-        />
-      </QuadroTabela>
+      <div data-tour="tabela-das-contestacoes">
+        <QuadroTabela>
+          <DataTable<Contestacao>
+            data={tabela.visiveis}
+            cabecalho={tabela.cabecalho}
+            filtrosAtivos={tabela.ativos}
+            onLimparFiltros={tabela.limpar}
+            isLoading={consulta.isPending}
+            error={consulta.isError ? mensagemDeErro(consulta.error, "Erro ao carregar as contestações.") : null}
+            emptyMessage="Nenhuma contestação"
+            emptyHint={
+              aba === "solicitadas"
+                ? "Conteste um movimento no Cubo Contábil de uma conta (o extrato das linhas, nos Resultados)."
+                : aba === "recebidas"
+                  ? "As contestações de outros usuários para os centros de custo do seu recorte entram nesta aba."
+                  : "As contestações de todos os usuários entram nesta tela."
+            }
+            columns={colunas.map((c) => c.rotulo)}
+            renderRow={(c) =>
+              enxuta ? (
+                <LinhaEnxuta
+                  key={c.id}
+                  c={c}
+                  aba={aba}
+                  podeResponder={podeResponder(c)}
+                  podeRevisar={podeRevisar(c)}
+                  respondendo={responder.isPending}
+                  onConfirmar={() => setConfirmando(c)}
+                  onCancelar={() => setCancelando(c)}
+                  onVerMovimentos={() => setVendo(c)}
+                  onLer={(o) => setLendo({ c, o })}
+                  onAcatar={() => setAcatando(c)}
+                  onRecusar={() => setRecusando(c)}
+                />
+              ) : (
+                <LinhaDaValidacao
+                  key={c.id}
+                  c={c}
+                  podeEditar={!aberta && hasPermission("contestacoes_validacoes:editar")}
+                  podeCriarReclassificacao={hasPermission("contestacoes_validacoes:editar") && hasPermission("cadastro_contabil.reclassificacoes_contestacao:editar")}
+                  onVerMovimentos={() => setVendo(c)}
+                  onLer={(o) => setLendo({ c, o })}
+                  onEditar={() => setEditando(c)}
+                  onAlterar={() => setAlterando(c)}
+                  onCriarReclassificacao={() => setCriando(c)}
+                />
+              )
+            }
+          />
+        </QuadroTabela>
+      </div>
 
       {vendo ? <MovimentosDialog c={vendo} aba={aba} onFechar={() => setVendo(null)} /> : null}
       {criando ? <ReclassificacaoContestacaoDialog registro={null} origem={origemDaReclassificacao(criando)} pode onFechar={() => setCriando(null)} /> : null}
@@ -504,8 +519,8 @@ export function ContestacoesContent({ aba }: { aba: AbaDasContestacoes }) {
           titulo={`Confirmar a Contestação nº ${confirmando.numero}`}
           descricao={
             confirmando.revisao?.valorNoRm
-              ? `${confirmando.revisao.texto} Confirmada, a contestação passa a ser do movimento de agora (${moeda(confirmando.revisao.valorNoRm)}) e volta para ${quemResponde(confirmando)}.`
-              : `${confirmando.revisao?.texto ?? ""} Confirmada, a contestação fica à espera do movimento (ou da importação do mês no Fechamento Mensal), sem novo aviso até lá.`
+              ? `${confirmando.revisao.texto} Confirmada, a contestação passa a ser do movimento atual (${moeda(confirmando.revisao.valorNoRm)}) e volta para ${quemResponde(confirmando)}.`
+              : `${confirmando.revisao?.texto ?? ""} Confirmada, a contestação fica à espera do movimento (ou da importação do mês no Fechamento Mensal), sem novo aviso.`
           }
           acao="Confirmar"
           acaoPendente="Confirmando…"
@@ -636,7 +651,7 @@ function LinhaDaValidacao({
         <span className="whitespace-nowrap">{c.solicitante}</span>
         <div className="whitespace-nowrap text-gray-500">{dataHora(c.solicitadaEm)}</div>
       </td>
-      <td className="px-2 py-2">
+      <td data-tour="situacao-da-contestacao" className="px-2 py-2">
         <Situacao c={c} comDetalhe={false} />
       </td>
       <td className="px-2 py-2">
@@ -653,10 +668,10 @@ function LinhaDaValidacao({
           <span className="text-gray-400">—</span>
         )}
       </td>
-      <td className="min-w-32 px-2 py-2">
+      <td data-tour="processamento-da-contestacao" className="min-w-32 px-2 py-2">
         <Processamento c={c} />
       </td>
-      <td className="px-2 py-2 whitespace-nowrap">
+      <td data-tour="menu-da-contestacao" className="px-2 py-2 whitespace-nowrap">
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -811,7 +826,7 @@ function LinhaEnxuta({
           )}
         </td>
       )}
-      <td className="px-2 py-2">
+      <td data-tour="situacao-da-contestacao" className="px-2 py-2">
         <Situacao c={c} />
         {c.revisao ? (
           <div className="mt-1 max-w-56 rounded-sm border border-l-4 border-gray-200 border-l-red-600 bg-white px-2 py-1 text-[11px] text-gray-800" title={c.revisao.texto}>
@@ -819,7 +834,7 @@ function LinhaEnxuta({
           </div>
         ) : null}
       </td>
-      <td className="px-2 py-2 whitespace-nowrap">
+      <td data-tour="menu-da-contestacao" className="px-2 py-2 whitespace-nowrap">
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -906,7 +921,7 @@ function TextoDaContestacaoDialog({ c, o, onFechar }: { c: Contestacao; o: "moti
     <Dialog open onOpenChange={(x) => (!x ? onFechar() : undefined)}>
       <DialogContent className="rounded-sm sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle descricao={motivo ? "O texto de quem pediu a contestação, com o nome e a data." : "O texto da recusa ou da mudança de situação, com o nome e a data."}>
             {motivo ? "Motivo" : "Justificativa"} da Contestação nº {c.numero}
           </DialogTitle>
           <DialogDescription>
@@ -943,16 +958,19 @@ function MovimentosDialog({ c, aba, onFechar }: { c: Contestacao; aba: AbaDasCon
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent className="flex max-h-[90vh] w-[min(64rem,calc(100%_-_2rem))] max-w-none flex-col overflow-hidden rounded-sm sm:max-w-none">
         <DialogHeader>
-          <DialogTitle>Movimentos da Contestação nº {c.numero}</DialogTitle>
+          <DialogTitle
+            descricao={`Os movimentos da contestação, com a correção de cada um.${comId ? " Com o ID do movimento no RM, o botão Itens abre os itens da requisição ou da nota fiscal." : ""}`}
+          >
+            Movimentos da Contestação nº {c.numero}
+          </DialogTitle>
           <DialogDescription>
-            {c.cliForn ?? "—"} · {c.contaBalancete ?? "—"} · {c.centroAntes ?? "sem centro de custo"}:{" "}
+            {c.cliForn ?? "—"} · {c.contaBalancete ?? "—"} · {c.centroAntes ?? "sem centro de custo"} ·{" "}
             {c.itensContestados
-              ? `${c.itensContestados} ${plural(c.itensContestados, "item", "itens")} do movimento contestado (${moeda(c.valor)} de ${moeda(c.valorDoMovimento)}; os itens no botão Itens). Eles vão`
+              ? `${c.itensContestados} ${plural(c.itensContestados, "item", "itens")} do movimento contestado (${moeda(c.valor)} de ${moeda(c.valorDoMovimento)})`
               : c.movimentos.length > 1
-                ? `o movimento contestado e os das ${anterioresEPosteriores(c)}. Todos vão`
-                : "o movimento contestado. Ele vai"}{" "}
-            para{" "}
-            {para(c) || "—"}.
+                ? `o movimento contestado e os das ${anterioresEPosteriores(c)}`
+                : "o movimento contestado"}{" "}
+            · Para {para(c) || "—"}
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-auto rounded-sm border border-gray-200">
@@ -1065,8 +1083,8 @@ function AcatarDialog({ c, pendente, onFechar, onAcatar }: { c: Contestacao; pen
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent className="rounded-sm sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Acatar a Contestação nº {c.numero}</DialogTitle>
-          <DialogDescription>Confirme que a contestação procede. Acatada, ela vai para a Controladoria, que valida e corrige o movimento.</DialogDescription>
+          <DialogTitle descricao="Acatada, a contestação vai para a Controladoria, que valida e corrige o movimento.">Acatar a Contestação nº {c.numero}</DialogTitle>
+          <DialogDescription>Confirme que a contestação procede.</DialogDescription>
         </DialogHeader>
         <DeEPara c={c} />
         <DialogFooter>
@@ -1090,15 +1108,14 @@ function RecusarDialog({ c, pendente, onFechar, onRecusar }: { c: Contestacao; p
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent avisoAoSair className="rounded-sm sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Recusar a Contestação nº {c.numero}</DialogTitle>
-          <DialogDescription>
-            Confirme a recusa. Recusada, a contestação é cancelada, e o movimento contábil permanece como está. A justificativa (opcional) aparece para quem
-            pediu, nas Contestações e em Validações.
-          </DialogDescription>
+          <DialogTitle descricao="Recusa a contestação pendente, com a justificativa (opcional) para quem pediu.">Recusar a Contestação nº {c.numero}</DialogTitle>
+          <DialogDescription>Confirme a recusa: a contestação é cancelada, e o movimento contábil permanece como está.</DialogDescription>
         </DialogHeader>
         <DeEPara c={c} />
         <div className="space-y-1.5">
-          <Label htmlFor="rc-justificativa">Justificativa (Opcional)</Label>
+          <Label htmlFor="rc-justificativa" descricao="Aparece para quem pediu, nas Contestações e em Validações.">
+            Justificativa (Opcional)
+          </Label>
           <textarea id="rc-justificativa" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} rows={3} className="w-full rounded-sm border border-gray-300 px-3 py-2 text-sm" />
         </div>
         <DialogFooter>
@@ -1134,9 +1151,9 @@ function AlterarStatusDialog({ c, onFechar, onAlterada }: { c: Contestacao; onFe
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent avisoAoSair className="rounded-sm sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Alterar Status da Contestação nº {c.numero}</DialogTitle>
+          <DialogTitle descricao="Muda a situação da contestação, com a justificativa obrigatória.">Alterar Status da Contestação nº {c.numero}</DialogTitle>
           <DialogDescription>
-            {movimento(c)} · {valorEMovimentos(c)} · hoje, {ROTULO_SITUACAO[c.situacao]}. A justificativa aparece nas Contestações e em Validações.
+            {movimento(c)} · {valorEMovimentos(c)} · hoje, {ROTULO_SITUACAO[c.situacao]}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -1165,11 +1182,13 @@ function AlterarStatusDialog({ c, onFechar, onAlterada }: { c: Contestacao; onFe
           ) : null}
           {situacao === "VALIDADA" && c.situacao !== "VALIDADA" ? (
             <p className="rounded-sm border border-yellow-300 bg-yellow-50 px-3 py-2 text-xs text-yellow-900">
-              Validada por aqui, a contestação não corrige nada no SIG (é a correção feita fora dele). Para corrigir o movimento, use “Processar”.
+              Validada pelo Alterar Status, a contestação não corrige nada no SIG (é a correção feita fora dele). Para corrigir o movimento, use “Processar”.
             </p>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="as-justificativa">Justificativa</Label>
+            <Label htmlFor="as-justificativa" descricao="Obrigatória. Aparece nas Contestações e em Validações.">
+              Justificativa
+            </Label>
             <textarea id="as-justificativa" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} rows={3} className="w-full rounded-sm border border-gray-300 px-3 py-2 text-sm" />
           </div>
         </div>
@@ -1222,20 +1241,21 @@ function ProcessarDialog({
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent className="rounded-sm sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Processar as Contestações Acatadas</DialogTitle>
+          <DialogTitle descricao="Corrige os movimentos das contestações acatadas. No Cubo Contábil, a classificação aplica o centro e a conta novos, e a competência apurada pede reapuração; a contestação com todos os movimentos corrigidos fica validada.">
+            Processar as Contestações Acatadas
+          </DialogTitle>
           <DialogDescription>
             {acatadas} {plural(acatadas, "contestação acatada", "contestações acatadas")}: {diretos}{" "}
-            {plural(diretos, "movimento com a competência aberta fica corrigido", "movimentos com a competência aberta ficam corrigidos")} no Cubo Contábil (a
-            classificação aplica o centro e a conta novos; a competência apurada pede reapuração),{" "}
+            {plural(diretos, "movimento com a competência aberta fica corrigido", "movimentos com a competência aberta ficam corrigidos")} no Cubo Contábil,{" "}
             {itensNoMes ? (
               <>
-                {itensNoMes} {plural(itensNoMes, "contestação de itens vira", "contestações de itens viram")} o estorno e o lançamento novo, com o valor dos
-                itens, nos lançamentos da competência do movimento,{" "}
+                {itensNoMes} {plural(itensNoMes, "contestação de itens vira", "contestações de itens viram")} o estorno e o lançamento novo nos lançamentos da
+                competência do movimento,{" "}
               </>
             ) : null}
             e {paraLancamentos}{" "}
             {plural(paraLancamentos, "movimento com a competência fechada fica", "movimentos com a competência fechada ficam")} para o Importar da aba
-            Contestações dos Lançamentos de uma competência aberta. A contestação com todos os movimentos corrigidos fica validada.
+            Contestações dos Lançamentos de uma competência aberta.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

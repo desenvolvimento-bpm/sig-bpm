@@ -63,8 +63,9 @@ export function textoDoResumo(r: ResumoDaTroca): string | null {
     justificativas: ["justificativa das Premissas", "justificativas das Premissas"],
     formulasDeIndicadores: ["fórmula de indicador", "fórmulas de indicadores"],
     formulasDeCards: ["fórmula de card do Painel de Bordo", "fórmulas de cards do Painel de Bordo"],
-    blocosDosRelatorios: ["card dos Relatórios Executivos", "cards dos Relatórios Executivos"],
-    blocosDosPaineis: ["card dos Painéis de Bordo", "cards dos Painéis de Bordo"],
+    // Os Relatórios Executivos guardados como eram antes de virarem apresentações (28/12/2026).
+    blocosDosRelatorios: ["card dos Relatórios Executivos guardados", "cards dos Relatórios Executivos guardados"],
+    blocosDosPaineis: ["card das Apresentações de Resultados", "cards das Apresentações de Resultados"],
   };
   const partes = Object.entries(r)
     .filter(([, n]) => n > 0)

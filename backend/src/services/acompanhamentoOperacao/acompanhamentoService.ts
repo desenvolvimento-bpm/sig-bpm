@@ -7,15 +7,18 @@ import { classificacaoDosProdutos } from "../importacoes/plannix/buscasNoPlannix
 import type { MarcacaoCenario } from "../../generated/prisma/enums.js";
 import { feriadosNacionais } from "../cenarios/calendario.js";
 import { calcularCenario, cenarioMarcado, ROTULO_DA_MARCACAO } from "../cenarios/indicadoresDoCenario.js";
+import { jornadasDoCenario } from "../cenarios/jornadaDoCenario.js";
 import { consultarPlannix, limites, PlannixError, plannixConfigurado } from "../plannix/clientePlannix.js";
 import type { TipoDoPlannix } from "../importacoes/plannix/fontesPlannix.js";
 import { logger } from "../../utils/logger.js";
-import { cardsDoBloco, diasDoMes, normalizar, totaisPorDia, type BlocoLido, type CardComercial } from "./calculos.js";
+import { cardsDoBloco, diasDoMes, metasDosDias, normalizar, totaisPorDia, type BlocoLido, type CardComercial } from "./calculos.js";
 import {
   ABAS,
   DIAS_DA_SEMANA,
   INDICADORES_DA_COMPARACAO,
+  INDICADORES_DIARIOS,
   INDICADORES_DO_PLANNIX,
+  JORNADA_DO_INDICADOR,
   LISTA_DO_PLANNIX,
   MESES,
   NOME_DA_TELA,
@@ -345,8 +348,11 @@ export async function comercial(definidos: CardDaAbaComercial[], ano: number, me
 
 // ------------------------------------------------------------------------------------------------------------------ Comparação
 
-/** Os valores de um indicador da Comparação num cenário: o de cada mês e o acumulado do ano até cada mês (nulos sem valor). */
-export type SerieDaComparacao = { meses: Array<number | null>; acumulados: Array<number | null> };
+/**
+ * Os valores de um indicador da Comparação num cenário: o de cada mês e o acumulado do ano até cada mês (nulos sem valor) e, nos indicadores
+ * diários (28/12/2026), a meta de cada dia de cada mês (metasDosDias: só nos dias da Jornada do cenário).
+ */
+export type SerieDaComparacao = { meses: Array<number | null>; acumulados: Array<number | null>; dias?: Array<Array<number | null>> };
 export type CenarioDaComparacao = {
   marcacao: MarcacaoCenario;
   rotulo: string;
@@ -374,6 +380,23 @@ export async function comparacao(marcacoes: MarcacaoCenario[]): Promise<CenarioD
         meses: Array.from({ length: 12 }, (_, k) => finito(i.partes[k]?.valor)),
         acumulados: Array.from({ length: 12 }, (_, k) => finito(calculo.acumulado(i, k + 1))),
       };
+    }
+    // As metas de cada dia (28/12/2026, pedido do Adão): só nos dias da Jornada do cenário (nos sintéticos, os dias úteis do calendário).
+    const tipo = (await getPrismaClient().cenario.findUnique({ where: { id: cenario.id }, select: { tipo: true } }))?.tipo ?? "SINTETICO";
+    const jornadas = await jornadasDoCenario({ id: cenario.id, ano: cenario.ano, tipo });
+    for (const indicador of INDICADORES_DIARIOS) {
+      const serie = indicadores[indicador];
+      if (!serie) continue;
+      const j = JORNADA_DO_INDICADOR[indicador];
+      serie.dias = Array.from({ length: 12 }, (_, k) => {
+        const ultimo = ultimoDiaDo(cenario.ano, k + 1);
+        if ("unidade" in j) return metasDosDias(ultimo, serie.meses[k], jornadas[j.unidade][k]);
+        const partes = j.partes.map((p) => {
+          const pj = JORNADA_DO_INDICADOR[p];
+          return { meta: indicadores[p]?.meses[k] ?? null, dias: "unidade" in pj ? jornadas[pj.unidade][k] : [] };
+        });
+        return metasDosDias(ultimo, serie.meses[k], [], partes);
+      });
     }
     resultado.push({ marcacao, rotulo: ROTULO_DA_MARCACAO[marcacao], cenario: { id: cenario.id, nome: cenario.nome, ano: cenario.ano }, indicadores });
   }
@@ -416,10 +439,10 @@ export async function exportar(tela: TelaDoAcompanhamento, ano: number, mes: num
             : "Plannix: o mês ainda não foi consultado.";
       const rotulo = `${a.nome} (${a.unidade})`;
       const metaDoMes = comparado ? (comparado.indicadores[a.indicador]?.meses[mes - 1] ?? null) : null;
-      const uteis = d.uteis.filter(Boolean).length;
-      const metaDoDia = metaDoMes !== null && uteis ? metaDoMes / uteis : null;
+      // A meta de cada dia (28/12/2026): a do mês ÷ os dias da Jornada do cenário, só nos dias dela (SerieDaComparacao.dias).
+      const metasDoMes = comparado?.indicadores[a.indicador]?.dias?.[mes - 1] ?? [];
       // A meta do Acumulado do Mês, como na tela (os cards dos Painéis de Bordo: os mesmos períodos): a soma das metas dos dias com valor.
-      const metasComValor = d.dias.flatMap((v, i) => (v !== null && d.uteis[i] && metaDoDia !== null ? [metaDoDia] : []));
+      const metasComValor = d.dias.flatMap((v, i) => (v !== null && metasDoMes[i] !== null && metasDoMes[i] !== undefined ? [metasDoMes[i]!] : []));
       const metaAcumulada = metaDoMes === null ? null : metasComValor.reduce((a, v) => a + v, 0);
       const comMeta = !!comparado;
       const estilo = estiloDaUnidade(a.unidade, false);
@@ -430,7 +453,14 @@ export async function exportar(tela: TelaDoAcompanhamento, ano: number, mes: num
         linhas: [
           titulo,
           [{ valor: geracao, estilo: ESTILO.informacao }],
-          [{ valor: doCenario ? `${fonte} ${doCenario} A meta do dia: a do mês ÷ os dias úteis (de segunda a sexta, menos os feriados nacionais); a do Acumulado do Mês, a soma das metas dos dias com valor.` : fonte, estilo: ESTILO.informacao }],
+          [
+            {
+              valor: doCenario
+                ? `${fonte} ${doCenario} A meta do dia: a do mês ÷ os dias da Jornada do cenário (Premissas; nos cenários sintéticos, os dias úteis: de segunda a sexta, menos os feriados nacionais), só nos dias dela; nos totais, a soma das metas do dia da Matriz e da Filial, na proporção da meta do total. A do Acumulado do Mês, a soma das metas dos dias com valor.`
+                : fonte,
+              estilo: ESTILO.informacao,
+            },
+          ],
           [],
           [
             { valor: "Dia", estilo: ESTILO.cabecalho },
@@ -439,7 +469,7 @@ export async function exportar(tela: TelaDoAcompanhamento, ano: number, mes: num
             ...(comMeta ? [{ valor: `Meta (${comparado!.rotulo})`, estilo: ESTILO.cabecalhoDireita }, { valor: "Atingimento", estilo: ESTILO.cabecalhoDireita }] : []),
           ],
           ...d.dias.map((v, i): Celula[] => {
-            const meta = d.uteis[i] ? metaDoDia : null;
+            const meta = metasDoMes[i] ?? null;
             return [
               { valor: `${doisDigitos(i + 1)}/${doisDigitos(mes)}`, estilo: ESTILO.item },
               { valor: DIAS_DA_SEMANA[diaUtc(ano, mes, i + 1).getUTCDay()], estilo: ESTILO.item },

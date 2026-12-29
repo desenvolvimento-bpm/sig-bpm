@@ -41,11 +41,11 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // Os Cadastros Gerais ficam dentro de um exercício desde 14/12/2026 (/cadastros/aaaa/<aba>): o endereço antigo de uma aba vai à lista
-  // dos Exercícios, que abre a aba no exercício padrão.
+  // Os Cadastros Gerais ficam dentro de um exercício desde 14/12/2026 (/cadastros-gerais/aaaa/<tela>/<aba>): o endereço de uma aba sem o
+  // ano vai à lista dos Exercícios, que abre a aba (a tela e a aba, como controladoria/linhas) no exercício padrão.
   if (ehAbaSemOAno(pathname)) {
-    const lista = new URL("/cadastros", request.url);
-    lista.searchParams.set("aba", pathname.split("/")[2]);
+    const lista = new URL("/cadastros-gerais", request.url);
+    lista.searchParams.set("aba", pathname.split("/").slice(2, 4).join("/"));
     return NextResponse.redirect(lista);
   }
 

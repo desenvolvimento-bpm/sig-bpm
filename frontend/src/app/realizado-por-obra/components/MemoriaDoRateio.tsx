@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { mensagemDeErro } from "@/app/relatorios/services/relatoriosService";
+import { mensagemDeErro } from "@/app/resultados-empresariais/services/relatoriosService";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 import { realizadoObraService, type MemoriaDoRateio as Memoria } from "../services/realizadoObraService";
@@ -112,14 +112,15 @@ export function MemoriaDoRateio({ mes, rotuloMes, aba, codigo, onFechar }: { mes
     <Dialog open onOpenChange={(o) => (!o ? onFechar() : undefined)}>
       <DialogContent className="max-h-[90vh] overflow-y-auto rounded-sm sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle descricao="Em cada linha da obra, a parte dela no custo da linha sem os centros de obra, pela base da obra entre as obras vendidas, mais os lançamentos dos centros da obra que foram à linha.">
             Memória de Cálculo · {m ? `${m.descricao} · ${m.aba}` : "Carregando"} · {rotuloMes}
             {m ? <span className="ml-2 text-gray-600">{reais(m.total)}</span> : null}
           </DialogTitle>
-          <DialogDescription>
-            {m ? `${m.venda.codigo} · ${m.venda.nome}. ` : ""}Em cada linha, o custo dela sem os centros de obra, dividido pela base da linha nas obras vendidas
-            e multiplicado pela base da obra, mais os lançamentos dos centros da obra que foram à linha.
-          </DialogDescription>
+          {m ? (
+            <DialogDescription>
+              {m.venda.codigo} · {m.venda.nome}
+            </DialogDescription>
+          ) : null}
         </DialogHeader>
         {consulta.isError ? <p className="text-sm text-red-700">{mensagemDeErro(consulta.error, "Erro ao carregar a memória de cálculo.")}</p> : null}
         {consulta.isPending ? <div className="h-40 animate-pulse rounded-sm bg-gray-100" /> : null}

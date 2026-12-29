@@ -19,12 +19,16 @@ import {
   limparArquivos,
   mudancaDasComparacoes,
   paginasCopiadas,
+  paginaFinalizada,
   paginasDe,
   pastaDaOrigem,
   pastaDosArquivos,
   resultadosDaTabela,
   rotuloMes,
+  semASituacao,
+  situacaoDasPaginas,
   SlidesError,
+  textoEstavel,
   type ComparacoesDoDocumento,
   type PaginaDoRelatorio,
   type ProcessoDosSlides,
@@ -33,6 +37,11 @@ import {
 import { dadosDoGrafico, opcoesDoGrafico, type PedidoDoGrafico } from "./graficosDosSlides.js";
 
 /**
+ * As Apresentações de Resultados (28/12/2026, pedido do Adão: "Agrupe Relatórios Executivos e Painéis e Apresentações num processo só
+ * (Apresentações de Resultados)"; os Relatórios Executivos viraram apresentações, conversaoDosRelatorios.ts): a tela de cada uma se chama
+ * Apresentação (antes, Painel de Bordo), e a situação é de cada slide (finalizado, só para leitura); a apresentação fica finalizada quando
+ * todos os slides que aparecem estão (situacaoDasPaginas). Os códigos (painel, paineis_de_bordo) continuam os de antes.
+ *
  * Painéis e Apresentações (31/10/2026, Análises Gerenciais; pedido do Adão): painéis com fins variados, feitos a partir dos
  * Relatórios Executivos — os mesmos blocos, a mesma edição, a mesma apresentação e as mesmas Configurações (slides.ts), para
  * as melhorias e as correções de um valerem no outro. Cada painel tem o nome, a visualização (Privado ou Público, como nos
@@ -49,9 +58,11 @@ const pastaDoPainel = (id: string) => pastaDosArquivos(PROCESSO, id);
 
 /** A tela do painel (31/10/2026): a única, como um grupo dos relatórios; a chave é a da gravação e do Sumário. */
 export const CHAVE_DA_TELA = "PAINEL";
-const NOME_DA_TELA = "Painel de Bordo";
+// A tela Apresentação (28/12/2026, pedido do Adão; antes, Painel de Bordo).
+const NOME_DA_TELA = "Apresentação";
 
-export const VISUALIZACOES_DO_PAINEL: Record<VisualizacaoPainel, string> = { PRIVADO: "Privado", PUBLICO: "Público" };
+// No feminino (28/12/2026: a apresentação).
+export const VISUALIZACOES_DO_PAINEL: Record<VisualizacaoPainel, string> = { PRIVADO: "Privada", PUBLICO: "Pública" };
 
 /** Os editores convidados do painel (01/11/2026), lidos junto com ele. */
 const COM_EDITORES = { editores: { select: { usuarioId: true } } } satisfies Prisma.PainelDeBordoInclude;
@@ -89,22 +100,22 @@ const visiveis = (u: UsuarioDosSlides): Prisma.PainelDeBordoWhereInput => (u.adm
 /** O painel que o usuário vê; o de outro usuário que ele não vê (privado ou em elaboração) fica como não encontrado. */
 async function doPainel(id: string, u: UsuarioDosSlides) {
   const p = await getPrismaClient().painelDeBordo.findUnique({ where: { id }, include: COM_EDITORES });
-  if (!p || !vePainel(p, u)) throw new SlidesError(404, "Painel não encontrado.");
+  if (!p || !vePainel(p, u)) throw new SlidesError(404, "Apresentação não encontrada.");
   return p;
 }
 
 /** O painel que o usuário edita (o dono ou um editor convidado). */
 async function painelAlteravel(id: string, u: UsuarioDosSlides) {
   const p = await doPainel(id, u);
-  if (!alteraPainel(p, u)) throw new SlidesError(403, u.edita ? `O painel ${p.nome} é de ${p.criadoPorNome}: só quem o criou, os editores que ele convidou e o Administrador o alteram.` : "Seu perfil não edita Painéis e Apresentações.");
+  if (!alteraPainel(p, u)) throw new SlidesError(403, u.edita ? `A apresentação ${p.nome} é de ${p.criadoPorNome}: só quem a criou, os editores que ele convidou e o Administrador a alteram.` : "Seu perfil não edita Apresentações de Resultados.");
   return p;
 }
 
 /** A recusa do Geral: ao editor convidado, com o painel finalizado; aos demais, só o dono e os convidados o mudam. */
 function recusaDoGeral(p: Painel, u: UsuarioDosSlides, oQue: string) {
-  if (!u.edita) return new SlidesError(403, "Seu perfil não edita Painéis e Apresentações.");
-  if (editorDoPainel(p, u)) return new SlidesError(409, `O painel ${p.nome} está finalizado: só quem o criou (${p.criadoPorNome}) ou o Administrador ${oQue}; reabra-o antes.`);
-  return new SlidesError(403, `Só quem criou o painel ${p.nome} (${p.criadoPorNome}), os editores que ele convidou e o Administrador ${oQue}.`);
+  if (!u.edita) return new SlidesError(403, "Seu perfil não edita Apresentações de Resultados.");
+  if (editorDoPainel(p, u)) return new SlidesError(409, `A apresentação ${p.nome} está finalizada: só quem a criou (${p.criadoPorNome}) ou o Administrador ${oQue}; reabra um slide antes.`);
+  return new SlidesError(403, `Só quem criou a apresentação ${p.nome} (${p.criadoPorNome}), os editores que ele convidou e o Administrador ${oQue}.`);
 }
 
 /** O painel cujo Geral o usuário altera: o dono e, com o painel em elaboração, os editores convidados (03/11/2026). */
@@ -117,17 +128,36 @@ async function painelDoGeral(id: string, u: UsuarioDosSlides, oQue: string) {
 /** A permissão que o convidado precisa ter: a de editar Painéis e Apresentações. */
 const EDITA_OS_PAINEIS = "paineis_de_bordo:editar";
 
-/** O painel em elaboração que o usuário altera (as páginas, a finalização e a exclusão): o finalizado se reabre antes. */
-async function painelEmElaboracao(id: string, u: UsuarioDosSlides, acao: string) {
-  const p = await painelAlteravel(id, u);
-  if (p.situacao === "FINALIZADO") throw new SlidesError(409, `O painel ${p.nome} está finalizado: reabra-o para ${acao}.`);
-  return p;
+/** O nome do slide nos avisos: o dele ou, sem nome, "Página N". */
+const nomeDoSlide = (paginas: PaginaDoRelatorio[], id: string) => {
+  const k = paginas.findIndex((x) => x.id === id);
+  return paginas[k]?.nome?.trim() || `Página ${k + 1}`;
+};
+
+/**
+ * As páginas a gravar (28/12/2026, a situação de cada slide): as que chegaram, com a situação das gravadas (quem grava não a muda; a
+ * página nova entra em elaboração). O slide finalizado não muda nem sai — a não ser pelo Recomeçar ao Terminar, que é da apresentação
+ * inteira —: o finalizado se reabre antes.
+ */
+export function paginasParaGravar(gravadas: PaginaDoRelatorio[], chegaram: PaginaDoRelatorio[]): PaginaDoRelatorio[] {
+  const antes = new Map(gravadas.map((x) => [x.id, x]));
+  const doSlide = (x: PaginaDoRelatorio) => textoEstavel({ ...semASituacao(x), recomecarAoTerminar: undefined });
+  for (const a of gravadas) {
+    if (!paginaFinalizada(a)) continue;
+    const nova = chegaram.find((x) => x.id === a.id);
+    if (!nova) throw new SlidesError(409, `O slide ${nomeDoSlide(gravadas, a.id)} está finalizado: reabra-o para excluí-lo.`);
+    if (doSlide(nova) !== doSlide(a)) throw new SlidesError(409, `O slide ${nomeDoSlide(gravadas, a.id)} está finalizado: reabra-o para alterá-lo.`);
+  }
+  return chegaram.map((x) => {
+    const a = antes.get(x.id);
+    return a && paginaFinalizada(a) ? { ...a, recomecarAoTerminar: x.recomecarAoTerminar } : (semASituacao(x) as PaginaDoRelatorio);
+  });
 }
 
 /** A competência do painel: uma das fechadas. */
 async function exigirFechada(ano: number, mes: number) {
   const c = await getPrismaClient().competencia.findFirst({ where: { ano, mes }, select: { status: true } });
-  if (c?.status !== "FECHADA") throw new SlidesError(400, `A competência ${rotuloMes(ano, mes)} não está fechada: os painéis são das competências fechadas.`);
+  if (c?.status !== "FECHADA") throw new SlidesError(400, `A competência ${rotuloMes(ano, mes)} não está fechada: as apresentações são das competências fechadas.`);
 }
 
 type Competencia = { ano: number; mes: number };
@@ -185,7 +215,7 @@ async function cenarioDaMarcacao(m: MarcacaoCenario | null) {
 /** A última competência fechada, para o painel que fica automático. */
 async function ultimaFechada() {
   const ultima = (await competenciasFechadas())[0];
-  if (!ultima) throw new SlidesError(400, "Nenhuma competência está fechada: o painel automático mostra a última fechada.");
+  if (!ultima) throw new SlidesError(400, "Nenhuma competência está fechada: a apresentação automática mostra a última fechada.");
   return ultima;
 }
 
@@ -225,7 +255,7 @@ async function referenciaDoPainel(p: Pick<Painel, "cenarioReferenciaId">) {
 
 const nomeValido = (nome: string) => {
   const n = nome.trim();
-  if (!n) throw new SlidesError(400, "Dê um nome ao painel.");
+  if (!n) throw new SlidesError(400, "Dê um nome à apresentação.");
   return n;
 };
 
@@ -290,7 +320,7 @@ export const paineisDeBordoService = {
     },
     usuario: UsuarioDosSlides,
   ) {
-    if (!usuario.edita) throw new SlidesError(403, "Seu perfil não cria painéis.");
+    if (!usuario.edita) throw new SlidesError(403, "Seu perfil não cria apresentações.");
     const nome = nomeValido(dados.nome);
     const referencia = dados.cenarioReferenciaId ? await referenciaValida(dados.cenarioReferenciaId, dados.mes, 12, null) : null;
     const automatica = !referencia && !!dados.automatica;
@@ -298,7 +328,7 @@ export const paineisDeBordoService = {
     if (referencia) competencia = { ano: referencia.ano, mes: referencia.mes };
     else if (automatica) competencia = await ultimaFechada();
     else {
-      if (dados.ano === undefined || dados.mes === undefined) throw new SlidesError(400, "Escolha a competência do painel.");
+      if (dados.ano === undefined || dados.mes === undefined) throw new SlidesError(400, "Escolha a competência da apresentação.");
       await exigirFechada(dados.ano, dados.mes);
       competencia = { ano: dados.ano, mes: dados.mes };
     }
@@ -356,7 +386,8 @@ export const paineisDeBordoService = {
   async obter(id: string, usuario: UsuarioDosSlides) {
     const p = await doPainel(id, usuario);
     const podeAlterar = alteraPainel(p, usuario);
-    const emElaboracao = p.situacao === "EM_ELABORACAO";
+    // Algum slide finalizado (28/12/2026): a apresentação não se exclui (reabrem-se antes).
+    const comFinalizado = paginasDe(p.paginas).some(paginaFinalizada);
     const c = await competenciaDoPainel(p);
     return {
       id: p.id,
@@ -379,8 +410,9 @@ export const paineisDeBordoService = {
           situacao: p.situacao,
           visivel: true,
           paginas: paginasDe(p.paginas),
-          podeEditar: podeAlterar && emElaboracao,
-          podeReabrir: podeAlterar && !emElaboracao,
+          // A edição e a reabertura de cada slide (28/12/2026): o finalizado só para leitura, até ser reaberto.
+          podeEditar: podeAlterar,
+          podeReabrir: podeAlterar,
           atualizadoPor: p.paginasPor,
           atualizadoEm: p.paginasEm,
           finalizadoPor: p.finalizadoPor,
@@ -389,7 +421,7 @@ export const paineisDeBordoService = {
       ],
       // Como nos relatórios, o finalizado não se exclui: reabre-se antes. Só o dono o exclui (01/11/2026; os editores
       // convidados, que desde 03/11/2026 mudam o Geral, não).
-      podeExcluir: excluiPainel(p, usuario) && emElaboracao,
+      podeExcluir: excluiPainel(p, usuario) && !comFinalizado,
       podeAlterar,
     };
   },
@@ -526,10 +558,11 @@ export const paineisDeBordoService = {
    * depois que o usuário abriu o painel, recusa (409 CONFLITO), a não ser com `forcar`.
    */
   async gravarPaginas(id: string, paginas: PaginaDoRelatorio[], usuario: UsuarioDosSlides, opcoes: { versao?: string; forcar?: boolean } = {}) {
-    const p = await painelEmElaboracao(id, usuario, "alterar");
-    conferirVersao({ em: p.paginasEm, por: p.paginasPor }, opcoes, { chave: CHAVE_DA_TELA, nome: NOME_DA_TELA }, "o painel");
-    const gravadas = paginas.length ? paginas : paginasDe([]);
-    await getPrismaClient().painelDeBordo.update({ where: { id }, data: { paginas: gravadas as Prisma.InputJsonValue, paginasPor: usuario.nome, paginasEm: new Date() } });
+    const p = await painelAlteravel(id, usuario);
+    conferirVersao({ em: p.paginasEm, por: p.paginasPor }, opcoes, { chave: CHAVE_DA_TELA, nome: NOME_DA_TELA }, "a apresentação");
+    // Os slides finalizados ficam como estão (28/12/2026), e a situação da apresentação segue a deles.
+    const gravadas = paginasParaGravar(paginasDe(p.paginas), paginas.length ? paginas : paginasDe([]));
+    await getPrismaClient().painelDeBordo.update({ where: { id }, data: { paginas: gravadas as Prisma.InputJsonValue, paginasPor: usuario.nome, paginasEm: new Date(), ...situacaoDasPaginas(gravadas) } });
     // Na Auditoria, como nos relatórios: as gravações seguidas da mesma pessoa numa entrada só, a mais recente.
     auditoriaEmSequencia.registrar(`${id}|${CHAVE_DA_TELA}`, {
       usuarioId: usuario.id,
@@ -544,27 +577,40 @@ export const paineisDeBordoService = {
   },
 
   /**
-   * Finaliza o painel (01/11/2026, pedido do Adão; como um grupo dos relatórios): fica só para leitura, e o público aparece
-   * para os demais que leem a tela. Ou o reabre: volta à elaboração, e some de novo para os demais. Quem o criou ou o
-   * Administrador.
+   * Finaliza um slide (28/12/2026, pedido do Adão: o Finalizar vale só para o slide em edição; antes, o painel inteiro): ele fica só para
+   * leitura, com quem o finalizou e quando. Ou o reabre: volta à elaboração. Quem edita a apresentação (quem a criou, os editores
+   * convidados e o Administrador). Com todos os slides que aparecem finalizados, a apresentação fica finalizada, e a pública aparece
+   * para os demais que leem a tela; com um reaberto, volta à elaboração e some para eles.
    */
-  async mudarSituacao(id: string, acao: "finalizar" | "reabrir", usuario: UsuarioDosSlides) {
+  async mudarSituacao(id: string, paginaId: string, acao: "finalizar" | "reabrir", usuario: UsuarioDosSlides) {
     const p = await painelAlteravel(id, usuario);
-    if (acao === "finalizar" && p.situacao === "FINALIZADO") throw new SlidesError(409, `O painel ${p.nome} já está finalizado.`);
-    if (acao === "reabrir" && p.situacao !== "FINALIZADO") throw new SlidesError(409, `O painel ${p.nome} não está finalizado.`);
-    // As gravações em sequência do painel entram na Auditoria antes.
+    const paginas = paginasDe(p.paginas);
+    const pagina = paginas.find((x) => x.id === paginaId);
+    if (!pagina) throw new SlidesError(404, "Slide não encontrado: recarregue a apresentação.");
+    const nome = nomeDoSlide(paginas, paginaId);
+    if (acao === "finalizar" && paginaFinalizada(pagina)) throw new SlidesError(409, `O slide ${nome} já está finalizado.`);
+    if (acao === "reabrir" && !paginaFinalizada(pagina)) throw new SlidesError(409, `O slide ${nome} não está finalizado.`);
+    // As gravações em sequência da apresentação entram na Auditoria antes.
     await auditoriaEmSequencia.encerrar(`${id}|`);
-    await getPrismaClient().painelDeBordo.update({
-      where: { id },
-      data: acao === "finalizar" ? { situacao: "FINALIZADO", finalizadoPor: usuario.nome, finalizadoEm: new Date() } : { situacao: "EM_ELABORACAO", finalizadoPor: null, finalizadoEm: null },
-    });
+    const novas = paginas.map((x) =>
+      x.id !== paginaId ? x : acao === "finalizar" ? { ...semASituacao(x), situacao: "FINALIZADO" as const, finalizadoPor: usuario.nome, finalizadoEm: new Date().toISOString() } : (semASituacao(x) as PaginaDoRelatorio),
+    );
+    const antes = p.situacao;
+    const depois = situacaoDasPaginas(novas);
+    await getPrismaClient().painelDeBordo.update({ where: { id }, data: { paginas: novas as Prisma.InputJsonValue, paginasPor: usuario.nome, paginasEm: new Date(), ...depois } });
     await auditar({
       usuarioId: usuario.id,
       usuarioNome: usuario.nome,
-      acao: acao === "finalizar" ? "FINALIZACAO_PAINEL" : "REABERTURA_PAINEL",
+      acao: acao === "finalizar" ? "FINALIZACAO_SLIDE" : "REABERTURA_SLIDE",
       entidade: "painel_de_bordo",
       entidadeId: id,
-      metadados: { nome: p.nome, mes: mesDaAuditoria(p), visualizacao: VISUALIZACOES_DO_PAINEL[p.visualizacao] },
+      metadados: {
+        nome: p.nome,
+        mes: mesDaAuditoria(p),
+        slide: nome,
+        visualizacao: VISUALIZACOES_DO_PAINEL[p.visualizacao],
+        ...(antes !== depois.situacao ? { apresentacao: depois.situacao === "FINALIZADO" ? "finalizada" : "reaberta" } : {}),
+      },
     });
     return this.obter(id, usuario);
   },
@@ -633,7 +679,7 @@ export const paineisDeBordoService = {
     const p = await painelDoGeral(id, usuario, "compartilha o painel");
     const { candidatos } = await this.compartilhamento(id, usuario);
     const validos = candidatos.filter((c) => usuarios.includes(c.id));
-    if (validos.length !== new Set(usuarios).size) throw new SlidesError(400, "Convide só usuários ativos com a permissão de editar Painéis e Apresentações (e que ainda não editam o painel).");
+    if (validos.length !== new Set(usuarios).size) throw new SlidesError(400, "Convide só usuários ativos com a permissão de editar Apresentações de Resultados (e que ainda não editam a apresentação).");
     await getPrismaClient().painelDeBordoEditor.createMany({ data: validos.map((c) => ({ painelId: id, usuarioId: c.id, convidadoPor: usuario.nome })), skipDuplicates: true });
     await auditar({
       usuarioId: usuario.id,
@@ -651,7 +697,7 @@ export const paineisDeBordoService = {
     const p = await painelDoGeral(id, usuario, "muda o compartilhamento do painel");
     const chave = { painelId_usuarioId: { painelId: id, usuarioId: editorId } };
     const e = await getPrismaClient().painelDeBordoEditor.findUnique({ where: chave, include: { usuario: { select: { nome: true } } } });
-    if (!e) throw new SlidesError(404, "O usuário não é editor do painel.");
+    if (!e) throw new SlidesError(404, "O usuário não é editor da apresentação.");
     await getPrismaClient().painelDeBordoEditor.delete({ where: chave });
     await auditar({
       usuarioId: usuario.id,
@@ -670,8 +716,9 @@ export const paineisDeBordoService = {
   /** Exclui o painel (quem o criou ou o Administrador), em elaboração, com as fotos e os vídeos dele. */
   async excluir(id: string, usuario: UsuarioDosSlides) {
     const p = await doPainel(id, usuario);
-    if (!excluiPainel(p, usuario)) throw new SlidesError(403, usuario.edita ? `Só quem criou o painel ${p.nome} (${p.criadoPorNome}) ou o Administrador exclui o painel.` : "Seu perfil não edita Painéis e Apresentações.");
-    if (p.situacao === "FINALIZADO") throw new SlidesError(409, `O painel ${p.nome} está finalizado: reabra-o para excluir.`);
+    if (!excluiPainel(p, usuario)) throw new SlidesError(403, usuario.edita ? `Só quem criou a apresentação ${p.nome} (${p.criadoPorNome}) ou o Administrador a exclui.` : "Seu perfil não edita Apresentações de Resultados.");
+    // Com algum slide finalizado (28/12/2026), não se exclui: reabrem-se antes.
+    if (paginasDe(p.paginas).some(paginaFinalizada)) throw new SlidesError(409, `A apresentação ${p.nome} tem slides finalizados: reabra-os para excluí-la.`);
     await auditoriaEmSequencia.encerrar(`${id}|`);
     await getPrismaClient().painelDeBordo.delete({ where: { id } });
     await rm(pastaDoPainel(id), { recursive: true, force: true });

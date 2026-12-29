@@ -158,3 +158,31 @@ export function cardsDoBloco(bloco: BlocoLido, mes: number, receita: BlocoLido |
     return { nome: l.nome, total: l.total, mes: l.meses[mes - 1] ?? null, acumulado, meses: l.meses, comparacao: comparacaoDoCard(bloco.chave, l.nome) };
   });
 }
+
+// ------------------------------------------------------------------------------------------------------------------ Metas diárias
+
+/**
+ * As metas de cada dia do mês de um indicador diário (28/12/2026, pedido do Adão: "os valores diários de metas pelos cenários devem
+ * aparecer apenas nos dias da Jornada"): a meta do mês ÷ os dias da Jornada do cenário, em cada dia dela (nos outros dias, sem meta). Nos
+ * totais (`partes`: a Matriz e a Filial), cada dia leva a meta do dia de cada parte que trabalha nele (a meta dela ÷ os dias da Jornada dela),
+ * na proporção da meta do total: os dias somam a meta do total do mês. Sem as metas das partes, a meta do total ÷ os dias de alguma delas.
+ */
+export function metasDosDias(
+  ultimo: number,
+  meta: number | null,
+  dias: readonly number[],
+  partes?: ReadonlyArray<{ meta: number | null; dias: readonly number[] }>,
+): Array<number | null> {
+  const vazio = Array<number | null>(ultimo).fill(null);
+  if (meta === null) return vazio;
+  if (!partes?.length) {
+    const naJornada = dias.filter((d) => d >= 1 && d <= ultimo);
+    return naJornada.length ? vazio.map((_, i) => (naJornada.includes(i + 1) ? meta / naJornada.length : null)) : vazio;
+  }
+  const uniao = [...new Set(partes.flatMap((p) => p.dias.filter((d) => d >= 1 && d <= ultimo)))].sort((a, b) => a - b);
+  if (!uniao.length) return vazio;
+  const pesos = vazio.map((_, i) => partes.reduce((s, p) => s + (p.meta !== null && p.dias.length && p.dias.includes(i + 1) ? p.meta / p.dias.length : 0), 0));
+  const soma = pesos.reduce((s, v) => s + v, 0);
+  if (Math.abs(soma) < 1e-9) return vazio.map((_, i) => (uniao.includes(i + 1) ? meta / uniao.length : null));
+  return vazio.map((_, i) => (uniao.includes(i + 1) ? (meta * pesos[i]) / soma : null));
+}

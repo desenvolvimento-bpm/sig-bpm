@@ -3,18 +3,24 @@
 import { useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { linhaComUnitario, TabelaResultados } from "@/app/relatorios/resultados/ResultadosContent";
-import { formato, mensagemDeErro, type LinhaResultado } from "@/app/relatorios/services/relatoriosService";
+import {
+  ETAPA_DAS_TABELAS_DA_DRE,
+  ETAPA_DOS_NIVEIS_E_MESES,
+  ETAPAS_DOS_CUSTOS_DE_SERVICOS,
+  linhaComUnitario,
+  TabelaResultados,
+} from "@/app/resultados-empresariais/resultados/ResultadosContent";
+import { formato, mensagemDeErro, type LinhaResultado } from "@/app/resultados-empresariais/services/relatoriosService";
 import { Abas } from "@/components/shared/Abas";
 import { CabecalhoDaTela } from "@/components/shared/CabecalhoDaTela";
 import { type ColunaExportavel, ExportarTabela } from "@/components/shared/ExportarTabela";
+import type { EtapaDoTour } from "@/components/shared/TourDaTela";
 import { useAbaLembrada } from "@/hooks/useAbaLembrada";
 import { useRegistrarAcessoTela } from "@/hooks/useRegistrarAcessoTela";
 
 import { MemoriaDoRateio, temMemoria } from "../components/MemoriaDoRateio";
 import { AVISO, Carregando, Erro, MENSAGEM, SeletorVenda } from "../components/SeletorVenda";
 import { realizadoObraService, rotuloDaVersao, type AbaDaObra, type ResultadosDaObra } from "../services/realizadoObraService";
-import { NotaCustosDeServicosAgrupados } from "@/components/shared/NotaCustosDeServicosAgrupados";
 import { agrupaNaVisao, agruparResultados } from "@/lib/custosDeServicosAgrupados";
 import { ABA_FICHAS, exportarFichas, FichasTecnicas, useFichasTecnicas } from "./FichasTecnicas";
 
@@ -108,6 +114,60 @@ function colunasDa(aba: AbaDaObra, versao: number, comVendido: boolean): ColunaE
 }
 
 /**
+ * O Sobre Esta Tela em tour (28/12/2026, pedido do Adão: o Sobre em tour e os textos objetivos, no conceito e nas funcionalidades): as abas,
+ * a tabela da aba aberta (a DRE ou as Fichas Técnicas) e os botões da lista de ações.
+ */
+function tourDosResultadosDaObra(naFicha: boolean): EtapaDoTour[] {
+  return [
+    {
+      titulo: "Resultados",
+      texto:
+        "A DRE da venda escolhida, da receita à Margem de Contribuição, mês a mês nas competências fechadas, com o realizado e o vendido. Quem lê a tela vê qualquer venda inteira, sem os recortes do perfil.",
+    },
+    {
+      titulo: "Abas",
+      alvo: '[data-tour="caminho-da-tela"] [data-segmento="abas"]',
+      texto: "O Consolidado, que junta todas as linhas da obra, uma aba por linha (Estrutura, Alveolares, Montagem…) e as Fichas Técnicas.",
+      semAlvo: "As abas aparecem depois de escolher a venda.",
+    },
+    ...(naFicha
+      ? [
+          {
+            titulo: "Fichas Técnicas",
+            alvo: '[data-tour="fichas-tecnicas"]',
+            texto:
+              "Uma subdivisão por linha de produção da obra e uma da Montagem, com a capacidade, o volume médio das peças e o aço, mês a mês, contra o vendido. Ao abrir, a aba consulta o Plannix.",
+          },
+        ]
+      : [
+          {
+            titulo: "Tabela da DRE",
+            alvo: '[data-tour="tabela-resultados"]',
+            texto:
+              "Depois dos meses, o Realizado, o Vendido e as variações. Clique no valor de um mês para ver os lançamentos dos centros da obra; na Mão de Obra e nos Gastos Gerais, o valor abre a Memória de Cálculo do rateio.",
+            semAlvo: "A tabela aparece depois de escolher a venda.",
+          },
+          {
+            ...ETAPA_DOS_NIVEIS_E_MESES,
+            texto: "O menu de níveis mostra os Totais, as Atribuições ou as Contas. A seta ao lado recolhe os meses: recolhidos, a tabela mostra só o Realizado, o Vendido e as variações.",
+          },
+          ...ETAPAS_DOS_CUSTOS_DE_SERVICOS,
+        ]),
+    ETAPA_DAS_TABELAS_DA_DRE,
+    {
+      titulo: "Venda",
+      acao: "Venda",
+      texto: "Escolhe a venda pelo código, pelo nome ou pela versão do vendido. A escolha fica gravada para o seu usuário e vale também no Painel de Bordo do Realizado por Obra.",
+    },
+    {
+      titulo: "Exportar",
+      acao: "Exportar",
+      texto: "Leva a tabela da aba aberta a um arquivo Excel ou PDF: o Consolidado, a linha ou as Fichas Técnicas.",
+    },
+  ];
+}
+
+/**
  * Os Resultados do Realizado por Obra (03/11/2026, pedido do Adão): a DRE da venda escolhida na lista Venda, da receita à
  * Margem de Contribuição, mês a mês nas competências fechadas, com o total realizado e o vendido da versão escolhida; o
  * Consolidado e uma aba por linha da obra.
@@ -146,137 +206,14 @@ export function ResultadosDaObraContent() {
             )
           ) : null
         }
-        comoExportar="Nesta tela, o arquivo leva a tabela da aba aberta: o Consolidado, a linha ou, nas Fichas Técnicas, a tabela da aba, com a linha da obra de cada indicador na primeira coluna."
-        sobre={
-          <>
-            <NotaCustosDeServicosAgrupados />
-            <p>
-              A DRE da venda escolhida na lista Venda, da receita à Margem de Contribuição, mês a mês nas competências fechadas, com o total realizado e o
-              vendido da versão escolhida. O Consolidado junta todas as linhas da obra; cada linha (Estrutura, Alveolares, Montagem…) tem a sua aba.
-            </p>
-            <p>
-              A venda é a obra pelo código do CONTROLE DAS VENDAS. As obras que as listas trouxeram com outro código entram na obra do código: as numeradas
-              da lista de Montagem, com o código no nome (como “16” e “G887305 | 3-SM…”), e as da lista de Acompanhamento só com o número do projeto (como
-              “887305”).
-            </p>
-            <p>
-              Quem lê esta tela vê qualquer venda inteira, com todas as linhas e os lançamentos, sem os recortes do perfil (por setor, por departamento ou
-              por centro de custo). Só o Acesso a Informações Sensíveis segue o perfil: sem ele, os lançamentos da Mão de Obra Direta e Indireta não abrem.
-            </p>
-            <p>
-              Na receita bruta, nos impostos e na receita líquida: a receita bruta é a dos
-              lançamentos dos centros da obra (1.98 e 1.99), sem as contas de Reconhecimento do CPV, com a receita prévia de frete da obra levada do
-              Pré-Fabricado ao Frete e a complementar levada da Montagem à Complementar; os impostos são os lançados nos centros da obra; a receita
-              operacional líquida é a receita bruta menos os impostos. Nas abas das linhas, cada receita bruta vai às linhas pela Receita Prévia da obra na
-              natureza dela (no mês; sem ela, no período); sem a Receita Prévia, fica só no Consolidado. O % é sobre a receita bruta nas receitas e nos
-              impostos, e sobre a receita líquida no resto.
-            </p>
-            <p>
-              A receita líquida de cada natureza segue a regra da DRE das unidades: a de frete e a complementar são a receita líquida da Receita Prévia da
-              obra; a do pré-fabricado (e a das devoluções) é a receita bruta menos os impostos do pré-fabricado, os lançados nos centros da obra fora do
-              balde OBRAS, sem os do frete; a de montagem é a receita bruta menos os impostos de Serviços, os do balde OBRAS, sem os da complementar. Os
-              impostos do frete e da complementar são a receita bruta menos a líquida da Receita Prévia. Os impostos de cada natureza vão às linhas na
-              proporção da receita bruta dela, e os de cada linha são a receita bruta menos a líquida dela. As linhas da receita líquida não abrem extrato:
-              são conta da receita bruta e dos impostos.
-            </p>
-            <p>
-              Os custos de cada mês são a soma do direto na obra — os lançamentos dos centros de custo dela que foram às linhas pela tarefa e os volumes
-              dela nas listas — com a parte dela no rateio de cada linha: os custos da linha que não vieram dos centros de obra e os dos centros de obra que
-              foram pelas Regras de Rateio (a obra sem movimento na linha não recebe), pelas bases da etapa Linhas (os custos de produção pelo m³
-              produzido, os custos de montagem da linha Montagem pelo m³ montado, os custos complementares e os demais serviços pelos dias de
-              acompanhamento e as despesas variáveis de venda pela receita bruta). As
-              obras genéricas ficam fora da base do rateio. O rateio de cada linha, mês a mês, está em Realizado por Obra › Premissas › Rateios por
-              Linha. Os valores são os gravados pela etapa Linhas de cada mês e ficam congelados com o fechamento.
-            </p>
-            <p>
-              Os lançamentos da obra são os do centro de custo que vale para cada um: o que uma contestação ou uma reclassificação (por conta ou por fornecedor) levou a
-              outro centro, e o redistribuído, saem da obra — nos custos diretos, na receita, nos impostos e no extrato.
-            </p>
-            <p>
-              Nos custos de Matérias Primas, de Gastos Gerais Variáveis da Produção e de Frete e Descarga, o custo realizado é ajustado mês a mês pelos
-              Créditos de Impostos (Fechamento Mensal › Resultados › Impostos), com os percentuais da conta na unidade do custo (Matriz ou Filial): na venda mercantil, sem
-              o Estornado (custo × (1 − % Estornado)); na venda global, sem o Estornado e com o Creditado reaplicado (custo × (1 − % Estornado) ÷ (1 − %
-              Creditado)). Os percentuais de cada mês estão em Realizado por Obra › Premissas › Créditos e Estornos; com um percentual de 100% ou mais, o custo
-              fica sem o ajuste. A obra sem o tipo de venda no cadastro segue a regra da venda mercantil.
-            </p>
-            <p>
-              A Mão de Obra e os Gastos Gerais, Diretos e Indiretos, aparecem agrupados, sem as contas, como na DRE das vendas.
-            </p>
-            <p>
-              O vendido é a DRE da obra na aba DRE do CONTROLE DAS VENDAS importada na competência fechada mais recente, levada à Estrutura da DRE do SIG
-              (as contas sem item, como Outros Gastos Gerais Variáveis, entram no subtotal delas). É provisório: vai sair do novo CRM do Comercial, pela tela
-              Integrações e Consultas.
-            </p>
-            <p>
-              A aba Fichas Técnicas, a última, tem uma tabela com uma subdivisão por linha de produção da obra (as de m³ da Matriz e da Filial) e uma da
-              Montagem, quando a obra tem montagem, com o realizado de cada mês, o Realizado do período e o Vendido. A Capacidade de Produção (m³/dia) realizada é a produção
-              da linha inteira no mês, a de Resultados Empresariais, ÷ os dias úteis do mês (de segunda a sexta, menos os feriados nacionais), nos meses
-              em que a obra produziu na linha; no Realizado, a média dos meses ponderada pelo volume produzido da obra. A Capacidade de Montagem (m³/dia)
-              segue a mesma regra, com a montagem da linha Montagem e o volume montado da obra. O Volume Médio (m³/pç) e o Aço CA e CP (kg/m³) realizados
-              vêm das peças da obra concretadas no mês no Plannix (a concretagem mais recente de cada peça, liberada), pela ficha técnica de cada uma: o
-              volume ÷ as peças, e os kg do aço frouxo (CA) e do protendido (CP) ÷ o volume. As peças sem volume na ficha ficam fora.
-            </p>
-            <p>
-              O vendido das Fichas Técnicas é a aba Demandas do mesmo CONTROLE DAS VENDAS, na versão escolhida: em cada linha, a média dos produtos dela
-              ponderada pelo volume — a CAP. PROD. (m³/d), o AÇO CA e o AÇO CP e, na Montagem, o ACOMP. (m³/d) — e o Volume Médio, o volume ÷ a
-              quantidade. Os produtos do Plannix e das Demandas vão às linhas pelo cadastro Produtos (Cadastros Gerais › Controladoria › Produtos): à
-              linha da coluna Produção e, na Montagem, os que têm a coluna Montagem. Os que não estão no cadastro ficam fora e aparecem num aviso no alto
-              da aba. Uma linha da obra sem nenhum valor fica fora da tabela.
-            </p>
-          </>
-        }
-        comoUsar={
-          <ul>
-            <li>
-              Em Venda, clique no botão, pesquise pelo código, pelo nome ou pela versão (VER00…) e escolha a venda. Cada venda aparece uma vez por versão
-              vendida; embaixo, o tipo de venda e se ela tem o realizado e o vendido. A escolha fica gravada para o seu usuário.
-            </li>
-            <li>Troque entre o Consolidado, as linhas da obra e as Fichas Técnicas nas abas.</li>
-            <li>No menu de níveis (a seta antes do título da tabela), escolha Totais, Atribuições ou Contas; a seta de cada grupo abre e fecha só ele.</li>
-            <li>
-              O botão de seta ao lado do menu de níveis recolhe (seta para a esquerda) ou expande (seta para a direita) os meses. Recolhidos, a tabela mostra só
-              o acumulado (o Realizado e o Vendido) e as variações, em todas as abas; a escolha fica guardada neste navegador.
-            </li>
-            <li>
-              Clique no valor de um mês (ou na descrição, para o último mês) para consultar os movimentos, como em Resultados Empresariais: nas contas e nos
-              impostos, o extrato dos lançamentos dos centros da obra, com o Cubo Contábil de cada conta; nos volumes, as listas da venda. No alto do extrato, a
-              composição do valor da célula: os lançamentos da obra, o rateio da linha e os Créditos de Impostos (o extrato traz só os lançamentos da obra,
-              e, nas abas das linhas, os de todas as linhas). No centro do rodapé do extrato e das listas, “&lt; Maio” e “Julho &gt;” abrem a mesma
-              consulta no mês anterior e no seguinte (só os meses com valor na linha e com a consulta).
-            </li>
-            <li>
-              Na Mão de Obra e nos Gastos Gerais, Diretos e Indiretos, o valor de um mês abre a Memória de Cálculo: em cada linha da obra, o custo da
-              linha sem os centros de obra (por exemplo, a Mão de Obra Direta da Estrutura), dividido pela base da linha nas obras vendidas (os m³
-              produzidos; nos custos de montagem da linha Montagem, os m³ montados; nos custos complementares e nos demais serviços, os dias de
-              acompanhamento) e multiplicado pela base da obra, mais os
-              lançamentos dos centros da obra que foram à linha; embaixo, as contas de cada linha. Sem a base no mês, vale a do exercício até ele.
-            </li>
-            <li>
-              Depois dos meses, o Realizado (a soma dos meses), o Vendido e as variações: a Diferença (o realizado menos o vendido), o Atingimento (o realizado
-              sobre o vendido menos 100%, com o sinal: +6,5% é 106,5% do vendido) e a Eficiência (o % realizado menos o % vendido, em pontos percentuais).
-            </li>
-            <li>
-              O valor por m³ (R$/m³) aparece só nas abas das linhas Estrutura, Alveolares, Estacas e Montagem: no último mês, no Realizado e no Vendido. O
-              Consolidado e as demais linhas ficam sem ele.
-            </li>
-            <li>
-              Na aba Fichas Técnicas, a última, cada subdivisão da tabela, em amarelo, é uma linha de produção da obra ou a Montagem, com os indicadores
-              dela embaixo: depois dos meses, o Realizado do período, o Vendido, a Diferença e o Atingimento. Ao abrir, a aba consulta o Plannix, o que leva
-              alguns segundos; a consulta de cada venda fica guardada por 15 minutos. O botão de seta recolhe e expande os meses.
-            </li>
-            <li>
-              Os totais (Receita Operacional Bruta, Custos de Produção, Despesas Variáveis de Venda…) ficam em amarelo, as atribuições num amarelo mais
-              claro e as linhas de resultado (ROL, CPV, MB e MC) num amarelo mais forte, mais claro que o dos rótulos.
-            </li>
-          </ul>
-        }
+        tour={tourDosResultadosDaObra(naFicha)}
       />
       {consulta.isError ? (
         <Erro>{mensagemDeErro(consulta.error, "Erro ao carregar os resultados da obra.")}</Erro>
       ) : !dados ? (
         <Carregando />
       ) : !dados.obra ? (
-        <p className={MENSAGEM}>Escolha a venda no campo Venda, na lista de ações (o botão Ações, no fim da barra do topo).</p>
+        <p className={MENSAGEM}>Escolha a venda no campo Venda, na lista de ações (o botão Ações, as três barras em amarelo-ouro no fim da barra do topo).</p>
       ) : !aba ? (
         <>
           <AvisosDaObra dados={dados} />

@@ -50,3 +50,56 @@ export function diasUteis(ano: number, mes: number): number {
   }
   return n;
 }
+
+/**
+ * Os dias da Jornada (28/12/2026, pedido do Adão: o calendário do mês no lugar do número de dias, nas Premissas da Matriz, da Filial e de
+ * Serviços). A Jornada de cada mês (de cada unidade e venda) é a premissa DIAS_UTEIS (a quantidade de dias, que entra no cálculo) e a
+ * DIAS_DA_JORNADA (os dias marcados no calendário, numa máscara: o bit d − 1 de cada dia d).
+ */
+export const DIAS_DA_JORNADA = "DIAS_DA_JORNADA";
+
+/** O último dia do mês (1 a 12). */
+export const ultimoDiaDoMes = (ano: number, mes: number) => new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+const semanaDoDia = (ano: number, mes: number, dia: number) => new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay();
+const mmdd = (mes: number, dia: number) => `${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+
+/** Os feriados nacionais do mês, dia a dia. */
+export function feriadosDoMes(ano: number, mes: number): number[] {
+  const feriados = feriadosNacionais(ano);
+  return Array.from({ length: ultimoDiaDoMes(ano, mes) }, (_, i) => i + 1).filter((d) => feriados.has(mmdd(mes, d)));
+}
+
+/** Os dias úteis do mês, dia a dia: de segunda a sexta, menos os feriados nacionais (o padrão da Jornada). */
+export function diasUteisDoMes(ano: number, mes: number): number[] {
+  const feriados = new Set(feriadosDoMes(ano, mes));
+  return Array.from({ length: ultimoDiaDoMes(ano, mes) }, (_, i) => i + 1).filter((d) => {
+    const semana = semanaDoDia(ano, mes, d);
+    return semana !== 0 && semana !== 6 && !feriados.has(d);
+  });
+}
+
+/** A máscara dos dias (o bit d − 1 de cada dia d). */
+export const mascaraDosDias = (dias: Iterable<number>) => [...new Set(dias)].reduce((m, d) => m + 2 ** (d - 1), 0);
+/** Os dias de uma máscara, até o último dia do mês. */
+export const diasDaMascara = (mascara: number, ultimo: number) => Array.from({ length: ultimo }, (_, i) => i + 1).filter((d) => Math.floor(mascara / 2 ** (d - 1)) % 2 === 1);
+
+/**
+ * Os dias da Jornada de um mês: sem a quantidade gravada, os dias úteis do calendário (o padrão); com ela, os dias marcados no calendário
+ * (a máscara) quando são a mesma quantidade. Sem a máscara, ou com outra quantidade (os cenários gravados antes do calendário, a importação,
+ * o Reajustar Marcados), o SIG preenche os dias úteis na ordem até completar a quantidade gravada; passando deles, os sábados e, depois,
+ * os outros dias, na ordem.
+ */
+export function diasDaJornada(ano: number, mes: number, quantidade?: number | null, mascara?: number | null): number[] {
+  const uteis = diasUteisDoMes(ano, mes);
+  if (quantidade === undefined || quantidade === null) return uteis;
+  const ultimo = ultimoDiaDoMes(ano, mes);
+  const n = Math.max(0, Math.min(ultimo, Math.round(quantidade)));
+  if (mascara !== undefined && mascara !== null) {
+    const marcados = diasDaMascara(mascara, ultimo);
+    if (marcados.length === n) return marcados;
+  }
+  const todos = Array.from({ length: ultimo }, (_, i) => i + 1);
+  const sabados = todos.filter((d) => !uteis.includes(d) && semanaDoDia(ano, mes, d) === 6);
+  const outros = todos.filter((d) => !uteis.includes(d) && !sabados.includes(d));
+  return [...uteis, ...sabados, ...outros].slice(0, n).sort((a, b) => a - b);
+}

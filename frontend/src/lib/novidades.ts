@@ -25,12 +25,102 @@ export type Novidade = {
 
 export const TODO_O_SIG = "Todo o SIG";
 
-const RE = "/analises-gerenciais/relatorios-executivos";
-const RESULTADOS = "/relatorios/resultados";
-const PAINEL = "/relatorios/painel";
-const DRE = "/competencias/0000-00/dre";
+const RE = "/apresentacoes-de-resultados";
+const RESULTADOS = "/resultados-empresariais/resultados";
+const PAINEL = "/resultados-empresariais/painel-de-bordo";
+const DRE = "/fechamento-mensal/0000-00/resultados";
 
 export const NOVIDADES: Novidade[] = [
+  // 29/12/2026, versão 1.34.0, pedido do Adão ("publique"): os endereços das telas pelos nomes atuais (com as abas), as explicações em
+  // balões e o Sobre Esta Tela em etapas, Cenários e Projeções, Apresentações de Resultados, Receitas por Obra, as Linhas da DRE e a
+  // Jornada no calendário dos analíticos e as metas diárias pela Jornada no Acompanhamento da Operação.
+  {
+    publicada: "2026-12-29T16:27",
+    versao: "1.34.0",
+    processo: TODO_O_SIG,
+    itens: [
+      "Os endereços das telas na barra do navegador seguem os nomes atuais dos processos, das telas e das abas, como o caminho da barra do topo (por exemplo, /fechamento-mensal/2026-09/resultados). Os favoritos e os links salvos com os endereços anteriores continuam abrindo a tela certa.",
+      "A aba aberta também fica no endereço: um endereço copiado ou salvo nos favoritos abre a tela na mesma aba, e o Voltar do navegador volta à aba anterior.",
+      "As explicações das telas, dos modais e dos campos aparecem em balões, ao deixar o mouse meio segundo sobre um título, um rótulo ou um termo destacado.",
+      "O Sobre Esta Tela (o ícone ⓘ ao lado do caminho e o item do menu do usuário, no lugar da Introdução ao SIG) apresenta a tela em etapas, destacando cada parte dela.",
+      "Na barra do topo, o botão Ações mostra só o ícone, o caminho Processo › Tela › Aba fica em cinza, com as setas das listas em amarelo-ouro, e as Novidades ficam no menu do usuário.",
+    ],
+  },
+  {
+    publicada: "2026-12-29T16:27",
+    versao: "1.34.0",
+    processo: "Cenários e Projeções",
+    rota: "/cenarios-e-projecoes",
+    itens: [
+      "Os Cenários Sintéticos e os Cenários Analíticos ficam num processo só, Cenários e Projeções: uma lista com os dois tipos, cada cenário com a etiqueta do tipo (Sintético ou Analítico).",
+      "O Novo Cenário pede o Tipo: Sintético ou Analítico.",
+      "Nas outras listas de cenários (a Comparação dos Resultados, os Comparativos de Resultados, as Apresentações e a Gestão de Colaboradores), os cenários dos dois tipos aparecem juntos, com a etiqueta do tipo.",
+    ],
+  },
+  {
+    publicada: "2026-12-29T16:27",
+    versao: "1.34.0",
+    processo: "Cenários e Projeções",
+    tela: "Configurações",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
+    itens: [
+      "Nova aba Linhas da DRE nos analíticos, depois de Redistribuições de Gastos: as contas das Premissas por Departamento e Grupo, cada uma com a caixa de marcar. As contas desmarcadas só são editadas nas Premissas por quem criou o cenário e pelo Administrador. Na barra da tabela, Selecionar Todas, Desmarcar Todas, Inverter Seleção, Gravar e Exportar.",
+    ],
+  },
+  {
+    publicada: "2026-12-29T16:27",
+    versao: "1.34.0",
+    processo: "Cenários e Projeções",
+    tela: "Premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
+    itens: [
+      "As linhas das contas desmarcadas em Configurações › Linhas da DRE aparecem com um cadeado, sem edição, para quem não criou o cenário nem é Administrador.",
+      "O Replicar Médias escolhe as Contas Editáveis, as Contas Bloqueadas ou as duas (as bloqueadas, só para quem criou o cenário e para o Administrador).",
+      "A Jornada se edita num calendário: clicar num mês da linha Jornada abre o mês com os dias de trabalho marcados, os fins de semana em cinza e os feriados em vermelho. Aplicar Padrão marca os dias úteis do mês, e Aplicar Padrão aos meses posteriores faz o mesmo nos meses seguintes.",
+    ],
+  },
+  {
+    publicada: "2026-12-29T16:27",
+    versao: "1.34.0",
+    processo: "Apresentações de Resultados",
+    rota: "/apresentacoes-de-resultados",
+    itens: [
+      "Os Relatórios Executivos e os Painéis e Apresentações ficam num processo só, Apresentações de Resultados. Cada Relatório Executivo virou uma apresentação Pública, com os mesmos slides e os nomes deles, e quem editava os Relatórios Executivos foi convidado para editá-la.",
+      "A tela de cada apresentação se chama Apresentação.",
+      "Finalizar e Reabrir valem para o slide em edição, nos botões do slide: o slide finalizado fica só para leitura, com o check verde na miniatura. Quem só lê vê uma apresentação Pública quando todos os slides visíveis estão finalizados.",
+      "Em tela cheia e no PDF, o cabeçalho do slide traz o logo da BPM no alto, à esquerda.",
+    ],
+  },
+  {
+    publicada: "2026-12-29T16:27",
+    versao: "1.34.0",
+    processo: "Resultados Empresariais",
+    tela: "Resultados",
+    rota: RESULTADOS,
+    itens: [
+      "Nova aba Receitas por Obra, a última: as obras com movimento no mês e a receita líquida de cada uma por natureza (Pré-Fabricados, Frete, Serviços…), com os filtros nos rótulos e o Exportar.",
+    ],
+  },
+  {
+    publicada: "2026-12-29T16:27",
+    versao: "1.34.0",
+    processo: "Fechamento Mensal",
+    tela: "Resultados",
+    rota: DRE,
+    itens: [
+      "Nova aba Receitas por Obra, a última: as obras com movimento na competência e a receita líquida de cada uma por natureza (Pré-Fabricados, Frete, Serviços…), com os filtros nos rótulos e o Exportar.",
+    ],
+  },
+  {
+    publicada: "2026-12-29T16:27",
+    versao: "1.34.0",
+    processo: "Acompanhamento da Operação",
+    rota: "/acompanhamento-da-operacao/projetos/liberacao-de-projetos-matriz",
+    itens: [
+      "As metas diárias dos cenários ficam só nos dias da Jornada do cenário: a meta do mês se divide pelos dias de trabalho, no gráfico, no Acumulado do Mês e no Exportar.",
+      "Em tela cheia, o cabeçalho dos slides traz o logo da BPM, como nas Apresentações de Resultados.",
+    ],
+  },
   // 21/12/2026, versão 1.33.0, pedidos do Adão ("publique as automações" e "publique também os pacotes retidos"): as automações das
   // mudanças da DRE, a origem Plannix com Produtos e Tarefas, os Acompanhamentos da Operação e dos Gastos e as Fichas Técnicas.
   {
@@ -38,7 +128,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.33.0",
     processo: "Fechamento Mensal",
     tela: "Importações",
-    rota: "/competencias/0000-00/importar",
+    rota: "/fechamento-mensal/0000-00/importacoes",
     itens: [
       "Os Projetos, a Produção, a Expedição e a Montagem têm a origem Plannix, em competência aberta: no Importar Dados (os quatro de uma vez) ou no Importar da linha, “Buscar” traz as peças do mês direto do Plannix e mostra a prévia, como a de um arquivo. Cada peça entra na linha do produto dela em Cadastros Gerais › Controladoria › Produtos; o produto fora do cadastro aparece em vermelho na prévia, e as peças dele ficam fora.",
     ],
@@ -48,7 +138,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.33.0",
     processo: "Fechamento Mensal",
     tela: "Divergências",
-    rota: "/competencias/0000-00/divergencias",
+    rota: "/fechamento-mensal/0000-00/divergencias",
     itens: [
       "Três tipos novos, para o que está fora dos Cadastros Gerais do exercício: Centro sem Classificação (o centro de custo do Cubo Contábil fora de Centros de Custo, com a soma em R$), Tarefa sem Classificação (a tarefa das requisições e das notas fiscais das obras fora da aba Tarefas, em R$) e Produto sem Classificação (o produto do Plannix fora da aba Produtos, em m³). Com o cadastro incluído, a reclassificação ou a reapuração resolve a divergência.",
     ],
@@ -68,7 +158,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.33.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/produtos",
+    rota: "/cadastros-gerais/controladoria/produtos",
     itens: [
       "Nova aba Produtos, depois de Linhas: a linha de cada produto do Plannix em cada lista (Projeto, Produção, Expedição e Montagem); sem a linha numa lista, as peças do produto ficam fora dela. “Incluir Produto” inclui um produto, e “Consultar Plannix” mostra os produtos de um mês que ainda não estão no cadastro.",
     ],
@@ -78,7 +168,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.33.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/tarefas",
+    rota: "/cadastros-gerais/controladoria/tarefas",
     itens: [
       "Nova aba Tarefas, depois de Produtos: a Correspondência Tarefa × Linha, com a linha de cada coluna de custo (Produção, DVV e Serviços de cada unidade), e a aba Linhas fica só com as linhas. “Incluir Tarefa” inclui uma tarefa, e “Consultar RM” mostra as tarefas de um mês que ainda não estão no cadastro. A mudança numa tarefa pede a reapuração das competências apuradas.",
     ],
@@ -110,7 +200,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.33.0",
     processo: "Contestações de Gastos",
     tela: "Solicitadas",
-    rota: "/contestacoes-de-gastos/solicitadas",
+    rota: "/contestacoes-de-gastos/contestacoes/solicitadas",
     itens: [
       "As contestações feitas no Acompanhamento dos Gastos aparecem com a marca Acompanhamento. Se o movimento muda de valor ou sai do RM antes do fechamento do mês, a contestação fica Pendente, e quem a pediu escolhe entre Confirmar e Cancelar Contestação.",
     ],
@@ -120,7 +210,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.33.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/estrutura-dre",
+    rota: "/cadastros-gerais/controladoria/estrutura-da-dre",
     itens: [
       "Na Estrutura da DRE, as linhas se arrastam para mudar a ordem e o agrupamento: uma conta para um grupo ou um subtotal, um grupo para um subtotal, um subtotal para um total; a tabela mostra a estrutura toda numa página só.",
       "A Metodologia de cada soma fica no lugar da Expressão, com as linhas pelo nome; o Grupo e a Atribuição aparecem por extenso, e um Subtotal novo pode nascer sem Composição.",
@@ -134,7 +224,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.33.0",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/contas-resultado",
+    rota: "/cadastros-gerais/contabil/contas-de-resultado",
     itens: [
       "Nas Contas de Resultado, a coluna Departamento fica no lugar da coluna Conta, antes do Destino na DRE.",
     ],
@@ -143,7 +233,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-12-21T19:33",
     versao: "1.33.0",
     processo: "Cenários Analíticos",
-    rota: "/cenarios/analiticos",
+    rota: "/cenarios-e-projecoes",
     itens: [
       "As linhas dos centros de custo entram pelo Grupo da linha da DRE: um grupo novo da estrutura entra nos cenários pelas Unidades da linha e pela chave de rateio dele.",
     ],
@@ -197,7 +287,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-12-21T18:00",
     versao: "1.32.0",
     processo: "Painéis e Apresentações",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "Os slides ficam num carrossel à esquerda do slide editado. O Adicionar e os botões dos slides (renomear, novo, duplicar, excluir, ocultar, fundo e transições) ficam no menu da edição, com o Zoom (Ajustar à Tela ou Ajustar à Largura).",
     ],
@@ -207,7 +297,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.32.0",
     processo: "Cenários Sintéticos",
     tela: "Configurações",
-    rota: "/cenarios/sinteticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/sinteticos/0/configuracoes",
     itens: [
       "Na aba Cenário, as referências ficam numa tabela, até duas: o Incluir Referência escolhe a referência (o Realizado de um exercício ou um cenário congelado), os meses (De e Até) e o Tipo de Importação (Mês a Mês ou Médias Replicadas, com o Período da Média). Cada linha tem Recarregar e Excluir (os valores carregados ficam), e o SIG avisa os meses sem referência.",
       "Os Cadastros Gerais do cenário são uma lista dos exercícios, e os botões da aba ficam na barra acima dela.",
@@ -218,7 +308,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.32.0",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Na aba Cenário, a referência fica numa tabela, com o Tipo de Importação, o Quadro de Lotação, o Manter Valores dos Meses e as Movimentações Fora do Padrão (quantas contas). Editar, Recarregar e Realocar ficam no botão de ação da linha; Replicar Médias e Apagar Valores, na barra da tabela. No modal da referência, Importar Quadro de Lotação e Manter Valores dos Meses são listas Sim/Não.",
       "Os Cadastros Gerais do cenário são uma lista dos exercícios, e os botões da aba ficam na barra acima dela.",
@@ -229,7 +319,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.32.0",
     processo: "Realizado por Obra",
     tela: "Painel de Bordo",
-    rota: "/realizado-por-obra/painel",
+    rota: "/realizado-por-obra/painel-de-bordo",
     itens: [
       "Os cards mostram só o Acumulado (o período da obra) contra o Vendido, e a Metodologia também; o gráfico mostra cada mês da obra.",
       "As taxas por período, como o custo por dia, são as da empresa nos meses da obra.",
@@ -263,7 +353,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.31.0",
     processo: "Cadastros Gerais",
     tela: "Analítico",
-    rota: "/cadastros/estrutura-indicadores",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: ["As abas ficam na ordem dos Painéis de Bordo: Resultados, Operação, Performance, Eficiência e Precificação."],
   },
   // 17/12/2026, versão 1.30.0, pedidos do Adão: a exclusão de um indicador com metas nos cenários, a ordem das abas dos Painéis de Bordo,
@@ -273,7 +363,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.30.0",
     processo: "Cadastros Gerais",
     tela: "Analítico",
-    rota: "/cadastros/estrutura-indicadores",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "Um indicador usado por metas de cenários pode ser excluído: a confirmação mostra quantas metas são, e elas saem dos cenários do exercício junto com o indicador, também dos congelados. Os valores importados ou digitados e o uso na Metodologia de outro indicador continuam impedindo a exclusão (inative o indicador).",
     ],
@@ -295,7 +385,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.29.0",
     processo: "Cadastros Gerais",
     tela: "Analítico",
-    rota: "/cadastros/estrutura-indicadores",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "No montador das fórmulas (DRE (Unidades), DRE (Linhas) e DRE (Centros de Custo)), as linhas do CP e do CS trazem a sigla da atribuição entre o grupo e a descrição, como na Estrutura da DRE: CP › MOD › Remunerações CLT, CS › GGI › Outros Custos/Despesas.",
       "Na Unidade de Medida, R$/kg (depois de R$/m³) e kg (depois de m³), com duas casas, como o R$/m³ e o m³.",
@@ -317,7 +407,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.27.0",
     processo: "Cadastros Gerais",
     tela: "Analítico",
-    rota: "/cadastros/estrutura-indicadores",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "No montador das fórmulas (DRE (Unidades), DRE (Linhas) e DRE (Centros de Custo)), os Custos de Serviços aparecem como nos DREs dos Resultados: as linhas CS (CUSTOS DE SERVIÇOS (CS)) somam as de Montagem (CSM) e as de Complementares (CSC) com a mesma descrição, e o total do CS soma os dois totais. As receitas de montagem e complementar continuam separadas.",
       "As fórmulas gravadas com linhas do CSM ou do CSC passaram às linhas do CS. Os indicadores que já somavam as duas (Mão de Obra Direta e Indireta e Gastos Gerais Diretos e Indiretos de Serviços) continuam com o mesmo valor; os de Montagem e de Complementares que usavam só uma delas passam a somar as duas.",
@@ -330,7 +420,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.26.0",
     processo: "Fechamento Mensal",
     tela: "Listas",
-    rota: "/competencias/0000-00/listas",
+    rota: "/fechamento-mensal/0000-00/listas",
     itens: [
       "Em Projetos, Produção (Volume), Expedição e Montagem, como já na Metalurgia e na Armadura, os valores têm duas casas decimais: as quantidades, as colunas numéricas e os totais da faixa acima da tabela.",
     ],
@@ -340,7 +430,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.26.0",
     processo: "Cadastros Gerais",
     tela: "Analítico",
-    rota: "/cadastros/estrutura-indicadores",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "Na Metodologia, o tipo Linha da DRE passa a se chamar DRE (Unidades), e logo abaixo entram DRE (Linhas) — uma linha da DRE de uma linha de negócio, como a aba Linhas dos Resultados do mês (ex.: Montagem › Receita Operacional Líquida, a ROL da Montagem) — e DRE (Centros de Custo) — uma linha da DRE de um agrupamento de centros, como a aba Centros de Custo (ex.: METALURGIA › Mão de Obra Direta); na lista dos agrupamentos, primeiro os S/ Centro de Custo (Matriz, Filial, DVV, Serviços, Logística, Técnico, Comercial e Administrativo), como nos Resultados.",
       "No montador das fórmulas (Metodologia, Peso da Média e Percentual sob o Valor), sem a busca: o tipo e o subtipo (a unidade, a linha de negócio, o agrupamento ou o período) ficam lado a lado, cada um com metade da largura, e o item na lista abaixo.",
@@ -352,7 +442,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.26.0",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/contas-resultado",
+    rota: "/cadastros-gerais/contabil/contas-de-resultado",
     itens: [
       "No modal da Conta de Resultado, a Linha do DRE, o Tipo de Verificação e a Regra de Rateio ficam sem o texto explicativo (no Como Usar da tela), e a Atribuição sai: ela é a da Linha do DRE escolhida, que o nome da linha já mostra.",
     ],
@@ -375,7 +465,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.25.0",
     processo: "Fechamento Mensal",
     tela: "Divergências",
-    rota: "/competencias/0000-00/divergencias",
+    rota: "/fechamento-mensal/0000-00/divergencias",
     itens: [
       "Na barra do mês, a etapa Divergências vem logo depois da Classificação. A faixa amarela das divergências abertas, no alto das telas do Fechamento Mensal, saiu: o número delas fica na etapa Divergências.",
       "A etapa Conferência (a conferência da planilha), sem uso, saiu da barra do mês e da tela Perfis.",
@@ -386,7 +476,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.25.0",
     processo: "Fechamento Mensal",
     tela: "Importações",
-    rota: "/competencias/0000-00/importar",
+    rota: "/fechamento-mensal/0000-00/importacoes",
     itens: [
       "Nova linha Saldo do Estoque (opcional), só pelo TOTVS RM: busca a posição das peças acabadas no último dia do mês, por obra e linha, com o volume e o valor de custo do RM. O Saldo Inicial do Estoque também pode vir do RM. A importação funciona quando a conexão com o RM está configurada no servidor.",
       "Quando a importação do Cubo Contábil recusa a linha de uma conta que não está no cadastro das Contas de Resultado e a conta é cadastrada depois, a prévia da importação volta a importar o mês, mesmo com o arquivo igual, e diz quantas linhas recusadas agora entram, de quais contas e o valor. Na competência fechada, o aviso pede para reabri-la.",
@@ -397,7 +487,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.25.0",
     processo: "Fechamento Mensal",
     tela: "Prévias",
-    rota: "/competencias/0000-00/estoque",
+    rota: "/fechamento-mensal/0000-00/previas/estoque",
     itens: [
       "Na aba Estoque, com o Saldo do Estoque importado do TOTVS RM, o saldo de cada obra e linha é o do RM, e o movimento do mês é a diferença para o saldo anterior; sem ele, o saldo segue calculado pela produção e pela expedição.",
     ],
@@ -407,7 +497,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.25.0",
     processo: "Fechamento Mensal",
     tela: "Listas",
-    rota: "/competencias/0000-00/listas",
+    rota: "/fechamento-mensal/0000-00/listas",
     itens: [
       "Nova aba Estornos de Impostos: os créditos de ICMS, PIS e COFINS das notas de entrada do mês, buscados no TOTVS RM por unidade e conta, numa tabela por unidade (Matriz e Filial), com o aproveitamento na barra de cada tabela (Aprov. % PIS/COFINS e Aprov. % ICMS), a Conta da DRE e o Sem Estorno de cada conta. Os valores finais vão para os Créditos de Impostos do mês, e a etapa Listas da barra do mês fica em amarelo enquanto alguma tabela está sem o aproveitamento. Enquanto a conexão com o TOTVS RM não está configurada no servidor, os créditos seguem pela importação da aba Impostos (Lista) em Importações.",
     ],
@@ -417,7 +507,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.25.0",
     processo: "Fechamento Mensal",
     tela: "Lançamentos Manuais",
-    rota: "/competencias/0000-00/lancamentos-manuais",
+    rota: "/fechamento-mensal/0000-00/lancamentos/controladoria",
     itens: [
       "No modal do lançamento, a lupa ao lado da Conta e a do Centro de Custo abrem a consulta das contas e dos centros, para escolher pela lista. O rótulo do Valor (R$) fica acima do campo, que ocupa metade da largura do modal.",
       "Na tabela, a Descrição e o Destino na DRE ocupam a largura toda da coluna; o texto longo termina em reticências.",
@@ -428,7 +518,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.25.0",
     processo: "Fechamento Mensal",
     tela: "Lançamentos Manuais › Contestações",
-    rota: "/competencias/0000-00/lancamentos-contestacoes",
+    rota: "/fechamento-mensal/0000-00/lancamentos/contestacoes",
     itens: ["Na tabela, a Descrição e o Destino na DRE ocupam a largura toda da coluna; o texto longo termina em reticências."],
   },
   {
@@ -461,7 +551,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.24.0",
     processo: "Fechamento Mensal",
     tela: "Importações",
-    rota: "/competencias/0000-00/importar",
+    rota: "/fechamento-mensal/0000-00/importacoes",
     itens: [
       "O botão Importar Arquivo passa a se chamar Importar Dados. Ele e o Importar ou Reimportar da linha do Cubo Contábil, das Requisições, das Notas Fiscais, das Devoluções e das Saídas têm a Origem dos Dados: Arquivo Excel ou TOTVS RM. Com o TOTVS RM, “Buscar” traz os dados do mês direto do RM, pelas mesmas sentenças de onde as abas das planilhas saem, e mostra a mesma prévia; confirmada, a importação passa pelas mesmas regras da planilha e aparece no Histórico como “TOTVS RM -”. A origem TOTVS RM aparece quando a conexão com o RM está configurada no servidor.",
     ],
@@ -489,7 +579,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.24.0",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/centros-custo",
+    rota: "/cadastros-gerais/contabil/centros-de-custo",
     itens: [
       "Nas abas Centros de Custo e Contas de Resultado, o botão Consultar RM (de quem edita o cadastro) lê o cadastro do TOTVS RM e lista as diferenças com o do exercício: o que falta no SIG, o que falta no RM e os campos diferentes, com o valor de cada lado. Em cada linha, a edição abre com os valores do RM destacados, para conferir e gravar. A consulta funciona quando a conexão com o RM está configurada no servidor.",
     ],
@@ -501,7 +591,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.23.0",
     processo: "Fechamento Mensal",
     tela: "Classificação",
-    rota: "/competencias/0000-00/classificacao",
+    rota: "/fechamento-mensal/0000-00/classificacao",
     itens: [
       "Na coluna Conta, a conta reclassificada mostra o número e a descrição da conta que vale, com o ícone da Reclassificação ao lado do número: o clique abre o modal com a conta original, a do balancete, e a nova, e diz de onde veio a reclassificação (Reclassificações por Conta, uma contestação ou uma Reclassificação por Contestação).",
       "Nova coluna Ações na aba Pendências, para quem edita as Reclassificações por Conta: Criar Reclassificação abre o modal Nova Reclassificação por Conta com o Centro de Custo Original e a Conta Original do lançamento, que não se editam; escolha a Conta Reclassificada e, se o centro também muda, o Centro de Custo Reclassificado. Quando o centro e a conta do lançamento já têm uma reclassificação, a ação é Editar Reclassificação e abre a existente.",
@@ -512,7 +602,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.23.0",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: ["Na aba Cenário, as opções abaixo da Descrição (Visualização, Compartilhar, Edição das Configurações e Acesso às Informações) ocupam a largura toda do quadro, como a Descrição."],
   },
   {
@@ -520,7 +610,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.23.0",
     processo: "Cenários Sintéticos",
     tela: "Configurações",
-    rota: "/cenarios/sinteticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/sinteticos/0/configuracoes",
     itens: ["Na aba Cenário, as opções abaixo da Descrição (Visualização, Compartilhar e Edição das Configurações) ocupam a largura toda do quadro, como a Descrição."],
   },
   {
@@ -538,7 +628,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.22.0",
     processo: "Cadastros Gerais",
     tela: "Exercícios",
-    rota: "/cadastros",
+    rota: "/cadastros-gerais",
     itens: [
       "Nova tela Exercícios, a primeira dos Cadastros Gerais: cada exercício (ano) tem a sua cópia de todos os cadastros, e os atuais estão no Exercício 2026. Clique numa linha para abrir as telas Contábil, Controladoria e Analítico do exercício.",
       "Novo Exercício cria um ano vazio ou com a cópia de um exercício anterior (Com Base em). A cópia leva as Regras de Rateio com a situação de cada uma: no ano novo, marque Ativa a regra de cada chave que vale nele (por exemplo, a Produção 2027).",
@@ -550,7 +640,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.22.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/regras-rateio",
+    rota: "/cadastros-gerais/controladoria/regras-de-rateio",
     itens: [
       "As Regras de Rateio não têm mais vigência: cada exercício tem a regra ativa de cada chave. Marcar Ativa uma regra deixa inativa a outra da mesma chave, e os centros e as contas passam à nova.",
     ],
@@ -560,7 +650,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.22.0",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Cada cenário guarda o exercício dos Cadastros Gerais que usa: o campo Cadastros Gerais do Novo Cenário e, na aba Cenário das Configurações, o Trocar, com a prévia do que muda.",
     ],
@@ -569,7 +659,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-12-15T12:45",
     versao: "1.22.0",
     processo: "Cenários Sintéticos",
-    rota: "/cenarios/sinteticos",
+    rota: "/cenarios-e-projecoes",
     itens: ["No Novo Cenário, o campo Cadastros Gerais escolhe o exercício dos cadastros que o cenário usa (a Estrutura da DRE)."],
   },
   {
@@ -613,7 +703,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.21.0",
     processo: "Painéis e Apresentações",
     tela: "Painel de Bordo",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "Os Gráficos dos Relatórios Executivos também nos painéis: o grupo Gráficos no Adicionar (Barras, Área c/ Linhas, Radar, Pizza/Rosca e Atingimento), com os Dados do SIG ou uma Tabela, e o Colar como Gráfico de uma tabela do Excel.",
     ],
@@ -623,7 +713,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.21.0",
     processo: "Cadastros Gerais",
     tela: "Analítico",
-    rota: "/cadastros/estrutura-indicadores",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "Os sete indicadores que eram calculados pelo sistema agora têm a fórmula, escrita por extenso na Metodologia, com os mesmos valores: as Eficiências da Operação: MO Direta, Indireta e Geral Total (a Receita Líquida do Pré-Fabricado da Matriz e da Filial ÷ o Quadro de Lotação ÷ 1000; no acumulado, as eficiências da Matriz e da Filial ponderadas pela receita de cada uma), as Médias Móveis da Demanda Gerada e Expedida (a Demanda e a Expedição (Vol.): Total ÷ a Meta: Produção (Vol.): Total, ponderadas pela venda e pela expedição) e os Atingimentos do FCOL e da MC Acumulados (o acumulado ÷ a meta acumulada).",
       "Sem o aviso “Para reordenar arrastando as linhas, limpe os filtros e a ordem das colunas” embaixo das tabelas; a dica da alça de arrastar continua explicando.",
@@ -634,7 +724,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.21.0",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/contas-resultado",
+    rota: "/cadastros-gerais/contabil/contas-de-resultado",
     itens: [
       "Contas de Resultado: novo Tipo de Verificação Por Unidade (para o plano de contas de 2027): a unidade da Regra de Rateio do centro de custo (Matriz, Filial, Serviços, Despesas, RN, Extra-Operacional ou Leben; na regra Unidade, pela filial do movimento) precisa ser a mesma da Regra de Rateio da conta.",
       "O tipo Total passou a se chamar Departamento e Atribuição.",
@@ -645,7 +735,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.21.0",
     processo: "Fechamento Mensal",
     tela: "Classificação",
-    rota: "/competencias/0000-00/classificacao",
+    rota: "/fechamento-mensal/0000-00/classificacao",
     itens: [
       "Nova pendência <UNI.!> Unidade: na conta de Tipo de Verificação Por Unidade, o movimento cujo centro de custo é de outra unidade.",
     ],
@@ -655,7 +745,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.21.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "No modal Editar Valor, o Valor Recalculado aparece em cinza e some quando se digita (como o exemplo do Reajuste (%)); o valor digitado ganha o milhar (1.500,50) e, ao sair do campo, duas casas.",
     ],
@@ -665,7 +755,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.21.0",
     processo: "Cenários Sintéticos",
     tela: "Resultados",
-    rota: "/cenarios/sinteticos/0/resultados",
+    rota: "/cenarios-e-projecoes/sinteticos/0/resultados",
     itens: [
       "No modal Editar Valor, o Valor Recalculado aparece em cinza e some quando se digita; o valor digitado ganha o milhar (1.500,50) e, ao sair do campo, duas casas.",
     ],
@@ -674,14 +764,14 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-12-14T16:45",
     versao: "1.21.0",
     processo: "Cenários Sintéticos",
-    rota: "/cenarios/sinteticos",
+    rota: "/cenarios-e-projecoes",
     itens: ["No Novo Cenário, os exercícios vão de 2024 a dois anos depois do atual."],
   },
   {
     publicada: "2026-12-14T16:45",
     versao: "1.21.0",
     processo: "Cenários Analíticos",
-    rota: "/cenarios/analiticos",
+    rota: "/cenarios-e-projecoes",
     itens: ["No Novo Cenário, os exercícios vão de 2024 a dois anos depois do atual."],
   },
   // 14/12/2026, versão 1.20.0, pedidos do Adão de 14/12: a Criar Reclassificação das Validações e a aba Reclassificações por Contestação, o
@@ -701,7 +791,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.20.0",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/reclassificacoes-contestacao",
+    rota: "/cadastros-gerais/contabil/reclassificacoes-por-contestacao",
     itens: [
       "Nova aba Reclassificações por Contestação, com as regras criadas nas Validações das Contestações de Gastos: na classificação de cada competência da vigência (a importação do balancete, a apuração e a reapuração), os movimentos do fornecedor no centro de custo e na conta de resultado antigos (os do balancete do RM) vão para o centro e a conta novos. O lápis edita o centro novo, a conta nova e a vigência, e exclui a regra.",
       "Os movimentos reclassificados por contestação não se contestam: no Balancete e na Pesquisa, a etiqueta Reclassificação por Contestação fica no lugar do Contestar, e o ícone ao lado do centro e da conta corrigidos mostra os originais.",
@@ -740,7 +830,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.19.0",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "O clique no valor de um mês abre a Composição do Valor em todas as abas: no Consolidado e nas unidades, as premissas de cada linha, os grupos de centros de custo, os investimentos e as tabelas da Depreciação Base e do Extra-Operacional (no Consolidado, com a unidade de cada parte); na aba Departamentos, a linha de um grupo de centros mostra o valor dele em cada unidade e conta do departamento; na aba Centros de Custo, para onde vai o valor de cada conta do grupo (o destino, o rateio e o percentual).",
       "A Composição do Valor separa as partes como os extratos do realizado: as Alocações Diretas, uma Alocações Indiretas por rateio (Projeto, Produção, Metalurgia, Armadura e Acompanhamento, com o percentual do destino no mês) e o Ajuste à DRE Gravada (os reajustes e as alterações ainda sem Recalcular), cada uma com o total.",
@@ -764,7 +854,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.18.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Nas abas Matriz, Filial e Serviços, cada linha de produto ou de obra tem a sua tabela — na Matriz e na Filial, uma para a Global e outra para a Mercantil (Estrutura (Global), Estrutura (Mercantil)…) —, com o nome na barra de ações, que flutua sobre a tabela ao rolar a tela. As seções (Jornada, Produção e Serviços, Receita Operacional, Custos, Despesas Variáveis de Venda e Resultado das Premissas) ficam no amarelo e se recolhem pela seta; os custos vêm em subgrupos (MOT, MP, GGV e Estoque), com os totais. No fim, a tabela do Total da unidade.",
       "O botão de níveis (Totais, Volumes e Unitários) vale para todas as tabelas da aba. A Jornada é a da unidade e venda: alterá-la na tabela de uma linha a altera em todas as linhas da mesma venda.",
@@ -777,7 +867,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.18.0",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: ["O modal Congelar Versão não mostra mais o erro de uma tentativa anterior ao ser aberto de novo."],
   },
   {
@@ -804,7 +894,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.18.0",
     processo: "Cenários Sintéticos",
     tela: "Resultados",
-    rota: "/cenarios/sinteticos/0/resultados",
+    rota: "/cenarios-e-projecoes/sinteticos/0/resultados",
     itens: ["Nas abas Centros de Custo e Linhas, a lista fica na lupa antes do nome, no rótulo da tabela, com a busca."],
   },
   {
@@ -812,7 +902,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.18.0",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: ["Nas abas Centros de Custo e Linhas, a lista fica na lupa antes do nome, no rótulo da tabela, com a busca."],
   },
   {
@@ -828,7 +918,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.18.0",
     processo: "Comparativos de Resultados",
     tela: "Resultados",
-    rota: "/analises-gerenciais/comparativos-resultados",
+    rota: "/comparativos-de-resultados",
     itens: ["Nas abas Centros de Custo e Linhas, a lista fica na lupa antes do nome, no rótulo da tabela, com a busca."],
   },
   {
@@ -845,7 +935,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-12-13T09:00",
     versao: "1.18.0",
     processo: "Painéis e Apresentações",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "No Novo Painel (e nas Configurações / Geral), a Referência: Realizado (a Competência, como antes) ou Cenários — a Lista de Cenários, com os públicos congelados, e o Mês. Com um cenário, os cards e as tabelas trazem os valores dele até o mês, com a descrição dele (Orçado, Vendido, Forecast ou Anterior) no lugar do “Realizado”; as comparações continuam as da aba Comparativos. A lista dos painéis ganhou a coluna Referência.",
       "Ao arrastar um bloco, ele só empurra o de baixo quando o topo dele chega ao topo do outro e fica ali por meio segundo; um clique na borda não muda mais nada. Nas Tabelas, a opção Apenas Acumulado.",
@@ -866,7 +956,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.18.0",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/reclassificacoes-item",
+    rota: "/cadastros-gerais/contabil/reclassificacoes-por-item",
     itens: [
       "A aba Reclassificações por Item: cada regra leva, nos movimentos das Contas da DRE de origem, a parte dos itens dos produtos escolhidos (pelas requisições e pelas notas fiscais do movimento) para a Conta da DRE de destino; o resto do movimento fica onde estava. O movimento reclassificado por item ganha a etiqueta Reclassificação por Item e não se contesta.",
     ],
@@ -878,7 +968,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.17.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/redistribuicoes-gastos",
+    rota: "/cadastros-gerais/controladoria/redistribuicoes-de-gastos",
     itens: [
       "No modal Redistribuição de Gastos, o Departamento da DRE e a Unidade são listas de marcar: a regra vale em um ou mais departamentos (nenhum marcado: todos), e as unidades marcadas filtram as contas oferecidas.",
       "As Contas da DRE escolhidas ficam numa tabela logo abaixo do campo (o Departamento, a Atribuição e a Conta da DRE, com os filtros nos rótulos), e o X tira cada uma.",
@@ -891,7 +981,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.17.0",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Na aba Redistribuições de Gastos, o modal é o mesmo dos Cadastros Gerais: um ou mais departamentos e unidades, as Contas da DRE e os Fornecedores em tabelas, a lupa dos fornecedores com o Total Realizado e a Soma ao lado da caixa Ativa.",
     ],
@@ -901,7 +991,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.17.0",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/classificacoes",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/classificacoes",
     itens: [
       "Nas Classificações, o campo e a coluna Movimentação dão lugar ao Tipo de Movimentação (Admissão, Demissão ou Atualização): cada classificação vale em todas as movimentações desse tipo. As classificações cadastradas ficaram com o Tipo de Movimentação da movimentação delas.",
     ],
@@ -936,7 +1026,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.16.0",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/movimentacoes",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/movimentacoes",
     itens: [
       "No cadastro das Movimentações, o Tipo de Movimentação ganha a Atualização (a troca de centro de custo, tipo ou cargo), que não conta como entrada nem como saída. Para usar a Atualização no Quadro de Lotação, cadastre uma movimentação com esse Tipo de Movimentação.",
     ],
@@ -946,7 +1036,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.16.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Outros (Serviços) e Estacas (Filial) são linhas por percentual: na seção Produção e Serviços, só o Volume no Mês (%), que se digita ou se importa (o percentual alocado no mês às obras planejadas); os valores das contas delas ficam em R$ por 1%. As Estacas ficam sem a armadura e a metalurgia.",
       "Os cenários congelados ou marcados continuam com as premissas de antes e calculam como antes. Os editáveis foram convertidos com os mesmos valores, e os Resultados mudam só no Recalcular.",
@@ -957,7 +1047,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.16.0",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/contas-resultado",
+    rota: "/cadastros-gerais/contabil/contas-de-resultado",
     itens: [
       "Em Contas de Resultado, o campo e a coluna Tipo de Verificação (Total, Só Departamento ou Só Atribuição), que dizem o que a Classificação dos fechamentos confere nos lançamentos da conta. Todas as contas estão com Total, que confere os dois, como sempre.",
     ],
@@ -967,7 +1057,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.16.0",
     processo: "Fechamento Mensal",
     tela: "Classificação",
-    rota: "/competencias/0000-00/classificacao",
+    rota: "/fechamento-mensal/0000-00/classificacao",
     itens: [
       "Nas contas com o Tipo de Verificação Só Departamento, a Classificação não confere a atribuição do centro de custo; nas com Só Atribuição, não confere o departamento.",
     ],
@@ -987,7 +1077,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.15.0",
     processo: "Gestão de Colaboradores",
     tela: "Painel de Bordo",
-    rota: "/gestao-de-colaboradores/painel/resultados",
+    rota: "/gestao-de-colaboradores/painel-de-bordo/resultados",
     itens: [
       "A aba Indicadores saiu, e entrou a aba Operação: os indicadores ativos do cadastro com os Movimentos do Quadro de Lotação na Metodologia, como Admissões e Desligamentos, num card padrão cada.",
       "Na aba Resultados, só os indicadores ativos no cadastro dos indicadores.",
@@ -1009,7 +1099,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.15.0",
     processo: "Cadastros Gerais",
     tela: "Analítico",
-    rota: "/cadastros/estrutura-indicadores",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "No modal dos indicadores, os textos explicativos sob os campos saíram (as explicações estão no Como Usar da tela), a Numeração saiu, e o Nome ocupa as duas colunas.",
     ],
@@ -1021,7 +1111,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.14.0",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/movimentacoes",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/movimentacoes",
     itens: [
       "Em Movimentações, o campo Tipo de Movimentação (Admissão ou Demissão), ao lado do nome da movimentação, no modal, na tabela e no Exportar. As movimentações já cadastradas vieram preenchidas: as de Desligamento como Demissão e as de Admissão como Admissão. Na Demissão, o registro da movimentação no Quadro de Lotação pede a Origem e a Data de Admissão.",
     ],
@@ -1043,7 +1133,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.13.1",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Em Centros de Custo, ao levar o último centro de um grupo para outro grupo, a mão de obra das médias do grupo que sai (as Remunerações e os Encargos e Benefícios do Replicar Médias) vai junto: o grupo que recebe fica com elas pela Média de Referência somada. O aviso antes de gravar e o Histórico dizem isso.",
     ],
@@ -1055,7 +1145,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.13.0",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/lancamento-inicial",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/lancamento-inicial",
     itens: [
       "No Lançamento Inicial, a Matrícula (opcional: um número inteiro que não se repete), depois do Tipo, no modal, na tabela, no Exportar e no Importar.",
       "O Excel do Exportar do Lançamento Inicial volta pelo Importar sem ajustes.",
@@ -1076,7 +1166,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.13.0",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Em Centros de Custo, quando o último centro de um grupo vai para outro grupo, a Média de Referência do grupo que sai soma-se à do grupo que recebe. Na Referência por outro cenário, cada grupo de origem vai ao grupo do cenário com os mesmos centros de custo.",
     ],
@@ -1099,7 +1189,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.12.0",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/reclassificacoes",
+    rota: "/cadastros-gerais/contabil/reclassificacoes-por-conta",
     itens: [
       "As abas Por Conta e Por Fornecedor saíram de Cadastros da Apuração e agora são as abas Reclassificações por Conta e Reclassificações por Fornecedor da tela Contábil, depois de Contas de Resultado. Quem tinha acesso continua com o mesmo acesso.",
       "Nas Reclassificações por Conta, o modal ganhou o Centro de Custo Reclassificado: o lançamento do Centro de Custo Original na Conta Original passa a valer no Centro de Custo Reclassificado e na Conta Reclassificada, que mostra só as contas do departamento do centro escolhido e as do Extra-Operacional. Cada campo tem a busca e a lupa, como no Contestar. As reclassificações existentes ficaram com o centro reclassificado igual ao original.",
@@ -1111,7 +1201,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.12.0",
     processo: "Comparativos de Resultados",
     tela: "Resultados",
-    rota: "/analises-gerenciais/comparativos-resultados",
+    rota: "/comparativos-de-resultados",
     itens: [
       "O botão Configurar, em amarelo-ouro, antes do Exportar, abre o modal Configurar Comparativo: o Nome, os Valores de Referência, os Valores para Comparação e a Visualização e, no fim, os Gráficos (o Período, os Rótulos e o Tipo). Quem não altera o comparativo também usa o Configurar, para os Gráficos.",
       "Saíram o campo Exercício (o exercício é o da referência) e o destaque com os nomes dos cenários; a legenda mostra as cores das colunas. O mês escolhido vale também no Painel de Bordo do comparativo.",
@@ -1123,7 +1213,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.12.0",
     processo: "Comparativos de Resultados",
     tela: "Painel de Bordo",
-    rota: "/analises-gerenciais/comparativos-resultados",
+    rota: "/comparativos-de-resultados",
     itens: [
       "O botão Configurar, em amarelo-ouro, antes do Exportar, substitui o Configurar Gráficos e abre o modal Configurar Comparativo, com os Gráficos no fim. Saiu o destaque com os nomes dos cenários, e o mês escolhido vale também na tela Resultados.",
     ],
@@ -1144,7 +1234,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.12.0",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "As colunas Diferença, Atingimento e Eficiência ficam na cor do cenário comparado.",
     ],
@@ -1154,7 +1244,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.12.0",
     processo: "Cenários Sintéticos",
     tela: "Resultados",
-    rota: "/cenarios/sinteticos/0/resultados",
+    rota: "/cenarios-e-projecoes/sinteticos/0/resultados",
     itens: [
       "As colunas Diferença, Atingimento e Eficiência ficam na cor do cenário comparado.",
     ],
@@ -1166,7 +1256,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-12-08T15:30",
     versao: "1.11.0",
     processo: "Comparativos de Resultados",
-    rota: "/analises-gerenciais/comparativos-resultados",
+    rota: "/comparativos-de-resultados",
     itens: [
       "Novo processo nas Análises Gerenciais, acima dos Cenários Analíticos: cada comparativo tem os Valores de Referência (o realizado de um exercício ou um cenário), até quatro Valores para Comparação e a visualização Particular ou Pública.",
       "Cada comparativo abre as telas Resultados e Painel de Bordo, como as de Resultados Empresariais, com os valores escolhidos lado a lado (sem a Comparação, o Pesquisar e os extratos), e o Exportar em Excel ou PDF.",
@@ -1201,7 +1291,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.11.0",
     processo: "Fechamento Mensal",
     tela: "Painel de Bordo",
-    rota: "/competencias/0000-00/painel",
+    rota: "/fechamento-mensal/0000-00/painel-de-bordo",
     itens: [
       "A tela Totais virou o Painel de Bordo, depois de Resultados: a aba Variações e uma aba por tipo de indicador, em cards.",
     ],
@@ -1224,7 +1314,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.11.0",
     processo: "Realizado por Obra",
     tela: "Painel de Bordo",
-    rota: "/realizado-por-obra/painel",
+    rota: "/realizado-por-obra/painel-de-bordo",
     itens: [
       "Nova tela Painel de Bordo, depois de Resultados: os indicadores da venda escolhida, em cards, uma aba por tipo de indicador.",
     ],
@@ -1254,7 +1344,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.11.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Investimentos, a depreciação de um investimento de Despesas da Logística, do Técnico ou do Comercial vai para a Depreciação do Patrimônio do departamento dele (a coluna Conta mostra a sigla: “Depreciação do Patrimônio (DC)”); a do Administrativo e a sem Departamento continuam nas Despesas Administrativas. Os cenários com esses investimentos ficam com o Recalcular pendente.",
       "Na aba Investimentos, o botão Excluir Selecionados fica antes do Novo Investimento.",
@@ -1265,7 +1355,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.11.0",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "Nas abas Departamentos e Centros de Custo, a depreciação de um investimento de Despesas com Centro de Custo entra no grupo dele, na conta do departamento. Com um cenário comparado sintético, a tela mostra todas as linhas da visão, com zero nas que o cenário não tem.",
     ],
@@ -1275,7 +1365,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.11.0",
     processo: "Cenários Analíticos",
     tela: "Painel de Bordo",
-    rota: "/cenarios/analiticos/0/painel",
+    rota: "/cenarios-e-projecoes/analiticos/0/painel-de-bordo",
     itens: [
       "A aba Variações e uma aba por tipo de indicador (Resultados, Performance, Eficiência, Operação e Precificação), agrupados por departamento, no lugar das abas Indicadores e Custos Operacionais.",
     ],
@@ -1285,7 +1375,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.11.0",
     processo: "Cenários Sintéticos",
     tela: "Painel de Bordo",
-    rota: "/cenarios/sinteticos/0/painel",
+    rota: "/cenarios-e-projecoes/sinteticos/0/painel-de-bordo",
     itens: [
       "A aba Variações e uma aba por tipo de indicador (Resultados, Performance, Eficiência, Operação e Precificação), agrupados por departamento, no lugar das abas Indicadores e Custos Operacionais.",
     ],
@@ -1295,7 +1385,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.11.0",
     processo: "Cenários Sintéticos",
     tela: "Resultados",
-    rota: "/cenarios/sinteticos/0/resultados",
+    rota: "/cenarios-e-projecoes/sinteticos/0/resultados",
     itens: [
       "A tela mostra todas as linhas da visão, com zero nas que o cenário não tem (como a nova Depreciação do Patrimônio das Despesas de Logística, Técnicas e Comerciais).",
     ],
@@ -1305,7 +1395,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.11.0",
     processo: "Cadastros Gerais",
     tela: "Analítico",
-    rota: "/cadastros/indicadores-resultados",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "Uma aba por tipo de indicador (Resultados, Performance, Eficiência, Operação e Precificação), no lugar das abas Painel de Bordo e Indicadores. Cada indicador tem o Departamento (vazio, o Consolidado) no lugar do Grupo.",
       "A ordem vale dentro do tipo e do departamento e muda arrastando a linha pela alça. O Nome é único entre todas as abas.",
@@ -1326,7 +1416,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-12-08T15:30",
     versao: "1.11.0",
     processo: "Painéis e Apresentações",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "Os cards do antigo cadastro do Painel de Bordo viraram cards de indicador, com o mesmo gráfico, os mesmos dados e as mesmas opções.",
     ],
@@ -1336,7 +1426,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.11.0",
     processo: "Central de Conectividade",
     tela: "APIs",
-    rota: "/central-de-conectividade/biblioteca-de-apis",
+    rota: "/central-de-conectividade/apis",
     itens: [
       "As APIs dos indicadores dos Painéis de Bordo têm o parâmetro aba (resultados, performance, eficiencia, operacao ou precificacao) e trazem os tipos que o perfil lê; os Custos Operacionais pedem a aba Precificação.",
     ],
@@ -1346,7 +1436,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.11.0",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/lancamento-inicial",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/lancamento-inicial",
     itens: [
       "No Lançamento Inicial, os totais ficam num card só, numa linha: o Total, os colaboradores de cada unidade e os de cada departamento, com o percentual do total.",
     ],
@@ -1368,7 +1458,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.10.0",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "Nova aba Linhas, depois de Centros de Custo: a DRE de cada linha de produto e de obra, da receita à Margem de Contribuição, pelos critérios da aba Linhas de Resultados Empresariais, com as premissas e as regras do cenário. O que as Premissas dão a cada linha fica nela, e os grupos de centros de custo vão às linhas pela Regra de Rateio do grupo (sem ela, pela regra da conta e, por último, pelo volume da unidade).",
       "O valor de um mês abre a Composição do Valor: as partes que o formaram (a premissa da linha, cada centro de custo e investimento, com a regra que o dividiu entre as linhas, e o ajuste à DRE gravada), com o Exportar no canto do modal.",
@@ -1380,7 +1470,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.10.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Investimentos, o campo Departamento aparece em todas as unidades (Produção na Matriz e na Filial, Serviços em Serviços, escolhido em Despesas), e o Centro de Custo mostra só os centros do Departamento; também na lista e na planilha.",
     ],
@@ -1436,7 +1526,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.9.0",
     processo: "Fechamento Mensal",
     tela: "Prévias",
-    rota: "/competencias/0000-00/receita-previa",
+    rota: "/fechamento-mensal/0000-00/previas/receita",
     itens: [
       "Na Receita, as linhas de totais (ROB, IRB, ROL e, na Filial, o CP) ficam no amarelo das linhas de resultado das DREs.",
     ],
@@ -1446,7 +1536,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.9.0",
     processo: "Fechamento Mensal",
     tela: "Totais",
-    rota: "/competencias/0000-00/indicadores",
+    rota: "/fechamento-mensal/0000-00/painel-de-bordo",
     itens: [
       "Na tabela de indicadores, as faixas dos grupos (PRODUÇÃO, SERVIÇOS, LOGÍSTICA, TÉCNICO, COMERCIAL, ADMINISTRATIVO, GERAL e GME) ficam no amarelo das linhas de resultado das DREs, também no Exportar.",
     ],
@@ -1456,7 +1546,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.9.0",
     processo: "Fechamento Mensal",
     tela: "Listas",
-    rota: "/competencias/0000-00/listas",
+    rota: "/fechamento-mensal/0000-00/listas",
     itens: [
       "Os textos da lista Quadro de Lotação e do relatório da importação dela não dizem mais que ela alimenta os Cenários Analíticos: os colaboradores deles vêm do Quadro de Lotação da Gestão de Colaboradores.",
     ],
@@ -1466,7 +1556,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.9.0",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/funcoes",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/cargos",
     itens: [
       "A aba Funções passou a se chamar Cargos, e “Função” virou “Cargo” na Gestão de Colaboradores, nos Cenários Analíticos e nos Perfis.",
       "O modal do cargo ganhou o CBO, o Superior Imediato, a Data de Elaboração / Revisão e a Revisão (o botão Gravar como Revisão soma 1 a ela), a Missão do Cargo, as Principais Atribuições, a Matriz de Diferenciação por Senioridade e as Competências Comportamentais.",
@@ -1488,7 +1578,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.9.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Investimentos, o novo campo Centro de Custo (depois do Departamento, também na planilha): a depreciação do investimento vai para o centro de custo escolhido.",
       "Na aba Quadro de Lotação, a coluna Função passou a se chamar Cargo, também na planilha (o Importar Valores aceita a coluna com o nome antigo).",
@@ -1499,7 +1589,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.9.0",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "Nas abas Centros de Custo e Departamentos, cada grupo de centros de custo traz a sua parte da Depreciação do Patrimônio: a dos investimentos com o Centro de Custo dele vai inteira para ele, e o resto se divide pela participação do grupo nessa conta no realizado da Referência.",
     ],
@@ -1509,7 +1599,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.9.0",
     processo: "Cenários Analíticos",
     tela: "Painel de Bordo",
-    rota: "/cenarios/analiticos/0/painel",
+    rota: "/cenarios-e-projecoes/analiticos/0/painel-de-bordo",
     itens: [
       "Na tabela de indicadores, as faixas dos grupos (PRODUÇÃO, SERVIÇOS, LOGÍSTICA, TÉCNICO, COMERCIAL, ADMINISTRATIVO, GERAL e GME) ficam no amarelo das linhas de resultado das DREs, também no Exportar.",
     ],
@@ -1519,7 +1609,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.9.0",
     processo: "Cenários Sintéticos",
     tela: "Painel de Bordo",
-    rota: "/cenarios/sinteticos/0/painel",
+    rota: "/cenarios-e-projecoes/sinteticos/0/painel-de-bordo",
     itens: [
       "Na tabela de indicadores, as faixas dos grupos (PRODUÇÃO, SERVIÇOS, LOGÍSTICA, TÉCNICO, COMERCIAL, ADMINISTRATIVO, GERAL e GME) ficam no amarelo das linhas de resultado das DREs, também no Exportar.",
     ],
@@ -1583,7 +1673,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.8.0",
     processo: "Fechamento Mensal",
     tela: "Prévias",
-    rota: "/competencias/0000-00/receita-previa",
+    rota: "/fechamento-mensal/0000-00/previas/receita",
     itens: ["Na memória de cálculo da Receita, “Exportar”, no canto de baixo do modal, à direita, baixa um Excel com uma aba por origem, com todos os itens e o total."],
   },
   {
@@ -1591,7 +1681,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.8.0",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "A aba Regras de Rateio usa o modelo dos Cadastros Gerais (Paramétrico, Resultados, Fixo e Unidade), com o mesmo modal, e cada centro de custo da aba Centros de Custo escolhe a Regra de Rateio dele. As regras dos cenários foram convertidas com os mesmos valores, e o Trazer Novos traz as regras novas do cadastro.",
       "“Nova Unidade”, na aba Unidades, inclui uma unidade só no cenário.",
@@ -1602,7 +1692,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.8.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "As tabelas Matriz, Filial e Serviços têm os níveis Totais, Linhas e Unitários, e o Quadro de Lotação, as colunas Unidade, Departamento e Centro de Custo.",
       "Os títulos das seções (MATRIZ, FILIAL, SERVIÇOS e DESPESAS) ficam no amarelo das linhas de resultado da DRE.",
@@ -1614,7 +1704,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.8.0",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "O CSM e o CSC aparecem somados no CUSTOS DE SERVIÇOS (CS), e as receitas de montagem e complementar nas receitas de serviços, nas abas Consolidado, Serviços e Centros de Custo e no Exportar; as Contas do Balancete de uma linha agrupada mostram as das duas linhas de origem.",
       "Na aba Departamentos, o aviso fica no destaque da tabela.",
@@ -1626,7 +1716,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.8.0",
     processo: "Cenários Sintéticos",
     tela: "Resultados",
-    rota: "/cenarios/sinteticos/0/resultados",
+    rota: "/cenarios-e-projecoes/sinteticos/0/resultados",
     itens: [
       "O CSM e o CSC aparecem somados no CUSTOS DE SERVIÇOS (CS), e as receitas de montagem e complementar nas receitas de serviços. Na edição da aba Serviços, essas linhas se editam como as outras, e o valor vai às contas de origem.",
       "A aba Custos Operacionais passou para o Painel de Bordo do cenário.",
@@ -1645,7 +1735,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.8.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/linhas",
+    rota: "/cadastros-gerais/controladoria/linhas",
     itens: [
       "No modal Tarefas (Correspondência Tarefa × Linha), os rótulos das colunas filtram e ordenam, como no Excel, e “Incluir Tarefa” leva a tabela até a tarefa nova, já com o cursor no nome dela. Quais movimentos pedem tarefa está no Sobre esta Tela.",
     ],
@@ -1655,7 +1745,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.8.0",
     processo: "Contestações de Gastos",
     tela: "Contestações",
-    rota: "/contestacoes-de-gastos/solicitadas",
+    rota: "/contestacoes-de-gastos/contestacoes/solicitadas",
     itens: ["Nos Itens do Movimento, “Exportar”, no canto de baixo do modal, à direita, baixa os itens em Excel."],
   },
   {
@@ -1663,7 +1753,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.8.0",
     processo: "Central de Conectividade",
     tela: "APIs",
-    rota: "/central-de-conectividade/biblioteca-de-apis",
+    rota: "/central-de-conectividade/apis",
     itens: ["A API dos Custos Operacionais traz a aba do Painel de Bordo, com a Unidade e a Média Mensal do comparado com o nome da marcação dele."],
   },
   // 02/12/2026, pedido do Adão: a Correspondência Tarefa × Linha por coluna (a unidade e o departamento do custo), os Rateios sem Tarefa
@@ -1674,7 +1764,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.7.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/linhas",
+    rota: "/cadastros-gerais/controladoria/linhas",
     itens: [
       "No modal Tarefas (Correspondência Tarefa × Linha), cada tarefa tem uma linha por coluna: Produção (Matriz), Produção (Filial), DVV (Matriz), DVV (Filial), DVV (Serviços) e Serviços. Cada coluna lista só as linhas da unidade dela, e o custo vai à linha da tarefa na coluna dele (os custos de produção na de Produção, as despesas variáveis de venda na de DVV e os custos de serviços na de Serviços): a unidade e a conta do custo não mudam. Em branco, a tarefa não tem linha naquela coluna.",
       "As tarefas já cadastradas passaram para as colunas da unidade da linha delas, e todas ficaram com a Estrutura nas colunas da Matriz. Preencha as colunas da Filial e de Serviços que faltam.",
@@ -1685,7 +1775,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.7.0",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/centros-custo",
+    rota: "/cadastros-gerais/contabil/centros-de-custo",
     itens: ["O centro de custo sem Regra de Rateio segue a da conta do movimento, como os centros de obra (1.98 e 1.99)."],
   },
   {
@@ -1693,7 +1783,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.7.0",
     processo: "Fechamento Mensal",
     tela: "Linhas",
-    rota: "/competencias/0000-00/linhas",
+    rota: "/fechamento-mensal/0000-00/resultados?aba=linhas",
     itens: [
       "Nos centros de obra, os documentos com a tarefa vazia, os lançamentos sem documento e as tarefas sem linha na coluna do custo vão pelo Rateio sem Tarefa da Origem, só entre as linhas da unidade do custo: a soma das linhas continua igual à DRE da unidade.",
       "A divergência Sem Tarefa passou a apontar só a parte das tarefas sem linha na coluna do custo, que se resolve no modal Tarefas (Cadastros Gerais › Linhas). A tarefa vazia e o lançamento sem documento não geram mais divergência.",
@@ -1716,7 +1806,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.7.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "No Exportar com a referência realizada, a Média de Referência virou uma fórmula: a média do SIG mais o efeito dos meses da referência que você mudar ou preencher na planilha (por exemplo, repetindo o último mês nos meses em branco). Sem mudanças, ela dá a mesma média da tela. Nas premissas de Matriz, Filial e Serviços, cada mês pesa pelo seu denominador, nas colunas novas Base do Peso e Peso, antes da Média; nas demais, cada mês conta igual.",
     ],
@@ -1728,7 +1818,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.6.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/regras-rateio",
+    rota: "/cadastros-gerais/controladoria/regras-de-rateio",
     itens: [
       "A aba Regras de Rateio junta as regras de rateio e os destinos dos centros de custo e das contas numa lista só. Cada regra tem o Rótulo, o Tipo e a vigência (MM/AAAA), num modal novo: Paramétrico (Unidade, Chave e Destino: as unidades e as linhas pelo volume da chave), Resultados (pela Receita Bruta ou Líquida de cada unidade e linha), Fixo (o percentual de cada unidade e, nas unidades com linhas, o de cada linha) ou Unidade (a unidade da filial do movimento e, nas linhas, a tarefa).",
       "Nova aba Rateios sem Tarefa, depois de Regras de Rateio: as regras dos movimentos dos centros de obra sem tarefa, pela Origem (Produção, Serviços ou Despesas), com os mesmos tipos.",
@@ -1740,7 +1830,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.6.0",
     processo: "Fechamento Mensal",
     tela: "Linhas",
-    rota: "/competencias/0000-00/linhas",
+    rota: "/fechamento-mensal/0000-00/resultados?aba=linhas",
     itens: [
       "Depois da tarefa, os custos vão às linhas pela Regra de Rateio do centro de custo; nos centros de obra, pelo Rateio sem Tarefa da Origem; depois, pela Regra de Rateio da conta; e, por último, pelo volume da unidade. A Origem dos Valores mostra esses passos.",
       "No Realizado por Obra, só a parte dos centros de obra que foi pela tarefa é direta na obra. O que foi pelas regras vai às obras da linha pelos volumes delas (a obra sem movimento na linha não recebe).",
@@ -1764,7 +1854,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.5.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Novo botão Do Planejamento, no Importar Valores, logo depois de Escolher Pasta: lista na hora as simulações do Resultado Vendido da Ferramenta de Planejamento, e a escolhida entra na lista do Importar Valores como um arquivo, com as premissas dela no ano do cenário (Matriz, Filial, Serviços e Indicadores Manuais), para você escolher o que gravar. Pede a permissão Externo › Ferramenta de Planejamento e Editar numa dessas abas.",
       "Antes de gravar, o SIG confere de novo a simulação na Ferramenta: salva de novo depois da pré-visualização, ou apagada, nada é gravado; e cada valor tem de ser o da simulação. Importar de novo a mesma simulação, sem nada mudado, não grava nada.",
@@ -1777,7 +1867,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.4.0",
     processo: "Fechamento Mensal",
     tela: "Linhas",
-    rota: "/competencias/0000-00/linhas",
+    rota: "/fechamento-mensal/0000-00/resultados?aba=linhas",
     itens: [
       "Na receita de montagem de Serviços, a Vedação fica com as medições dela, e a Montagem, com o resto da conta (inclusive a diferença entre o balancete e as medições).",
     ],
@@ -1787,7 +1877,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.4.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "A Fundação tem a premissa Armadura (Interno) Unit. (kg/m³): o Aço CA das estacas e dos blocos, na base do rateio de Armadura.",
       "Na referência realizada, a receita de montagem segue os Resultados por Linha: a Vedação com as medições dela e a Montagem com o resto da conta. Vale para a Referência carregada a partir de agora (Configurações / Referência).",
@@ -1799,7 +1889,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.3.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "A referência da Receita Bruta de Frete e do Frete e Descarga é o total ÷ o m³ expedido na Matriz e na Filial (a mesma base do total do mês) e ÷ a demanda executada da linha em Serviços; sem expedição ou sem demanda executada (como na Fundação), ela fica zerada (—). Vale para a Média de Referência, para o Resultado Realizado mês a mês e para o Exportar Premissas.",
       "A Média de Referência gravada no cenário muda ao carregar a referência de novo (Configurações / Referência, mantendo os meses); para levá-la aos meses, use o Replicar Referências nas linhas do frete.",
@@ -1813,7 +1903,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.2.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na Matriz e na Filial, a Receita Bruta de Frete e o Frete e Descarga de cada mês são a Expedição no Mês × o valor unitário, como no realizado; o valor unitário não muda, e as demais contas seguem pelo volume produzido.",
       "As comissões de cada mês são o percentual das Comissões × a receita bruta da linha no mês, já com o frete pela expedição.",
@@ -1825,7 +1915,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.2.0",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Em Comparativo e Reajustes, com a caixa Aplicar ao Recalcular marcada, nenhum aviso aparece acima dos Índices de Reajuste (a etiqueta Reajustes Aplicados, na barra do cenário, mostra a situação); desmarcada, segue o aviso Reajustes fora da DRE.",
     ],
@@ -1845,7 +1935,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.2.0",
     processo: "Painéis e Apresentações",
     tela: "Painel de Bordo",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "Um card copiado (Ctrl+C, Ctrl+X ou Copiar) leva o nome atual do cadastro (Indicadores ou Painel de Bordo), também no texto colado em outro programa, e o Configurar Gráfico mostra o nome atual do card.",
     ],
@@ -1855,7 +1945,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.2.0",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/movimentacoes",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/movimentacoes",
     itens: [
       "O nome de uma Movimentação muda a qualquer momento sem mexer na Metodologia dos indicadores que a contam, que passa a mostrar o nome novo; o nome não pode ter | [ ou ].",
       "Uma Movimentação usada na Metodologia de um indicador não se exclui: a mensagem diz quais indicadores a usam.",
@@ -1866,7 +1956,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.2.0",
     processo: "Cadastros Gerais",
     tela: "Analítico",
-    rota: "/cadastros/estrutura-indicadores",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "Na Metodologia dos Indicadores, as movimentações do Quadro de Lotação ficam pelo ID: trocar o nome de uma em Cadastros Auxiliares / Gestão de Colaboradores / Movimentações não muda a fórmula.",
     ],
@@ -1877,7 +1967,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.1.1",
     processo: "Central de Conectividade",
     tela: "APIs",
-    rota: "/central-de-conectividade/biblioteca-de-apis",
+    rota: "/central-de-conectividade/apis",
     itens: [
       "O endereço das APIs para os outros sistemas é http://sig.bpm.interno/api/v1, só na rede interna da BPM (decisão do TI).",
       "Na tela Acessos e na Auditoria, o endereço de quem chama as APIs é sempre o do computador que chamou, nunca o que o sistema informa; o bloqueio por endereço vale para esse endereço.",
@@ -1906,7 +1996,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.1.0",
     processo: "Fechamento Mensal",
     tela: "Lançamentos Manuais",
-    rota: "/competencias/0000-00/lancamentos-manuais",
+    rota: "/fechamento-mensal/0000-00/lancamentos/controladoria",
     itens: [
       "Os lançamentos do balde LEBEN vão para a aba Leben, como os do RN vão para o RN; os dos baldes DESPESAS e EXTRA vão para Despesas ou para o Extra-Operacional, pela linha da DRE.",
     ],
@@ -1947,7 +2037,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.1.0",
     processo: "Controle de Usuários",
     tela: "Usuários",
-    rota: "/usuarios",
+    rota: "/controle-de-usuarios/usuarios",
     itens: ["O cadastro do usuário não tem mais a opção Vê os Resultados das Obras: o Realizado por Obra não tem recorte."],
   },
   {
@@ -1955,7 +2045,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.1.0",
     processo: "Controle de Usuários",
     tela: "Perfis",
-    rota: "/perfis",
+    rota: "/controle-de-usuarios/perfis",
     itens: [
       "Nas telas com as abas das unidades (a DRE do mês, os Resultados Empresariais e os Resultados dos cenários), as abas Despesas, Extra-Operacional e Leben: quem lia a Despesas e Extra recebeu a Despesas e a Extra-Operacional, e quem lia o RN recebeu a Leben, com a mesma ação.",
       "A aba Custos Operacionais dos Resultados, para quem lê a Matriz, a Filial e Serviços; a aba Obras dos Resultados Empresariais saiu.",
@@ -1967,7 +2057,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.1.0",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/unidades",
+    rota: "/cadastros-gerais/contabil/unidades",
     itens: ["Em Unidades, a 4 passa a se chamar Despesas, e entram a Extra-Operacional (6) e a Leben (7), nesta ordem depois dela: Despesas, Extra-Operacional, RN e Leben."],
   },
   {
@@ -1975,7 +2065,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.1.0",
     processo: "Central de Conectividade",
     tela: "APIs",
-    rota: "/central-de-conectividade/biblioteca-de-apis",
+    rota: "/central-de-conectividade/apis",
     itens: [
       "Duas APIs de Custos Operacionais: resultados-custos-operacionais (Resultados Empresariais: ano, mês e comparação) e cenario-custos-operacionais (um cenário), em dados ou no visual, com a mesma tabela da aba.",
       "As APIs de Resultados e dos cenários aceitam as visões 6 (Extra-Operacional) e 7 (Leben); a 4 é a Despesas. A API de Resultados não tem mais a visão das obras: use a DRE de uma Obra (obra-dre), que não tem recorte.",
@@ -1994,7 +2084,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.1.0",
     processo: "Cenários Sintéticos",
     tela: "Configurações",
-    rota: "/cenarios/sinteticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/sinteticos/0/configuracoes",
     itens: ["Congelar Versão, Reabrir Versão e Criar Revisão ficam na aba Cenário, depois de “Gravar Configurações”, para quem edita os Resultados; a revisão criada abre nas Configurações dela."],
   },
   {
@@ -2002,7 +2092,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.1.0",
     processo: "Cenários Sintéticos",
     tela: "Resultados",
-    rota: "/cenarios/sinteticos/0/resultados",
+    rota: "/cenarios-e-projecoes/sinteticos/0/resultados",
     itens: [
       "A aba Custos Operacionais, logo depois das unidades: os 23 custos de produção e de serviços do cenário em R$/dia ou R$/m³, com a média de cada trimestre, a Média Mensal e, contra o cenário comparado, a Diferença e o Atingimento.",
       "As abas Despesas e Extra-Operacional, no lugar da Despesas e Extra, e a aba Leben, depois da RN.",
@@ -2014,7 +2104,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.1.0",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Congelar Versão, Reabrir Versão e Criar Revisão ficam na aba Cenário, depois de “Gravar Configurações”, para quem edita os Resultados; a revisão criada abre nas Configurações dela.",
       "Em Comparativo e Reajustes, a caixa Aplicar ao Recalcular, antes de “Novo Índice” dos Índices de Reajuste: marcada, cada Recalcular aplica os reajustes sobre as premissas; desmarcada, leva só as premissas. As Configurações e as Premissas não travam com ela marcada.",
@@ -2025,7 +2115,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.1.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Extra-Operacional, a tabela da unidade Extra-Operacional (antes, Despesas e Extra) e, depois da do RN, a tabela Leben, com as mesmas contas do RN.",
       "Os valores que o SIG calcula ficam em amarelo claro (nas listas, no Quadro de Lotação, nos Investimentos, nos Rateios e nos meses calculados do Exportar Premissas).",
@@ -2037,7 +2127,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.1.0",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "A aba Custos Operacionais, logo depois das unidades: os 23 custos de produção e de serviços do cenário em R$/dia ou R$/m³, com a média de cada trimestre, a Média Mensal e, contra o cenário comparado, a Diferença e o Atingimento.",
       "As abas Despesas e Extra-Operacional, no lugar da Despesas e Extra, e a aba Leben, depois da RN, com a tabela Leben das Premissas.",
@@ -2052,7 +2142,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.0.0",
     processo: "Central de Conectividade",
     tela: "APIs",
-    rota: "/central-de-conectividade/biblioteca-de-apis",
+    rota: "/central-de-conectividade/apis",
     itens: [
       "A aba Realizado por Obra, antes da Cenários, traz duas APIs: Lista de Vendas (obras: as vendas da lista Venda, com o código e a versão vendida) e DRE de uma Obra (obra-dre: os Resultados de uma venda, mês a mês, com o realizado, o vendido, a diferença, o atingimento e a eficiência; no Consolidado, numa linha da obra ou em todas), em dados ou no visual. Sem a versão, vale a mais recente. Elas exigem a leitura da tela Resultados do Realizado por Obra.",
       "No Pré-visualizar da DRE de uma Obra, escolha a venda na lista das que você lê.",
@@ -2086,7 +2176,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.0.0",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Extra-Operacional, a tabela do RN traz também as Assessorias e Consultorias das Despesas Administrativas (DA). O valor dela vai para a DRE do RN, antes da DML.",
       "Na referência realizada, os custos de Serviços se dividem entre as linhas como nos Resultados por Linha (a Alocação nas Linhas): cada linha fica com a tarefa dela, só na parte que o valor da conta explica, e o resto vai pelos dias de acompanhamento das linhas que têm a conta. A linha sem acompanhamentos, como a Vedação, fica só com a tarefa. A nova divisão vale para a Referência carregada a partir de agora (Configurações / Referência).",
@@ -2097,7 +2187,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.0.0",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "No RN, as Assessorias e Consultorias das Despesas Administrativas (DA), lançadas na aba Extra-Operacional das Premissas, aparecem logo antes das DEDUÇÕES DA MARGEM LÍQUIDA (DML).",
     ],
@@ -2107,7 +2197,7 @@ export const NOVIDADES: Novidade[] = [
     versao: "1.0.0",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/linhas",
+    rota: "/cadastros-gerais/controladoria/linhas",
     itens: [
       "Na referência realizada dos Cenários Analíticos, a parte dos custos de Serviços sem tarefa (ou com uma tarefa fora da Correspondência Tarefa × Linha) vai pelos dias de acompanhamento das linhas, como nos Resultados por Linha; a linha sem acompanhamentos, como a Vedação, fica só com a tarefa.",
     ],
@@ -2117,7 +2207,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T20:15",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/unidades",
+    rota: "/cadastros-gerais/contabil/unidades",
     itens: [
       "O nome das Unidades pode ser trocado a qualquer momento: as telas, os relatórios, as exportações e as APIs mostram o nome atual, e a Recarga dos Cadastros acha as unidades pelo código.",
     ],
@@ -2126,7 +2216,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T20:15",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/linhas",
+    rota: "/cadastros-gerais/controladoria/linhas",
     itens: [
       "O nome das Linhas pode ser trocado a qualquer momento: o SIG acha cada linha pelo código, que não muda depois da criação. Um nome não pode ser igual ao código de outra linha.",
     ],
@@ -2135,7 +2225,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T20:15",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/estrutura-dre",
+    rota: "/cadastros-gerais/controladoria/estrutura-da-dre",
     itens: [
       "A Descrição das contas da Estrutura da DRE pode ser trocada a qualquer momento, também nas contas com movimentos: a apuração acha as contas pelo código, que não muda. A Recarga dos Cadastros mantém o código de uma conta renomeada, e as importações aceitam a descrição atual ou a original.",
     ],
@@ -2144,7 +2234,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T20:15",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/redistribuicoes-gastos",
+    rota: "/cadastros-gerais/controladoria/redistribuicoes-de-gastos",
     itens: [
       "No modal Redistribuição de Gastos, o Nome é o primeiro campo (obrigatório), e a tabela ganha a coluna Nome, a primeira. As redistribuições que já existiam receberam um nome a partir das contas (a primeira conta, quantas mais e o departamento): troque-o no modal, se quiser.",
       "A coluna Contas da DRE mostra a quantidade de contas (“6 contas”), como a Fornecedores; os nomes aparecem com o mouse sobre a quantidade e no Exportar.",
@@ -2156,7 +2246,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T20:15",
     processo: "Cadastros Gerais",
     tela: "Analítico",
-    rota: "/cadastros/estrutura-indicadores",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "Trocar o nome de um indicador muda só o cadastro: as fórmulas, os cards dos Relatórios Executivos e dos Painéis e os valores importados, digitados e dos cenários ficam ligados ao indicador pelo ID e mostram sempre o nome atual. As APIs aceitam também o ID do indicador.",
     ],
@@ -2165,7 +2255,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T20:15",
     processo: "Cadastros Gerais",
     tela: "Analítico",
-    rota: "/cadastros/painel-bordo",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "Trocar o nome, a sigla ou o quadro de um card muda só o cadastro, sem confirmação: os Relatórios Executivos e os Painéis ligam os cards pelo ID.",
     ],
@@ -2174,7 +2264,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T20:15",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "No modal Redistribuição de Gastos, o Nome é o primeiro campo (obrigatório), e a tabela ganha a coluna Nome, a primeira. As redistribuições que já existiam receberam um nome a partir das contas (a primeira conta, quantas mais e o departamento): troque-o no modal, se quiser.",
       "A coluna Contas da DRE mostra a quantidade de contas (“6 contas”), como a Fornecedores; os nomes aparecem com o mouse sobre a quantidade e no Exportar.",
@@ -2187,7 +2277,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T20:15",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Os botões ganharam ícones: Reajustar Marcados (o de percentual), Replicar Referências (o de cópia, nas tabelas das Premissas e no Quadro de Lotação) e De Acordo (o visto duplo, na aba Verificações).",
     ],
@@ -2195,7 +2285,7 @@ export const NOVIDADES: Novidade[] = [
   {
     publicada: "2026-11-25T20:15",
     processo: "Cenários Analíticos",
-    rota: "/cenarios/analiticos",
+    rota: "/cenarios-e-projecoes",
     itens: [
       "A etiqueta da versão congelada mostra só o cadeado e a versão (VER00), do tamanho das outras etiquetas, na barra do cenário e na lista dos cenários; a dica continua dizendo que ela está congelada.",
     ],
@@ -2204,7 +2294,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T20:15",
     processo: "Cenários Sintéticos",
     tela: "Resultados",
-    rota: "/cenarios/sinteticos/0/resultados",
+    rota: "/cenarios-e-projecoes/sinteticos/0/resultados",
     itens: [
       "Na edição da DRE do cenário, o botão Reajustar Marcados ganhou o ícone de percentual.",
     ],
@@ -2212,7 +2302,7 @@ export const NOVIDADES: Novidade[] = [
   {
     publicada: "2026-11-25T20:15",
     processo: "Cenários Sintéticos",
-    rota: "/cenarios/sinteticos",
+    rota: "/cenarios-e-projecoes",
     itens: [
       "A etiqueta da versão congelada mostra só o cadeado e a versão (VER00), do tamanho das outras etiquetas, na barra do cenário e na lista dos cenários; a dica continua dizendo que ela está congelada.",
     ],
@@ -2222,7 +2312,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T08:40",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/redistribuicoes-gastos",
+    rota: "/cadastros-gerais/controladoria/redistribuicoes-de-gastos",
     itens: [
       "Nas Redistribuições de Gastos, cada centro de custo de Redistribuir Para tem a sua Conta da DRE, que precisa ser do departamento e da atribuição do centro (o Direto sem Mão de Obra Indireta e Gastos Gerais Indiretos, o Indireto sem Mão de Obra Direta e Gastos Gerais Diretos). Ao escolher o centro, o SIG sugere a conta; a gravação pede a conta de cada centro.",
       "Na apuração, cada parte redistribuída vai na conta do seu centro. A lista mostra a conta embaixo de cada centro, a coluna Contas da DRE mostra só o nome das contas, e a etiqueta Redistribuição do balancete e do Pesquisar mostra a conta de cada parte.",
@@ -2232,7 +2322,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T08:40",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Nas Redistribuições de Gastos, cada centro de custo de Redistribuir Para tem a sua Conta da DRE, do departamento e da atribuição do centro (sugerida ao escolhê-lo). Na carga do realizado da referência, cada parte vai no grupo do centro, na conta dele. Como toda mudança nas redistribuições, vale a partir da próxima carga do realizado.",
     ],
@@ -2241,7 +2331,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T08:40",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Centros de Custo, o botão de níveis antes do rótulo PREMISSAS mostra a tabela até os Totais (Quadro de Lotação e Total das Premissas), até as Atribuições ou com todas as Contas. A seta de cada seção recolhe e expande só as linhas dela, e o título de cada seção traz os valores dela. A seção Total do Centro passou a se chamar Total das Premissas.",
       "No Importar Valores, as abas do arquivo que não são do Exportar Premissas ficam de fora sem aviso: o modal lista só as abas que serão usadas.",
@@ -2260,7 +2350,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-25T08:40",
     processo: "Painéis e Apresentações",
     tela: "Painel de Bordo",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "Os cards dos painéis nos slides têm sempre o leiaute da tela padrão (1920 × 1080), qualquer que seja a largura da janela ou o zoom: o Atual e o Acumulado lado a lado e o gráfico dentro do card, também no PDF.",
     ],
@@ -2282,7 +2372,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-24T09:13",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "Na aba Departamentos, cada departamento mostra só os grupos de centros de custo (sem a Mão de Obra Terceirizada, as Matérias Primas, os Gastos Gerais, o Estoque e a Depreciação); o total continua o do Consolidado.",
       "Com um cenário comparado analítico, as abas Departamentos e Centros de Custo ligam cada grupo ao do comparado pelo Código RM, mesmo com outro nome.",
@@ -2292,7 +2382,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-24T09:13",
     processo: "Contestações de Gastos",
     tela: "Contestações",
-    rota: "/contestacoes-de-gastos/solicitadas",
+    rota: "/contestacoes-de-gastos/contestacoes/solicitadas",
     itens: [
       "Com uma competência do Fechamento Mensal aberta ou em conferência, as Contestações de Gastos (Solicitadas, Recebidas e Validações) ficam somente leitura, com o destaque: nada se contesta, acata, recusa, edita, altera ou processa até ela ser fechada.",
     ],
@@ -2310,7 +2400,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-24T09:13",
     processo: "Painéis e Apresentações",
     tela: "Painel de Bordo",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "O texto das anotações, do Texto Livre e das legendas das fotos e dos vídeos novos começa com o tamanho 20; os blocos que já estavam nos slides continuam com 14.",
     ],
@@ -2319,7 +2409,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-24T09:13",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/centros-custo",
+    rota: "/cadastros-gerais/contabil/centros-de-custo",
     itens: [
       "Nos Centros de Custo, o Centro de Custo (Controladoria) muda também com movimentos: o realizado passa ao nome novo em todas as competências, e as lotações importadas do grupo vão junto. Os cenários analíticos ficam com o nome deles, ligados pelo Código RM nos Resultados. A mensagem depois de gravar diz o que mudou.",
     ],
@@ -2328,7 +2418,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-24T09:13",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/unidades",
+    rota: "/cadastros-gerais/contabil/unidades",
     itens: [
       "Nas Unidades, o botão Novo inclui uma unidade, com o próximo código. A apuração, os Resultados e os cenários calculam só as cinco unidades com regra própria: a nova fica fora da DRE até ganhar a regra dela.",
     ],
@@ -2338,7 +2428,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-23T12:59",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Verificações, os textos não trazem mais os valores das remunerações: nas verificações do Quadro de Lotação, só a função e os meses; em Salários que Não Variam com os Colaboradores, só os colaboradores; em Valores Fora da DRE, nas contas de mão de obra, só os meses.",
     ],
@@ -2369,7 +2459,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-23T12:34",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "Nova aba Departamentos, antes de Centros de Custo: a DRE do Consolidado do cenário, com os mesmos totais, mas cada departamento de custos e despesas abre pelos grupos de centros de custo (pelo rateio do cenário e, com a caixa Aplicar Reajustes, com os reajustes); depois deles, as atribuições com o que não vem dos centros.",
       "A coluna do cenário comparado tem o rótulo da marcação dele, com o exercício dele (ORÇADO TOTAL/26, FORECAST TOTAL/26, ANTERIOR TOTAL/25…); sem marcação, COMPARADO TOTAL/26.",
@@ -2381,7 +2471,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-23T12:34",
     processo: "Cenários Sintéticos",
     tela: "Resultados",
-    rota: "/cenarios/sinteticos/0/resultados",
+    rota: "/cenarios-e-projecoes/sinteticos/0/resultados",
     itens: [
       "A coluna do cenário comparado tem o rótulo da marcação dele, com o exercício dele (ORÇADO TOTAL/26, FORECAST TOTAL/26…); sem marcação, COMPARADO TOTAL/26.",
       "O Exportar (Excel e PDF) leva o comparado e as variações (Diferença, Atingimento e Eficiência), e o Atingimento sai com o sinal (+6,5%, -7,5%).",
@@ -2391,7 +2481,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-23T12:34",
     processo: "Cenários Analíticos",
     tela: "Painel de Bordo",
-    rota: "/cenarios/analiticos/0/painel",
+    rota: "/cenarios-e-projecoes/analiticos/0/painel-de-bordo",
     itens: [
       "A legenda dos sinais traz um quadrado de cada cor, e nos cards o ícone, na cor do sinal, aponta para cima quando o cenário é maior que o comparado e para baixo quando é menor.",
     ],
@@ -2400,7 +2490,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-23T12:34",
     processo: "Cenários Sintéticos",
     tela: "Painel de Bordo",
-    rota: "/cenarios/sinteticos/0/painel",
+    rota: "/cenarios-e-projecoes/sinteticos/0/painel-de-bordo",
     itens: [
       "A legenda dos sinais traz um quadrado de cada cor, e nos cards o ícone, na cor do sinal, aponta para cima quando o cenário é maior que o comparado e para baixo quando é menor.",
     ],
@@ -2434,14 +2524,14 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-23T12:34",
     processo: "Gestão de Colaboradores",
     tela: "Painel de Bordo",
-    rota: "/gestao-de-colaboradores/painel/resultados",
+    rota: "/gestao-de-colaboradores/painel-de-bordo/resultados",
     itens: ["A legenda dos sinais traz um quadrado de cada cor, e o ícone dos cards aponta para cima ou para baixo conforme o valor é maior ou menor que o comparado."],
   },
   {
     publicada: "2026-11-23T12:34",
     processo: "Central de Conectividade",
     tela: "APIs",
-    rota: "/central-de-conectividade/biblioteca-de-apis",
+    rota: "/central-de-conectividade/apis",
     itens: ["Nos cards em imagem, o ícone do desvio aponta para cima ou para baixo conforme o realizado é maior ou menor que o comparado, como no Painel de Bordo."],
   },
   // 22/11/2026, à noite: as colunas e o responsável das Verificações.
@@ -2449,7 +2539,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-22T23:05",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Verificações, a coluna Linha / Centro de Custo mostra só o nome do centro de custo (a função, o tipo ou a conta vêm no começo da explicação), e a Situação (Pendente ou De Acordo, em etiqueta) passa a ser a última coluna, depois do Responsável.",
       "O perfil Gente e Gestão entra na escolha do responsável imediato no nível do Coordenador.",
@@ -2460,7 +2550,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-22T23:05",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "Na aba Centros de Custo, com a caixa Aplicar Reajustes marcada (a DRE calculada com os reajustes), os valores de cada centro vêm com os reajustes, e os totais batem com o Consolidado. A aba Centros de Custo das Premissas continua com os valores sem eles.",
     ],
@@ -2470,7 +2560,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-22T21:33",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Em Referência, com “Manter os Valores dos Meses”, a mão de obra das médias do cenário fica como está e a do outro analítico não vem: trocar a referência e recalcular não muda o resultado. Os Encargos e Benefícios dos grupos com a mão de obra das médias ficam os replicados até o próximo “Replicar Médias”, que os leva às médias novas.",
     ],
@@ -2480,7 +2570,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-22T20:45",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Em Referência, o “Replicar Médias” leva as Médias de Referência das Remunerações CLT e PJ e dos Encargos e Benefícios (MOD e MOI) direto à aba Centros de Custo das Premissas, em cada grupo de centros com essas médias, tenha ou não linhas no Quadro de Lotação: com as médias do realizado, a soma de cada linha até o último mês da referência bate com o realizado. O grupo volta a calcular pelo Quadro de Lotação quando o quadro dele muda (o “Apagar Valores” também o devolve). Fora disso, as Remunerações vêm sempre do Quadro de Lotação e não se digitam nem se importam; os Benefícios Adicionais, as Horas Extras, as Multas Rescisórias e o Pró-Labore continuam digitáveis.",
       "Em Serviços, nas linhas com os valores por dia útil (Vedação, Fundação, Capeamento e Telhamento), o “Replicar Médias” põe Demanda Diária 1 nos meses em branco (a demanda digitada fica).",
@@ -2491,7 +2581,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-22T20:45",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Verificações, a verificação Mão de Obra das Médias, uma por grupo de centros que recebeu as médias da mão de obra pelo “Replicar Médias”: “Médias das Remunerações, Encargos e Benefícios replicadas diretamente nos Centros de Custo (sem origem do Quadro de Lotação).”",
     ],
@@ -2509,7 +2599,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-22T14:23",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Em Referência, o “Replicar Médias” leva a Média de Referência também às Remunerações CLT e PJ (as contas da MOD e da MOI) dos grupos de centros sem linhas no Quadro de Lotação; nesses grupos, elas se digitam e se importam na aba Centros de Custo das Premissas, como as outras contas (nos grupos com linhas, continuam calculadas pelo Quadro de Lotação).",
       "O “Replicar Médias” só conta e grava os meses que mudam: rodado de novo, sem nada a mudar, ele avisa “Nada a replicar” e não deixa a DRE pendente de recálculo nem entra no Histórico.",
@@ -2520,7 +2610,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-22T14:23",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: ["Na aba Verificações, Colaboradores sem Salário vem uma vez por centro de custo (com as funções dele no texto), e não uma por função."],
   },
   // 22/11/2026: o comparativo na aba Centros de Custo dos Resultados dos analíticos.
@@ -2528,7 +2618,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-22T11:23",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "Na aba Centros de Custo, o grupo escolhido traz o comparativo, como as unidades: depois do total, a coluna Comparado Total, com a Diferença, o Atingimento e a Eficiência. Com um cenário comparado analítico, é o total do mesmo grupo nele; com um sintético (sem centros de custo), a Média de Referência de cada conta do grupo × 12, sem o % e o R$/m³ — parado sobre o rótulo da coluna, a dica diz qual dos dois é.",
     ],
@@ -2538,7 +2628,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-22T11:23",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: ["No modal Novo / Editar Benefício Padrão, o Valor Mensal fica à esquerda e, ao sair do campo, ganha o separador de milhar e duas casas (1500 vira 1.500,00)."],
   },
   // 21/11/2026, à tarde: o modal dos índices com a rolagem só nas combinações.
@@ -2546,7 +2636,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-21T16:22",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "No modal dos índices (Comparativo e Reajustes), só as linhas das combinações rolam: os campos do índice e os rótulos da tabela ficam fixos, e os botões, no pé. “Incluir Combinação” leva a lista até a linha nova.",
     ],
@@ -2556,7 +2646,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-21T15:46",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "No modal dos índices (Comparativo e Reajustes), o Departamento Receita Operacional, na Matriz, na Filial e em Serviços: as atribuições Receita Operacional Bruta, Impostos Operacionais e Receita Operacional Líquida, com as contas de cada uma. Nos Índices de Reajuste, reajustar os Impostos Operacionais multiplica os impostos (a ROB menos a ROL) pelo fator, e a ROL passa a ser a ROB menos eles; por isso, na mesma unidade, a ROL só pode ter o mesmo índice dos impostos.",
     ],
@@ -2566,7 +2656,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-21T14:52",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "As gravações das Configurações, das Premissas e dos Índices de Reajuste ficam mais rápidas: elas não refazem a DRE na hora. O destaque Pendente de Recálculo, com a borda vermelha, conta as alterações ainda fora da DRE (Configurações, Premissas e Reajustes), e o “Recalcular” — clicável só com alguma pendente — refaz a DRE com todas.",
       "A caixa “Aplicar Reajustes”, antes do “Recalcular”, ocupa o lugar do botão Aplicar / Remover Reajustes das Configurações: marcada, o Recalcular aplica os reajustes na DRE; desmarcada, os tira.",
@@ -2577,7 +2667,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-21T14:52",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Quadro de Lotação, os rótulos Unidade, Tipo, Função e Centro de Custo ordenam e filtram as linhas, como nas demais tabelas (no lugar da busca), e o Centro de Custo aparece só com o nome.",
     ],
@@ -2587,7 +2677,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-21T14:52",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "A aba Benefícios Padrão, depois de Centros de Custo: os benefícios do cenário (Cesta Básica, Vale-Transporte, Seguro de Vida, Plano de Saúde…), com o Nome, a Descrição e o Valor Mensal (/ Colab.). “Novo Benefício” inclui um, e o clique numa linha o edita ou exclui.",
     ],
@@ -2596,7 +2686,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-21T14:52",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Quadro de Lotação, o botão Benefícios, depois de “Nova Entrada”: com linhas e meses marcados, aplica a eles os Benefícios Padrão escolhidos no modal. Cada mês ganha a coluna Benefícios, depois do Salário Total: os colaboradores da linha × a soma dos benefícios aplicados.",
       "Nos Encargos e Benefícios de cada grupo, na aba Centros de Custo, a linha Benefícios Padrão soma os Benefícios das linhas do Quadro de Lotação dos centros do grupo e entra na conta Encargos e Benefícios da DRE, com os Benefícios Adicionais.",
@@ -2609,7 +2699,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-21T14:52",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "A aba Regras de Rateio, depois de Centros de Custo: a cópia das regras de Cadastros Gerais / Regras de Rateio neste cenário, que o cálculo dos rateios do cenário passa a usar no lugar das de Cadastros Gerais. Os cenários que já existiam ganharam a cópia das regras de hoje (nada muda nos valores). “Novo Rateio” inclui uma regra Paramétrica ou um conjunto Fixo, o clique numa regra a edita, e cada mudança fica no Histórico; “Trazer Novos” traz as regras que surgirem em Cadastros Gerais.",
       "Com a visualização Particular, o Compartilhar, logo depois dela, convida outros usuários a ver o cenário. Cada convidado usa as telas pelo seu perfil: o perfil só de leitura só vê.",
@@ -2620,14 +2710,14 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-21T14:52",
     processo: "Cenários Sintéticos",
     tela: "Configurações",
-    rota: "/cenarios/sinteticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/sinteticos/0/configuracoes",
     itens: ["Com a visualização Particular, o Compartilhar, logo depois dela, convida outros usuários a ver o cenário. Cada convidado usa as telas pelo seu perfil: o perfil só de leitura só vê."],
   },
   {
     publicada: "2026-11-21T14:52",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Verificações, a coluna Responsável traz só o responsável imediato pela linha ou pelo centro: o Analista; sem ele, o Coordenador; sem ele, o Estratégico; sem ele, o Gestor. Ele (ou o Administrador) dá o De Acordo.",
     ],
@@ -2636,14 +2726,14 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-21T14:52",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/redistribuicoes-gastos",
+    rota: "/cadastros-gerais/controladoria/redistribuicoes-de-gastos",
     itens: ["No modal Redistribuição de Gastos, a Vigência (Início e Fim) tem o calendário, como nas Regras de Rateio: a data escolhida vale o mês inteiro dela."],
   },
   {
     publicada: "2026-11-21T14:52",
     processo: "Fechamento Mensal",
     tela: "Prévias",
-    rota: "/competencias/0000-00/receita-previa",
+    rota: "/fechamento-mensal/0000-00/previas/receita",
     itens: [
       "As tabelas das abas Receita e Estoque seguem o padrão das telas com mais de uma tabela: o destaque de cada uma (o título, a descrição e os botões, com o Exportar por último), que flutua sobre a tabela ao rolar, e os rótulos das colunas presos.",
     ],
@@ -2653,7 +2743,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-21T14:52",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "As abas Comparativo e Reajustes viraram uma só, Comparativo e Reajustes: o Cenário Comparado, os Índices de Comparação (antes, de Referência) e, abaixo deles, os Índices de Reajuste.",
       "Os índices ficam numa tabela, como os Centros de Custo: clique numa linha para abrir o índice no modal (ou em “Novo Índice”) e grave; a tabela se atualiza. Na tabela dos Índices de Reajuste, a coluna Reajustes descreve do 1º ao 4º numa linha só.",
@@ -2665,7 +2755,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-21T14:52",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "Nas abas das unidades (no Consolidado, não), a coluna Índice de Reajuste, antes de Janeiro, traz o índice de cada linha da DRE; com um cenário comparado, a coluna Índice de Comparação, antes do Comparativo e nas cores dele, traz o de comparação. Com índices diferentes nas contas de um total, “Vários”: passe o mouse para ver o de cada conta.",
     ],
@@ -2675,7 +2765,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-21T01:39",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Na aba Reajustes, a Aplicação dos Reajustes tem os Custos de Produção em quatro grupos: Matriz Global, Matriz Mercantil, Filial Global e Filial Mercantil, cada um com os seus índices. Cada conta reajusta a parte de cada venda: os valores das premissas da tabela dela e, nas contas dos centros de custo e na depreciação, a parte do volume produzido dela no mês. Os índices já escolhidos para a Matriz e a Filial valem para as duas vendas até serem trocados.",
     ],
@@ -2685,7 +2775,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-20T23:56",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "No Importar Valores, a coluna Indicadores Manuais lista os indicadores que o arquivo muda (como a Liberação de Projetos: Matriz), cada um com a caixa dele, como os centros de custo; na altura de “Escolher Arquivos”, a quantia de Indicadores, com o “Marcar Todos” / “Desmarcar Todos”.",
     ],
@@ -2695,7 +2785,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-20T23:42",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "Os centros de custo de rateio Complementar que lançam nas contas de mão de obra da Montagem (como o Turn-Key - Obras) vão, como no fechamento mensal, para as contas equivalentes dos Complementares (CSC) da DRE de Serviços, e não mais para as da Montagem (CSM).",
     ],
@@ -2705,7 +2795,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-20T23:23",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Verificações, a coluna Responsável lista todos os usuários que podem justificar (dar o De Acordo) cada verificação: quem alterou os valores por último, se tem Editar na aba Verificações e a vê, e os Administradores. Quem alterou por último e não pode justificar aparece em cinza, embaixo.",
     ],
@@ -2715,7 +2805,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-20T22:21",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "A aba Verificações, a última, lista as inconsistências nos valores digitados ou importados: valores sem volume e volume sem receita (Matriz, Filial e Serviços); colaboradores sem salário, salário sem colaboradores, PJ sem aumento no ano e salário que cai (Quadro de Lotação); salários que não variam com os colaboradores, grupos com Quadro de Lotação e sem remunerações ou sem gastos gerais e valores que não chegam à DRE (Centros de Custo).",
       "Cada verificação mostra a aba (o clique a abre), a linha ou o centro de custo, os meses e o responsável (quem alterou os valores por último). Corrija os valores ou, se estiverem certos, marque as caixas (ou “Marcar Todas”) e clique em “De Acordo”: só o responsável ou o Administrador confirma. As abas com verificações pendentes mostram o sinal de alerta ao lado do nome.",
@@ -2725,7 +2815,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-20T22:21",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: ["O Congelar Versão pede as Verificações das Premissas todas corrigidas ou com o De Acordo."],
   },
   // 20/11/2026 (publicada às 22:21): as Redistribuições de Gastos com várias contas, a Unidade e as
@@ -2734,7 +2824,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-20T22:21",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/redistribuicoes-gastos",
+    rota: "/cadastros-gerais/controladoria/redistribuicoes-de-gastos",
     itens: [
       "No modal Redistribuição de Gastos, escolha quantas Contas da DRE precisar: digite parte do nome ou do código, ou use a lupa ao lado do campo para ver a lista das contas (com o código, o grupo, a atribuição e as unidades) e clicar numa. As escolhidas ficam listadas logo abaixo do campo, com o X para tirar, e a tabela Fornecedores traz os fornecedores com movimentos em qualquer delas.",
       "O campo Unidade, antes da Conta da DRE, filtra as contas oferecidas (Todas, Matriz, Filial, Serviços…).",
@@ -2745,7 +2835,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-20T22:21",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Na aba Redistribuições de Gastos, o modal é o novo do cadastro: várias Contas da DRE por redistribuição (pela busca ou pela lupa), o filtro da Unidade e a lupa dos centros de custo do cenário em Redistribuir Para.",
     ],
@@ -2756,7 +2846,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-20T20:22",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Serviços, a Fundação tem também a Receita Bruta Média de Frete (R$ por m³), além da Complementar: a Receita Líquida de Frete sai dela pelos Impostos Operacionais, e o Frete e Descarga é o dos serviços complementares. A Receita Bruta e a Receita Líquida de Frete aparecem na DRE de Serviços do cenário.",
       "No Importar Valores, o arquivo fica Inválido, com o motivo abaixo do nome, quando uma aba do Exportar Premissas tem as colunas mudadas (uma coluna apagada, por exemplo: o SIG diz qual falta) e quando ele não muda nada no cenário (Nada a importar). Uma aba que não é do Exportar fica de fora, com um aviso.",
@@ -2779,7 +2869,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-20T17:13",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "No Importar Valores, a tabela mostra o que cada arquivo sobrescreve: em Produção e Serviços, as linhas (Estrutura, Alveolares, Montagem…) das abas Matriz, Filial e Serviços; em Centros de Custo, os centros de custo (gastos e Quadro de Lotação); em Investimentos, Extra-Operacional e Indicadores Manuais, Sobrescrever. Cada item vem com a caixa marcada: desmarque o que não quer importar. Acima da tabela, à direita, a quantia de Linhas e a de Centros de Custo, cada uma com o botão Desmarcar Todos (ou Marcar Todos). Sem nada a mudar, a coluna mostra Sem Alteração.",
       "Com dois arquivos, o quadro dos trechos repetidos pergunta pelo Quadro de Lotação de cada departamento: um arquivo de outros departamentos (só do Extra-Operacional, por exemplo) não tira mais as linhas do Quadro de Lotação do outro arquivo.",
@@ -2792,7 +2882,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-20T13:22",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Novas abas Unidades, Departamentos, Centros de Custo e Redistribuições de Gastos, depois da Referência: as cópias dos cadastros com que o cenário calcula. Cada cenário analítico tem as suas (tiradas dos Cadastros Gerais na criação; a revisão leva as do cenário de origem), e mudar os Cadastros Gerais não muda o cenário: “Trazer Novos” inclui o que surgiu lá depois.",
       "Em Centros de Custo, edite o grupo (o Centro de Custo da Controladoria), o departamento, a atribuição, o rateio e a unidade dedicada de cada centro, ou inclua um centro que vale só no cenário; cada mudança recalcula a DRE do cenário. “Renomear Grupo” leva junto os valores do grupo (as premissas, os encargos, os benefícios, as justificativas e as realocações); se um grupo ficar sem centros, o SIG avisa antes de gravar.",
@@ -2807,7 +2897,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-20T13:22",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: ["Na aba Rateios, a tabela ganhou os filtros e a ordenação nos rótulos das colunas (Chave, Destino, Linha, Und. e cada mês), como nas outras tabelas do SIG."],
   },
   // 20/11/2026 (publicada às 13:22): a Expedição Diária e a Variação do Estoque pelo Volume de Estoque (pedido do Adão).
@@ -2815,7 +2905,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-20T13:22",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Nas abas Matriz e Filial, em Produção e Serviços, cada linha tem a Expedição Diária (m³/dia), separada da produção, e os cálculos Expedição no Mês e Volume de Estoque no Mês (a produção menos a expedição). Sem a Expedição Diária digitada no mês, a expedição é igual à produção. A Expedição (m³) da DRE do cenário sai dela.",
       "A Variação do Estoque passa a ser o custo unitário × o Volume de Estoque do mês. Na referência realizada, ela vai só para as Estacas, as únicas que movimentam o estoque, e o custo unitário é a variação do período ÷ o Volume de Estoque dele (o m³ produzido menos o expedido); a Expedição Diária de referência é o m³ expedido ÷ os dias úteis.",
@@ -2827,7 +2917,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-19T19:18",
     processo: "Fechamento Mensal",
     tela: "Importações",
-    rota: "/competencias/0000-00/importar",
+    rota: "/fechamento-mensal/0000-00/importacoes",
     itens: ["As Devoluções e as Saídas passam a ser opcionais para fechar a competência (marcadas como Opcional na aba Em Vigor): o mês sem devoluções ou sem saídas fecha sem elas."],
   },
   // 19/11/2026 (publicada às 17:55): a aba Investimentos do Importar Valores substitui os investimentos de quem importa, e a
@@ -2836,7 +2926,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-19T17:55",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "No Importar Valores, a aba Investimentos substitui os seus investimentos: os que você incluiu e não estão no arquivo saem do cenário, e os do arquivo entram ou são atualizados. Os de outros usuários ficam. O Exportar Premissas leva todos os investimentos do cenário nessa aba.",
       "Em Serviços, nas linhas sem volume nas listas do realizado (Vedação, Fundação, Capeamento, Telhamento), a Demanda Diária fica sem Média de Referência: o Replicar Médias e o Replicar Referências não a levam aos meses. Digite a demanda e os valores dos meses na mesma unidade.",
@@ -2857,7 +2947,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-19T16:25",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Na aba Reajustes, a Aplicação dos Reajustes tem duas colunas, 1º Índice de Reajuste e 2º Índice de Reajuste: cada conta pode ter até dois índices, que rodam na ordem (o 2º sobre o valor já reajustado pelo 1º). Preencher Selecionados escolhe em qual coluna aplicar.",
       "Os Custos de Produção aparecem em dois grupos de linhas, CUSTOS DE PRODUÇÃO: MATRIZ e CUSTOS DE PRODUÇÃO: FILIAL, cada um com os índices daquela unidade.",
@@ -2868,7 +2958,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-19T14:32",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "A aba Investimentos aparece para todos os que a leem, com a lista inteira, qualquer que seja o recorte (também com o recorte por centro de custo). A Depreciação continua no recorte de cada um.",
     ],
@@ -2878,7 +2968,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-19T13:20",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Investimentos, a coluna Incluído Por diz quem incluiu cada investimento. Quem tem recorte altera e exclui só os que incluiu, também pelo Importar Valores; o Administrador, quem criou o cenário e quem não tem recorte alteram e excluem todos.",
     ],
@@ -2888,7 +2978,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-19T12:45",
     processo: "Resultados Empresariais",
     tela: "Painel de Bordo",
-    rota: "/relatorios/painel",
+    rota: "/resultados-empresariais/painel-de-bordo",
     itens: [
       "Na aba Indicadores, ao lado da lista dos grupos, o botão de Recolher / Expandir os meses, como em Resultados: recolhidos, ficam o mês do Período (com o orçado dele) e os acumulados.",
       "Na aba Indicadores, ao rolar a tabela para o lado na Comparação PROVA, a faixa dos grupos (Produção, Serviços…) não aparece mais por baixo das colunas fixas.",
@@ -2906,7 +2996,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-19T12:45",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Depois dos doze meses, as colunas Total e Média em todas as abas, menos nos Indicadores Manuais e nos Rateios: nos valores e nas quantidades, o Total soma os meses e a Média é o Total ÷ 12; nos colaboradores, os dois são a média do ano; nas taxas e nos percentuais (R$/m³, kg/m³, %…), a média dos meses com valor. No Quadro de Lotação, o Total e a Média têm as quatro colunas de cada mês (no lugar do Custo no Ano).",
       "Na aba Investimentos, quem tem a edição da aba inclui, altera e exclui qualquer investimento, de qualquer unidade e departamento, independente do recorte (também pelo Importar Valores), e vê as alterações deles no Histórico. A Depreciação continua no recorte de cada um.",
@@ -2916,7 +3006,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-19T12:45",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: [
       "A aba Centros de Custo, depois das unidades, como a de Resultados Empresariais: a lista dos grupos de centros com valor no cenário e, ao lado, a DRE do escolhido, mês a mês (as contas, as atribuições e o total do grupo, com o % e o R$/m³). No Exportar, também o Centro de Custo Atual.",
     ],
@@ -2926,7 +3016,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-19T12:45",
     processo: "Cadastros Gerais",
     tela: "Analítico",
-    rota: "/cadastros/estrutura-indicadores",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "O nome dos Indicadores se edita: ao gravar, depois de confirmar, ele muda de uma vez nos valores importados e digitados, nas metas, nos cenários, nas fórmulas e nos cards dos Relatórios Executivos e dos Painéis de Bordo. O sistema conhece cada indicador pelo ID, e não pelo nome.",
       "As importações recusam o nome antigo de um indicador renomeado e dizem o nome novo: mude o nome nas planilhas antes de importar.",
@@ -2946,14 +3036,14 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-19T12:45",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/departamentos",
+    rota: "/cadastros-gerais/controladoria/departamentos",
     itens: ["A aba Departamentos vem antes da aba Linhas."],
   },
   {
     publicada: "2026-11-19T12:45",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/lancamento-inicial",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/lancamento-inicial",
     itens: [
       "No Lançamento Inicial, os quadros de destaque Por Unidade e Por Departamento, acima da tabela (os colaboradores e o percentual de cada um, com os filtros da tabela), no lugar dos destaques do quadro do início e da competência fechada.",
     ],
@@ -2969,7 +3059,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-19T12:45",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "À direita do título, a situação do salvamento, como nos Relatórios Executivos: Salvando…, Salvo às 14:32 ou Não Salvo (cada alteração se salva ao ser confirmada). O aviso dos rateios sem base saiu das Premissas e fica só nos Resultados do cenário.",
     ],
@@ -2989,7 +3079,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-18T20:25",
     processo: "Contestações de Gastos",
     tela: "Contestações",
-    rota: "/contestacoes-de-gastos/solicitadas",
+    rota: "/contestacoes-de-gastos/contestacoes/solicitadas",
     itens: [
       "No modal Itens do Movimento (o botão Itens do Balancete), quando nenhum item está na conta e no centro de custo do movimento — a nota ou a requisição lançada no balancete em outra conta, como num pagamento a fornecedor —, um aviso diz onde os itens estão e que o movimento se contesta inteiro, no botão Contestar do Balancete.",
     ],
@@ -3012,7 +3102,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-17T16:15",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Na Referência pelo resultado realizado, cada Média de Referência (as contas dos centros de custo, as realocações, a depreciação base, o extra-operacional e os indicadores) é a soma do período ÷ todos os meses dele, também os meses sem valor: uma conta com valor num só mês de uma referência de 9 meses fica com esse valor ÷ 9. Vale nas próximas cargas da referência; para atualizar as médias de um cenário, carregue a referência de novo (com “Manter os Valores dos Meses”, os meses ficam como estão).",
     ],
@@ -3021,7 +3111,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-17T16:15",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Nos Centros de Custo, a conta Encargos e Benefícios mostra só o cálculo pelos percentuais, sem os Benefícios Adicionais: a soma das duas linhas dá o total da conta, que é o que vai para a DRE (na referência realizada, o realizado). Vale também na Média de Referência, no Total do Centro e no Exportar Premissas, inclusive nos meses do realizado.",
       "No Quadro de Lotação, o Salário Bruto e a Insalubridade / Periculosidade de cada mês são os da linha inteira (todos os colaboradores dela): os Salários e as Remunerações dos Centros de Custo, o Custo no Ano e o Exportar Premissas não multiplicam mais esses valores pela quantidade de colaboradores.",
@@ -3032,7 +3122,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-17T12:55",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/lancamento-inicial",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/lancamento-inicial",
     itens: [
       "O Lançamento Inicial volta a ter só a Unidade, o Tipo, a Função e o Centro de Custo de cada colaborador: saem os salários da tabela e do modal, e a importação não lê mais as colunas de salário e de benefícios da planilha.",
     ],
@@ -3041,7 +3131,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-17T12:55",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "No Quadro de Lotação, a Referência mostra só a quantidade de colaboradores (Colab.), e o Replicar Referências leva só os Colaboradores. Os meses continuam com os colaboradores e os salários. O Exportar Premissas leva a mesma coluna da Referência.",
     ],
@@ -3052,7 +3142,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-17T09:00",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Nos Indicadores Manuais, a Liberação de Projetos da Matriz e da Filial: os meses digitados são a base do rateio de Projetos entre as duas unidades. O modal de edição dos indicadores passa a ser o mesmo Editar Valor das outras abas, com o reajuste e o histórico.",
       "A aba Rateios passa a ser a última.",
@@ -3065,14 +3155,14 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-17T09:00",
     processo: "Cenários Sintéticos",
     tela: "Resultados",
-    rota: "/cenarios/sinteticos/0/resultados",
+    rota: "/cenarios-e-projecoes/sinteticos/0/resultados",
     itens: ["Os destaques de Matriz, Filial, Serviços, Despesas e Extra e RN acompanham a rolagem da tabela."],
   },
   {
     publicada: "2026-11-17T09:00",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/lancamento-inicial",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/lancamento-inicial",
     itens: [
       "No Lançamento Inicial, o Salário Bruto, o Salário Adicional (Peric. / Insal.) e o Salário Total (a soma dos dois, calculada) de cada colaborador, no modal e na tabela. A importação do Excel aceita também as colunas desses valores e os confere antes de gravar.",
     ],
@@ -3097,7 +3187,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-17T09:00",
     processo: "Central de Conectividade",
     tela: "APIs",
-    rota: "/central-de-conectividade/biblioteca-de-apis",
+    rota: "/central-de-conectividade/apis",
     itens: ["No exemplo em curl, o botão Testar pede o token com um login do SIG, para ver que a API responde. O login e a senha não são salvos."],
   },
   // 16/11/2026: sem as senioridades (só as funções contam); o Tipo com Aprendiz e Estagiário.
@@ -3105,7 +3195,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-16T10:00",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/funcoes",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/cargos",
     itens: [
       "Sai a aba Senioridades: só as funções contam. Cada função existe uma vez, pelo nome; as funções de mesmo nome (uma por senioridade) viraram uma só, com os registros delas.",
       "O Tipo do colaborador passa a ter CLT, PJ, Aprendiz e Estagiário. Os colaboradores que tinham a senioridade Aprendiz ou Estagiário ficaram com o Tipo correspondente.",
@@ -3126,7 +3216,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-16T10:00",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Quadro de Lotação, sai a coluna Senioridade: o Tipo (CLT, PJ, Aprendiz ou Estagiário) separa os Aprendizes, com o Fundo de Garantia: Aprendiz, e os Estagiários, sem encargos. As linhas que só se diferenciavam pela senioridade viraram uma, com os colaboradores somados e o salário pela média ponderada (o custo não mudou).",
       "No Exportar Premissas, a aba Quadro de Lotação sai sem a coluna Senioridade, com o Tipo em lista. Um arquivo exportado antes ainda se importa: o Aprendiz e o Estagiário da Senioridade viram o Tipo da linha.",
@@ -3146,7 +3236,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-13T18:55",
     processo: "Cadastros Gerais",
     tela: "Controladoria",
-    rota: "/cadastros/redistribuicoes-gastos",
+    rota: "/cadastros-gerais/controladoria/redistribuicoes-de-gastos",
     itens: [
       "A aba Redistribuições de Gastos, depois das Regras de Rateio: escolha o Departamento e a Conta da DRE, marque os fornecedores com movimentos nessa combinação e diga para quais centros de custo os gastos vão, com o percentual de cada um (somando 100%) e a vigência por mês. Na apuração, cada movimento desses fornecedores se divide entre os centros escolhidos; a conta da DRE não muda.",
     ],
@@ -3155,7 +3245,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-13T18:55",
     processo: "Cadastros Gerais",
     tela: "Contábil",
-    rota: "/cadastros/contas-resultado",
+    rota: "/cadastros-gerais/contabil/contas-de-resultado",
     itens: [
       "Em Contas de Resultado, o campo Linha da DRE passa a se chamar Linha do DRE e ganha a opção Sem Resultado, com ou sem departamento: a conta fica fora da DRE, e os movimentos dela não aparecem como pendência na Classificação dos fechamentos. Na lista, a conta aparece com o traço (—) das contas sintéticas.",
     ],
@@ -3174,7 +3264,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-13T18:55",
     processo: "Fechamento Mensal",
     tela: "Classificação",
-    rota: "/competencias/0000-00/classificacao",
+    rota: "/fechamento-mensal/0000-00/classificacao",
     itens: ["O lançamento de uma conta Sem Resultado aparece com Sem Resultado na coluna Classificação na DRE, sem pendência."],
   },
   {
@@ -3211,7 +3301,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-13T18:55",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/lancamento-inicial",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/lancamento-inicial",
     itens: ["No Lançamento Inicial, o Importar e o Novo ficam bloqueados quando há competências fechadas na Gestão de Colaboradores; o aviso diz quais."],
   },
   {
@@ -3225,7 +3315,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-13T18:55",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Replicar Referências, logo depois do Reajustar Marcados: põe a Média de Ref. nas contas e nos meses marcados (no Histórico, Referências Replicadas).",
       "Na aba Centros de Custo, o botão ao lado de cada conta abre as Contas do Balancete: as contas do RM que caem nela.",
@@ -3235,7 +3325,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-13T18:55",
     processo: "Cenários Analíticos",
     tela: "Resultados",
-    rota: "/cenarios/analiticos/0/resultados",
+    rota: "/cenarios-e-projecoes/analiticos/0/resultados",
     itens: ["Em todas as abas, o botão ao lado de cada conta abre as Contas do Balancete: as contas do RM que caem nela."],
   },
   {
@@ -3249,7 +3339,7 @@ export const NOVIDADES: Novidade[] = [
   {
     publicada: "2026-11-13T18:55",
     processo: "Painéis e Apresentações",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "Com um vídeo escolhido na edição, o Configurar da barra abre as Configurações do Vídeo: Reprodução Automática (o vídeo começa sozinho na leitura e na apresentação) e Recomeçar ao Terminar. Valem nos vídeos do computador e do YouTube; no Facebook, só a Reprodução Automática.",
     ],
@@ -3259,7 +3349,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-13T08:44",
     processo: "Cadastros da Apuração",
     tela: "Reclassificações",
-    rota: "/cadastros/reclassificacoes",
+    rota: "/cadastros-gerais/contabil/reclassificacoes-por-conta",
     itens: [
       "A tela Reclassificações de Conta passa a se chamar Reclassificações, com as abas Por Conta (o cadastro de sempre) e Por Fornecedor.",
       "Na aba Por Fornecedor, cadastre o fornecedor (a lista dos fornecedores com movimentos já importados) e o Centro de Custo Imperativo: no fechamento mensal, todos os movimentos do fornecedor vão para esse centro, seja qual for o centro em que o RM os lançou. Muda só o centro: as reclassificações Por Conta continuam valendo pelo centro do RM, e a contestação validada continua por cima.",
@@ -3269,7 +3359,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-13T08:44",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Na aba Cenário, a opção Acesso às Informações: Geral (todos veem todas as premissas) ou Por Recorte (quem tem recorte no perfil vê só as premissas e o histórico do seu recorte: o Gestor, os seus departamentos; o Coordenador, os grupos de centros com algum centro dele). Quem criou o cenário e os Administradores veem tudo, e só eles mudam a opção.",
       "A aba Reajustes (Índices de Reajuste e Aplicação dos Reajustes) fica nas Configurações, depois do Comparativo.",
@@ -3279,7 +3369,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-13T08:44",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Com o Acesso às Informações Por Recorte, as abas, o Exportar Premissas e o Importar Valores ficam no recorte de quem acessa, com um aviso.",
       "Na aba Investimentos, os de Despesas e Extra têm o campo Departamento: Logística, Técnico, Comercial, Administrativo ou Extra-Operacional.",
@@ -3291,7 +3381,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T16:47",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/analiticos/0/configuracoes",
     itens: [
       "Na aba Referência, os botões Replicar Médias e Apagar Valores ficam logo depois de Realocar (na referência de outro cenário, depois de Carregar Cenário). Valem para todas as abas das Premissas.",
       "Na aba Cenário, a opção Edição das Configurações: Particular (só quem criou o cenário e os Administradores alteram as Configurações) ou Pública (todos com permissão de editar as Configurações). Vale para toda a tela: todas as abas e ações. Só quem criou o cenário ou um Administrador muda a opção.",
@@ -3301,14 +3391,14 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T16:47",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: ["Replicar Médias e Apagar Valores ficam em Configurações / Referência, logo depois de Realocar."],
   },
   {
     publicada: "2026-11-12T16:47",
     processo: "Cenários Sintéticos",
     tela: "Configurações",
-    rota: "/cenarios/sinteticos/0/configuracoes",
+    rota: "/cenarios-e-projecoes/sinteticos/0/configuracoes",
     itens: [
       "Na aba Cenário, a opção Edição das Configurações: Particular (só quem criou o cenário e os Administradores alteram as Configurações) ou Pública (todos com permissão de editar as Configurações). Vale para toda a tela: todas as abas e ações. Só quem criou o cenário ou um Administrador muda a opção.",
     ],
@@ -3317,7 +3407,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T16:47",
     processo: "Cenários Sintéticos",
     tela: "Resultados",
-    rota: "/cenarios/sinteticos/0/resultados",
+    rota: "/cenarios-e-projecoes/sinteticos/0/resultados",
     itens: [
       "A aba Indicadores Manuais fica na tela Resultados, depois de RN: com a permissão de editar a aba, clique numa linha para digitar os meses; sem ela, clique no indicador para ver o gráfico. As permissões dos perfis passaram para a aba nova.",
     ],
@@ -3327,14 +3417,14 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T15:24",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos",
+    rota: "/cenarios-e-projecoes",
     itens: ["No Comparativo, a PRODUÇÃO E SERVIÇOS (PS) aparece também nos níveis Totais e Atribuições, recolhida (a seta a abre), como em Resultados Empresariais."],
   },
   {
     publicada: "2026-11-12T15:24",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: ["Na aba Reajustes, a Aplicação dos Reajustes mostra a PRODUÇÃO E SERVIÇOS (PS), recolhida em Totais e Atribuições como em Resultados Empresariais, só para leitura: os volumes não se reajustam."],
   },
   // 12/11/2026, 14:22
@@ -3342,7 +3432,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T14:22",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: ["No Exportar Premissas, o Total da Referência dos percentuais (os Encargos e Benefícios — INSS, FGTS, Férias e Décimo Terceiro — e os indicadores manuais em %) é a própria Média de Referência; nos valores, continua a Média × 12."],
   },
   // 12/11/2026, 13:25
@@ -3350,7 +3440,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T13:25",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Na aba Centros de Custo, abaixo do Total de Colaboradores, uma linha de Salários para cada tipo de colaborador: Salários dos Aprendizes, dos Estagiários, CLT e PJ (colaboradores × Salário Total das linhas da aba Quadro de Lotação). Todos vão para a mão de obra da atribuição do grupo: as Remunerações CLT são a soma dos três primeiros, e as PJ, os Salários PJ; a outra mão de obra fica sem remunerações do Quadro de Lotação. No Exportar Premissas, as linhas e as Remunerações em fórmula.",
       "Na aba Centros de Custo, sem o aviso das linhas do grupo na aba Quadro de Lotação.",
@@ -3371,7 +3461,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T13:25",
     processo: "Painéis e Apresentações",
     tela: "Painel de Bordo",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "No Texto Livre, o menu da edição ganhou o Alinhamento (Esquerda, Justificado, Centralizado ou Direita), antes do espaçamento, e as Bordas, depois dele: as posições, o tipo, a espessura e a cor.",
       "Quando as abas não cabem, sem a barra de rolagem: elas rolam sozinhas até a aba aberta (Página Anterior, Próxima Página, Nova Página ou Duplicar Página).",
@@ -3400,14 +3490,14 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T13:25",
     processo: "Gestão de Colaboradores",
     tela: "Painel de Bordo",
-    rota: "/gestao-de-colaboradores/painel/resultados",
+    rota: "/gestao-de-colaboradores/painel-de-bordo/resultados",
     itens: ["O Configurar Gráficos, depois da Comparação, com os Rótulos e o Tipo, como no Painel de Bordo de Resultados Empresariais; sem a competência ao lado do título (o mês aparece nos cards)."],
   },
   {
     publicada: "2026-11-12T13:25",
     processo: "Cadastros Auxiliares",
     tela: "Gestão de Colaboradores",
-    rota: "/gestao-de-colaboradores/cadastros/funcoes",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/cargos",
     itens: [
       "O processo novo, abaixo da Gestão de Colaboradores, com os cadastros dos Processos Auxiliares: a tela Gestão de Colaboradores (“Colaboradores” na barra), antes a tela Cadastros da Gestão de Colaboradores, com as mesmas abas e permissões.",
     ],
@@ -3427,7 +3517,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T11:10",
     processo: "Painéis e Apresentações",
     tela: "Painel de Bordo",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "Ao lado do Nova Página, o Duplicar Página: a cópia inteira da aba aberta (os blocos, a Imagem de Fundo e as transições) entra logo depois dela; o nome escolhido ganha “(Cópia)”.",
       "Depois do Excluir a Página, o Ocultar Página: ativo, o olho cortado aparece antes do nome da aba, e o Apresentar a pula e passa à próxima (ela também fica fora do PDF, do contador dos slides e do Sumário). Outro clique a mostra de novo.",
@@ -3437,7 +3527,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T11:10",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "Os colaboradores (Aprendizes, Estagiários, CLT e PJ) vêm só da aba Quadro de Lotação, alimentada pela Gestão de Colaboradores: na aba Centros de Custo, são calculados em todos os grupos e não se digitam; o grupo sem linhas no Quadro de Lotação fica sem colaboradores.",
     ],
@@ -3446,7 +3536,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T11:10",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos",
+    rota: "/cenarios-e-projecoes",
     itens: [
       "Na Referência, com Resultado Realizado, a caixa Importar Quadro de Lotação Vigente: as linhas da aba Quadro de Lotação passam a ser as do Quadro de Lotação mais recente da Gestão de Colaboradores (em todos os meses), qualquer que seja o período De / Até; os salários das linhas que o cenário já tinha ficam.",
       "A referência realizada não traz mais os colaboradores das listas do Fechamento Mensal.",
@@ -3456,7 +3546,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T11:10",
     processo: "Gestão de Colaboradores",
     tela: "Cadastros",
-    rota: "/gestao-de-colaboradores/cadastros/funcoes",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/cargos",
     itens: ["Nos modais Importar das Funções e do Lançamento Inicial, os filtros nos rótulos da tabela da prévia."],
   },
   {
@@ -3473,7 +3563,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T11:10",
     processo: "Gestão de Colaboradores",
     tela: "Painel de Bordo",
-    rota: "/gestao-de-colaboradores/painel/resultados",
+    rota: "/gestao-de-colaboradores/painel-de-bordo/resultados",
     itens: [
       "Os indicadores nos cards padrão do Painel de Bordo de Resultados Empresariais: o Atual e o Acumulado, com a comparação e o gráfico dos meses.",
       "Sem os campos do ano e do mês: o painel mostra sempre a competência mais recente do Quadro de Lotação (a em edição ou a última fechada), ao lado do título.",
@@ -3483,7 +3573,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T11:10",
     processo: "Controle de Usuários",
     tela: "Perfis",
-    rota: "/perfis",
+    rota: "/controle-de-usuarios/perfis",
     itens: ["No modal do perfil, os Relatórios Executivos e os Painéis e Apresentações são processos do grupo Análises Gerenciais, cada um com a sua tela (antes, abas de um processo Análises Gerenciais)."],
   },
   // 12/11/2026, 09:00
@@ -3527,7 +3617,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T09:00",
     processo: "Painéis e Apresentações",
     tela: "Painel de Bordo",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "Nos cards do Painel e dos Indicadores, padrão e PROVA, o botão Dados do Card (no menu da edição, antes do gráfico) passa em ciclo de Atual e Acumulado a Apenas o Atual e Apenas o Acumulado; com um só, o card fica mais estreito, na proporção.",
       "No modal Transições, no Cronômetro, a caixa Recomeçar ao Terminar: ao fim do Avançar Após do último slide, a apresentação volta ao primeiro, em ciclo.",
@@ -3537,7 +3627,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T09:00",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "A aba Reajustes, depois de Indicadores Manuais: os Índices de Reajuste (até quatro reajustes por índice, cada um com o Valor e o mês em que inicia) e a Aplicação dos Reajustes (o índice de cada conta), com Aplicar Reajustes / Remover Reajustes. Aplicados, os reajustes entram na DRE do cenário, e as demais abas das Premissas (menos Indicadores Manuais) e a Referência ficam bloqueadas até Remover Reajustes.",
       "Na aba Centros de Custo, os Colaboradores Aprendizes e Estagiários aparecem à parte dos CLT; os salários dos estagiários saem da base dos Encargos e Benefícios. As Remunerações CLT e PJ vêm sempre da aba Quadro de Lotação e não se digitam (sem linhas no Quadro de Lotação, ficam zeradas). O grupo, os centros e o destino ficam no card de destaque.",
@@ -3550,7 +3640,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T09:00",
     processo: "Cenários Analíticos",
     tela: "Configurações",
-    rota: "/cenarios/analiticos",
+    rota: "/cenarios-e-projecoes",
     itens: [
       "A aba Índices saiu: o Comparativo traz o Cenário Comparado, os Índices de Referência e as Variações Máximas, cada um com o seu Gravar.",
       "Na Referência, a caixa Manter os Valores dos Meses: a referência troca só as Médias de Referência, e os meses digitados ou importados ficam.",
@@ -3561,7 +3651,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T09:00",
     processo: "Gestão de Colaboradores",
     tela: "Cadastros",
-    rota: "/gestao-de-colaboradores/cadastros/funcoes",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/cargos",
     itens: [
       "Cada função se cadastra uma vez por senioridade, com a sua descrição, competências e atividades; as listas mostram a função com a senioridade (“Conferente · Pleno”), e escolher a função escolhe a senioridade. O Nível passou a se chamar Senioridade.",
       "O Importar das Funções substitui o cadastro: as funções fora da planilha são excluídas (a prévia diz quais), e o Lançamento Inicial que usa alguma delas é apagado junto; a planilha que exclui uma função das movimentações ou dos cenários é recusada.",
@@ -3590,7 +3680,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T09:00",
     processo: "Cadastros da Controladoria",
     tela: "Analítico",
-    rota: "/cadastros/painel-bordo",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "Nos modais dos cards do Painel de Bordo e dos Indicadores, a lista de itens da Metodologia mostra, ao lado de cada item, o valor acumulado até a competência fechada mais recente; o Testar, antes do Gravar, mostra o Realizado (Atual) com a fórmula do formulário, sem gravar.",
     ],
@@ -3599,7 +3689,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-12T09:00",
     processo: "Cadastros da Controladoria",
     tela: "Controladoria",
-    rota: "/cadastros/departamentos",
+    rota: "/cadastros-gerais/controladoria/departamentos",
     itens: [
       "A aba Departamentos: a Ordem, a Unidade, o Departamento e os Departamentos da DRE (os grupos da DRE de cada um), com a carga da Produção (Matriz e Filial), da Montagem e dos Complementares, das despesas (Logística, Técnico, Comercial e Administrativo) e do Extra-Operacional.",
     ],
@@ -3640,7 +3730,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-10T21:27",
     processo: "Fechamento Mensal",
     tela: "Lançamentos Manuais › Contestações",
-    rota: "/competencias/0000-00/lancamentos-contestacoes",
+    rota: "/fechamento-mensal/0000-00/lancamentos/contestacoes",
     itens: [
       "A contestação de itens de um movimento chega aqui pelo Processar das Validações, na competência do movimento: o estorno e o lançamento novo com o valor dos itens, e a descrição diz quantos itens.",
     ],
@@ -3649,7 +3739,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-10T21:27",
     processo: "Contestações de Gastos",
     tela: "Contestações",
-    rota: "/contestacoes-de-gastos/solicitadas",
+    rota: "/contestacoes-de-gastos/contestacoes/solicitadas",
     itens: [
       "Na contestação de itens de um movimento, o Valor é o dos itens, com quantos são; no Ver Movimentos, os Itens mostram o número da contestação nos itens contestados, e Voltar aos Movimentos volta à lista.",
       "O Exportar leva também os Itens Contestados e o Valor do Movimento.",
@@ -3679,7 +3769,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-10T14:43",
     processo: "Gestão de Colaboradores",
     tela: "Cadastros",
-    rota: "/gestao-de-colaboradores/cadastros/funcoes",
+    rota: "/cadastros-auxiliares/gestao-de-colaboradores/cargos",
     itens: [
       "O processo entra em uso, com a tela Cadastros: as abas Senioridades, Funções, Movimentações (os tipos de movimentação, com a contagem Positiva, Negativa ou Nula e a aprovação Automática ou Manual), Classificações e Lançamento Inicial (o quadro de lotação do início, um colaborador por linha).",
       "Funções e Lançamento Inicial têm o Importar, com a prévia de cada linha (Nova, Alterada, Igual ou Inválida); com uma linha inválida, a importação é cancelada. O Lançamento Inicial pede a competência.",
@@ -3702,7 +3792,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-10T14:43",
     processo: "Gestão de Colaboradores",
     tela: "Painel de Bordo",
-    rota: "/gestao-de-colaboradores/painel/resultados",
+    rota: "/gestao-de-colaboradores/painel-de-bordo/resultados",
     itens: [
       "Os indicadores Quadro de Lotação, Turnover e Abertura de Vagas x Contratações: na aba Resultados, um card por indicador (o mês, o anterior, o ano e as barras dos meses); na aba Indicadores, a tabela dos meses com o Acumulado.",
       "A lista Comparação, ao lado do título, traz o cenário marcado e a diferença nos cards e, na aba Indicadores, uma linha do cenário e outra da diferença abaixo de cada indicador.",
@@ -3712,7 +3802,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-10T14:43",
     processo: "Cenários Analíticos",
     tela: "Premissas",
-    rota: "/cenarios/analiticos/0/premissas",
+    rota: "/cenarios-e-projecoes/analiticos/0/premissas",
     itens: [
       "A aba Quadro de Lotação, entre Serviços e Centros de Custo: as linhas como as do Lançamento Inicial (Unidade, Tipo, Senioridade, Função e Centro de Custo) e, em cada mês, os Colaboradores e o Salário Bruto, a Insalubridade / Periculosidade e o Salário Total de cada um, com o Custo no Ano. Nova Linha, a edição dos meses na própria tabela e o Excel (Exportar Premissas e Importar Valores).",
       "Na aba Centros de Custo, o grupo com linhas no Quadro de Lotação conta por elas os Colaboradores e as Remunerações CLT e PJ, que deixam de ser digitados; o grupo sem linhas fica como está.",
@@ -3723,7 +3813,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-10T14:43",
     processo: "Cadastros da Controladoria",
     tela: "Indicadores",
-    rota: "/cadastros/estrutura-indicadores",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "No montador da Metodologia, entram os itens Quadro de Lotação (por Departamento, com a Atribuição Geral, Direto ou Indireto, ou por Centro de Custo), Movimentos do QL (por movimentação, ou todas as de contagem Positiva ou Negativa) e Valor Registrado (o valor registrado no mês com o nome do indicador: importado, digitado ou apurado). O item Comercial e Administrativo saiu.",
     ],
@@ -3732,7 +3822,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-10T14:43",
     processo: "Cadastros da Controladoria",
     tela: "Centros de Custo",
-    rota: "/cadastros/centros-custo",
+    rota: "/cadastros-gerais/contabil/centros-de-custo",
     itens: [
       "Um centro de custo usado na Gestão de Colaboradores (o Lançamento Inicial e as movimentações) ou na aba Quadro de Lotação de um cenário não se exclui: inative-o.",
     ],
@@ -3741,7 +3831,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-10T14:43",
     processo: "Fechamento Mensal",
     tela: "Importações",
-    rota: "/competencias/0000-00/importar",
+    rota: "/fechamento-mensal/0000-00/importacoes",
     itens: [
       "Nas linhas do Quadro de Lotação e dos Indicadores do Administrativo, o botão Apurar tira os valores do mês da Gestão de Colaboradores (a competência do Quadro de Lotação do mesmo mês), mostra o registrado hoje ao lado e os grava.",
       "A DRE do Comercial tem o Importar da linha, e o Saldo Inicial do Estoque aparece só na primeira competência.",
@@ -3783,7 +3873,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-10T14:43",
     processo: "Contestações de Gastos",
     tela: "Contestações",
-    rota: "/contestacoes-de-gastos/solicitadas",
+    rota: "/contestacoes-de-gastos/contestacoes/solicitadas",
     itens: [
       "No Ver Movimentos, a coluna ID e o botão Itens de cada movimento: os itens da nota fiscal ou da requisição dele, como no Balancete dos extratos.",
     ],
@@ -3802,7 +3892,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-06T15:50",
     processo: "Fechamento Mensal",
     tela: "Importações",
-    rota: "/competencias/0000-00/importar",
+    rota: "/fechamento-mensal/0000-00/importacoes",
     itens: [
       "O Importar (ou Reimportar) da linha de cada tipo abre o mesmo diálogo do Importar Arquivo, só com a aba daquele tipo: escolhido o arquivo, a prévia mostra, mês a mês, o que muda, e nada é importado antes de você clicar em Importar.",
       "Serve o arquivo completo (o LISTAS REALIZADO, por exemplo) ou uma planilha só com aquela aba; as outras abas do arquivo ficam de fora.",
@@ -3875,7 +3965,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-05T08:20",
     processo: "Fechamento Mensal",
     tela: "Importações",
-    rota: "/competencias/0000-00/importar",
+    rota: "/fechamento-mensal/0000-00/importacoes",
     itens: [
       "Novo tipo Créditos de Impostos: a aba Impostos (Lista) do LISTAS REALIZADO (RESULTADOS), com o Creditado e o Estornado do mês por unidade e conta (a Atribuição e a Conta). As linhas de contas que não são de Matérias Primas nem de Gastos Gerais Variáveis da Produção ou do Frete ficam de fora, sem erro.",
     ],
@@ -3884,7 +3974,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-05T08:20",
     processo: "Fechamento Mensal",
     tela: "Linhas",
-    rota: "/competencias/0000-00/linhas",
+    rota: "/fechamento-mensal/0000-00/resultados?aba=linhas",
     itens: [
       "A etapa também grava as obras de cada linha (a base do Realizado por Obra). Numa competência fechada sem elas, o Gravar grava só as obras.",
     ],
@@ -3893,7 +3983,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-05T08:20",
     processo: "Fechamento Mensal",
     tela: "Prévias",
-    rota: "/competencias/0000-00/receita-previa",
+    rota: "/fechamento-mensal/0000-00/previas/receita",
     itens: [
       "Na Receita, a nota de saída vai à unidade da linha dela no cadastro (a nota da Estrutura, à Matriz).",
     ],
@@ -3913,7 +4003,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-05T08:20",
     processo: "Contestações de Gastos",
     tela: "Contestações",
-    rota: "/contestacoes-de-gastos/solicitadas",
+    rota: "/contestacoes-de-gastos/contestacoes/solicitadas",
     itens: [
       "No modal Contestar, as listas do Novo Centro de Custo e da Nova Conta de Resultado mostram todas as opções, com a barra de rolagem.",
       "A lupa ao lado de cada campo abre a lista inteira — os centros de custo (o departamento, a atribuição e o balde) e as Contas de Resultado (a linha e o grupo da DRE) —, e clicar num item o escolhe.",
@@ -3924,7 +4014,7 @@ export const NOVIDADES: Novidade[] = [
   {
     publicada: "2026-11-05T08:20",
     processo: "Painéis e Apresentações",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "O processo passa a se chamar Painéis e Apresentações; cada painel continua um Painel de Bordo.",
       "Na Competência, a opção Automática: o painel mostra sempre a última competência fechada, e a Comparação Padrão acompanha a marcação do cenário escolhido.",
@@ -3934,7 +4024,7 @@ export const NOVIDADES: Novidade[] = [
   {
     publicada: "2026-11-05T08:20",
     processo: "Cenários Sintéticos",
-    rota: "/cenarios/sinteticos",
+    rota: "/cenarios-e-projecoes",
     itens: [
       "Nas Configurações, o Comparativo com o título Cenário Comparado como o da Variação Máxima, o Escolher Cenário à direita e o Exportar depois do Limpar; nos Índices, depois do Incluir Índice; na Referência, o Remover da 2ª Referência ao lado do Carregar Referência.",
     ],
@@ -3942,7 +4032,7 @@ export const NOVIDADES: Novidade[] = [
   {
     publicada: "2026-11-05T08:20",
     processo: "Cenários Analíticos",
-    rota: "/cenarios/analiticos",
+    rota: "/cenarios-e-projecoes",
     itens: [
       "Nas Configurações, o Comparativo com o título Cenário Comparado como o da Variação Máxima, o Escolher Cenário à direita e o Exportar depois do Limpar; na Referência, o Carregar Realizado e o Realocar na altura do De e do Até.",
     ],
@@ -3966,7 +4056,7 @@ export const NOVIDADES: Novidade[] = [
   {
     publicada: "2026-11-01T11:10",
     processo: "Painéis e Apresentações",
-    rota: "/analises-gerenciais/paineis-de-bordo",
+    rota: "/apresentacoes-de-resultados",
     itens: [
       "O processo entra em uso: painéis de bordo com fins variados, montados como os Relatórios Executivos — as páginas, os Cards e as Tabelas (Padrão e PROVA), as anotações, as imagens, os vídeos, a apresentação e o Exportar em PDF.",
       "Cada painel tem um nome, uma competência (pode haver vários da mesma) e a visualização: Privado (só quem o criou, os editores convidados e o Administrador o veem) ou Público (todos o veem, depois de finalizado).",
@@ -4012,13 +4102,13 @@ export const NOVIDADES: Novidade[] = [
   {
     publicada: "2026-11-01T11:10",
     processo: "Cenários Analíticos",
-    rota: "/cenarios/analiticos",
+    rota: "/cenarios-e-projecoes",
     itens: ["Nas abas com DRE dos Resultados, Produção e Serviços (PS) fica recolhido em Totais e Atribuições, e aberto em Contas; a seta dele o abre."],
   },
   {
     publicada: "2026-11-01T11:10",
     processo: "Cenários Sintéticos",
-    rota: "/cenarios/sinteticos",
+    rota: "/cenarios-e-projecoes",
     itens: ["Nas abas com DRE dos Resultados, Produção e Serviços (PS) fica recolhido em Totais e Atribuições, e aberto em Contas; a seta dele o abre."],
   },
   {
@@ -4031,7 +4121,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-11-01T11:10",
     processo: "Controle de Usuários",
     tela: "Perfis",
-    rota: "/perfis",
+    rota: "/controle-de-usuarios/perfis",
     itens: ["Na matriz do perfil, as Análises Gerenciais trazem a tela Painéis de Bordo, que começa com as mesmas permissões dos Relatórios Executivos."],
   },
   // 30/10/2026, 16:57
@@ -4045,7 +4135,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-30T16:57",
     processo: "Central de Conectividade",
     tela: "APIs",
-    rota: "/central-de-conectividade/biblioteca-de-apis",
+    rota: "/central-de-conectividade/apis",
     itens: [
       "A Biblioteca de APIs passa a ser a tela APIs do processo Central de Conectividade, na Controladoria, acima dos Cadastros da Controladoria. O endereço, as APIs e as permissões continuam os mesmos.",
     ],
@@ -4060,7 +4150,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-30T16:57",
     processo: "Controle de Usuários",
     tela: "Perfis",
-    rota: "/perfis",
+    rota: "/controle-de-usuarios/perfis",
     itens: ["Na matriz do perfil, a Central de Conectividade fica sob a Controladoria, como no menu, com a tela APIs (antes, Biblioteca de APIs)."],
   },
   // 30/10/2026, 16:00
@@ -4077,7 +4167,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-30T15:35",
     processo: "Contestações de Gastos",
     tela: "Contestações",
-    rota: "/contestacoes-de-gastos/solicitadas",
+    rota: "/contestacoes-de-gastos/contestacoes/solicitadas",
     itens: [
       "O processo entra em uso: no balancete de uma conta (o modal dos movimentos, nos Resultados do mês e nos Resultados Empresariais), “Contestar” sugere o novo centro de custo e/ou a nova conta de resultado de um movimento, com o motivo.",
       "Contestar Anteriores e Contestar Posteriores levam junto os movimentos do mesmo fornecedor, conta e centro de custo nas outras competências, com o total que muda; a contestação continua uma só.",
@@ -4100,14 +4190,14 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-30T15:35",
     processo: "Fechamento Mensal",
     tela: "Lançamentos Manuais",
-    rota: "/competencias/0000-00/lancamentos-manuais",
+    rota: "/fechamento-mensal/0000-00/lancamentos/controladoria",
     itens: ["O título da tela passa a ser Lançamentos Manuais (na barra das etapas, continua Lançamentos)."],
   },
   {
     publicada: "2026-10-30T15:35",
     processo: "Fechamento Mensal",
     tela: "Lançamentos Manuais › Contestações",
-    rota: "/competencias/0000-00/lancamentos-contestacoes",
+    rota: "/fechamento-mensal/0000-00/lancamentos/contestacoes",
     itens: [
       "A aba Contestações traz, pelo Importar, os lançamentos das contestações acatadas de competências fechadas: para cada competência do movimento, o estorno no centro e na conta de antes e o lançamento no centro e na conta novos; abaixo do número, a competência do movimento.",
       "Com rateio, os dois se dividem entre as unidades pelos percentuais da competência do movimento, como ele foi dividido.",
@@ -4149,7 +4239,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-30T15:35",
     processo: "Controle de Usuários",
     tela: "Perfis",
-    rota: "/perfis",
+    rota: "/controle-de-usuarios/perfis",
     itens: [
       "Acesso a Informações Sensíveis no perfil: sem ele, o usuário vê os valores das linhas de Mão de Obra Direta e Indireta, mas não as movimentações delas. Os perfis que já existiam continuam com o acesso.",
       "Inativar e Reativar os perfis (menos o Administrador), com a caixa Mostrar Inativados; no menu, os Perfis vêm antes dos Usuários.",
@@ -4217,7 +4307,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-27T15:29",
     processo: "Fechamento Mensal",
     tela: "Barra de Etapas",
-    rota: "/competencias/0000-00/importar",
+    rota: "/fechamento-mensal/0000-00/importacoes",
     itens: ["A situação da competência fica à direita da barra de etapas, depois de Divergências."],
   },
   {
@@ -4246,7 +4336,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-27T14:51",
     processo: "Fechamento Mensal",
     tela: "Linhas",
-    rota: "/competencias/0000-00/linhas",
+    rota: "/fechamento-mensal/0000-00/resultados?aba=linhas",
     itens: ["A etapa Linhas mostra a DRE das linhas no mês, na mesma estrutura da aba Linhas dos Resultados Empresariais."],
   },
   {
@@ -4284,7 +4374,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-27T12:35",
     processo: "Fechamento Mensal",
     tela: "Totais",
-    rota: "/competencias/0000-00/indicadores",
+    rota: "/fechamento-mensal/0000-00/painel-de-bordo",
     itens: [
       "A tela Totais junta os Indicadores e os Rateios do mês, cada um numa aba.",
     ],
@@ -4293,7 +4383,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-27T12:35",
     processo: "Fechamento Mensal",
     tela: "Prévias",
-    rota: "/competencias/0000-00/receita-previa",
+    rota: "/fechamento-mensal/0000-00/previas/receita",
     itens: [
       "A tela Prévias (Prévias de Receita e Estoque) junta a Receita e o Estoque do mês, cada um numa aba.",
     ],
@@ -4311,7 +4401,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-27T12:35",
     processo: "Controle de Usuários",
     tela: "Perfis",
-    rota: "/perfis",
+    rota: "/controle-de-usuarios/perfis",
     itens: [
       "Na matriz do perfil, as telas Totais (abas Indicadores e Rateios) e Prévias (abas Receita e Estoque) do Fechamento Mensal, com as permissões que cada perfil já tinha; a DRE do mês aparece como Resultados.",
     ],
@@ -4339,7 +4429,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-27T08:38",
     processo: "Fechamento Mensal",
     tela: "Linhas",
-    rota: "/competencias/0000-00/linhas",
+    rota: "/fechamento-mensal/0000-00/resultados?aba=linhas",
     itens: [
       "A etapa Linhas, depois da DRE: a apuração divide a DRE de cada unidade entre as linhas de produto e de obra e grava o resultado, que o fechamento trava.",
       "A conferência do mês antes de fechar: a Margem de Contribuição da DRE de cada unidade contra a soma das linhas, a margem de cada linha, de que passo veio cada valor, os documentos e os avisos.",
@@ -4350,7 +4440,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-27T08:38",
     processo: "Fechamento Mensal",
     tela: "Importações",
-    rota: "/competencias/0000-00/importar",
+    rota: "/fechamento-mensal/0000-00/importacoes",
     itens: [
       "As Requisições e as Notas Fiscais voltaram (as abas Requisições (Lista) e Notas Fiscais (Lista) do LISTAS REALIZADO (RESULTADOS), também no Importar Arquivo): a tarefa delas leva os custos às linhas. Importá-las depois de apurar pede reapurar.",
       "As listas avisam os registros que citam uma linha inativa.",
@@ -4360,7 +4450,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-27T08:38",
     processo: "Cadastros da Controladoria",
     tela: "Alocação nas Linhas",
-    rota: "/cadastros/alocacao-linhas",
+    rota: "/cadastros-gerais/controladoria/regras-de-rateio",
     itens: [
       "A aba Alocação nas Linhas: as regras com que os custos sem tarefa chegam às linhas — cada centro de custo, ou o rateio dos centros sem regra própria, vai a uma linha ou se divide por uma base (volume produzido, projetos, kg da metalúrgica e da armadura, dias de acompanhamento ou receita).",
     ],
@@ -4369,7 +4459,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-27T08:38",
     processo: "Cadastros da Controladoria",
     tela: "Regras de Rateio",
-    rota: "/cadastros/regras-rateio",
+    rota: "/cadastros-gerais/controladoria/regras-de-rateio",
     itens: [
       "Nos rateios fixos, cada destino com percentual se divide entre as linhas da unidade dele, somando 100%: é como a parte do rateio chega às linhas na etapa Linhas.",
     ],
@@ -4377,7 +4467,7 @@ export const NOVIDADES: Novidade[] = [
   {
     publicada: "2026-10-27T08:38",
     processo: "Cenários Analíticos",
-    rota: "/cenarios/analiticos",
+    rota: "/cenarios-e-projecoes",
     itens: [
       "As premissas trazem só as linhas ativas do cadastro (a Metalúrgica passa a ser linha de apoio, inativa).",
     ],
@@ -4386,7 +4476,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-27T08:38",
     processo: "Controle de Usuários",
     tela: "Perfis",
-    rota: "/perfis",
+    rota: "/controle-de-usuarios/perfis",
     itens: [
       "Na matriz do perfil: a aba Alocação nas Linhas, a etapa Linhas do Fechamento Mensal (Editar grava as linhas dos meses fechados) e as abas Linhas e Rateios por Obras dos Resultados Empresariais.",
       "O grupo Central de Conectividade antes da Controladoria, como no menu.",
@@ -4416,7 +4506,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-26T09:56",
     processo: "Central de Conectividade",
     tela: "APIs",
-    rota: "/central-de-conectividade/biblioteca-de-apis",
+    rota: "/central-de-conectividade/apis",
     itens: [
       "A nova Central de Conectividade, com a Biblioteca de APIs: as DREs, os cards e os indicadores do Painel de Bordo dos Resultados Empresariais e dos Cenários para outros aplicativos (planilhas, o Power BI), em tabela ou em visual, com o login e a senha do SIG.",
       "Em abas: Como Conectar (os passos e os exemplos em curl e no Power Query), Resultados Empresariais e Cenários (as APIs, com Pré-visualizar) e Acesso às APIs (quem chama e de onde, com os bloqueios).",
@@ -4427,14 +4517,14 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-26T09:56",
     processo: "Controle de Usuários",
     tela: "Perfis",
-    rota: "/perfis",
+    rota: "/controle-de-usuarios/perfis",
     itens: ["Na matriz do perfil, o grupo Central de Conectividade: a Biblioteca de APIs (Ler, para usar as APIs; Editar, para bloquear APIs, usuários e endereços)."],
   },
   {
     publicada: "2026-10-26T09:56",
     processo: "Controle de Usuários",
     tela: "Auditoria",
-    rota: "/auditoria",
+    rota: "/controle-de-usuarios/auditoria",
     itens: ["Os pedidos às APIs da Biblioteca entram com Incluir Acessos, como os acessos às telas."],
   },
   // 24/10/2026
@@ -4457,7 +4547,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-24T14:59",
     processo: "Controle de Usuários",
     tela: "Auditoria",
-    rota: "/auditoria",
+    rota: "/controle-de-usuarios/auditoria",
     itens: ["As gravações seguidas de um grupo dos Relatórios Executivos pela mesma pessoa ficam numa entrada só, a mais recente (com quantas foram e desde quando)."],
   },
   {
@@ -4491,20 +4581,20 @@ export const NOVIDADES: Novidade[] = [
   {
     publicada: "2026-10-24T11:04",
     processo: "Cenários Sintéticos",
-    rota: "/cenarios/sinteticos",
+    rota: "/cenarios-e-projecoes",
     itens: ["O Frete e Descarga dos complementares também nos cenários, na visão Serviços."],
   },
   {
     publicada: "2026-10-24T11:04",
     processo: "Cenários Analíticos",
-    rota: "/cenarios/analiticos",
+    rota: "/cenarios-e-projecoes",
     itens: ["O Frete e Descarga dos complementares também nos cenários, nas premissas das linhas complementares."],
   },
   {
     publicada: "2026-10-24T09:39",
     processo: "Cadastros da Controladoria",
     tela: "Contas de Resultado",
-    rota: "/cadastros/contas-resultado",
+    rota: "/cadastros-gerais/contabil/contas-de-resultado",
     itens: [
       "O Departamento da conta passou a ser editável.",
       "A gravação recusa a conta que nenhuma aba de Resultados lê e mostra as combinações permitidas, para escolher uma.",
@@ -4536,7 +4626,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-23T18:44",
     processo: "Controle de Usuários",
     tela: "Usuários",
-    rota: "/usuarios",
+    rota: "/controle-de-usuarios/usuarios",
     itens: ["Criar e alterar usuários com o perfil Administrador voltou a funcionar."],
   },
   {
@@ -4560,14 +4650,14 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-23T14:33",
     processo: "Controle de Usuários",
     tela: "Auditoria",
-    rota: "/auditoria",
+    rota: "/controle-de-usuarios/auditoria",
     itens: ["Os Relatórios Executivos na Auditoria: a gravação, a finalização e a reabertura de cada grupo, com o mês."],
   },
   {
     publicada: "2026-10-23T14:33",
     processo: "Cadastros da Controladoria",
     tela: "Indicadores",
-    rota: "/cadastros/estrutura-indicadores",
+    rota: "/cadastros-gerais/analitico/resultados",
     itens: [
       "A Metodologia pode usar outros indicadores do cadastro e as metas, no mês ou no Acumulado no Ano.",
       "O Acumulado pode ter a própria fórmula (Fórmula do Acumulado); os indicadores de Cálculo do Sistema (GME 4, GME 8 e as Eficiências da Operação Totais) podem ser escritos pela Metodologia.",
@@ -4602,13 +4692,13 @@ export const NOVIDADES: Novidade[] = [
   {
     publicada: "2026-10-22T19:48",
     processo: "Cenários Sintéticos",
-    rota: "/cenarios/sinteticos",
+    rota: "/cenarios-e-projecoes",
     itens: ["As marcações com nomes curtos: Orçamento, Anterior, Vendido e Previsão."],
   },
   {
     publicada: "2026-10-22T19:48",
     processo: "Cenários Analíticos",
-    rota: "/cenarios/analiticos",
+    rota: "/cenarios-e-projecoes",
     itens: ["As marcações com nomes curtos: Orçamento, Anterior, Vendido e Previsão."],
   },
   {
@@ -4638,13 +4728,13 @@ export const NOVIDADES: Novidade[] = [
   {
     publicada: "2026-10-22T16:37",
     processo: "Cenários Sintéticos",
-    rota: "/cenarios/sinteticos",
+    rota: "/cenarios-e-projecoes",
     itens: ["Nos Resultados do cenário, a opção Imagem no Exportar: a tabela do jeito que está na tela, em PNG."],
   },
   {
     publicada: "2026-10-22T16:37",
     processo: "Cenários Analíticos",
-    rota: "/cenarios/analiticos",
+    rota: "/cenarios-e-projecoes",
     itens: ["Nos Resultados do cenário, a opção Imagem no Exportar: a tabela do jeito que está na tela, em PNG."],
   },
   {
@@ -4701,7 +4791,7 @@ export const NOVIDADES: Novidade[] = [
     publicada: "2026-10-22T08:50",
     processo: "Fechamento Mensal",
     tela: "Importações",
-    rota: "/competencias/0000-00/importar",
+    rota: "/fechamento-mensal/0000-00/importacoes",
     itens: ["O Balancete com mais de uma tabela dinâmica na aba: o total do mês é a soma dos Total Geral (o mesmo mês em duas tabelas é recusado)."],
   },
 ];

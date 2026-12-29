@@ -179,8 +179,8 @@ export const colaboradoresController = {
       usuarioNome: request.user!.nome,
       acao: "EXPORTACAO",
       entidade: "tela",
-      entidadeId: "/gestao-de-colaboradores/cadastros/funcoes",
-      metadados: { tela: "/gestao-de-colaboradores/cadastros/funcoes", titulo: "Gestão de Colaboradores · Cargos", formato, linhas: x.linhas, arquivo: x.nomeArquivo },
+      entidadeId: "/cadastros-auxiliares/gestao-de-colaboradores/cargos",
+      metadados: { tela: "/cadastros-auxiliares/gestao-de-colaboradores/cargos", titulo: "Gestão de Colaboradores · Cargos", formato, linhas: x.linhas, arquivo: x.nomeArquivo },
     });
     response.setHeader("Content-Type", x.tipo);
     response.setHeader(

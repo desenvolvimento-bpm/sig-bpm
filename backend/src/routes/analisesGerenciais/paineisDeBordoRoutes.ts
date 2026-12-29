@@ -33,11 +33,11 @@ paineisDeBordoRoutes.post("/:id/videos", autenticacao, editar, asyncHandler(c.sa
 paineisDeBordoRoutes.get("/:id/videos/:arquivo", autenticacao, ler, asyncHandler(c.lerVideo));
 // A cópia das fotos e dos vídeos de outro painel ou relatório, ao colar blocos copiados dele.
 paineisDeBordoRoutes.post("/:id/arquivos/copiar", autenticacao, editar, asyncHandler(c.copiarArquivos));
-// As páginas da tela Painel de Bordo (a rota das abas dos relatórios, com a única tela), a finalização e a reabertura
-// (01/11/2026; quem criou o painel ou o Administrador, o serviço confere).
+// As páginas da tela Apresentação (a rota das abas dos relatórios, com a única tela) e, desde 28/12/2026, a finalização e a reabertura
+// de cada slide (quem edita a apresentação, o serviço confere).
 paineisDeBordoRoutes.put("/:id/abas/:tela", autenticacao, editar, asyncHandler(c.gravarPaginas));
-paineisDeBordoRoutes.post("/:id/abas/:tela/finalizar", autenticacao, editar, asyncHandler(c.finalizar));
-paineisDeBordoRoutes.post("/:id/abas/:tela/reabrir", autenticacao, editar, asyncHandler(c.reabrir));
+paineisDeBordoRoutes.post("/:id/abas/:tela/paginas/:pagina/finalizar", autenticacao, editar, asyncHandler(c.finalizar));
+paineisDeBordoRoutes.post("/:id/abas/:tela/paginas/:pagina/reabrir", autenticacao, editar, asyncHandler(c.reabrir));
 // O Compartilhar (01/11/2026): os editores convidados; convidar e remover, só quem criou o painel (ou o Administrador).
 paineisDeBordoRoutes.get("/:id/compartilhamento", autenticacao, ler, asyncHandler(c.compartilhamento));
 paineisDeBordoRoutes.post("/:id/compartilhamento", autenticacao, editar, asyncHandler(c.compartilhar));

@@ -4,11 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 
 import { type ColunaExportavel, ExportarTabela } from "@/components/shared/ExportarTabela";
 
-import { CODIGO_DO_TOTAL, TabelaDosCreditos, type GrupoDeColunas, type LinhaDosCreditos } from "../../competencias/[anoMes]/impostos/components/TabelaDosCreditos";
-import { codigoNaTabela } from "../../competencias/[anoMes]/impostos/services/impostosService";
-import { inteiro } from "../../competencias/[anoMes]/utils/formatacao";
-import { BotaoMeses, useMesesRecolhidos } from "../../relatorios/components/MesesRecolhidos";
-import { mensagemDeErro, type CreditosDoMes, type CreditosDosMeses } from "../../relatorios/services/relatoriosService";
+import { CODIGO_DO_TOTAL, TabelaDosCreditos, type GrupoDeColunas, type LinhaDosCreditos } from "@/app/fechamento-mensal/[anoMes]/impostos/components/TabelaDosCreditos";
+import { codigoNaTabela } from "@/app/fechamento-mensal/[anoMes]/impostos/services/impostosService";
+import { inteiro } from "@/app/fechamento-mensal/[anoMes]/utils/formatacao";
+import { BotaoMeses, useMesesRecolhidos } from "@/app/resultados-empresariais/components/MesesRecolhidos";
+import { mensagemDeErro, type CreditosDoMes, type CreditosDosMeses } from "@/app/resultados-empresariais/services/relatoriosService";
 import { realizadoObraService } from "../services/realizadoObraService";
 
 const pct2 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -89,7 +89,7 @@ export function CreditosEEstornos({ ano, ate }: { ano: number; ate: number }) {
     ]),
   }));
   return (
-    <div className="space-y-6">
+    <div data-tour="creditos-e-estornos" className="space-y-6">
       {dados.unidades.map((u) => (
         <TabelaDosCreditos
           key={u.codigo}

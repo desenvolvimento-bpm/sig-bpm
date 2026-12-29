@@ -5,6 +5,7 @@ import { auditoriaEmSequencia } from "./services/auditoriaService.js";
 import { iniciarAcompanhamentoDaOperacao } from "./jobs/acompanhamentoOperacaoJob.js";
 import { iniciarAcompanhamentoDosGastos } from "./jobs/acompanhamentoGastosJob.js";
 import { iniciarSyncCadastros } from "./jobs/cadastrosTotvsSyncJob.js";
+import { converterRelatoriosExecutivos } from "./services/analisesGerenciais/conversaoDosRelatorios.js";
 import { carregarNomesDasUnidades } from "./services/cadastros/nomesDasUnidades.js";
 import { importacoesService } from "./services/importacoes/importacoesService.js";
 import { carregarNomesDoSistema } from "./services/relatorios/indicadoresDoSistema.js";
@@ -23,6 +24,13 @@ try {
   await carregarNomesDasUnidades();
 } catch (error) {
   logger("error", "Falha ao ler os nomes das unidades", { error: error instanceof Error ? error.message : String(error) });
+}
+// Os Relatórios Executivos viram apresentações (28/12/2026: Apresentações de Resultados), antes de atender; os já convertidos ficam.
+try {
+  const n = await converterRelatoriosExecutivos();
+  if (n) logger("info", `${n} ${plural(n, "Relatório Executivo convertido", "Relatórios Executivos convertidos")} em Apresentações de Resultados`);
+} catch (error) {
+  logger("error", "Falha ao converter os Relatórios Executivos em apresentações", { error: error instanceof Error ? error.message : String(error) });
 }
 
 const server = app.listen(env.PORT, () => {

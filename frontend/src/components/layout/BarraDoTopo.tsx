@@ -16,11 +16,11 @@ import { ControlesDoUsuario } from "./ControlesDoUsuario";
 
 /**
  * A barra do topo (17/12/2026, pedido do Adão: "refaça o cabeçalho de todas as telas", pela montagem Novo Cabeçalho e Rodapé SIG,
- * slide 4): uma linha só, no alto de todas as telas, fixa ao rolar. À esquerda, o caminho da tela numa etiqueta preta — o processo
+ * slide 4): uma linha só, no alto de todas as telas, fixa ao rolar. À esquerda, o caminho da tela (desde 29/12/2026, no fundo da barra, com a seta das listas em amarelo-ouro) — o processo
  * (18/12/2026, pedido do Adão: o botão com o nome dele, que leva à tela inicial do processo), a tela e a aba abertas, cada uma com a
  * lista das outras — e o ícone do Sobre Esta Tela; à direita, as etiquetas — a primeira, o que está aberto no processo (o mês, o
  * cenário, o relatório…); depois, a situação da competência, a versão do cenário… —, os
- * usuários online, o sino das novidades, as iniciais (o menu do usuário) e o botão Ações, que abre a lista suspensa com os botões da
+ * usuários online, as iniciais (o menu do usuário, com as Novidades) e o botão Ações, que abre a lista suspensa com os botões da
  * tela (18/12/2026; o Exportar por último).
  *
  * As partes vêm das telas: as barras de cada processo (EtapasDoMes, BarraDeTelas, BarraDoCenario…) mandam o seletor, as telas e as
@@ -47,6 +47,8 @@ type GrupoDeAbas = { rotulo: string; abas: AbaNaBarra[]; ativa: string; onMudar?
 type Registro = {
   /** Fecha a lista suspensa das ações (depois de uma ação escolhida nela). */
   fecharAcoes: () => void;
+  /** Abre ou fecha a lista suspensa das ações (28/12/2026: o tour do Sobre Esta Tela a abre para mostrar um botão dela). */
+  mostrarAcoes: (aberta: boolean) => void;
   titulo: (id: string, titulo: ReactNode | null) => void;
   telas: (id: string, grupo: GrupoDeTelas | null) => void;
   abas: (id: string, grupo: GrupoDeAbas | null) => void;
@@ -64,6 +66,8 @@ const EspacosDaBarra = createContext<Espacos | null>(null);
 
 /** Os espaços da barra do topo (nulo fora do layout das telas, como no login). */
 export const useEspacosDaBarra = () => useContext(EspacosDaBarra);
+/** Abre ou fecha a lista suspensa das ações (o tour do Sobre Esta Tela, para mostrar um botão dela). */
+export const useMostrarAcoes = () => useContext(RegistroDaBarra)?.mostrarAcoes;
 
 /** Põe ou troca o item `valor` (pelo id) na lista, mantendo o lugar dele; nulo, tira. */
 function trocar<T extends { id: string }>(lista: T[], id: string, valor: Omit<T, "id"> | null): T[] {
@@ -198,6 +202,7 @@ export function EstruturaDaBarra({ children }: { children: ReactNode }) {
   const registro = useMemo<Registro>(
     () => ({
       fecharAcoes: () => setAberta(false),
+      mostrarAcoes: (a) => setAberta(a),
       titulo: (id, titulo) => setDados((d) => ({ ...d, titulos: trocar(d.titulos, id, titulo === null ? null : { titulo }) })),
       telas: (id, grupo) => setDados((d) => ({ ...d, telas: trocar(d.telas, id, grupo) })),
       abas: (id, grupo) => setDados((d) => ({ ...d, abas: trocar(d.abas, id, grupo) })),
@@ -220,10 +225,19 @@ function naOrdem(abas: Dados["abas"]) {
   return [...abas].sort((a, b) => (a.marcador && b.marcador ? (a.marcador.compareDocumentPosition(b.marcador) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1) : 0));
 }
 
-/** O que está no alto e passa por cima da lista suspensa sem fechá-la: os menus, as listas e os modais abertos a partir dela. */
-const POR_CIMA = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-slot="dropdown-menu-content"], [data-slot="select-content"], [data-slot="popover-content"], [data-slot="sheet-content"]';
+/** O que está no alto e passa por cima da lista suspensa sem fechá-la: o tour do Sobre Esta Tela, os menus, as listas e os modais abertos a partir dela. */
+const POR_CIMA = '[data-tour-da-tela], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-slot="dropdown-menu-content"], [data-slot="select-content"], [data-slot="popover-content"], [data-slot="sheet-content"]';
 
 const SEGMENTO = "inline-flex min-w-0 items-center gap-1 rounded-sm px-2 py-1 whitespace-nowrap";
+
+/** A seta para baixo das listas do caminho (a das telas e a das abas), num quadrinho amarelo-ouro (29/12/2026, pedido do Adão). */
+function SetaDaLista() {
+  return (
+    <span aria-hidden className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm bg-bpm-primary text-black">
+      <ChevronDown className="size-3.5" />
+    </span>
+  );
+}
 
 function BarraDoTopo({
   dados,
@@ -346,24 +360,26 @@ function BarraDoTopo({
           <EtiquetaDoDesenvolvimento />
         </div>
         {temCaminho ? (
-          <nav aria-label="Caminho da tela" data-tour="caminho-da-tela" className="flex min-w-0 items-center gap-0.5 rounded-sm bg-black px-0.5 py-0.5 text-sm font-bold text-white">
+          // O caminho no fundo da barra, em cinza-escuro e sem negrito (29/12/2026, pedidos do Adão; antes, numa etiqueta preta), com a seta das
+          // listas em amarelo-ouro.
+          <nav aria-label="Caminho da tela" data-tour="caminho-da-tela" className="flex min-w-0 items-center gap-0.5 rounded-sm px-0.5 py-0.5 text-sm font-normal text-gray-700">
             {/* O processo (18/12/2026, pedido do Adão: no lugar do seletor em amarelo-ouro), antes das telas, separado por uma seta. */}
             {grupoDeTelas?.processo?.nome ? (
               <>
                 {grupoDeTelas.processo.href ? (
-                  <button type="button" className={`${SEGMENTO} hover:bg-white/15`} title={`Ir para a tela inicial de ${grupoDeTelas.processo.nome}`} onClick={() => ir({ href: grupoDeTelas.processo!.href })}>
+                  <button type="button" className={`${SEGMENTO} hover:bg-gray-100`} title={`Ir para a tela inicial de ${grupoDeTelas.processo.nome}`} onClick={() => ir({ href: grupoDeTelas.processo!.href })}>
                     {grupoDeTelas.processo.nome}
                   </button>
                 ) : (
                   <span className={SEGMENTO}>{grupoDeTelas.processo.nome}</span>
                 )}
-                {telaRepeteOProcesso && !abas.length ? null : <ChevronRight aria-hidden className="size-3.5 shrink-0 text-white/60" />}
+                {telaRepeteOProcesso && !abas.length ? null : <ChevronRight aria-hidden className="size-3.5 shrink-0 text-gray-400" />}
               </>
             ) : null}
             {telaRepeteOProcesso ? null : grupoDeTelas ? <SegmentoDasTelas grupo={grupoDeTelas} ir={ir} /> : <span className={SEGMENTO}>{titulo}</span>}
             {abas.map((g, i) => (
               <Fragment key={g.id}>
-                {telaRepeteOProcesso && i === 0 ? null : <ChevronRight aria-hidden className="size-3.5 shrink-0 text-white/60" />}
+                {telaRepeteOProcesso && i === 0 ? null : <ChevronRight aria-hidden className="size-3.5 shrink-0 text-gray-400" />}
                 <SegmentoDasAbas grupo={g} ir={ir} />
               </Fragment>
             ))}
@@ -389,12 +405,13 @@ function BarraDoTopo({
               data-tour="acoes-da-tela"
               aria-expanded={suspensaAberta}
               aria-controls="lista-suspensa-de-acoes"
-              title={suspensaAberta ? "Fechar a lista de ações" : "Os botões desta tela"}
+              // Só o ícone, no fundo amarelo-ouro (29/12/2026, pedido do Adão): o nome Ações fica no balão e no nome acessível.
+              aria-label="Ações"
+              title={suspensaAberta ? "Ações: fechar a lista" : "Ações: os botões desta tela"}
               onClick={() => setAberta((a) => !a)}
-              className={`-my-1 inline-flex items-center gap-2 self-stretch rounded-r-sm px-4 text-sm font-bold text-black ${suspensaAberta ? "bg-bpm-primary-hover" : "bg-bpm-primary hover:bg-bpm-primary-hover"}`}
+              className={`-my-1 inline-flex items-center self-stretch rounded-r-sm px-3 text-black ${suspensaAberta ? "bg-bpm-primary-hover" : "bg-bpm-primary hover:bg-bpm-primary-hover"}`}
             >
-              <Menu className="size-4" />
-              Ações
+              <Menu className="size-5" strokeWidth={2.5} />
             </button>
           )}
         </div>
@@ -419,7 +436,10 @@ function BarraDoTopo({
   );
 }
 
-/** A primeira parte do caminho: a tela aberta, com a lista das telas do processo (e um ponto amarelo se outra tem um aviso). */
+/**
+ * A primeira parte do caminho: a tela aberta, com a lista das telas do processo (e um ponto amarelo se outra tem um aviso). Nas listas, a tela e a
+ * aba abertas ficam em cinza-escuro (29/12/2026, pedido do Adão; antes, em preto); no tema Escuro, claras (a escala de cinzas se inverte).
+ */
 function SegmentoDasTelas({ grupo, ir }: { grupo: GrupoDeTelas; ir: (t: TelaNaBarra) => void }) {
   const atual = grupo.telas.find((t) => t.chave === grupo.atual);
   const comAviso = grupo.telas.filter((t) => t.chave !== grupo.atual && t.aviso).length;
@@ -434,11 +454,11 @@ function SegmentoDasTelas({ grupo, ir }: { grupo: GrupoDeTelas; ir: (t: TelaNaBa
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button type="button" className={`${SEGMENTO} hover:bg-white/15`} title={`${grupo.rotulo}: clique para ir a outra`}>
+          <button type="button" className={`${SEGMENTO} hover:bg-gray-100`} title={`${grupo.rotulo}: clique para ir a outra`}>
             <span className="truncate">{atual?.rotulo ?? grupo.rotulo}</span>
             {atual?.sinal}
             {comAviso ? <span className="bg-bpm-primary size-1.5 shrink-0 rounded-full" title={`Outras telas com avisos: ${comAviso}`} /> : null}
-            <ChevronDown className="size-3.5 shrink-0 text-white/70" />
+            <SetaDaLista />
           </button>
         }
       />
@@ -446,7 +466,7 @@ function SegmentoDasTelas({ grupo, ir }: { grupo: GrupoDeTelas; ir: (t: TelaNaBa
         <DropdownMenuGroup>
           <DropdownMenuLabel className="text-xs text-gray-500">{grupo.rotulo}</DropdownMenuLabel>
           {grupo.telas.map((t) => (
-            <DropdownMenuItem key={t.chave} title={t.dica} onClick={() => ir(t)} className={`whitespace-nowrap ${t.chave === grupo.atual ? "bg-black font-bold text-white focus:bg-black focus:text-white" : ""}`}>
+            <DropdownMenuItem key={t.chave} title={t.dica} onClick={() => ir(t)} className={`whitespace-nowrap ${t.chave === grupo.atual ? "bg-gray-800 font-bold text-white focus:bg-gray-800 focus:text-white" : ""}`}>
               {t.rotulo}
               {t.sinal ? <span className="flex items-center">{t.sinal}</span> : null}
             </DropdownMenuItem>
@@ -473,10 +493,10 @@ function SegmentoDasAbas({ grupo, ir }: { grupo: GrupoDeAbas; ir: (t: { href?: s
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button type="button" data-segmento="abas" className={`${SEGMENTO} hover:bg-white/15`} title={`${grupo.rotulo}: clique para ir a outra aba`}>
+          <button type="button" data-segmento="abas" className={`${SEGMENTO} hover:bg-gray-100`} title={`${grupo.rotulo}: clique para ir a outra aba`}>
             <span className="truncate">{atual ? nome(atual.rotulo) : grupo.rotulo}</span>
             {atual?.sinal}
-            <ChevronDown className="size-3.5 shrink-0 text-white/70" />
+            <SetaDaLista />
           </button>
         }
       />
@@ -484,7 +504,7 @@ function SegmentoDasAbas({ grupo, ir }: { grupo: GrupoDeAbas; ir: (t: { href?: s
         <DropdownMenuGroup>
           <DropdownMenuLabel className="text-xs text-gray-500">{grupo.rotulo}</DropdownMenuLabel>
           {grupo.abas.map((a) => (
-            <DropdownMenuItem key={a.chave} onClick={() => trocarPara(a)} className={`whitespace-nowrap ${a.chave === grupo.ativa ? "bg-black font-bold text-white focus:bg-black focus:text-white" : ""}`}>
+            <DropdownMenuItem key={a.chave} onClick={() => trocarPara(a)} className={`whitespace-nowrap ${a.chave === grupo.ativa ? "bg-gray-800 font-bold text-white focus:bg-gray-800 focus:text-white" : ""}`}>
               {nome(a.rotulo)}
               {a.sinal ? <span className="flex items-center">{a.sinal}</span> : null}
             </DropdownMenuItem>
